@@ -1,0 +1,38 @@
+// The one palette both looks use, as 0xRRGGBB. art/make_sprites.py reads this
+// file, so keep one "#define PAL_NAME 0xRRGGBB" per line. At most 32 colors.
+#ifndef PALETTE_H
+#define PALETTE_H
+
+#define PAL_GRASS      0x7D9B4E
+#define PAL_GRASS_DK   0x6B8843
+#define PAL_GRASS_LT   0x90AC5C
+#define PAL_PLAINS     0xB5A45C
+#define PAL_PLAINS_DK  0xA08F4C
+#define PAL_OCEAN      0x3C6178
+#define PAL_OCEAN_LT   0x4D768C
+#define PAL_SAND       0xD3BD8A
+#define PAL_SAND_DK    0xBDA673
+#define PAL_FOREST     0x3F6238
+#define PAL_FOREST_DK  0x2F4C2D
+#define PAL_FOREST_LT  0x54774A
+#define PAL_HILL       0x8F8A56
+#define PAL_HILL_DK    0x736D45
+#define PAL_ROCK       0x8A8378
+#define PAL_ROCK_DK    0x665F58
+#define PAL_SNOW       0xE6E2D6
+#define PAL_RIVER      0x4F87A0
+#define PAL_RIVER_LT   0x74A8BA
+#define PAL_FIELD      0xC9B04F
+#define PAL_FIELD_DK   0x8E9A45
+#define PAL_WOOD       0x8A6340
+#define PAL_WOOD_DK    0x664729
+#define PAL_THATCH     0xC2A05C
+#define PAL_THATCH_DK  0x9A7C42
+#define PAL_WALL       0xE6D8B8
+#define PAL_WALL_DK    0xB9A684
+#define PAL_ROOF       0xC0603F
+#define PAL_ROOF_DK    0x8F4330
+#define PAL_STONE      0xB0A794
+#define PAL_STONE_DK   0x837A6C
+
+#endif
