@@ -83,6 +83,7 @@ typedef struct {
     uint32_t techs;
     uint8_t researching;
     uint8_t relation[MAX_PLAYERS], since[MAX_PLAYERS];      // since: turns, stops at 255
+    uint8_t patience;                           // turns before a refused rival asks for peace again
     uint8_t offers;                             // peace offered to these players, as bits
     uint16_t land, score;
     // What a rival is planning.
@@ -99,6 +100,7 @@ typedef enum {
 } EventKind;
 // Fights: who = attacker, other = defender, what = attacking unit type, extra = 1 if it won,
 // foe = defending unit type, or NOBODY for a militia.
+// Out of money: what = the unit let go, or with extra = 1 the building sold, in city foe.
 typedef struct { uint8_t kind, who, other, what, extra, foe; Point from, at; } Event;
 
 typedef enum { WIN_NONE, WIN_DOMINION, WIN_CONQUEST, WIN_EXHIBITION, WIN_SCORE } WinKind;

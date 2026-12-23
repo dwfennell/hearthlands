@@ -83,7 +83,10 @@ static void open_city(Player *p, const Game *g, int city)
     focus_move(&p->focus, g->cities[city].center);
     open_screen(p, SCREEN_CITY);
     menu_city(&p->menu, g, city);
-    for (int i = 0; i < p->menu.count; i++) if (p->menu.lines[i].value == g->cities[city].item) menu_move(&p->menu, i);
+    int row = 0;
+    while (row < p->menu.count - 1 && !p->menu.lines[row].on) row++;                // the first that can be made
+    for (int i = 0; i < p->menu.count; i++) if (p->menu.lines[i].value == g->cities[city].item) row = i;
+    menu_move(&p->menu, row);
 }
 
 static void after_order(Player *p, const Game *g)
@@ -110,6 +113,7 @@ static void attack(Player *p, Game *g, Point at)
         const Event *e = &g->events[i];
         const char *foe = e->foe == NOBODY ? "militia" : UNITS[e->foe].name;
         if (e->kind == EVENT_FIGHT) tell(p, e->extra ? "Your %s beat the %s!" : "Your %s fell to the %s.", UNITS[e->what].name, foe);
+        if (e->kind == EVENT_SHOT) tell(p, e->extra ? "Your %s destroy the %s!" : "Your %s hit the %s.", UNITS[e->what].name, foe);
         if (e->kind == EVENT_CAPTURE) tell(p, "%s is yours!", city_name(g, e->what));
         if (e->kind == EVENT_SEIZED) tell(p, "You seize a %s.", UNITS[e->what].name);
         if (e->kind == EVENT_DESTROYED) tell(p, "The %s are no more.", player_name(g, e->who));
@@ -137,7 +141,7 @@ static void obey(Player *p, Game *g, int action)
     case DO_WAKE: unit_order(g, unit, ORDER_NONE); p->screen = SCREEN_MAP; return;
     case DO_GOTO: p->screen = SCREEN_GOTO; return;
     case DO_UPGRADE: unit_upgrade(g, unit); break;
-    case DO_DISBAND: u->active = false; break;
+    case DO_DISBAND: open_screen(p, SCREEN_DISBAND); return;
     case DO_ATTACK: break;
     }
     after_order(p, g);
@@ -193,6 +197,11 @@ static void update_menu(Player *p, Game *g)
         SAY(m->info[0], "%s", p->letter[1]);
         SAY(m->foot, p->offer >= 0 ? "A:accept  B:refuse" : "A:go on");
         if (p->offer >= 0) m->team = p->offer;
+        break;
+    case SCREEN_DISBAND:
+        menu_clear(m, "Disband them?");
+        SAY(m->info[0], "Your %s will be gone for good.", UNITS[g->units[p->selected].type].name);
+        SAY(m->foot, "A:disband  B:no");
         break;
     case SCREEN_MAP: case SCREEN_GOTO: return;
     }
@@ -257,12 +266,19 @@ static void choose(Player *p, Game *g)
         break;
     case SCREEN_ENDING: p->screen = SCREEN_MAP; break;
     case SCREEN_HELP: case SCREEN_MAP: case SCREEN_GOTO: break;
+    case SCREEN_DISBAND:
+        g->units[p->selected].active = false;
+        after_order(p, g);
+        break;
     }
 }
 
 static void back(Player *p, Game *g)
 {
-    if (p->screen == SCREEN_LETTER && p->offer >= 0) g->players[p->offer].offers &= ~1;
+    if (p->screen == SCREEN_LETTER && p->offer >= 0) {
+        g->players[p->offer].offers &= ~1;
+        g->players[p->offer].patience = PATIENCE_TURNS;
+    }
     bool nested = p->screen == SCREEN_HELP || p->screen == SCREEN_RIVALS || p->screen == SCREEN_CITIES;
     p->offer = -1;
     p->learned[0] = 0;
@@ -275,8 +291,8 @@ static void raise_matters(Player *p, Game *g)
 {
     if (p->screen != SCREEN_MAP || g->player_count < 1 || !g->players[0].human) return;
     if (g->win_kind != WIN_NONE && !p->ended) { p->ended = true; open_screen(p, SCREEN_ENDING); return; }
-    if (g->player_count > 1 && !g->players[0].alive && !p->ended) {
-        p->ended = true;
+    if (g->player_count > 1 && !g->players[0].alive && !p->fallen) {
+        p->fallen = true;
         write_letter(p, -1, "Your last city has fallen", "Watch the others, or leave: L opens the menu.");
         return;
     }
@@ -312,7 +328,13 @@ static bool update_goto(Player *p, Game *g, Input in, float dt)
 {
     Point step = screen_to_map(stepper_update(&p->stepper, in.dir, dt));
     if (step.x || step.y) focus_move(&p->focus, (Point){p->focus.cursor.x + step.x, p->focus.cursor.y + step.y});
-    if (in.a) { unit_go(g, p->selected, p->focus.cursor); after_order(p, g); }
+    if (in.a) {
+        unit_go(g, p->selected, p->focus.cursor);
+        const Unit *u = &g->units[p->selected];
+        bool there = u->at.x == p->focus.cursor.x && u->at.y == p->focus.cursor.y;
+        if (u->order != ORDER_GOTO && !there) tell(p, "There is no way there.");
+        after_order(p, g);
+    }
     else if (in.b) { p->screen = SCREEN_MAP; focus_move(&p->focus, g->units[p->selected].at); }
     return false;
 }
@@ -320,8 +342,9 @@ static bool update_goto(Player *p, Game *g, Input in, float dt)
 static void press_a(Player *p, Game *g)
 {
     if (p->selected >= 0) {
-        if (g->units[p->selected].type == U_SETTLER && unit_can_found(g, p->selected)) obey(p, g, DO_FOUND);
-        else open_screen(p, SCREEN_ORDERS);
+        open_screen(p, SCREEN_ORDERS);
+        menu_orders(&p->menu, g, p->selected);
+        while (p->menu.at < p->menu.count - 1 && !p->menu.lines[p->menu.at].on) p->menu.at++;     // the first that can be done
         return;
     }
     int unit = my_unit_at(g, p->focus.cursor), city = my_city_at(g, p->focus.cursor);
@@ -330,10 +353,21 @@ static void press_a(Player *p, Game *g)
     else if (unit >= 0) select_unit(p, g, unit);
 }
 
+// Rivals met while walking around during the player's own turn.
+static void greet(Player *p, const Game *g)
+{
+    if (g->event_count < p->events_seen) p->events_seen = 0;
+    for (; p->events_seen < g->event_count; p->events_seen++) {
+        const Event *e = &g->events[p->events_seen];
+        if (e->kind == EVENT_MET && (e->who == 0 || e->other == 0)) tell(p, "You meet the %s.", player_name(g, e->who ? e->who : e->other));
+    }
+}
+
 bool player_update(Player *p, Game *g, Input in, float dt)
 {
     if (p->news_time > 0 && (p->news_time -= dt) <= 0) p->news_count = 0;
-    if (p->selected >= 0 && !g->units[p->selected].active) p->selected = -1;
+    if (p->selected >= 0 && (!g->units[p->selected].active || g->units[p->selected].owner != 0)) p->selected = -1;
+    greet(p, g);
     raise_matters(p, g);
     focus_update(&p->focus, in.pan, dt);
     if (p->screen == SCREEN_GOTO) return update_goto(p, g, in, dt);
@@ -370,13 +404,14 @@ const Menu *player_menu(const Player *p)
 void player_news(Player *p, const Game *g)
 {
     p->news_count = 0;
+    p->events_seen = g->event_count;
     if (g->player_count < 1) return;
     uint8_t building = 0;
     for (int i = 0; i < g->city_count; i++) {
         const City *c = &g->cities[i];
         if (c->owner == 0 || c->item != ITEM_BUILDING(B_EXHIBITION)) continue;
         building |= 1 << c->owner;
-        if (!(p->alarmed >> c->owner & 1)) tell(p, "%s builds the Great Exhibition! Stop it!", city_name(g, i));
+        if (!(p->alarmed >> c->owner & 1)) tell(p, "%s builds the Great Exhibition!", city_name(g, i));
     }
     p->alarmed = building;
     // What touches the player most comes first.
@@ -392,7 +427,10 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_MET && (mine || on_me)) tell(p, "You meet the %s.", player_name(g, mine ? e->other : e->who));
                 if (e->kind == EVENT_FIGHT && on_me) tell(p, e->extra ? "%s beat your %s." : "%s fail against your %s.", who, e->foe == NOBODY ? "militia" : UNITS[e->foe].name);
                 if (e->kind == EVENT_SEIZED && on_me) tell(p, "The %s seize your %s.", who, UNITS[e->what].name);
-                if (e->kind == EVENT_BROKE && mine) tell(p, "No gold: %s disbanded.", UNITS[e->what].name);
+                if (e->kind == EVENT_SHOT && on_me && e->extra) tell(p, "%s shoot down your %s.", who, e->foe == NOBODY ? "militia" : UNITS[e->foe].name);
+                if (e->kind == EVENT_BROKE && mine && !e->extra) tell(p, "No gold: %s disbanded.", UNITS[e->what].name);
+                if (e->kind == EVENT_BROKE && mine && e->extra) tell(p, "No gold: %s sold in %s.", BUILDINGS[e->what].name, city_name(g, e->foe));
+                if (e->kind == EVENT_FULL && mine) tell(p, "%s waits: you have all the units allowed.", city_name(g, e->what));
                 if (e->kind == EVENT_TECH && mine) SAY(p->learned, "Learned: %s", TECHNOLOGIES[e->what].name);
             } else {
                 if (e->kind == EVENT_BUILT && mine) tell(p, "%s: %s ready", city_name(g, e->other), item_name(e->what));

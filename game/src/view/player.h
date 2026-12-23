@@ -16,7 +16,7 @@ typedef struct {
 
 typedef enum {
     SCREEN_MAP, SCREEN_ORDERS, SCREEN_CITY, SCREEN_RESEARCH, SCREEN_GAME, SCREEN_RIVALS, SCREEN_CITIES, SCREEN_HELP,
-    SCREEN_ATTACK, SCREEN_GOTO, SCREEN_LETTER, SCREEN_ENDING
+    SCREEN_ATTACK, SCREEN_GOTO, SCREEN_LETTER, SCREEN_DISBAND, SCREEN_ENDING
 } Screen;
 
 typedef struct {
@@ -27,6 +27,8 @@ typedef struct {
     bool blocked_by_peace;
     bool quit;                  // back to the title
     uint8_t alarmed;            // rivals known to be building the Great Exhibition, as bits
+    bool fallen;                // the loss of the last city has been told
+    int events_seen;
     bool ended;                 // the ending has been shown
     uint8_t screen;
     int city, offer;            // the city or the player that a screen is about; offer: -1 if none

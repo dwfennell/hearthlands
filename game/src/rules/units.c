@@ -27,11 +27,18 @@ int unit_at(const Game *g, Point at)
     return soldier >= 0 ? soldier : unit_civilian_at(g, at);
 }
 
+bool units_room(const Game *g, int player)
+{
+    int count = 0;
+    for (int i = 0; i < g->unit_count; i++) count += g->units[i].active && g->units[i].owner == player;
+    return count < MAX_UNITS / (g->player_count ? g->player_count : 1);
+}
+
 int unit_add(Game *g, int type, int player, Point at)
 {
     int n = 0;
     while (n < g->unit_count && g->units[n].active) n++;
-    if (n == MAX_UNITS) return -1;
+    if (n == MAX_UNITS || !units_room(g, player)) return -1;
     if (n == g->unit_count) g->unit_count++;
     g->units[n] = (Unit){.at = at, .moves = UNITS[type].moves, .active = true, .type = type, .owner = player};
     unit_look(g, n);
@@ -110,7 +117,8 @@ static void seize(Game *g, int by, Point at)
     int n = unit_civilian_at(g, at);
     if (n < 0 || g->units[n].owner == by) return;
     event_add(g, (Event){.kind = EVENT_SEIZED, .who = by, .other = g->units[n].owner, .what = g->units[n].type, .at = at});
-    g->units[n] = (Unit){.at = at, .active = true, .type = U_WORKER, .owner = by};
+    bool room = units_room(g, by);
+    g->units[n] = (Unit){.at = at, .active = room, .type = U_WORKER, .owner = by};
 }
 
 bool unit_move(Game *g, int unit, int dx, int dy)
@@ -180,7 +188,7 @@ bool unit_keep_going(Game *g, int unit)
     while (u->moves && path_next(g, unit, field, &step))
         if (!unit_move(g, unit, step.x - u->at.x, step.y - u->at.y)) break;
     int left = field[u->at.y][u->at.x];
-    bool more = left > 0 && start != PATH_FAR && (left < start || !u->moves);
+    bool more = left > 0 && start != PATH_FAR && (left < start || u->moves < UNITS[u->type].moves);      // or wait for a fresh start
     if (!more) u->order = ORDER_NONE;
     return more;
 }

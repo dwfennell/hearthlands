@@ -97,9 +97,9 @@ static bool think(Camera cam, bool watch)
         (void)step;
         bool more = turn_step(&game, &work);
         autoplay_step(phase, TICKS_SINCE(step));
-        if (phase == TURN_RIVALS && work.phase != TURN_RIVALS) before = game;       // for showing what the cities do
+        if (phase == TURN_RIVALS && work.phase > TURN_RIVALS) before = game;       // for showing what the cities do
         if (!more) return false;
-        if (work.phase != TURN_RIVALS || !watch) continue;
+        if (work.phase > TURN_RIVALS || !watch) continue;
         motion_update(&motion, &game, 0);
         if (motion_busy(&motion, &game, cam)) break;
     }
@@ -230,7 +230,7 @@ static void play(void)
             } else input_sounds(in, cursor, row);
         } else if (stage == RIVALS_MOVE) {
             look_at_trouble(dt);
-            bool wait = work.phase == TURN_RIVALS && !in.hurry && motion_busy(&motion, &game, player.focus.cam);
+            bool wait = work.phase <= TURN_RIVALS && !in.hurry && motion_busy(&motion, &game, player.focus.cam);
             if (!wait && !think(player.focus.cam, !in.hurry)) {
                 player.focus.panned = false;
                 playback_start(&playback, &before, &game, player.focus.cam);
@@ -247,7 +247,7 @@ static void play(void)
 
         BuildAnims anims = {0};
         if (stage == CITIES_GROW) playback_anims(&playback, &anims);
-        bool cities_working = stage == RIVALS_MOVE && work.phase != TURN_RIVALS;
+        bool cities_working = stage == RIVALS_MOVE && work.phase > TURN_RIVALS;
         const Game *shown = stage == CITIES_GROW ? playback_game(&playback) : cities_working ? &before : &game;
         Camera cam = stage == CITIES_GROW ? playback_camera(&playback) : player.focus.cam;
         event_sounds(shown);

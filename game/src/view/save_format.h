@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include "../rules/types.h"
 
-#define SAVE_VERSION 1              // change this when Game changes
+#define SAVE_VERSION 2              // change this when Game changes
 #define SAVE_BYTES offsetof(Game, changes)
 #define SAVE_SPACE 32768
 

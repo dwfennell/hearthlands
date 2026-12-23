@@ -73,6 +73,8 @@ static void a_founds_a_city(void)
 {
     meadow();
     press((Input){.a = true});
+    CHECK(p.screen == SCREEN_ORDERS && g.city_count == 0);              // no city by accident
+    press((Input){.a = true});
     CHECK(p.screen == SCREEN_CITY && player_menu(&p)->count > 2);        // what should it make?
     press((Input){.b = true});
     CHECK(g.city_count == 1 && p.selected == -1 && hint_has("R:next unit"));
@@ -82,6 +84,7 @@ static void too_close_says_so(void)
 {
     meadow();
     g.units[1].at = (Point){21, 20};
+    press((Input){.a = true});
     press((Input){.a = true});
     press((Input){.b = true});
     press((Input){.r = true});
@@ -190,8 +193,8 @@ static void city_screen_sets_and_buys(void)
     g.units[0] = (Unit){{20, 20}, 2, true};
     player_start(&p, &g);
     press((Input){.a = true});
-    CHECK(p.screen == SCREEN_CITY && p.menu.count == 6);        // settler, worker, scout, warrior, temple, wealth
-    press((Input){.dir = {0, 1}});
+    press((Input){.a = true});
+    CHECK(p.screen == SCREEN_CITY && p.menu.count == 6 && p.menu.at == 1);        // settler, worker, scout, warrior, temple, wealth
     press((Input){.a = true});
     CHECK(g.cities[0].item == ITEM_UNIT(U_WORKER) && p.screen == SCREEN_MAP);
     press((Input){.a = true});
@@ -257,8 +260,98 @@ static void mashing_is_safe(void)
     }
 }
 
+// --- Found in review ---
+
+static void a_seized_unit_is_let_go(void)
+{
+    standoff();
+    CHECK(p.selected == 0);
+    g.units[0].owner = 1;
+    press((Input){.dir = {-1, -1}});
+    CHECK(p.selected == -1 && g.units[0].at.x == 20 && g.units[0].at.y == 20);
+}
+
+static void refusing_peace_lasts_a_while(void)
+{
+    standoff();
+    g.units[2] = (Unit){{10, 10}, 2, true};
+    g.units[3] = (Unit){{35, 35}, 2, true, .owner = 1};
+    g.unit_count = 4;
+    unit_found(&g, 2);
+    unit_found(&g, 3);
+    int letters = 0;
+    for (int turn = 0; turn < 10; turn++) {
+        g.players[1].since[0] = g.players[0].since[1] = 100;
+        game_end_turn(&g);
+        press((Input){0});
+        if (p.screen == SCREEN_LETTER && p.offer == 1) { letters++; press((Input){.b = true}); }
+        p.screen = SCREEN_MAP;
+    }
+    CHECK_MSG(letters == 1, "%d letters", letters);
+}
+
+static void disbanding_asks_first(void)
+{
+    standoff();
+    press((Input){.a = true});
+    press((Input){.dir = {0, -1}});
+    press((Input){.a = true});
+    CHECK(g.units[0].active && p.screen == SCREEN_DISBAND);
+    press((Input){.b = true});
+    CHECK(g.units[0].active && p.screen == SCREEN_MAP);
+    press((Input){.a = true});
+    press((Input){.dir = {0, -1}});
+    press((Input){.a = true});
+    press((Input){.a = true});
+    CHECK(!g.units[0].active);
+}
+
+static bool news_has(const char *text)
+{
+    for (int i = 0; i < p.news_count; i++) if (strstr(p.news[i], text)) return true;
+    return false;
+}
+
+static void shots_and_meetings_are_told(void)
+{
+    standoff();
+    g.events[g.event_count++] = (Event){.kind = EVENT_SHOT, .who = 1, .other = 0, .what = U_ARCHER, .foe = U_SPEARMAN, .extra = 1};
+    player_news(&p, &g);
+    CHECK(news_has("Spearmen"));
+    standoff();
+    g.events[g.event_count++] = (Event){.kind = EVENT_MET, .who = 0, .other = 1};       // while walking
+    press((Input){0});
+    CHECK(news_has("You meet"));
+}
+
+static void the_defeated_still_see_the_ending(void)
+{
+    standoff();
+    g.players[0].alive = 0;
+    press((Input){0});
+    CHECK(p.screen == SCREEN_LETTER);
+    press((Input){.a = true});
+    g.win_kind = WIN_SCORE;
+    g.winner = 1;
+    press((Input){0});
+    CHECK(p.screen == SCREEN_ENDING);
+}
+
+static void small_cities_cannot_pick_settlers(void)
+{
+    standoff();
+    g.units[1].active = false;
+    g.units[0] = (Unit){{20, 20}, 2, true};
+    int city = unit_found(&g, 0);
+    static Menu m;
+    menu_city(&m, &g, city);
+    CHECK(m.lines[0].value == ITEM_UNIT(U_SETTLER) && !m.lines[0].on && strstr(m.lines[0].text, "4 people"));
+}
+
 int main(void)
 {
+    RUN(a_seized_unit_is_let_go); RUN(refusing_peace_lasts_a_while); RUN(disbanding_asks_first);
+    RUN(shots_and_meetings_are_told); RUN(the_defeated_still_see_the_ending); RUN(small_cities_cannot_pick_settlers);
     RUN(asks_before_attacking); RUN(start_does_nothing_in_a_menu); RUN(city_screen_sets_and_buys);
     RUN(warns_of_the_exhibition_once); RUN(peace_offers_wait_for_an_answer); RUN(long_walks_carry_on); RUN(mashing_is_safe);
     RUN(starts_ready_to_go); RUN(selected_settler_moves_with_the_cursor); RUN(blocked_settler_keeps_the_cursor);

@@ -443,7 +443,7 @@ bool city_can_make(const Game *g, int city, int item)
         const UnitInfo *u = &UNITS[item - 1];
         // Old kinds drop off the list once something better replaces them.
         bool outdated = u->becomes != item - 1 && tech_known(g, c->owner, UNITS[u->becomes].tech);
-        return item - 1 < UNIT_TYPES && tech_known(g, c->owner, u->tech) && !outdated;
+        return tech_known(g, c->owner, u->tech) && !outdated && (item == c->item || units_room(g, c->owner));
     }
     if (item == ITEM_WEALTH) return true;
     if (!ITEM_IS_BUILDING(item)) return false;
@@ -533,7 +533,11 @@ void city_produce(Game *g, int city)
         bool wait = type == U_SETTLER && c->population < SETTLER_CITY_MIN;
         if (wait || !place_unit(g, c, unit_is_civilian(type), &at)) { c->build_store = cost; return; }
         int unit = unit_add(g, type, c->owner, at);
-        if (unit < 0) { c->build_store = cost; return; }
+        if (unit < 0) {
+            c->build_store = cost;
+            event_add(g, (Event){.kind = EVENT_FULL, .who = c->owner, .other = NOBODY, .what = city, .at = c->center});
+            return;
+        }
         g->units[unit].veteran = type > U_SCOUT && city_has(c, B_BARRACKS);
         if (type == U_SETTLER) for (int i = 0; i < SETTLER_PEOPLE; i++) city_shrink(g, city, false);
     } else {

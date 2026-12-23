@@ -50,11 +50,14 @@ Boats, trading between players, hot-seat play.
 
 Numbers settled by playing rivals against each other, 100 to 200 games at a time:
 
-- Games end around turn 165: about 40% by Dominion, 50% by the Great
-  Exhibition, 10% on score. Outright conquest does not happen between rivals.
-- Every temperament wins 22 to 28% of its games (25% is fair).
-- A player as good as a rival wins about 55% on Gentle, 24% on Fair and 5% on Hard.
-- No rival attacks a person before turn 50, 30 or 15 (Gentle, Fair, Hard).
+- Games end around turn 172: about 25% by Dominion, 60% by the Great
+  Exhibition, 15% on score. Outright conquest does not happen between rivals.
+- Every temperament wins 18 to 28% of its games (25% is fair).
+- A player as good as a rival wins about 60% on Gentle, 23% on Fair and 6% on Hard.
+- No rival declares war on a person before turn 50, 30 or 15 (Gentle, Fair,
+  Hard). A person who declares war first gets no such protection.
+- Each player may have an equal share of the 160 units, so nobody can use them
+  all up. With no gold and no soldiers left to let go, buildings are sold.
 - The Great Exhibition costs 1500, cannot be bought, and is announced to
   everyone. Playing alone ends with it too, or with the score at turn 200.
 - A rival's turn is cut into pieces of at most 35 ms, about 7 ms a frame, so

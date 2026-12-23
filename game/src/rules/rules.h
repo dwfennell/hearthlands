@@ -117,6 +117,7 @@
 
 // Treaties.
 #define GRACE_TURNS {50, 30, 15}    // by difficulty: no rival attacks a person sooner
+#define PATIENCE_TURNS 12           // after a person refuses peace
 #define TRUCE_TURNS 10              // no new war sooner than this after peace or meeting
 
 // Winning.

@@ -187,7 +187,7 @@ static void talk(Game *g)
         if (o == me || !g->players[o].alive) continue;
         if (at_war(g, me, o)) {
             if (!ai_accepts_peace(g, me, o)) continue;
-            if (g->players[o].human) p->offers |= 1 << o;
+            if (g->players[o].human) { if (!p->patience) p->offers |= 1 << o; }
             else if (ai_accepts_peace(g, o, me)) { peace_make(g, me, o); wars--; }
         }
     }

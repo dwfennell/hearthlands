@@ -84,8 +84,24 @@ static void title_sets_up_a_game(void)
     CHECK(t.map == 1235);
 }
 
+static void a_saved_game_is_not_replaced_by_accident(void)
+{
+    Title t;
+    title_start(&t, true, 7);
+    menu_move(&t.menu, 1);
+    CHECK(title_update(&t, (Input){.start = true}, 0, 0.1f) == TITLE_WAITING);
+    CHECK(title_update(&t, (Input){.b = true}, 0, 0.1f) == TITLE_WAITING);
+    CHECK(title_update(&t, (Input){.a = true}, 0, 0.1f) == TITLE_CONTINUE);     // back at the top
+    title_start(&t, true, 7);
+    menu_move(&t.menu, 1);
+    title_update(&t, (Input){.a = true}, 0, 0.1f);
+    menu_move(&t.menu, 1);
+    CHECK(title_update(&t, (Input){.a = true}, 0, 0.1f) == TITLE_NEW);
+}
+
 int main(void)
 {
+    RUN(a_saved_game_is_not_replaced_by_accident);
     RUN(saves_are_checked); RUN(a_saved_game_goes_on_the_same); RUN(units_slide_and_jumps_snap);
     RUN(only_visible_fights_show); RUN(title_sets_up_a_game);
     return FINISH();

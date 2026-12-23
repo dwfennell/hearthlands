@@ -173,8 +173,67 @@ static void holding_the_land_wins(void)
     CHECK(g.win_kind == WIN_DOMINION && g.winner == 0);
 }
 
+static void no_player_can_use_up_all_the_units(void)
+{
+    world();
+    int city = settle_at(0, 20, 20);
+    for (int i = 0; i < MAX_UNITS; i++) if (unit_add(&g, U_WARRIOR, 1, (Point){5, 5}) < 0) break;
+    CHECK(unit_add(&g, U_WARRIOR, 0, (Point){20, 20}) >= 0);        // still room for the other
+    CHECK(!units_room(&g, 1) && units_room(&g, 0) && city_can_make(&g, city, ITEM_UNIT(U_WARRIOR)));
+}
+
+static void debts_sell_buildings_when_no_soldiers_are_left(void)
+{
+    world();
+    int city = settle_at(0, 20, 20);
+    g.cities[city].buildings = 1 << B_LIBRARY | 1 << B_BANK | 1 << B_UNIVERSITY;
+    g.cities[city].trade = 0;
+    g.players[0].gold = 0;
+    player_take_turn(&g, 0);
+    CHECK(__builtin_popcount(g.cities[city].buildings) == 2);
+    CHECK(g.events[g.event_count - 1].kind == EVENT_BROKE);
+}
+
+static void walks_survive_a_costly_step(void)
+{
+    world();
+    int unit = put(U_WARRIOR, 0, 20, 20);
+    for (int y = 0; y < MAP_SIZE; y++) g.tiles[y][21].terrain = g.tiles[y][22].terrain = T_FOREST;
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].seen = 1;
+    g.units[unit].moves = 1;
+    unit_go(&g, unit, (Point){25, 20});
+    CHECK(g.units[unit].order == ORDER_GOTO);
+}
+
+static void only_what_cities_do_is_left_to_show(void)
+{
+    world();
+    int city = settle_at(0, 20, 20);
+    (void)city;
+    TurnWork w;
+    turn_start(&g, &w);
+    g.changes[g.change_count++] = (Change){CHANGE_SHRINK, {20, 21}, 0};         // a rival's capture
+    while (w.phase <= TURN_RIVALS) turn_step(&g, &w);
+    CHECK(g.change_count == 0);
+}
+
+static void peace_sends_soldiers_home(void)
+{
+    world();
+    int city = settle_at(1, 20, 20);
+    for (int y = 17; y <= 23; y++) for (int x = 17; x <= 23; x++) { g.tiles[y][x].density = 1; g.tiles[y][x].city = city; }
+    int soldier = put(U_WARRIOR, 0, 21, 20), other = put(U_WARRIOR, 0, 10, 10);
+    peace_make(&g, 0, 1);
+    Point at = g.units[soldier].at;
+    CHECK(g.units[soldier].active && !g.tiles[at.y][at.x].density && abs(at.x - 21) <= 4 && abs(at.y - 20) <= 4);
+    CHECK(g.units[other].at.x == 10);
+}
+
 int main(void)
 {
+    RUN(peace_sends_soldiers_home);
+    RUN(no_player_can_use_up_all_the_units); RUN(debts_sell_buildings_when_no_soldiers_are_left);
+    RUN(walks_survive_a_costly_step); RUN(only_what_cities_do_is_left_to_show);
     RUN(city_makes_a_unit); RUN(settlers_take_people_along); RUN(needs_the_technology); RUN(buying_finishes_it);
     RUN(digging_improves_the_land); RUN(limits_pause_growth); RUN(trade_becomes_gold_and_science); RUN(every_technology_can_be_learned); RUN(playing_alone_still_has_an_end); RUN(broke_players_lose_soldiers);
     RUN(paths_go_around); RUN(holding_the_land_wins);

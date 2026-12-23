@@ -1,8 +1,10 @@
+#include <stdlib.h>
 #include "players.h"
 
 #include <string.h>
 #include "city.h"
 #include "rules.h"
+#include "units.h"
 
 const UnitInfo UNITS[] = UNIT_TABLE;
 const BuildingInfo BUILDINGS[] = BUILDING_TABLE;
@@ -83,10 +85,34 @@ void war_declare(Game *g, int a, int b)
     event_add(g, (Event){.kind = EVENT_WAR, .who = a, .other = b});
 }
 
+// Soldiers inside a city they may no longer enter walk out to the nearest free land.
+static void send_home(Game *g)
+{
+    for (int i = 0; i < g->unit_count; i++) {
+        Unit *u = &g->units[i];
+        const Tile *here = &g->tiles[u->at.y][u->at.x];
+        if (!u->active || !here->density) continue;
+        int owner = g->cities[here->city].owner, best = 1000;
+        Point out = u->at;
+        if (owner == u->owner || at_war(g, owner, u->owner)) continue;
+        for (int y = 0; y < MAP_SIZE; y++)
+            for (int x = 0; x < MAP_SIZE; x++) {
+                Point to = {x, y};
+                int dx = abs(x - u->at.x), dy = abs(y - u->at.y), d = dx > dy ? dx : dy;
+                if (d >= best || g->tiles[y][x].density || !unit_move_cost(g, to) || unit_at(g, to) >= 0) continue;
+                best = d;
+                out = to;
+            }
+        u->at = out;
+        u->order = ORDER_NONE;
+    }
+}
+
 void peace_make(Game *g, int a, int b)
 {
     if (!at_war(g, a, b)) return;
     set_relation(g, a, b, PEACE);
+    send_home(g);
     event_add(g, (Event){.kind = EVENT_PEACE, .who = a, .other = b});
 }
 
@@ -113,6 +139,20 @@ static int upkeep(const Game *g, int player)
     return total + (extra > 0 ? extra : 0);
 }
 
+// With no soldiers left to let go, the cheapest building that costs upkeep is sold.
+static void sell_one(Game *g, int player)
+{
+    int city = -1, sold = 0;
+    for (int i = 0; i < g->city_count; i++)
+        for (int b = 0; b < BUILDING_TYPES && g->cities[i].owner == player; b++) {
+            if (!city_has(&g->cities[i], b) || !BUILDINGS[b].upkeep) continue;
+            if (city < 0 || BUILDINGS[b].cost < BUILDINGS[sold].cost) { city = i; sold = b; }
+        }
+    if (city < 0) return;
+    g->cities[city].buildings &= ~(1 << sold);
+    event_add(g, (Event){.kind = EVENT_BROKE, .who = player, .other = NOBODY, .what = sold, .extra = 1, .foe = city, .at = g->cities[city].center});
+}
+
 // Lets the least useful soldier go when the money runs out.
 static void disband_one(Game *g, int player)
 {
@@ -122,7 +162,7 @@ static void disband_one(Game *g, int player)
         if (!u->active || u->owner != player || u->type <= U_WORKER) continue;
         if (worst < 0 || UNITS[u->type].cost < UNITS[g->units[worst].type].cost) worst = i;
     }
-    if (worst < 0) return;
+    if (worst < 0) { sell_one(g, player); return; }
     g->units[worst].active = false;
     event_add(g, (Event){.kind = EVENT_BROKE, .who = player, .other = NOBODY, .what = g->units[worst].type, .at = g->units[worst].at});
 }
@@ -150,6 +190,7 @@ void player_take_turn(Game *g, int player)
     int stored = p->science + p->science_rate, most = p->researching == NO_TECH ? 200 : 30000;
     p->science = stored > most && stored > p->science ? (p->science > most ? p->science : most) : stored;
     learn(g, player);
+    if (p->patience) p->patience--;
     for (int i = 0; i < MAX_PLAYERS; i++) if (p->since[i] < 255) p->since[i]++;
 }
 

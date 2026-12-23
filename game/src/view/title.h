@@ -12,6 +12,7 @@ typedef struct {
     Stepper stepper;
     int rivals, difficulty;
     uint32_t map;
+    bool sure;                      // asking whether to replace the saved game
     bool saved;                     // there is a game to carry on
 } Title;
 

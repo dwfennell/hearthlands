@@ -104,15 +104,23 @@ static void clear_old_ruins(Game *g)
         }
 }
 
-// Things the human has left to run themselves.
-static void run_automatic(Game *g)
+// Units the human has given a standing order, one at a time. False when all are done.
+static bool run_order(Game *g, TurnWork *w)
 {
-    for (int i = 0; i < g->unit_count; i++) {
+    while (w->index < g->unit_count) {
+        int i = w->index++;
         const Unit *u = &g->units[i];
-        if (!u->active || !g->players[u->owner].human) continue;
+        if (!u->active || !g->players[u->owner].human || (u->order != ORDER_GOTO && u->order != ORDER_AUTO)) continue;
         if (u->order == ORDER_GOTO) unit_keep_going(g, i);
-        if (u->order == ORDER_AUTO) { if (u->type == U_WORKER) ai_worker(g, i); else ai_scout(g, i); }
+        else if (u->type == U_WORKER) ai_worker(g, i);
+        else ai_scout(g, i);
+        return true;
     }
+    return false;
+}
+
+static void run_automatic_cities(Game *g)
+{
     for (int i = 0; i < g->city_count; i++) {
         City *c = &g->cities[i];
         if (g->players[c->owner].human && c->automatic && (c->item == ITEM_NONE || c->item == ITEM_WEALTH)) city_set_item(g, i, ai_pick_item(g, i, false));
@@ -124,7 +132,6 @@ void turn_start(Game *g, TurnWork *w)
     *w = (TurnWork){0};
     g->change_count = 0;
     g->event_count = 0;
-    run_automatic(g);
 }
 
 static bool next_index(TurnWork *w, int count)
@@ -138,8 +145,19 @@ static bool next_index(TurnWork *w, int count)
 bool turn_step(Game *g, TurnWork *w)
 {
     switch ((TurnPhase)w->phase) {
+    case TURN_ORDERS:
+        if (run_order(g, w)) return true;
+        run_automatic_cities(g);
+        w->phase++;
+        w->index = 0;
+        return true;
     case TURN_RIVALS:
-        if (w->index >= g->player_count) { w->phase++; w->index = 0; return true; }
+        if (w->index >= g->player_count) {
+            g->change_count = 0;            // from here on, only what the cities do
+            w->phase++;
+            w->index = 0;
+            return true;
+        }
         if (!g->players[w->index].alive || g->players[w->index].human) { w->index++; return true; }
         if (!w->ready) { ai_start(g, w->index); w->ready = true; return true; }
         if (!ai_step(g)) { w->ready = false; w->index++; }

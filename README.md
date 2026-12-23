@@ -16,7 +16,7 @@ Needs [Ares](https://ares-emu.net) (`brew install --cask ares-emulator`).
 |---|---|---|
 | Arrows (two together for a diagonal) | Stick or D-pad | Move the cursor or the selected unit; walk into an enemy to attack |
 | W A S D | C-buttons | Look around the map |
-| Space | A | Select; found a city; open a unit's orders or a city |
+| Space | A | Select; open a unit's orders (found a city, build, attack) or a city |
 | X | B | Let go or go back; hold to hurry the rivals |
 | R | R | Next unit with nothing to do, then the next idle city; buy, in a city |
 | Z | Z | Dig in or wait; in a city, let it choose for itself |

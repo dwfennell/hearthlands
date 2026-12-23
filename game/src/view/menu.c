@@ -127,6 +127,8 @@ void menu_city(Menu *m, const Game *g, int city)
         if (!city_can_make(g, city, item)) continue;
         const char *mark = item == c->item ? ">" : " ";
         if (item == ITEM_WEALTH) menu_add(m, item, true, "%s%-18s", mark, item_name(item));
+        else if (item == ITEM_UNIT(U_SETTLER) && c->population < SETTLER_CITY_MIN)
+            menu_add(m, item, false, "%s%-18s needs %d people", mark, item_name(item), SETTLER_CITY_MIN);
         else menu_add(m, item, true, "%s%-18s %3d turns", mark, item_name(item), city_turns_to_make(g, city, item));
     }
     menu_move(m, 0);
@@ -170,7 +172,7 @@ void menu_rivals(Menu *m, const Game *g)
 {
     menu_clear(m, "Rivals");
     int mine = player_strength(g, 0) + 10;
-    SAY(m->info[0], "You hold %d%% of the land. %d%% wins.", g->players[0].land * 100 / (g->land ? g->land : 1), DOMINION_PERCENT);
+    if (g->player_count > 1) SAY(m->info[0], "You hold %d%% of the land. %d%% wins.", g->players[0].land * 100 / (g->land ? g->land : 1), DOMINION_PERCENT);
     for (int p = 1; p < g->player_count; p++) {
         const Player_State *o = &g->players[p];
         if (!o->alive) { menu_add(m, p, false, "%-12s destroyed", player_name(g, p)); continue; }
