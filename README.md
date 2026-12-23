@@ -1,9 +1,10 @@
 # Hearthlands
 
-A peaceful city-spread game for the Nintendo 64. Explore, found cities, and
-watch them grow along rivers and coasts.
+A turn-based strategy game for the Nintendo 64. Found cities and watch them
+spread along rivers and coasts, then hold the land against up to three rivals.
 
-This is the first playable version: two settlers, two cities, no end.
+You win by holding half the land, by building the Great Exhibition, by being
+the last one left, or with the best score at turn 200.
 
 ## Play it on a Mac
 
@@ -13,23 +14,28 @@ Needs [Ares](https://ares-emu.net) (`brew install --cask ares-emulator`).
 
 | Keyboard | N64 | What it does |
 |---|---|---|
-| Arrows (two together for a diagonal) | Stick or D-pad | Move the cursor or the selected settler |
+| Arrows (two together for a diagonal) | Stick or D-pad | Move the cursor or the selected unit; walk into an enemy to attack |
 | W A S D | C-buttons | Look around the map |
-| Space | A | Select a settler; found a city with it |
-| X | B | Let go of a settler; skip the turn's animation |
-| R | R | Go to the next settler |
+| Space | A | Select; found a city; open a unit's orders or a city |
+| X | B | Let go or go back; hold to hurry the rivals |
+| R | R | Next unit with nothing to do, then the next idle city; buy, in a city |
+| Z | Z | Dig in or wait; in a city, let it choose for itself |
+| Q | L | Menu: research, taxes, cities, rivals, help |
 | Return | Start | End the turn |
 
-Point at a city to see its people, food and next growth.
+The game saves itself in the cartridge's memory after every turn.
 
 ## Build it
 
 Needs Docker. The first command takes several minutes, once.
 
     docker build -t n64-dev docker
-    ./n64 make -C game          # game/game.z64
-    make -C game test           # rules and controls, on the Mac
-    make -C game simulate       # plays 200 games, reports city sizes
+    ./n64 make -C game              # game/game.z64
+    make -C game -j4 test           # rules, rivals and screens, on the Mac
+    ./n64 make -C game -j4 memcheck # the same, looking for memory mistakes
+    make -C game league GAMES=200   # rivals play each other, for balancing
 
-`game/src/rules/rules.h` holds the numbers worth tuning. The sprites come from
-`game/art/make_sprites.py`, which needs Pillow.
+`game/tools/compare.sh` runs the league with several settings at once.
+`game/src/rules/rules.h` holds the numbers worth tuning. The pictures come from
+`game/art/make_sprites.py` (needs Pillow) and the sounds and music from
+`game/sound/make_sounds.py` (needs NumPy).

@@ -4,6 +4,7 @@
 #   W A S D     look around (the C-buttons)
 #   Space       A        X   B
 #   R           R        Return   Start
+#   Q           L        Z        Z
 # Uses its own copy of the Ares settings, so your own settings stay unchanged.
 # Set ARES_DEFOCUS=Allow to keep it running while another window is in front.
 set -euo pipefail
@@ -22,7 +23,8 @@ source, target = map(pathlib.Path, sys.argv[1:])
 keys = {"L-Up": 92, "L-Down": 93, "L-Left": 94, "L-Right": 95,   # arrow keys
         "R-Up": 62, "R-Left": 40, "R-Down": 58, "R-Right": 43,   # W, A, S, D
         "A..South": 98, "X..West": 63,                           # Space is A, X is B
-        "R-Bumper": 57, "Start": 97}                             # R, Return
+        "R-Bumper": 57, "Start": 97,                             # R, Return
+        "L-Bumper": 56, "R-Trigger": 65}                         # Q is L, Z is Z
 text = source.read_text() if source.exists() else ""
 text = re.sub(r"^VirtualPad1\n(?:[ \t].*\n?)*", "", text, flags=re.M)
 if text and not text.endswith("\n"):
