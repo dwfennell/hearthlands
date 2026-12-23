@@ -13,7 +13,7 @@ all: $(ROM).z64
 
 $(BUILD_DIR)/main.o: CFLAGS += $(if $(AUTOPLAY),-DAUTOPLAY)
 
-OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/scene.o $(BUILD_DIR)/view_sprites.o $(BUILD_DIR)/view_3d.o
+OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/timing.o $(BUILD_DIR)/scene.o $(BUILD_DIR)/view_sprites.o $(BUILD_DIR)/view_3d.o
 
 N64_MKDFS_ROOT = $(BUILD_DIR)/fs
 SPRITES = $(patsubst assets/%.png,$(N64_MKDFS_ROOT)/%.sprite,$(wildcard assets/*.png))
@@ -32,7 +32,9 @@ $(ROM).z64: N64_ROM_TITLE = "Look Test"
 test:
 	@mkdir -p $(BUILD_DIR)
 	cc -std=gnu17 -Wall -Werror -o $(BUILD_DIR)/test_scene tests/test_scene.c src/scene.c -lm
+	cc -std=gnu17 -Wall -Werror -o $(BUILD_DIR)/test_timing tests/test_timing.c src/timing.c -lm
 	$(BUILD_DIR)/test_scene
+	$(BUILD_DIR)/test_timing
 
 clean:
 	rm -rf build build-auto looktest.z64 looktest-auto.z64

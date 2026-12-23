@@ -412,6 +412,7 @@ void view_3d_draw(const Scene *s, int zoom)
     t3d_screen_clear_color(RGBA32(PAL_OCEAN >> 16, PAL_OCEAN >> 8 & 0xFF, PAL_OCEAN & 0xFF, 0xFF));
     t3d_screen_clear_depth();
     rdpq_mode_combiner(RDPQ_COMBINER_SHADE);
+    rdpq_mode_antialias(AA_NONE);   // the display mode would not show it anyway
     t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_DEPTH | T3D_FLAG_NO_LIGHT);
 
     // Same rows and columns as the sprite look; tall shapes need extra rows below:
@@ -434,7 +435,8 @@ void view_3d_draw(const Scene *s, int zoom)
                     continue;
                 }
                 building_count += t.density > 0;
-                if (t.density < 3 || t.build < 1) add_ground(t, x, y);
+                // Finished dense tiles hide their ground, except along the city edge.
+                if (!s->stress || t.density < 3) add_ground(t, x, y);
             }
         if (!pass) flush_ground();
     }
