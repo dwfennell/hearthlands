@@ -16,7 +16,6 @@ OUT = HERE.parent / "assets"
 PAL = {name: tuple(int(rgb[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
        for name, rgb in re.findall(r"#define PAL_(\w+)\s+0x([0-9A-F]{6})",
                                    (HERE.parent / "src/palette.h").read_text())}
-assert len(PAL) <= 32, f"{len(PAL)} palette colors, limit is 32"
 CLEAR = (0, 0, 0, 0)
 
 
@@ -58,11 +57,12 @@ def field(u, v, px, py):
     return "FIELD" if int(v * 6) % 2 == 0 else "FIELD_DK"
 
 
-# Which way each river bit flows: +x, -x, +y, -y. Must match view_sprites.c.
+# Which way each river or road bit runs: +x, -x, +y, -y. Must match map_view.c.
 SIDES = [(1, 0.5), (0, 0.5), (0.5, 1), (0.5, 0)]
 
 
-def river(mask):
+def path(mask, bands):
+    """A line from the center to each side in the mask; bands are (width, color)."""
     def shade(u, v, px, py):
         best = math.hypot(u - 0.5, v - 0.5)
         for bit, (eu, ev) in enumerate(SIDES):
@@ -70,8 +70,24 @@ def river(mask):
                 du, dv = eu - 0.5, ev - 0.5
                 t = max(0, min(1, ((u - 0.5) * du + (v - 0.5) * dv) / 0.25))
                 best = min(best, math.hypot(u - 0.5 - t * du, v - 0.5 - t * dv))
-        return "RIVER_LT" if best < 0.06 else "RIVER" if best < 0.17 else "SAND_DK" if best < 0.22 else None
+        return next((color for width, color in bands if best < width), None)
     return shade
+
+
+RIVER = [(0.06, "RIVER_LT"), (0.17, "RIVER"), (0.22, "SAND_DK")]
+ROAD = [(0.08, "ROAD"), (0.13, "ROAD_DK")]
+
+
+def cursor():
+    """A bright diamond outline with a dark line inside, to show on any ground."""
+    img = Image.new("RGBA", (32, 16), CLEAR)
+    for py in range(15):
+        half = 2 * (py + 1) if py < 8 else 2 * (15 - py)
+        for i in range(5):
+            for px in (16 - half + i, 15 + half - i):
+                if (16 - px) * (px - 15) <= 0 or half > i:
+                    img.putpixel((px, py), PAL["CURSOR" if i < 3 else "INK"])
+    return img
 
 
 class Obj:
@@ -204,6 +220,47 @@ def mountain():
     return o.img
 
 
+def outline(img):
+    """Dark edge around a shape, so units stand out from the land."""
+    out = img.copy()
+    for y in range(32):
+        for x in range(32):
+            near = [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+            if img.getpixel((x, y)) == CLEAR and any(
+                    0 <= a < 32 and 0 <= b < 32 and img.getpixel((a, b)) != CLEAR for a, b in near):
+                out.putpixel((x, y), PAL["INK"])
+    return out
+
+
+def settler():
+    """A covered cart flying a red banner."""
+    o = Obj()
+    d = o.draw
+    d.polygon([(7, 22), (22, 22), (21, 25), (8, 25)], fill=PAL["WOOD"])
+    d.pieslice([6, 11, 23, 32], 180, 360, fill=PAL["SNOW"])
+    d.rectangle([6, 22, 23, 32], fill=CLEAR)
+    d.polygon([(7, 22), (22, 22), (21, 25), (8, 25)], fill=PAL["WOOD"])
+    for x in (11, 15, 19):
+        d.line([(x, 13), (x, 21)], fill=PAL["WALL_DK"])
+    for x in (10, 19):
+        d.ellipse([x - 3, 23, x + 3, 29], fill=PAL["WOOD_DK"])
+        d.point([(x, 26)], fill=PAL["THATCH"])
+    d.line([(23, 4), (23, 22)], fill=PAL["WOOD_DK"])
+    d.polygon([(24, 4), (29, 6), (24, 9)], fill=PAL["BANNER"])
+    return outline(o.img)
+
+
+def ruins():
+    o, rng = Obj(), random.Random(8)
+    o.pave("SAND_DK", 0.08)
+    o.walls(0.15, 0.2, 0.5, 0.3, 5, *STONE)
+    o.walls(0.6, 0.45, 0.7, 0.8, 3, *STONE)
+    for _ in range(9):
+        x, y = o.at(rng.uniform(0.2, 0.8), rng.uniform(0.3, 0.85))
+        o.draw.rectangle([x, y, x + 1, y], fill=PAL[rng.choice(["STONE", "STONE_DK", "ROCK_DK"])])
+    return o.img
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     sprites = {
@@ -216,10 +273,13 @@ def main():
         "mountain": ground(speckle("ROCK", ["ROCK_DK"], 6, 60)),
         "field": ground(field),
         "scaffold": scaffold(),
+        "fog": ground(speckle("FOG", ["FOG_LT"], 7, 30)),
+        "cursor": cursor(), "settler": settler(), "ruins": ruins(),
         "obj_forest": forest(), "obj_hills": hills(), "obj_mountain": mountain(),
     }
     for mask in range(16):
-        sprites[f"river{mask}"] = ground(river(mask))
+        sprites[f"river{mask}"] = ground(path(mask, RIVER))
+        sprites[f"road{mask}"] = ground(path(mask, ROAD))
     for i in range(4):
         sprites[f"huts{i}"] = huts(i)
         sprites[f"houses{i}"] = houses(i)

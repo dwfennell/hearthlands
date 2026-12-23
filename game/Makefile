@@ -1,23 +1,55 @@
+# "./n64 make -C game" builds game.z64. "AUTOPLAY=1" builds game-auto.z64, a
+# self-playing copy for checking in an emulator.
+all: game$(if $(AUTOPLAY),-auto).z64
+
+ROM = game$(if $(AUTOPLAY),-auto)
+BUILD_DIR = build$(if $(AUTOPLAY),-auto)
+SOURCE_DIR = src
+
+ifneq ($(N64_INST),)
+include $(N64_INST)/include/n64.mk
+
+$(BUILD_DIR)/main.o: CFLAGS += $(if $(AUTOPLAY),-DAUTOPLAY)
+
+OBJS = $(patsubst src/%.c,$(BUILD_DIR)/%.o,$(wildcard src/*.c src/*/*.c))
+N64_MKDFS_ROOT = $(BUILD_DIR)/fs
+SPRITES = $(patsubst assets/%.png,$(N64_MKDFS_ROOT)/%.sprite,$(wildcard assets/*.png))
+
+$(BUILD_DIR)/$(ROM).elf: $(OBJS)
+
+$(N64_MKDFS_ROOT)/%.sprite: assets/%.png
+	@mkdir -p $(dir $@)
+	$(N64_MKSPRITE) --format CI4 -o $(dir $@) $<
+
+$(BUILD_DIR)/$(ROM).dfs: $(SPRITES)
+$(ROM).z64: $(BUILD_DIR)/$(ROM).dfs
+$(ROM).z64: N64_ROM_TITLE = "Hearthlands"
+
+-include $(patsubst %.o,%.d,$(OBJS))
+endif
+
+# "make test" runs on the Mac.
 # "make test" and "make simulate" run on the Mac, without the N64 toolchain.
-RULES = $(wildcard src/rules/*.c)
+# The rules, plus the parts of the view that make no N64 calls.
+PURE = $(wildcard src/rules/*.c) $(filter-out %/map_view.c %/hud.c,$(wildcard src/view/*.c))
 # Apple's address checker hangs at startup on macOS 26, so the Mac run checks
 # array bounds and undefined behavior. "./n64 make -C game memcheck" does the rest.
 CHECKS = undefined
 HOST = build/host
-HOST_FLAGS = -std=gnu17 -O1 -g -Wall -Werror -fsanitize=$(CHECKS) -fno-sanitize-recover=all
+HOST_FLAGS = -std=gnu17 -O1 -g -Wall -Werror -Wno-misleading-indentation -fsanitize=$(CHECKS) -fno-sanitize-recover=all
 TESTS = $(patsubst tests/%.c,$(HOST)/%,$(wildcard tests/test_*.c))
 
 test: $(TESTS)
 	@fail=0; for t in $(TESTS); do echo "== $$t"; $$t || fail=1; done; exit $$fail
 
-$(HOST)/%: tests/%.c $(RULES) $(wildcard src/*/*.h) tests/check.h
+$(HOST)/%: tests/%.c $(PURE) $(wildcard src/*/*.h) tests/check.h
 	@mkdir -p $(dir $@)
-	cc $(HOST_FLAGS) -o $@ $< $(RULES) -lm
+	cc $(HOST_FLAGS) -o $@ $< $(PURE) -lm
 
 memcheck:
 	$(MAKE) test HOST=build/memcheck CHECKS=address,undefined
 
 clean:
-	rm -rf build
+	rm -rf build build-auto game.z64 game-auto.z64
 
-.PHONY: test memcheck clean
+.PHONY: all test memcheck clean

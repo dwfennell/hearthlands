@@ -1,11 +1,7 @@
-// Mac-side tests for the timing display. Run with: make -C look-test test
+// Mac-side tests for the timing display. Run with: make -C game test
 #include <math.h>
-#include <stdio.h>
-#include "../src/timing.h"
-
-static int failures, current_failed;
-#define CHECK(cond) do { if (!(cond)) { \
-    printf("  %s:%d: %s\n", __FILE__, __LINE__, #cond); current_failed = 1; } } while (0)
+#include "../src/view/timing.h"
+#include "check.h"
 
 static void add(Timing *t, float ms, int n) { while (n--) timing_add(t, ms); }
 
@@ -53,14 +49,9 @@ static void empty_reads_as_zero(void)
     CHECK(fps == 0 && worst == 0);
 }
 
-#define RUN(t) do { current_failed = 0; t(); \
-    printf("%s %s\n", current_failed ? "FAIL" : "ok  ", #t); failures += current_failed; total++; } while (0)
-
 int main(void)
 {
-    int total = 0;
     RUN(reads_average_and_worst); RUN(ignores_the_previous_view);
     RUN(ignores_frames_slowed_by_logging); RUN(empty_reads_as_zero);
-    printf("%d passed, %d failed\n", total - failures, failures);
-    return failures != 0;
+    return FINISH();
 }

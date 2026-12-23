@@ -1,5 +1,5 @@
-// The one palette both looks use, as 0xRRGGBB. art/make_sprites.py reads this
-// file, so keep one "#define PAL_NAME 0xRRGGBB" per line. At most 32 colors.
+// Every color in the game, as 0xRRGGBB. art/make_sprites.py reads this file, so
+// keep one "#define PAL_NAME 0xRRGGBB" per line. A sprite can use 15 of them.
 #ifndef PALETTE_H
 #define PALETTE_H
 
@@ -34,5 +34,12 @@
 #define PAL_ROOF_DK    0x8F4330
 #define PAL_STONE      0xB0A794
 #define PAL_STONE_DK   0x837A6C
+#define PAL_FOG        0x2A2E38
+#define PAL_FOG_LT     0x343944
+#define PAL_ROAD       0xC8AE7E
+#define PAL_ROAD_DK    0x8C7450
+#define PAL_INK        0x211D1A
+#define PAL_CURSOR     0xFFF3B0
+#define PAL_BANNER     0xD8412F
 
 #endif

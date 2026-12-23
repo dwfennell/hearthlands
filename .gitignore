@@ -1,7 +1,6 @@
-look-test/build/
-look-test/build-auto/
 *.z64
 tools/
 .DS_Store
 .superpowers/
 game/build/
+game/build-auto/
