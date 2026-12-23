@@ -220,6 +220,80 @@ def mountain():
     return o.img
 
 
+# --- What workers build ---
+
+def farm():
+    o = Obj()
+    for u, v in ((0.1, 0.55), (0.1, 0.8), (0.35, 0.9)):
+        x, y = o.at(u, v)
+        o.draw.line([(x, y), (x, y - 3)], fill=PAL["WOOD_DK"])
+    a, b = o.at(0.1, 0.55, 2), o.at(0.1, 0.8, 2)
+    o.draw.line([a, b, o.at(0.35, 0.9, 2)], fill=PAL["WOOD"])
+    o.house(0.45, 0.15, 0.85, 0.5, 5, 5, WOOD, THATCH)
+    x, y = o.at(0.75, 0.75)
+    o.draw.pieslice([x - 4, y - 5, x + 3, y + 4], 180, 360, fill=PAL["THATCH"])
+    o.draw.line([(x + 2, y - 2), (x + 3, y - 1)], fill=PAL["THATCH_DK"])
+    return o.img
+
+
+def mine():
+    o = Obj()
+    o.img.alpha_composite(hills())
+    d = o.draw
+    d.rectangle([12, 21, 19, 27], fill=PAL["INK"])
+    d.line([(11, 27), (11, 20), (20, 20), (20, 27)], fill=PAL["WOOD"])
+    d.line([(12, 21), (19, 21)], fill=PAL["WOOD_DK"])
+    d.line([(15, 27), (12, 30)], fill=PAL["STEEL_DK"])
+    d.line([(18, 27), (15, 30)], fill=PAL["STEEL_DK"])
+    d.rectangle([22, 26, 26, 28], fill=PAL["WOOD_DK"])
+    d.line([(22, 25), (26, 25)], fill=PAL["ROCK"])
+    return o.img
+
+
+def lumber():
+    o = Obj()
+    for u, v in ((0.2, 0.2), (0.5, 0.15), (0.2, 0.5), (0.8, 0.2)):
+        x, y = o.at(u, v)
+        o.draw.line([(x, y), (x, y - 2)], fill=PAL["WOOD_DK"])
+        o.draw.polygon([(x - 3, y - 2), (x, y - 10), (x, y - 2)], fill=PAL["FOREST_LT"])
+        o.draw.polygon([(x, y - 10), (x + 3, y - 2), (x, y - 2)], fill=PAL["FOREST_DK"])
+    for y, xs in ((28, (13, 16, 19)), (25, (14, 17))):
+        for x in xs:
+            o.draw.rectangle([x, y - 2, x + 2, y], fill=PAL["WOOD"])
+            o.draw.point((x + 1, y - 1), fill=PAL["THATCH"])
+            o.draw.line([(x + 2, y - 2), (x + 2, y)], fill=PAL["WOOD_DK"])
+    return o.img
+
+
+def fishery():
+    o = Obj()
+    o.house(0.1, 0.35, 0.45, 0.7, 4, 4, WOOD, THATCH)
+    d = o.draw
+    d.polygon([(16, 25), (27, 24), (25, 28), (18, 28)], fill=PAL["WOOD_DK"])
+    d.line([(16, 25), (27, 24)], fill=PAL["WOOD"])
+    d.line([(21, 25), (21, 14)], fill=PAL["WOOD_DK"])
+    d.polygon([(22, 14), (22, 22), (27, 22)], fill=PAL["SNOW"])
+    d.polygon([(20, 16), (20, 22), (17, 22)], fill=PAL["WALL_DK"])
+    return o.img
+
+
+def clash():
+    """Blades meeting, shown where a fight happens."""
+    o, d = Obj(), None
+    d = o.draw
+    points = []
+    for i in range(16):
+        r = 11 if i % 2 == 0 else 5
+        points.append((15.5 + r * math.cos(i * math.pi / 8), 16 + r * 0.9 * math.sin(i * math.pi / 8)))
+    d.polygon(points, fill=PAL["BANNER"])
+    d.polygon([(15.5 + (x - 15.5) * 0.65, 16 + (y - 16) * 0.65) for x, y in points], fill=PAL["CURSOR"])
+    d.line([(9, 22), (22, 9)], fill=PAL["INK"], width=3)
+    d.line([(22, 22), (9, 9)], fill=PAL["INK"], width=3)
+    d.line([(9, 22), (22, 9)], fill=PAL["STEEL"])
+    d.line([(22, 22), (9, 9)], fill=PAL["STEEL"])
+    return o.img
+
+
 # --- Units ---
 # Small figures drawn pixel by pixel, lit from the left like the buildings. A
 # unit is a few of them standing on the tile, back to front.
@@ -514,6 +588,7 @@ def main():
         "fog": ground(speckle("FOG", ["FOG_LT"], 7, 30)),
         "cursor": cursor("CURSOR"), "cursor_holding": cursor("BANNER"), "ruins": ruins(),
         "obj_forest": forest(), "obj_hills": hills(), "obj_mountain": mountain(),
+        "farm": farm(), "mine": mine(), "lumber": lumber(), "fishery": fishery(), "clash": clash(),
     }
     for mask in range(16):
         sprites[f"river{mask}"] = ground(path(mask, RIVER))

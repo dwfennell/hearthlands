@@ -142,7 +142,8 @@ FightResult combat_attack(Game *g, int unit, Point at)
     uint8_t *hurt = soldier >= 0 ? &g->units[soldier].damage : &g->cities[center].damage;
     int attack = combat_attack_strength(g, unit, at), defense = combat_defense_strength(g, u->type, at);
     int other = holder(g, at);
-    Event e = {.who = u->owner, .other = other, .what = u->type, .from = u->at, .at = at};
+    Event e = {.who = u->owner, .other = other, .what = u->type, .from = u->at, .at = at,
+               .foe = soldier >= 0 ? g->units[soldier].type : NOBODY};
     u->moves = 0;
     u->acted = 1;
     u->order = ORDER_NONE;

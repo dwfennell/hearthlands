@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include "city.h"
 #include "map.h"
+#include "path.h"
 #include "players.h"
 #include "rules.h"
 
@@ -122,7 +123,7 @@ bool unit_move(Game *g, int unit, int dx, int dy)
     u->at = to;
     u->moves -= cost;
     u->acted = 1;
-    if (u->order != ORDER_AUTO) u->order = ORDER_NONE;
+    if (u->order != ORDER_AUTO && u->order != ORDER_GOTO) u->order = ORDER_NONE;
     unit_look(g, unit);
     return true;
 }
@@ -165,6 +166,30 @@ int unit_next_waiting(const Game *g, int after)
         if (u->active && u->owner == 0 && u->moves && u->order == ORDER_NONE) return n;
     }
     return -1;
+}
+
+// --- Long walks ---
+
+bool unit_keep_going(Game *g, int unit)
+{
+    static PathField field;
+    Unit *u = &g->units[unit];
+    Point step;
+    path_field(g, u->owner, &u->goal, 1, 200, field);
+    int start = field[u->at.y][u->at.x];
+    while (u->moves && path_next(g, unit, field, &step))
+        if (!unit_move(g, unit, step.x - u->at.x, step.y - u->at.y)) break;
+    int left = field[u->at.y][u->at.x];
+    bool more = left > 0 && start != PATH_FAR && (left < start || !u->moves);
+    if (!more) u->order = ORDER_NONE;
+    return more;
+}
+
+void unit_go(Game *g, int unit, Point goal)
+{
+    g->units[unit].goal = goal;
+    g->units[unit].order = ORDER_GOTO;
+    unit_keep_going(g, unit);
 }
 
 // --- Digging ---

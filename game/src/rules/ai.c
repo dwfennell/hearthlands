@@ -309,7 +309,7 @@ static int best_soldier(const Game *g, int city, bool attack, bool siege)
         const UnitInfo *t = &UNITS[u];
         bool shoots = t->range > 1;
         if (siege != shoots) continue;
-        int power = attack ? t->attack * 3 + t->defense + (t->moves > 2 ? 6 : 0) : t->defense * 3 + t->attack;
+        int power = attack ? t->attack * 3 + t->defense + (t->moves > 2 ? 3 : 0) : t->defense * 3 + t->attack;
         int score = power * 100 / (t->cost + 20);
         score = score * (40 + power) / 40;          // strong beats many
         if (score > best_score) { best_score = score; best = ITEM_UNIT(u); }
@@ -575,6 +575,13 @@ static bool explore(Game *g, int unit)
     if (!count) return false;
     path_field(g, ai.player, goals, count, 80, field);
     return walk(g, unit, field);
+}
+
+void ai_scout(Game *g, int unit)
+{
+    ai.player = g->units[unit].owner;
+    memset(ai.post, NO_CITY, sizeof ai.post);
+    for (int i = 0; i < UNIT_STEPS && g->units[unit].moves && explore(g, unit); i++) {}
 }
 
 // The best target in reach, or false if nothing is worth it.

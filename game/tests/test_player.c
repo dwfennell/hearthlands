@@ -1,6 +1,10 @@
 #include <string.h>
 #include "../src/rules/game.h"
+#include "../src/rules/city.h"
+#include "../src/rules/map.h"
+#include "../src/rules/players.h"
 #include "../src/rules/rules.h"
+#include "../src/rules/units.h"
 #include "../src/view/player.h"
 #include "check.h"
 
@@ -69,7 +73,9 @@ static void a_founds_a_city(void)
 {
     meadow();
     press((Input){.a = true});
-    CHECK(g.city_count == 1 && p.selected == -1 && hint_has("R:next settler"));
+    CHECK(p.screen == SCREEN_CITY && player_menu(&p)->count > 2);        // what should it make?
+    press((Input){.b = true});
+    CHECK(g.city_count == 1 && p.selected == -1 && hint_has("R:next unit"));
 }
 
 static void too_close_says_so(void)
@@ -77,6 +83,7 @@ static void too_close_says_so(void)
     meadow();
     g.units[1].at = (Point){21, 20};
     press((Input){.a = true});
+    press((Input){.b = true});
     press((Input){.r = true});
     CHECK(p.selected == 1 && cursor_at(21, 20) && hint_has("Can't settle here"));
     press((Input){.a = true});
@@ -141,8 +148,107 @@ static void boxed_in_says_so(void)
     CHECK(press((Input){.start = true}));
 }
 
+// Two players at war, with a spearman of ours facing a warrior.
+static void standoff(void)
+{
+    meadow();
+    g.player_count = 2;
+    g.players[0] = (Player_State){.alive = 1, .human = 1, .gold = 500, .researching = K_POTTERY};
+    g.players[1] = (Player_State){.alive = 1, .researching = NO_TECH};
+    g.players[0].relation[1] = g.players[1].relation[0] = WAR;
+    g.units[0] = (Unit){{20, 20}, 2, true, .type = U_SWORDSMAN};
+    g.units[1] = (Unit){{21, 20}, 2, true, .type = U_WARRIOR, .owner = 1};
+    units_see(&g);
+    player_start(&p, &g);
+}
+
+static void asks_before_attacking(void)
+{
+    standoff();
+    press((Input){.dir = {1, 1}});
+    CHECK(p.screen == SCREEN_ATTACK && strstr(player_menu(&p)->info[1], "%") && g.units[1].active);
+    press((Input){.b = true});
+    CHECK(p.screen == SCREEN_MAP && g.units[1].active && g.units[0].at.x == 20);
+    press((Input){.dir = {1, 1}});
+    press((Input){.a = true});
+    CHECK(p.screen == SCREEN_MAP && g.event_count == 1 && g.events[0].kind == EVENT_FIGHT);
+}
+
+static void start_does_nothing_in_a_menu(void)
+{
+    standoff();
+    press((Input){.l = true});
+    CHECK(p.screen == SCREEN_GAME && !press((Input){.start = true}));
+    press((Input){.b = true});
+    CHECK(p.screen == SCREEN_MAP && press((Input){.start = true}));
+}
+
+static void city_screen_sets_and_buys(void)
+{
+    standoff();
+    g.units[1].active = false;
+    g.units[0] = (Unit){{20, 20}, 2, true};
+    player_start(&p, &g);
+    press((Input){.a = true});
+    CHECK(p.screen == SCREEN_CITY);
+    press((Input){.dir = {0, 1}});
+    press((Input){.a = true});
+    CHECK(g.cities[0].item == ITEM_UNIT(U_WORKER) && p.screen == SCREEN_MAP);
+    press((Input){.a = true});
+    CHECK(p.screen == SCREEN_CITY);
+    press((Input){.r = true});
+    CHECK(g.players[0].gold < 500 && g.cities[0].build_store == item_cost(ITEM_UNIT(U_WORKER)));
+    press((Input){.z = true});
+    CHECK(g.cities[0].automatic);
+}
+
+static void peace_offers_wait_for_an_answer(void)
+{
+    standoff();
+    g.players[1].offers = 1;
+    press((Input){0});
+    CHECK(p.screen == SCREEN_LETTER);
+    press((Input){.b = true});
+    CHECK(at_war(&g, 0, 1) && !g.players[1].offers);
+    g.players[1].offers = 1;
+    press((Input){0});
+    press((Input){.a = true});
+    CHECK(!at_war(&g, 0, 1) && p.screen == SCREEN_MAP);
+}
+
+static void long_walks_carry_on(void)
+{
+    standoff();
+    unit_go(&g, 0, (Point){20, 28});
+    CHECK(g.units[0].order == ORDER_GOTO && g.units[0].at.y == 22);
+    for (int i = 0; i < 6; i++) game_end_turn(&g);
+    CHECK(!g.units[0].active || (g.units[0].at.y == 28 && g.units[0].order == ORDER_NONE));
+}
+
+// Random buttons for a long time must never break anything.
+static void mashing_is_safe(void)
+{
+    for (int seed = 1; seed <= 4; seed++) {
+        game_setup(&g, seed, 3, 1);
+        player_start(&p, &g);
+        uint32_t r = seed;
+        for (int frame = 0; frame < 25000; frame++) {
+            uint32_t n = rng_next(&r);
+            Input in = {.dir = {(int)(n % 3) - 1, (int)(n / 3 % 3) - 1}, .a = n >> 8 & 1, .b = (n >> 9 & 7) == 0, .r = (n >> 12 & 7) == 0,
+                        .l = (n >> 15 & 15) == 0, .z = (n >> 19 & 7) == 0, .start = (n >> 22 & 15) == 0};
+            if (player_update(&p, &g, in, 0.05f)) { game_end_turn(&g); player_news(&p, &g); }
+            CHECK(map_inside(p.focus.cursor.x, p.focus.cursor.y) && p.selected < g.unit_count);
+            CHECK(p.menu.count == 0 || p.menu.at < p.menu.count);
+            if (p.quit) { p.quit = false; p.screen = SCREEN_MAP; }
+        }
+        CHECK_MSG(g.turn > 20, "only turn %d", g.turn);
+    }
+}
+
 int main(void)
 {
+    RUN(asks_before_attacking); RUN(start_does_nothing_in_a_menu); RUN(city_screen_sets_and_buys);
+    RUN(peace_offers_wait_for_an_answer); RUN(long_walks_carry_on); RUN(mashing_is_safe);
     RUN(starts_ready_to_go); RUN(selected_settler_moves_with_the_cursor); RUN(blocked_settler_keeps_the_cursor);
     RUN(b_lets_go_and_a_picks_up); RUN(a_founds_a_city); RUN(too_close_says_so); RUN(r_goes_to_the_next_settler);
     RUN(r_with_nobody_waiting_does_nothing); RUN(start_ends_the_turn_once); RUN(boxed_in_says_so); RUN(too_few_moves_says_so); RUN(no_affordable_step_means_end_turn);

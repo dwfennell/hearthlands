@@ -109,7 +109,9 @@ static void run_automatic(Game *g)
 {
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
-        if (u->active && u->type == U_WORKER && g->players[u->owner].human && u->automatic && u->order == ORDER_AUTO) ai_worker(g, i);
+        if (!u->active || !g->players[u->owner].human) continue;
+        if (u->order == ORDER_GOTO) unit_keep_going(g, i);
+        if (u->order == ORDER_AUTO) { if (u->type == U_WORKER) ai_worker(g, i); else ai_scout(g, i); }
     }
     for (int i = 0; i < g->city_count; i++) {
         City *c = &g->cities[i];

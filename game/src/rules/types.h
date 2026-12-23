@@ -60,7 +60,7 @@ typedef struct {
     uint8_t automatic : 1, bought : 1;
 } City;
 
-typedef enum { ORDER_NONE, ORDER_FORTIFY, ORDER_IMPROVE, ORDER_ROAD, ORDER_AUTO, ORDER_SLEEP } Order;
+typedef enum { ORDER_NONE, ORDER_FORTIFY, ORDER_IMPROVE, ORDER_ROAD, ORDER_AUTO, ORDER_SLEEP, ORDER_GOTO } Order;
 
 // All zeros after `active` is a healthy settler of the first player.
 typedef struct {
@@ -68,7 +68,8 @@ typedef struct {
     uint8_t moves;
     bool active;
     uint8_t type, owner, damage, order;
-    uint8_t veteran : 1, acted : 1, automatic : 1;     // automatic: a worker that runs itself
+    uint8_t veteran : 1, acted : 1, automatic : 1;     // automatic: a worker or scout that runs itself
+    Point goal;                         // for ORDER_GOTO
 } Unit;
 
 typedef enum { UNMET, PEACE, WAR } Relation;
@@ -96,8 +97,9 @@ typedef enum {
     EVENT_FIGHT, EVENT_SHOT, EVENT_CAPTURE, EVENT_BUILT, EVENT_TECH, EVENT_WAR, EVENT_PEACE,
     EVENT_MET, EVENT_DESTROYED, EVENT_FULL, EVENT_BROKE, EVENT_FOUNDED, EVENT_SEIZED
 } EventKind;
-// Fights: who = attacker, other = defender, what = attacking unit type, extra = 1 if it won.
-typedef struct { uint8_t kind, who, other, what, extra; Point from, at; } Event;
+// Fights: who = attacker, other = defender, what = attacking unit type, extra = 1 if it won,
+// foe = defending unit type, or NOBODY for a militia.
+typedef struct { uint8_t kind, who, other, what, extra, foe; Point from, at; } Event;
 
 typedef enum { WIN_NONE, WIN_DOMINION, WIN_CONQUEST, WIN_EXHIBITION, WIN_SCORE } WinKind;
 

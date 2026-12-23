@@ -121,7 +121,7 @@
 // Winning.
 #define LAST_TURN 200
 #ifndef DOMINION_PERCENT
-#define DOMINION_PERCENT 45
+#define DOMINION_PERCENT 50
 #endif
 #ifndef EXHIBITION_COST
 #define EXHIBITION_COST 500
@@ -139,7 +139,7 @@ typedef struct {
     [U_WARRIOR]   = {5, 4, 2, 1, 14, NO_TECH, U_SPEARMAN, "Warriors"}, \
     [U_ARCHER]    = {6, 4, 2, 2, 24, K_ARCHERY, U_ARCHER, "Archers"}, \
     [U_SPEARMAN]  = {5, 8, 2, 1, 22, K_BRONZE, U_PIKEMAN, "Spearmen"}, \
-    [U_HORSEMAN]  = {9, 5, 4, 1, 28, K_RIDING, U_KNIGHT, "Horsemen"}, \
+    [U_HORSEMAN]  = {8, 5, 4, 1, 30, K_RIDING, U_KNIGHT, "Horsemen"}, \
     [U_SWORDSMAN] = {11, 8, 2, 1, 36, K_IRON, U_MUSKETEER, "Swordsmen"}, \
     [U_CATAPULT]  = {11, 3, 2, 2, 42, K_MATHEMATICS, U_CANNON, "Catapult"}, \
     [U_PIKEMAN]   = {8, 14, 2, 1, 42, K_FEUDALISM, U_MUSKETEER, "Pikemen"}, \

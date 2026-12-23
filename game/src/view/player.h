@@ -1,23 +1,46 @@
-// What the player is doing: cursor, selected settler, buttons. No N64 calls here.
+// What the player is doing: cursor, chosen unit, open screen. No N64 calls here.
 #ifndef PLAYER_H
 #define PLAYER_H
 
 #include "controls.h"
+#include "menu.h"
+
+#define NEWS_LINES 4
+#define NEWS_SECONDS 3.5f
 
 typedef struct {
     Point dir, pan;             // screen directions held
-    bool a, b, r, start;        // pressed this frame
+    bool a, b, r, start, l, z;  // pressed this frame
 } Input;
+
+typedef enum {
+    SCREEN_MAP, SCREEN_ORDERS, SCREEN_CITY, SCREEN_RESEARCH, SCREEN_GAME, SCREEN_RIVALS, SCREEN_CITIES, SCREEN_HELP,
+    SCREEN_ATTACK, SCREEN_GOTO, SCREEN_LETTER, SCREEN_ENDING
+} Screen;
 
 typedef struct {
     Focus focus;
     Stepper stepper;
-    int selected;               // settler, or -1
+    int selected;               // unit, or -1
     bool too_far;               // the last step needed more moves than were left
+    bool blocked_by_peace;
+    bool quit;                  // back to the title
+    bool ended;                 // the ending has been shown
+    uint8_t screen;
+    int city, offer;            // the city or the player that a screen is about; offer: -1 if none
+    Point target;
+    Menu menu;
+    char letter[2][MENU_WIDTH + 2];     // a message that waits for an answer
+    char learned[MENU_WIDTH + 2];
+    char news[NEWS_LINES][MENU_WIDTH + 2];
+    int news_count;
+    float news_time;
 } Player;
 
-void player_start(Player *p, const Game *g);                        // first settler selected
+void player_start(Player *p, const Game *g);                        // first unit selected
 bool player_update(Player *p, Game *g, Input in, float dt);         // true: end the turn
 const char *player_hint(const Player *p, const Game *g);            // what the buttons do now
+void player_news(Player *p, const Game *g);                         // after a turn: what happened
+const Menu *player_menu(const Player *p);                           // NULL if only the map is open
 
 #endif

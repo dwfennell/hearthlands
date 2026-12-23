@@ -21,6 +21,8 @@ void units_see(Game *g);                                    // works out what ev
 bool unit_can_improve(const Game *g, int unit);
 bool unit_can_road(const Game *g, int unit);
 void unit_order(Game *g, int unit, Order order);
+void unit_go(Game *g, int unit, Point goal);                // now, and on later turns until it arrives
+bool unit_keep_going(Game *g, int unit);                    // false if it is stuck or has arrived
 void units_refresh(Game *g);                                // end of turn: digging, healing, moves
 int  unit_upgrade_cost(const Game *g, int unit);            // 0 if it cannot be upgraded now
 bool unit_upgrade(Game *g, int unit);

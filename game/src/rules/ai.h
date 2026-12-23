@@ -16,6 +16,7 @@ bool ai_step(Game *g);                      // one small piece of work; false wh
 int  ai_pick_item(const Game *g, int city, bool soldiers);  // also runs the human's automatic cities
 int  ai_pick_tech(const Game *g, int player);
 void ai_worker(Game *g, int unit);          // also runs the human's automatic workers
+void ai_scout(Game *g, int unit);           // and automatic scouts
 bool ai_accepts_peace(const Game *g, int player, int from);
 
 #endif

@@ -1,69 +1,426 @@
 #include "player.h"
 
+#include <stdio.h>
+#include "names.h"
+#include "../rules/ai.h"
+#include "../rules/city.h"
+#include "../rules/combat.h"
+#include "../rules/map.h"
+#include "../rules/players.h"
 #include "../rules/rules.h"
 #include "../rules/units.h"
 
-static void select_settler(Player *p, const Game *g, int settler)
+#define SAY(where, ...) snprintf(where, sizeof where, __VA_ARGS__)
+
+static void select_unit(Player *p, const Game *g, int unit)
 {
-    if (settler < 0) return;
-    p->selected = settler;
-    focus_move(&p->focus, g->units[settler].at);
+    if (unit < 0) return;
+    p->selected = unit;
+    focus_move(&p->focus, g->units[unit].at);
+}
+
+static void open_screen(Player *p, Screen screen)
+{
+    p->screen = screen;
+    p->menu.at = p->menu.top = 0;
 }
 
 void player_start(Player *p, const Game *g)
 {
-    *p = (Player){.selected = 0};
-    focus_set(&p->focus, g->units[0].at);
+    *p = (Player){.selected = -1, .offer = -1};
+    int unit = unit_next_waiting(g, -1);
+    if (unit >= 0) {
+        p->selected = unit;
+        focus_set(&p->focus, g->units[unit].at);
+        return;
+    }
+    focus_set(&p->focus, (Point){MAP_SIZE / 2, MAP_SIZE / 2});
+    for (int i = g->city_count - 1; i >= 0; i--) if (g->cities[i].owner == 0) focus_set(&p->focus, g->cities[i].center);
+}
+
+static int my_city_at(const Game *g, Point at)
+{
+    const Tile *t = &g->tiles[at.y][at.x];
+    return t->density && g->cities[t->city].owner == 0 ? t->city : -1;
+}
+
+static int my_unit_at(const Game *g, Point at)
+{
+    int soldier = unit_soldier_at(g, at), other = unit_civilian_at(g, at);
+    if (soldier >= 0 && g->units[soldier].owner != 0) soldier = -1;
+    if (other >= 0 && g->units[other].owner != 0) other = -1;
+    // Whoever still has something to do comes first.
+    if (soldier >= 0 && other >= 0 && !g->units[soldier].moves) return other;
+    if (other >= 0 && soldier >= 0 && g->units[soldier].order != ORDER_NONE && g->units[other].moves) return other;
+    return soldier >= 0 ? soldier : other;
+}
+
+static int next_idle_city(const Game *g, int after)
+{
+    for (int i = 1; i <= g->city_count; i++) {
+        int n = (after + i) % g->city_count;
+        if (g->cities[n].owner == 0 && g->cities[n].item == ITEM_NONE && !g->cities[n].automatic) return n;
+    }
+    return -1;
+}
+
+static void open_city(Player *p, const Game *g, int city)
+{
+    p->city = city;
+    p->selected = -1;
+    focus_move(&p->focus, g->cities[city].center);
+    open_screen(p, SCREEN_CITY);
+    menu_city(&p->menu, g, city);
+    for (int i = 0; i < p->menu.count; i++) if (p->menu.lines[i].value == g->cities[city].item) menu_move(&p->menu, i);
+}
+
+static void after_order(Player *p, const Game *g)
+{
+    p->screen = SCREEN_MAP;
+    if (p->selected < 0) return;
+    const Unit *u = &g->units[p->selected];
+    if (!u->active || !u->moves || u->order != ORDER_NONE) {
+        int next = unit_next_waiting(g, p->selected);
+        p->selected = -1;
+        if (next >= 0) select_unit(p, g, next);
+    } else focus_move(&p->focus, u->at);
+}
+
+// --- Orders ---
+
+static void obey(Player *p, Game *g, int action)
+{
+    int unit = p->selected;
+    Unit *u = &g->units[unit];
+    if (action >= DO_ATTACK) {
+        combat_attack(g, unit, action_target(g, unit, action));
+        p->screen = SCREEN_MAP;
+        if (!u->active || u->owner != 0) p->selected = -1;
+        else focus_move(&p->focus, u->at);
+        return;
+    }
+    switch ((UnitAction)action) {
+    case DO_FOUND: { int city = unit_found(g, unit); if (city >= 0) { open_city(p, g, city); return; } break; }
+    case DO_IMPROVE: unit_order(g, unit, ORDER_IMPROVE); break;
+    case DO_ROAD: unit_order(g, unit, ORDER_ROAD); break;
+    case DO_AUTO: unit_order(g, unit, ORDER_AUTO); if (u->type == U_WORKER) ai_worker(g, unit); else ai_scout(g, unit); break;
+    case DO_FORTIFY: unit_order(g, unit, ORDER_FORTIFY); break;
+    case DO_HEAL: unit_order(g, unit, ORDER_SLEEP); break;
+    case DO_SKIP: u->moves = 0; break;
+    case DO_WAKE: unit_order(g, unit, ORDER_NONE); p->screen = SCREEN_MAP; return;
+    case DO_GOTO: p->screen = SCREEN_GOTO; return;
+    case DO_UPGRADE: unit_upgrade(g, unit); break;
+    case DO_DISBAND: u->active = false; break;
+    case DO_ATTACK: break;
+    }
+    after_order(p, g);
+}
+
+static void step_unit(Player *p, Game *g, Point step)
+{
+    Unit *u = &g->units[p->selected];
+    Point to = {u->at.x + step.x, u->at.y + step.y};
+    p->blocked_by_peace = false;
+    if (combat_can_attack(g, p->selected, to)) {
+        p->target = to;
+        open_screen(p, SCREEN_ATTACK);
+        return;
+    }
+    if (map_inside(to.x, to.y)) {
+        const Tile *t = &g->tiles[to.y][to.x];
+        int other = unit_at(g, to), owner = t->density ? g->cities[t->city].owner : other >= 0 ? g->units[other].owner : 0;
+        p->blocked_by_peace = owner != 0 && !at_war(g, 0, owner);
+        p->too_far = unit_can_step(g, p->selected, to) && unit_move_cost(g, to) > u->moves;
+    }
+    unit_move(g, p->selected, step.x, step.y);
+    focus_move(&p->focus, u->at);
+}
+
+// --- Screens ---
+
+static void update_menu(Player *p, Game *g)
+{
+    Menu *m = &p->menu;
+    switch ((Screen)p->screen) {
+    case SCREEN_ORDERS: menu_orders(m, g, p->selected); break;
+    case SCREEN_CITY: menu_city(m, g, p->city); break;
+    case SCREEN_RESEARCH: menu_research(m, g, p->learned); break;
+    case SCREEN_GAME: menu_game(m, g); break;
+    case SCREEN_RIVALS: menu_rivals(m, g); break;
+    case SCREEN_CITIES: menu_cities(m, g); break;
+    case SCREEN_HELP: menu_help(m); break;
+    case SCREEN_ENDING: menu_ending(m, g); break;
+    case SCREEN_ATTACK: {
+        int soldier = unit_soldier_at(g, p->target), odds = combat_odds(g, p->selected, p->target);
+        bool shoots = UNITS[g->units[p->selected].type].range > 1;
+        menu_clear(m, shoots ? "Shoot?" : "Attack?");
+        m->team = soldier >= 0 ? g->units[soldier].owner : g->cities[g->tiles[p->target.y][p->target.x].city].owner;
+        SAY(m->info[0], "%s against %s", UNITS[g->units[p->selected].type].name, soldier >= 0 ? UNITS[g->units[soldier].type].name : "the city's militia");
+        if (shoots) SAY(m->info[1], "Hits for about %d of 10 health.", (odds + 5) / 10);
+        else SAY(m->info[1], "%d%% chance to win.", odds);
+        SAY(m->foot, "A:attack  B:no");
+        break;
+    }
+    case SCREEN_LETTER:
+        menu_clear(m, p->letter[0]);
+        SAY(m->info[0], "%s", p->letter[1]);
+        SAY(m->foot, p->offer >= 0 ? "A:accept  B:refuse" : "A:go on");
+        if (p->offer >= 0) m->team = p->offer;
+        break;
+    case SCREEN_MAP: case SCREEN_GOTO: return;
+    }
+    if (m->at >= 0) menu_move(m, 0);
+}
+
+static void write_letter(Player *p, int offer, const char *title, const char *text)
+{
+    SAY(p->letter[0], "%s", title);
+    SAY(p->letter[1], "%s", text);
+    p->offer = offer;
+    open_screen(p, SCREEN_LETTER);
+}
+
+static void choose_rival(Player *p, Game *g, int other)
+{
+    char text[MENU_WIDTH + 2];
+    if (at_war(g, 0, other)) {
+        bool yes = (g->players[other].offers & 1) || ai_accepts_peace(g, other, 0);
+        if (yes) peace_make(g, 0, other);
+        SAY(text, yes ? "%s accept. The war is over." : "%s refuse. The war goes on.", player_name(g, other));
+        write_letter(p, -1, "Your offer of peace", text);
+    } else if (war_allowed(g, 0, other)) {
+        war_declare(g, 0, other);
+        SAY(text, "You are now at war with the %s.", player_name(g, other));
+        write_letter(p, -1, "War!", text);
+    }
+}
+
+static void choose(Player *p, Game *g)
+{
+    int value = p->menu.at >= 0 ? menu_value(&p->menu) : -1;
+    switch ((Screen)p->screen) {
+    case SCREEN_ORDERS: if (value >= 0) obey(p, g, value); break;
+    case SCREEN_CITY:
+        if (value < 0) break;
+        city_set_item(g, p->city, value);
+        p->screen = SCREEN_MAP;
+        break;
+    case SCREEN_RESEARCH:
+        if (value >= 0) g->players[0].researching = value;
+        p->learned[0] = 0;
+        p->screen = SCREEN_MAP;
+        break;
+    case SCREEN_RIVALS: if (value > 0) choose_rival(p, g, value); break;
+    case SCREEN_CITIES: if (value >= 0) open_city(p, g, value); break;
+    case SCREEN_GAME:
+        if (value == GAME_FOCUS) g->players[0].focus = (g->players[0].focus + 1) % 3;
+        if (value == GAME_RESEARCH) open_screen(p, SCREEN_RESEARCH);
+        if (value == GAME_RIVALS) open_screen(p, SCREEN_RIVALS);
+        if (value == GAME_CITIES) open_screen(p, SCREEN_CITIES);
+        if (value == GAME_HELP) open_screen(p, SCREEN_HELP);
+        if (value == GAME_TITLE) p->quit = true;
+        break;
+    case SCREEN_ATTACK:
+        combat_attack(g, p->selected, p->target);
+        p->screen = SCREEN_MAP;
+        if (!g->units[p->selected].active || g->units[p->selected].owner != 0) p->selected = -1;
+        else focus_move(&p->focus, g->units[p->selected].at);
+        break;
+    case SCREEN_LETTER:
+        if (p->offer >= 0) peace_make(g, 0, p->offer);
+        p->offer = -1;
+        p->screen = SCREEN_MAP;
+        break;
+    case SCREEN_ENDING: p->screen = SCREEN_MAP; break;
+    case SCREEN_HELP: case SCREEN_MAP: case SCREEN_GOTO: break;
+    }
+}
+
+static void back(Player *p, Game *g)
+{
+    if (p->screen == SCREEN_LETTER && p->offer >= 0) g->players[p->offer].offers &= ~1;
+    bool nested = p->screen == SCREEN_HELP || p->screen == SCREEN_RIVALS || p->screen == SCREEN_CITIES;
+    p->offer = -1;
+    p->learned[0] = 0;
+    if (nested) open_screen(p, SCREEN_GAME);
+    else p->screen = SCREEN_MAP;
+}
+
+// Things that need an answer, one at a time, whenever the map is showing.
+static void raise_matters(Player *p, Game *g)
+{
+    if (p->screen != SCREEN_MAP || g->player_count < 1 || !g->players[0].human) return;
+    if (g->win_kind != WIN_NONE && !p->ended) { p->ended = true; open_screen(p, SCREEN_ENDING); return; }
+    if (g->player_count > 1 && !g->players[0].alive && !p->ended) {
+        p->ended = true;
+        write_letter(p, -1, "Your last city has fallen", "Your people live on in other lands.");
+        return;
+    }
+    for (int o = 1; o < g->player_count; o++)
+        if ((g->players[o].offers & 1) && g->players[o].alive) {
+            char title[MENU_WIDTH + 2];
+            SAY(title, "The %s want peace", player_name(g, o));
+            write_letter(p, o, title, "Will you end the war?");
+            return;
+        }
+    if (p->learned[0]) open_screen(p, SCREEN_RESEARCH);
+}
+
+static bool update_screen(Player *p, Game *g, Input in, float dt)
+{
+    // Sideways does nothing in a list, so diagonals still count as up or down.
+    Point step = stepper_update(&p->stepper, (Point){0, in.dir.y}, dt);
+    update_menu(p, g);
+    if (step.y && p->menu.at >= 0) menu_move(&p->menu, step.y);
+    if (p->screen == SCREEN_CITY) {
+        City *c = &g->cities[p->city];
+        if (in.r) city_buy(g, p->city);
+        if (in.z) { c->automatic = !c->automatic; if (c->automatic && c->item == ITEM_NONE) city_set_item(g, p->city, ai_pick_item(g, p->city, false)); }
+    }
+    if (in.a) choose(p, g);
+    else if (in.b || in.l) back(p, g);
+    else if (in.start && p->screen == SCREEN_ENDING) p->quit = true;
+    update_menu(p, g);
+    return false;
+}
+
+static bool update_goto(Player *p, Game *g, Input in, float dt)
+{
+    Point step = screen_to_map(stepper_update(&p->stepper, in.dir, dt));
+    if (step.x || step.y) focus_move(&p->focus, (Point){p->focus.cursor.x + step.x, p->focus.cursor.y + step.y});
+    if (in.a) { unit_go(g, p->selected, p->focus.cursor); after_order(p, g); }
+    else if (in.b) { p->screen = SCREEN_MAP; focus_move(&p->focus, g->units[p->selected].at); }
+    return false;
+}
+
+static void press_a(Player *p, Game *g)
+{
+    if (p->selected >= 0) {
+        if (g->units[p->selected].type == U_SETTLER && unit_can_found(g, p->selected)) obey(p, g, DO_FOUND);
+        else open_screen(p, SCREEN_ORDERS);
+        return;
+    }
+    int unit = my_unit_at(g, p->focus.cursor), city = my_city_at(g, p->focus.cursor);
+    bool waiting = unit >= 0 && g->units[unit].moves && g->units[unit].order == ORDER_NONE;
+    if (city >= 0 && !waiting) open_city(p, g, city);
+    else if (unit >= 0) select_unit(p, g, unit);
 }
 
 bool player_update(Player *p, Game *g, Input in, float dt)
 {
+    if (p->news_time > 0 && (p->news_time -= dt) <= 0) p->news_count = 0;
+    if (p->selected >= 0 && !g->units[p->selected].active) p->selected = -1;
+    raise_matters(p, g);
+    focus_update(&p->focus, in.pan, dt);
+    if (p->screen == SCREEN_GOTO) return update_goto(p, g, in, dt);
+    if (p->screen != SCREEN_MAP) return update_screen(p, g, in, dt);
+
     Point step = screen_to_map(stepper_update(&p->stepper, in.dir, dt));
     if (step.x || step.y) {
-        if (p->selected >= 0) {
-            Point at = g->units[p->selected].at, to = {at.x + step.x, at.y + step.y};
-            p->too_far = unit_at(g, to) < 0 && unit_move_cost(g, to) > g->units[p->selected].moves;
-            unit_move(g, p->selected, step.x, step.y);
-            focus_move(&p->focus, g->units[p->selected].at);
-        } else {
-            focus_move(&p->focus, (Point){p->focus.cursor.x + step.x, p->focus.cursor.y + step.y});
-        }
+        if (p->selected >= 0) step_unit(p, g, step);
+        else focus_move(&p->focus, (Point){p->focus.cursor.x + step.x, p->focus.cursor.y + step.y});
     }
-    if (in.a || in.b || in.r || in.start) p->too_far = false;
-    if (in.a) {
-        if (p->selected < 0) select_settler(p, g, unit_at(g, p->focus.cursor));
-        else if (unit_found(g, p->selected) >= 0) p->selected = -1;
+    if (in.a || in.b || in.r || in.start || in.z) p->too_far = p->blocked_by_peace = false;
+    // One thing at a time, or a button could undo what another just opened.
+    if (p->screen != SCREEN_MAP) {}
+    else if (in.a) press_a(p, g);
+    else if (in.b) p->selected = -1;
+    else if (in.l) open_screen(p, SCREEN_GAME);
+    else if (in.z && p->selected >= 0) obey(p, g, unit_is_civilian(g->units[p->selected].type) ? DO_SKIP : DO_FORTIFY);
+    else if (in.r) {
+        int unit = unit_next_waiting(g, p->selected), city = unit < 0 ? next_idle_city(g, p->city) : -1;
+        if (city >= 0) open_city(p, g, city);
+        else select_unit(p, g, unit);
     }
-    if (in.b) p->selected = -1;
-    if (in.r) select_settler(p, g, unit_next_waiting(g, p->selected));
-    focus_update(&p->focus, in.pan, dt);
-    return in.start;
+    update_menu(p, g);
+    return in.start && p->screen == SCREEN_MAP;
 }
 
-// True if the settler could step somewhere with this many moves.
-static bool can_step(const Game *g, int settler, int moves)
+const Menu *player_menu(const Player *p)
 {
-    Point at = g->units[settler].at;
+    return p->screen == SCREEN_MAP || p->screen == SCREEN_GOTO ? NULL : &p->menu;
+}
+
+// --- News ---
+
+static void tell(Player *p, const char *format, ...) __attribute__((format(printf, 2, 3)));
+#include <stdarg.h>
+static void tell(Player *p, const char *format, ...)
+{
+    if (p->news_count == NEWS_LINES) return;
+    va_list args;
+    va_start(args, format);
+    vsnprintf(p->news[p->news_count++], sizeof p->news[0], format, args);
+    va_end(args);
+    p->news_time = NEWS_SECONDS;
+}
+
+void player_news(Player *p, const Game *g)
+{
+    p->news_count = 0;
+    if (g->player_count < 1) return;
+    // What touches the player most comes first.
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = 0; i < g->event_count; i++) {
+            const Event *e = &g->events[i];
+            bool mine = e->who == 0, on_me = e->other == 0 && e->kind != EVENT_BUILT;
+            bool known = e->who < MAX_PLAYERS && g->players[0].relation[e->who] != UNMET;
+            const char *who = player_name(g, e->who);
+            if (pass == 0) {
+                if (e->kind == EVENT_CAPTURE && on_me) tell(p, "The %s take %s!", who, city_name(g, e->what));
+                if (e->kind == EVENT_WAR && on_me) tell(p, "The %s declare war on you!", who);
+                if (e->kind == EVENT_MET && (mine || on_me)) tell(p, "You meet the %s.", player_name(g, mine ? e->other : e->who));
+                if (e->kind == EVENT_FIGHT && on_me) tell(p, e->extra ? "%s beat your %s." : "%s fail against your %s.", who, e->foe == NOBODY ? "militia" : UNITS[e->foe].name);
+                if (e->kind == EVENT_SEIZED && on_me) tell(p, "The %s seize your %s.", who, UNITS[e->what].name);
+                if (e->kind == EVENT_BROKE && mine) tell(p, "No gold: %s disbanded.", UNITS[e->what].name);
+                if (e->kind == EVENT_TECH && mine) SAY(p->learned, "Learned: %s", TECHNOLOGIES[e->what].name);
+            } else {
+                if (e->kind == EVENT_BUILT && mine) tell(p, "%s: %s ready", city_name(g, e->other), item_name(e->what));
+                if (e->kind == EVENT_DESTROYED && !mine && known) tell(p, "The %s are no more.", who);
+                if (e->kind == EVENT_WAR && !on_me && !mine && known) tell(p, "The %s attack the %s.", who, player_name(g, e->other));
+            }
+        }
+    if (g->players[0].human && g->players[0].researching == NO_TECH && !p->learned[0]) {
+        for (int t = 0; t < TECHS; t++) if (tech_available(g, 0, t)) { SAY(p->learned, "Nobody is studying anything."); break; }
+        if (!player_cities(g, 0)) p->learned[0] = 0;
+    }
+}
+
+// --- Hints ---
+
+// True if the unit could step somewhere with this many moves.
+static bool can_step(const Game *g, int unit, int moves)
+{
+    Point at = g->units[unit].at;
     for (int v = -1; v <= 1; v++)
         for (int u = -1; u <= 1; u++) {
             Point to = {at.x + u, at.y + v};
             int cost = unit_move_cost(g, to);
-            if ((u || v) && cost && cost <= moves && unit_at(g, to) < 0) return true;
+            if ((u || v) && cost && cost <= moves && unit_can_step(g, unit, to)) return true;
         }
     return false;
 }
 
 const char *player_hint(const Player *p, const Game *g)
 {
+    if (p->screen == SCREEN_GOTO) return "A:go here  B:back";
     if (p->selected >= 0) {
-        bool can_found = unit_can_found(g, p->selected);
-        bool can_move = can_step(g, p->selected, g->units[p->selected].moves);
+        const Unit *u = &g->units[p->selected];
+        bool can_found = unit_can_found(g, p->selected), settler = u->type == U_SETTLER;
+        bool can_move = can_step(g, p->selected, u->moves);
         if (p->too_far) return "Too few moves  START:end turn";
-        if (!can_step(g, p->selected, SETTLER_MOVES))
+        if (p->blocked_by_peace) return "At peace. L:menu to declare war";
+        if (!can_step(g, p->selected, UNITS[u->type].moves))
             return can_found ? "No way out  A:found city" : "No way out  START:end turn";
         if (can_found) return can_move ? "A:found city" : "A:found city  START:end turn";
-        return can_move ? "Can't settle here" : "START:end turn";
+        if (!can_move) return u->moves ? "A:orders" : "START:end turn";
+        return settler ? "Can't settle here" : "A:orders";
     }
-    if (unit_at(g, p->focus.cursor) >= 0) return "A:move settler";
-    return unit_next_waiting(g, -1) >= 0 ? "R:next settler" : "START:end turn";
+    int unit = my_unit_at(g, p->focus.cursor);
+    if (unit >= 0 && g->units[unit].moves && g->units[unit].order == ORDER_NONE)
+        return g->units[unit].type == U_SETTLER ? "A:move settler" : "A:select";
+    bool city = my_city_at(g, p->focus.cursor) >= 0;
+    if (unit_next_waiting(g, -1) >= 0) return city ? "A:city  R:next unit" : unit >= 0 ? "A:select  R:next unit" : "R:next unit";
+    if (next_idle_city(g, -1) >= 0) return city ? "A:city  R:idle city" : "R:idle city";
+    return city ? "A:city  START:end turn" : unit >= 0 ? "A:select  START:end turn" : "START:end turn";
 }

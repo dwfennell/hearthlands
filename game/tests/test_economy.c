@@ -154,7 +154,7 @@ static void holding_the_land_wins(void)
     settle_at(1, 40, 40);
     g.land = 10;
     players_count_land(&g);
-    g.players[0].land = 4;
+    g.players[0].land = 5;
     g.players[1].land = 1;
     players_check_win(&g);
     CHECK(g.win_kind == WIN_DOMINION && g.winner == 0);
