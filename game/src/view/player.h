@@ -13,6 +13,7 @@ typedef struct {
     Focus focus;
     Stepper stepper;
     int selected;               // settler, or -1
+    bool too_far;               // the last step needed more moves than were left
 } Player;
 
 void player_start(Player *p, const Game *g);                        // first settler selected

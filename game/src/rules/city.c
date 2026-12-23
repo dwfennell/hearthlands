@@ -148,7 +148,7 @@ static bool pick_claim(Game *g, int city, Point *out)
     int best = -100;
     EACH_TILE(x, y) {
         const Tile *t = &g->tiles[y][x];
-        if (t->density || !map_buildable(g, x, y)) continue;
+        if (t->density || !map_buildable(g, x, y) || unit_at(g, (Point){x, y}) >= 0) continue;
         int neighbors = 0;
         bool road = false;
         for (int d = 0; d < 4; d++) {

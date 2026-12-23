@@ -55,6 +55,19 @@ static void ends_at_the_new_state(void)
     CHECK(shows_after() && at_home());
 }
 
+static void new_buildings_belong_to_their_city(void)
+{
+    meadow();
+    before.tiles[20][21].worked = 1;            // farmed by another city until now
+    before.tiles[20][21].city = 0;
+    change(CHANGE_BUILD, 20, 20, 3);
+    change(CHANGE_BUILD, 21, 20, 3);
+    after.tiles[20][20].city = after.tiles[20][21].city = 3;
+    playback_start(&p, &before, &after, HERE);
+    playback_update(&p, 0.3f, false);
+    CHECK(playback_game(&p)->tiles[20][20].city == 3 && playback_game(&p)->tiles[20][21].city == 3);
+}
+
 static void builds_take_half_a_second(void)
 {
     meadow();
@@ -152,7 +165,7 @@ static void a_full_list_is_fine(void)
 
 int main(void)
 {
-    RUN(ends_at_the_new_state); RUN(builds_take_half_a_second); RUN(on_screen_changes_overlap);
+    RUN(ends_at_the_new_state); RUN(new_buildings_belong_to_their_city); RUN(builds_take_half_a_second); RUN(on_screen_changes_overlap);
     RUN(pans_once_to_the_busiest_city); RUN(stays_home_if_anything_shows); RUN(unseen_changes_are_not_shown);
     RUN(skip_ends_it_now); RUN(nothing_changed_is_instant); RUN(a_full_list_is_fine);
     return FINISH();

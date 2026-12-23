@@ -230,6 +230,19 @@ static void real_maps_stay_sound(void)
     }
 }
 
+static void leaves_a_waiting_settler_alone(void)
+{
+    land(T_GRASS);
+    int c = found(20, 20);
+    g.settlers[1] = (Settler){{21, 20}, 2, true};
+    g.settler_count = 2;
+    grow(c, 40);
+    CHECK(!g.tiles[20][21].density);
+    g.settlers[1].active = false;
+    grow(c, 40);                                // once it leaves, the gap fills in
+    CHECK(g.tiles[20][21].density);
+}
+
 static void starving_shrinks(void)
 {
     land(T_GRASS);
@@ -370,7 +383,7 @@ int main(void)
 {
     RUN(one_tile_per_citizen); RUN(food_first); RUN(yields_add_up); RUN(nearest_city_gets_the_tile);
     RUN(ties_go_to_the_older_city); RUN(store_fills_then_grows); RUN(two_out_then_one_up); RUN(houses_ring_the_dense_center); RUN(follows_a_river);
-    RUN(real_maps_stay_sound); RUN(starving_shrinks); RUN(a_city_never_dies); RUN(boxed_in_city);
+    RUN(real_maps_stay_sound); RUN(leaves_a_waiting_settler_alone); RUN(starving_shrinks); RUN(a_city_never_dies); RUN(boxed_in_city);
     RUN(says_when_it_will_grow); RUN(roads_join_close_cities); RUN(no_road_across_water); RUN(touching_cities_trade);
     RUN(every_change_is_listed); RUN(long_game_is_safe);
     return FINISH();

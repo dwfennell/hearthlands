@@ -110,6 +110,29 @@ static void start_ends_the_turn_once(void)
     CHECK(ends == 1);
 }
 
+static void too_few_moves_says_so(void)
+{
+    meadow();
+    g.tiles[20][21].terrain = T_FOREST;
+    g.settlers[0].moves = 1;
+    press((Input){.dir = {1, 1}});
+    CHECK(g.settlers[0].at.x == 20 && hint_has("Too few moves"));
+    press((Input){.dir = {-1, -1}});
+    CHECK(g.settlers[0].at.x == 19 && !hint_has("Too few moves"));
+    g.settlers[0] = (Settler){{20, 20}, 1, true};
+    press((Input){.dir = {1, 1}});
+    press((Input){.start = true});
+    CHECK(!hint_has("Too few moves"));
+}
+
+static void no_affordable_step_means_end_turn(void)
+{
+    meadow();
+    for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) if (u || v) g.tiles[20 + v][20 + u].terrain = T_FOREST;
+    g.settlers[0].moves = 1;
+    CHECK(hint_has("START:end turn"));
+}
+
 static void boxed_in_says_so(void)
 {
     meadow();
@@ -122,6 +145,6 @@ int main(void)
 {
     RUN(starts_ready_to_go); RUN(selected_settler_moves_with_the_cursor); RUN(blocked_settler_keeps_the_cursor);
     RUN(b_lets_go_and_a_picks_up); RUN(a_founds_a_city); RUN(too_close_says_so); RUN(r_goes_to_the_next_settler);
-    RUN(r_with_nobody_waiting_does_nothing); RUN(start_ends_the_turn_once); RUN(boxed_in_says_so);
+    RUN(r_with_nobody_waiting_does_nothing); RUN(start_ends_the_turn_once); RUN(boxed_in_says_so); RUN(too_few_moves_says_so); RUN(no_affordable_step_means_end_turn);
     return FINISH();
 }
