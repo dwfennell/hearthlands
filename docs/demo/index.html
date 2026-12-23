@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hearthlands demo</title>
+<meta name="claude:search" content="Progress page for Hearthlands, a turn-based city-growing strategy game for the Nintendo 64 in the spirit of early 1990s civilization games. Shows real emulator screenshots, what you can play today, what is being built next, and the controls. Green meadow colours, pixel lettering and large pixel-art pictures.">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1e4,#1d2119);--ink:light-dark(#211d1a,#efeadb);--leaf:light-dark(#7d9b4e,#40562a);--roof:light-dark(#a8472a,#e58a68);--line:light-dark(#cfc8ae,#434a38)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",Verdana,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Pixelify Sans","Courier New",monospace;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(38px,8vw,52px)}h2{font-size:32px;margin-bottom:20px}h3{font-size:22px;margin:14px 0 4px}
+p{margin:0;max-width:65ch}
+.band{padding:clamp(28px,5vw,60px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+.top{background:var(--leaf);color:light-dark(#16190f,#f6f2e2)}
+.top .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:clamp(20px,4vw,48px);align-items:center}
+.top p{margin-top:14px;font-size:18px}
+img{display:block;width:100%;height:auto;image-rendering:pixelated;background:#2a2e38}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+.next{background:#2a2e38;color:#f1ecdd}.next h2{color:#fff}
+ul{list-style:none;margin:0;padding:0}.next li{padding:12px 0;border-top:1px solid #4a5060}.next b{color:#f0a184}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 32px;margin:0}
+dl div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}dt{font-weight:700;color:var(--roof)}dd{margin:0;text-align:right}
+@media(max-width:680px){.top .in,.two{grid-template-columns:minmax(0,1fr)}.top img{order:-1}}
+</style></head><body>
+<header class="band top"><div class="in"><div><h1>Hearthlands</h1><p>A Nintendo 64 game about founding cities and watching them take over the land.</p></div><img src="shots/town.png" alt="Turn 140: two cities have grown together, with dense red-roofed town, huts and golden fields up to a mountain range" width="960" height="720"></div></header>
+<main>
+<section class="band"><div class="in"><h2>Playable today</h2><div class="two">
+<article><img src="shots/start.png" alt="Turn 1: two settlers beside a river, surrounded by unexplored land" loading="lazy" width="960" height="720"><h3>Settle new land</h3><p>99,999 random maps, each with rivers, coasts, forests and mountains. You start with two settlers and a small patch of explored land.</p></article>
+<article><img src="shots/spread.png" alt="Turn 27: huts spread along a river towards a second city, joined by a road" loading="lazy" width="960" height="720"><h3>Watch cities spread</h3><p>Houses follow rivers and coasts, wrap around hills and fill in behind. Fields spread ahead of them, and nearby cities join up by road.</p></article>
+</div></div></section>
+<section class="band next"><div class="in"><h2>Being built now</h2><ul>
+<li><b>Rivals.</b> Other civilizations that explore, settle, trade blows and make peace.</li>
+<li><b>Units and combat.</b> Scouts, workers and armies, with terrain and walls that matter.</li>
+<li><b>City choices.</b> Buildings, production and technology.</li>
+<li><b>An enemy that plans.</b> It has to think in small slices so the picture never stutters.</li>
+<li><b>Balance.</b> Tuned by having the game play itself many times on a Mac.</li>
+<li><b>Saving and sound.</b></li></ul></div></section>
+<section class="band"><div class="in"><h2>Controls</h2><dl>
+<div><dt>Stick or D-pad</dt><dd>Move</dd></div><div><dt>C-buttons</dt><dd>Look around</dd></div><div><dt>A</dt><dd>Found a city, pick up a settler</dd></div><div><dt>B</dt><dd>Let go, skip the animation</dd></div><div><dt>R</dt><dd>Next settler</dd></div><div><dt>Start</dt><dd>End the turn</dd></div></dl>
+<p style="margin-top:24px">Every picture here is a real frame from the game running in the Ares emulator. It has not been tried on a console yet.</p></div></section>
+</main></body></html>

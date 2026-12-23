@@ -44,6 +44,18 @@ static Input next_input(void)
 #endif
 }
 
+// Shows the finished frame. The self-playing build can also save it as a picture.
+static void show_frame(surface_t *frame)
+{
+#ifdef AUTOPLAY
+    rdpq_detach_wait();
+    autoplay_capture(frame);
+    display_show(frame);
+#else
+    rdpq_detach_show();
+#endif
+}
+
 // Waits for Start. How long the player takes picks the map.
 static uint32_t title_screen(void)
 {
@@ -53,10 +65,11 @@ static uint32_t title_screen(void)
         map_number = 1;
 #endif
         bool go = next_input().start;
-        rdpq_attach(display_get(), NULL);
+        surface_t *frame = display_get();
+        rdpq_attach(frame, NULL);
         map_view_draw_blank();
         hud_draw_title(map_number);
-        rdpq_detach_show();
+        show_frame(frame);
         if (go) return map_number;
     }
 }
@@ -98,10 +111,11 @@ int main(void)
         const Game *shown = playing ? playback_game(&playback) : &game;
         Camera cam = playing ? playback_camera(&playback) : player.focus.cam;
 
-        rdpq_attach(display_get(), NULL);
+        surface_t *frame = display_get();
+        rdpq_attach(frame, NULL);
         map_view_draw(shown, cam, player.focus.cursor, player.selected >= 0, &anims);
         hud_draw(shown, player.focus.cursor, playing ? "B:skip" : player_hint(&player, &game));
-        rdpq_detach_show();
+        show_frame(frame);
 #ifdef AUTOPLAY
         autoplay_log(game.turn);
 #endif
