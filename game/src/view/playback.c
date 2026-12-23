@@ -58,6 +58,7 @@ void playback_start(Playback *p, const Game *before, const Game *after, Camera c
         uint8_t seen = after->tiles[at.y][at.x].seen;
         p->shown.tiles[at.y][at.x] = before->tiles[at.y][at.x];
         p->shown.tiles[at.y][at.x].seen = seen;
+        p->shown.tiles[at.y][at.x].visible = after->tiles[at.y][at.x].visible;
     }
     if (p->count > 1) p->gap = fminf(BUILD_GAP, (ALL_SECONDS - BUILD_SECONDS) / (p->count - 1));
     p->total = (p->count - 1) * p->gap + BUILD_SECONDS + (p->pans ? 2 * PAN_SECONDS + PAN_HOLD : 0);

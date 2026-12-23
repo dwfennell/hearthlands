@@ -1,52 +1,132 @@
 #include "hud.h"
 
 #include <libdragon.h>
-#include "../rules/city.h"
+#include <string.h>
+#include "map_view.h"
+#include "names.h"
+#include "../palette.h"
+#include "../rules/map.h"
+#include "../rules/rules.h"
 
 #define FONT_ID 1
 #define MARGIN 16           // TVs can hide the edges of the picture
-#define WIDTH (320 - 2 * MARGIN)
+#define LETTER 6
+#define LINE 10
+#define RGB(pal) RGBA32((pal) >> 16 & 255, (pal) >> 8 & 255, (pal) & 255, 255)
+
+enum { STYLE_PLAIN, STYLE_FAINT, STYLE_GOLD };
+static const uint32_t TEAM[] = {PAL_TEAM0, PAL_TEAM1, PAL_TEAM2, PAL_TEAM3};
+static const uint32_t TEAM_DARK[] = {PAL_TEAM0_DK, PAL_TEAM1_DK, PAL_TEAM2_DK, PAL_TEAM3_DK};
 
 void hud_init(void)
 {
+    static const uint32_t COLORS[] = {PAL_SNOW, PAL_STONE_DK, PAL_CURSOR};
     rdpq_font_t *font = rdpq_font_load_builtin(FONT_BUILTIN_DEBUG_MONO);
-    rdpq_font_style(font, 0, &(rdpq_fontstyle_t){
-        .color = RGBA32(255, 255, 255, 255), .outline_color = RGBA32(0, 0, 0, 255)});
+    for (int i = 0; i < 3; i++)
+        rdpq_font_style(font, i, &(rdpq_fontstyle_t){.color = RGB(COLORS[i]), .outline_color = RGB(PAL_INK)});
     rdpq_text_register_font(FONT_ID, font);
 }
 
-static const char *place_name(const Tile *t)
+static void box(int x0, int y0, int x1, int y1, color_t color)
 {
-    static const char *NAMES[] = {"Ocean", "Shore", "Grassland", "Plains", "Forest", "Hills", "Mountains"};
-    if (!t->seen) return "";
-    return t->river ? "River" : NAMES[t->terrain];
+    rdpq_set_mode_fill(color);
+    rdpq_fill_rectangle(x0 < 0 ? 0 : x0, y0 < 0 ? 0 : y0, x1 > 320 ? 320 : x1, y1 > 240 ? 240 : y1);
 }
 
-static void draw_city(const City *c)
+static void text(int x, int y, int style, const char *words)
 {
-    char growth[24];
-    int turns = city_turns_to_grow(c);
-    if (turns > 0) snprintf(growth, sizeof growth, "Grows in %d", turns);
-    else snprintf(growth, sizeof growth, "%s", turns == 0 ? "No room" : c->food < 0 ? "Starving" : "Not growing");
-    rdpq_text_printf(NULL, FONT_ID, MARGIN, 240 - MARGIN, "Pop %d  Food %+d  %s", c->population, c->food, growth);
+    rdpq_text_printn(&(rdpq_textparms_t){.style_id = style}, FONT_ID, x, y, words, strlen(words));
 }
 
-void hud_draw(const Game *g, Point cursor, const char *hint)
+static void text_right(int y, int style, const char *words) { text(320 - MARGIN - (int)strlen(words) * LETTER, y, style, words); }
+
+void hud_draw_cities(const Game *g, Camera cam)
 {
-    static const rdpq_textparms_t RIGHT = {.width = WIDTH, .align = ALIGN_RIGHT};
-    const Tile *t = &g->tiles[cursor.y][cursor.x];
-    rdpq_text_printf(NULL, FONT_ID, MARGIN, MARGIN + 8, "Turn %d", g->turn);
-    // The map number says which map this is, for reporting a problem with it.
-    if (g->turn == 1) rdpq_text_printf(&RIGHT, FONT_ID, MARGIN, MARGIN + 8, "Map %lu", g->seed);
-    if (t->seen && t->density) draw_city(&g->cities[t->city]);
-    else rdpq_text_print(NULL, FONT_ID, MARGIN, 240 - MARGIN, place_name(t));
-    rdpq_text_print(&RIGHT, FONT_ID, MARGIN, 240 - MARGIN, hint);
+    for (int i = 0; i < g->city_count; i++) {
+        const City *c = &g->cities[i];
+        if (!(g->tiles[c->center.y][c->center.x].seen & 1) || !motion_in_view(cam, c->center.x, c->center.y)) continue;
+        if (g->tiles[c->center.y][c->center.x].density == 0) continue;
+        char label[32];
+        int x, y, width = snprintf(label, sizeof label, "%s %d", city_name(g, i), c->population) * LETTER;
+        map_view_place(cam, c->center.x, c->center.y, &x, &y);
+        x += 16 - width / 2;
+        y += 15;
+        box(x - 3, y, x + width + 3, y + 10, RGB(TEAM_DARK[c->owner]));
+        if (c->damage) box(x - 3, y + 10, x - 3 + (width + 6) * (HEALTH - c->damage) / HEALTH, y + 12, RGB(PAL_BANNER));
+        text(x, y + 8, STYLE_PLAIN, label);
+    }
 }
 
-void hud_draw_title(uint32_t map_number)
+static void draw_menu(const Menu *m)
 {
-    static const rdpq_textparms_t CENTER = {.width = WIDTH, .align = ALIGN_CENTER};
-    rdpq_text_print(&CENTER, FONT_ID, MARGIN, 108, "H E A R T H L A N D S");
-    rdpq_text_print(&CENTER, FONT_ID, MARGIN, 140, "Press Start");
-    rdpq_text_printf(NULL, FONT_ID, MARGIN, 240 - MARGIN, "Map %lu", map_number);
+    int infos = (m->info[0][0] != 0) + (m->info[1][0] != 0), rows = m->count < MENU_ROWS ? m->count : MENU_ROWS;
+    int height = 17 + (infos ? infos * LINE + 3 : 0) + rows * LINE + (m->note[0] ? LINE + 3 : 0) + 16;
+    int y = 116 - height / 2, x0 = MARGIN + 2, x1 = 320 - MARGIN - 2, x = x0 + 7;
+    box(x0 - 2, y - 2, x1 + 2, y + height + 2, RGB(PAL_INK));
+    box(x0, y, x1, y + height, RGB(PAL_FOG));
+    box(x0, y, x1, y + 14, RGB(TEAM_DARK[m->team % MAX_PLAYERS]));
+    box(x0, y + 14, x1, y + 15, RGB(TEAM[m->team % MAX_PLAYERS]));
+    text(x, y + 10, STYLE_PLAIN, m->title);
+    y += 17;
+    for (int i = 0; i < 2; i++) if (m->info[i][0]) text(x, (y += LINE) - 2, STYLE_PLAIN, m->info[i]);
+    if (infos) y += 3;
+    if (m->at >= 0 && m->count) box(x0 + 2, y + (m->at - m->top) * LINE, x1 - 2, y + (m->at - m->top + 1) * LINE, RGB(PAL_FOREST_DK));
+    int top = m->at < 0 ? 0 : m->top;
+    for (int i = top; i < m->count && i < top + MENU_ROWS; i++)
+        text(x, y + (i - top) * LINE + 8, m->at < 0 ? STYLE_PLAIN : !m->lines[i].on ? STYLE_FAINT : i == m->at ? STYLE_GOLD : STYLE_PLAIN, m->lines[i].text);
+    if (top > 0) text(x1 - 12, y + 8, STYLE_FAINT, "^^");
+    if (top + MENU_ROWS < m->count) text(x1 - 12, y + (MENU_ROWS - 1) * LINE + 8, STYLE_FAINT, "v");
+    y += rows * LINE;
+    if (m->note[0]) text(x, (y += LINE + 3) - 2, STYLE_PLAIN, m->note);
+    text(x, y + 11, STYLE_FAINT, m->foot);
+}
+
+static void draw_top(const Game *g)
+{
+    char words[MENU_WIDTH + 2];
+    const Player_State *p = &g->players[0];
+    box(0, 0, 320, 24, RGB(PAL_FOG));
+    snprintf(words, sizeof words, "Turn %d", g->turn);
+    text(MARGIN, 20, STYLE_PLAIN, words);
+    if (g->player_count < 1) return;
+    snprintf(words, sizeof words, "Gold %d (%+d)", p->gold, p->gold_rate);
+    text(MARGIN + 66, 20, STYLE_GOLD, words);
+    if (p->researching < TECHS) snprintf(words, sizeof words, "%s", TECHNOLOGIES[p->researching].name);
+    else snprintf(words, sizeof words, "Land %d%%", p->land * 100 / (g->land ? g->land : 1));
+    text_right(20, STYLE_PLAIN, words);
+}
+
+void hud_draw(const Game *shown, const Player *p, const Game *now, Camera cam, const char *busy)
+{
+    char words[MENU_WIDTH + 2];
+    hud_draw_cities(shown, cam);
+    draw_top(shown);
+    box(0, 204, 320, 240, RGB(PAL_FOG));
+    if (busy) text(MARGIN, 214, STYLE_PLAIN, busy);
+    else {
+        player_info(p, now, words, sizeof words);
+        text(MARGIN, 214, STYLE_PLAIN, words);
+        if (!player_menu(p)) text(MARGIN, 225, STYLE_GOLD, player_hint(p, now));
+    }
+    const Menu *menu = busy ? NULL : player_menu(p);
+    if (menu) { draw_menu(menu); return; }
+    for (int i = 0; i < p->news_count; i++) {
+        int width = (int)strlen(p->news[i]) * LETTER;
+        box(MARGIN - 4, 28 + i * 12, MARGIN + width + 4, 39 + i * 12, RGB(PAL_INK));
+        text(MARGIN, 37 + i * 12, STYLE_PLAIN, p->news[i]);
+    }
+}
+
+void hud_draw_title(const Title *t)
+{
+    static const char *NAME = "H E A R T H L A N D S";
+    int x = 160 - (int)strlen(NAME) * LETTER / 2, y = 116;
+    box(x - 14, 46, 320 - x + 14, 68, RGB(PAL_INK));
+    box(x - 12, 48, 320 - x + 12, 66, RGB(PAL_TEAM0_DK));
+    text(x, 60, STYLE_GOLD, NAME);
+    box(78, y - 6, 242, y + t->menu.count * 13 + 4, RGB(PAL_INK));
+    box(80, y - 4, 240, y + t->menu.count * 13 + 2, RGB(PAL_FOG));
+    box(82, y + t->menu.at * 13 - 2, 238, y + t->menu.at * 13 + 10, RGB(PAL_FOREST_DK));
+    for (int i = 0; i < t->menu.count; i++)
+        text(90, y + i * 13 + 7, !t->menu.lines[i].on ? STYLE_FAINT : i == t->menu.at ? STYLE_GOLD : STYLE_PLAIN, t->menu.lines[i].text);
 }

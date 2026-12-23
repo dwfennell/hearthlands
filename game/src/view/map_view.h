@@ -2,12 +2,20 @@
 #ifndef MAP_VIEW_H
 #define MAP_VIEW_H
 
-#include "view_types.h"
+#include "motion.h"
 
 void map_view_init(void);
-// The frame must already be attached. `anims` may be NULL. The cursor turns red
-// while it holds a settler.
-void map_view_draw(const Game *g, Camera cam, Point cursor, bool holding, const BuildAnims *anims);
-void map_view_draw_blank(void);             // fog everywhere, for the title screen
+typedef struct {
+    const Game *game;
+    const Motion *motion;
+    const BuildAnims *anims;        // may be NULL
+    Camera cam;
+    Point cursor;
+    int selected;                   // unit, or -1; the cursor turns red under it
+    bool hide_cursor;
+} MapPicture;
+
+void map_view_draw(const MapPicture *p);                        // the frame must already be attached
+void map_view_place(Camera cam, float x, float y, int *left, int *top);     // a tile's corner on screen
 
 #endif

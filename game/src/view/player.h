@@ -11,6 +11,7 @@
 typedef struct {
     Point dir, pan;             // screen directions held
     bool a, b, r, start, l, z;  // pressed this frame
+    bool hurry;                 // B or Start held
 } Input;
 
 typedef enum {
@@ -40,6 +41,7 @@ typedef struct {
 void player_start(Player *p, const Game *g);                        // first unit selected
 bool player_update(Player *p, Game *g, Input in, float dt);         // true: end the turn
 const char *player_hint(const Player *p, const Game *g);            // what the buttons do now
+void player_info(const Player *p, const Game *g, char *out, int size);     // what is under the cursor
 void player_news(Player *p, const Game *g);                         // after a turn: what happened
 const Menu *player_menu(const Player *p);                           // NULL if only the map is open
 

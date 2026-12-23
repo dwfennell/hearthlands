@@ -2,7 +2,10 @@
 
 #include <libdragon.h>
 #include <math.h>
+#include <string.h>
 #include "../rules/map.h"
+#include "../rules/rules.h"
+#include "../rules/units.h"
 
 #define TILE_W 32
 #define TILE_H 16
@@ -22,14 +25,19 @@ enum {
     SPR_GROUND_END = SPR_ROAD + PATH_PIECES,
     SPR_SCAFFOLD = SPR_GROUND_END,
     SPR_FOREST, SPR_HILLS, SPR_MOUNTAIN, SPR_RUINS,
-    SPR_BUILDING,                                   // 3 densities x 4 variants
-    SPR_SETTLER = SPR_BUILDING + 12,                // last, so it stands in front
+    SPR_FARM, SPR_MINE, SPR_LUMBER, SPR_FISHERY,
+    SPR_BUILDING,                                   // 4 players x 3 densities x 4 variants
+    SPR_UNIT = SPR_BUILDING + MAX_PLAYERS * 12,     // 14 types x 4 players, in front of buildings
+    SPR_CLASH = SPR_UNIT + UNIT_TYPES * MAX_PLAYERS,
     SPR_COUNT,
 };
+_Static_assert(SPR_COUNT <= 256, "Draw.sprite is one byte");
 
-typedef struct { int16_t x, y; uint8_t sprite; } Draw;
+typedef struct { int16_t x, y; uint8_t sprite, dim; } Draw;
 
 static sprite_t *sprites[SPR_COUNT];
+static rspq_block_t *upload[SPR_COUNT];             // recorded uploads, much faster to replay
+static rspq_block_t *upload_dim[SPR_COUNT];         // the same colors, darker: out of sight
 static Draw draws[MAX_DRAWS];
 static int draw_count;
 
@@ -47,16 +55,43 @@ static sprite_t *load_numbered(const char *name, int n)
     return load(full);
 }
 
+static sprite_t *load_team(const char *name, int team)
+{
+    char full[32];
+    snprintf(full, sizeof full, "%s_%d", name, team);
+    return load(full);
+}
+
+static uint16_t *darker(sprite_t *sprite)
+{
+    const uint16_t *from = sprite_get_palette(sprite);
+    uint16_t *to = malloc_uncached_aligned(8, 16 * sizeof *to);
+    for (int i = 0; i < 16; i++) {
+        int r = from[i] >> 11 & 31, g = from[i] >> 6 & 31, b = from[i] >> 1 & 31;
+        to[i] = (r * 9 / 16) << 11 | (g * 9 / 16) << 6 | (b * 11 / 16) << 1 | (from[i] & 1);
+    }
+    return to;
+}
+
 void map_view_init(void)
 {
     static const char *TERRAIN[] = {"ocean", "coast", "grass", "plains", "forest", "hills", "mountain"};
     static const char *DENSITY[] = {"huts", "houses", "dense"};
+    static const char *UNIT[UNIT_TYPES] = {"settler", "worker", "scout", "warrior", "archer", "spearman", "horseman",
+        "swordsman", "catapult", "pikeman", "knight", "musketeer", "cannon", "cavalry"};
     for (int i = 0; i <= T_MOUNTAIN; i++) sprites[SPR_TERRAIN + i] = load(TERRAIN[i]);
     for (int i = 0; i < PATH_PIECES; i++) {
         sprites[SPR_RIVER + i] = load_numbered("river", i);
         sprites[SPR_ROAD + i] = load_numbered("road", i);
     }
-    for (int i = 0; i < 12; i++) sprites[SPR_BUILDING + i] = load_numbered(DENSITY[i / 4], i % 4);
+    for (int team = 0; team < MAX_PLAYERS; team++) {
+        for (int i = 0; i < 12; i++) {
+            char name[16];
+            snprintf(name, sizeof name, "%s%d", DENSITY[i / 4], i % 4);
+            sprites[SPR_BUILDING + team * 12 + i] = load_team(name, team);
+        }
+        for (int i = 0; i < UNIT_TYPES; i++) sprites[SPR_UNIT + i * MAX_PLAYERS + team] = load_team(UNIT[i], team);
+    }
     sprites[SPR_FIELD] = load("field");
     sprites[SPR_FOG] = load("fog");
     sprites[SPR_CURSOR] = load("cursor");
@@ -66,33 +101,57 @@ void map_view_init(void)
     sprites[SPR_HILLS] = load("obj_hills");
     sprites[SPR_MOUNTAIN] = load("obj_mountain");
     sprites[SPR_RUINS] = load("ruins");
-    sprites[SPR_SETTLER] = load("settler");
+    sprites[SPR_FARM] = load("farm");
+    sprites[SPR_MINE] = load("mine");
+    sprites[SPR_LUMBER] = load("lumber");
+    sprites[SPR_FISHERY] = load("fishery");
+    sprites[SPR_CLASH] = load("clash");
+    for (int i = 0; i < SPR_COUNT; i++) {
+        rspq_block_begin();
+        rdpq_sprite_upload(TILE0, sprites[i], NULL);
+        upload[i] = rspq_block_end();
+        rspq_block_begin();
+        rdpq_tex_upload_tlut(darker(sprites[i]), 0, 16);
+        upload_dim[i] = rspq_block_end();
+    }
 }
 
-static void add(int sprite, int x, int y)
+static void add(int sprite, int x, int y, bool dim)
 {
     assertf(draw_count < MAX_DRAWS, "too many sprites on screen");
-    draws[draw_count++] = (Draw){x, y, sprite};
+    draws[draw_count++] = (Draw){x, y, sprite, dim};
 }
 
 // Draws the queued sprites, texture by texture, so each is uploaded only once.
-// Only for sprites that do not overlap each other.
+// Only for sprites that do not overlap each other, or that may in this order.
 static void flush(void)
 {
     static int16_t next[MAX_DRAWS];
-    int16_t head[SPR_COUNT];
-    for (int i = 0; i < SPR_COUNT; i++) head[i] = -1;
+    static int16_t head[SPR_COUNT][2];
+    uint8_t used[SPR_COUNT];
+    int used_count = 0;
+    static bool ready;
+    if (!ready) { memset(head, 0xFF, sizeof head); ready = true; }
     for (int i = 0; i < draw_count; i++) {
-        next[i] = head[draws[i].sprite];
-        head[draws[i].sprite] = i;
+        int spr = draws[i].sprite;
+        if (head[spr][0] < 0 && head[spr][1] < 0) {         // keep the list in sprite order
+            int at = used_count++;
+            for (; at > 0 && used[at - 1] > spr; at--) used[at] = used[at - 1];
+            used[at] = spr;
+        }
+        next[i] = head[spr][draws[i].dim];
+        head[spr][draws[i].dim] = i;
     }
-    for (int spr = 0; spr < SPR_COUNT; spr++) {
-        if (head[spr] < 0) continue;
-        int height = spr < SPR_GROUND_END ? TILE_H : OBJECT_H;
-        rdpq_sprite_upload(TILE0, sprites[spr], NULL);
-        for (int i = head[spr]; i >= 0; i = next[i])
-            rdpq_texture_rectangle(TILE0, draws[i].x, draws[i].y,
-                                   draws[i].x + TILE_W, draws[i].y + height, 0, 0);
+    for (int n = 0; n < used_count; n++) {
+        int spr = used[n], height = spr < SPR_GROUND_END ? TILE_H : OBJECT_H;
+        rspq_block_run(upload[spr]);
+        for (int dim = 0; dim < 2; dim++) {
+            if (dim && head[spr][1] >= 0) rspq_block_run(upload_dim[spr]);
+            for (int i = head[spr][dim]; i >= 0; i = next[i])
+                rdpq_texture_rectangle(TILE0, draws[i].x, draws[i].y,
+                                       draws[i].x + TILE_W, draws[i].y + height, 0, 0);
+            head[spr][dim] = -1;
+        }
     }
     draw_count = 0;
 }
@@ -115,20 +174,25 @@ static int path_mask(const Game *g, int x, int y, bool (*joins)(const Tile *))
 
 static int ground_sprite(const Tile *t)
 {
-    if (!t->seen) return SPR_FOG;
+    if (!(t->seen & 1)) return SPR_FOG;
     if (t->worked && (t->terrain == T_GRASS || t->terrain == T_PLAINS)) return SPR_FIELD;
     return SPR_TERRAIN + t->terrain;
 }
 
-static int object_sprite(const Tile *t, int x, int y, const BuildAnims *anims)
+static int object_sprite(const Game *g, const Tile *t, int x, int y, const BuildAnims *anims)
 {
-    if (!t->seen) return -1;
+    if (!(t->seen & 1)) return -1;
     for (int i = 0; anims && i < anims->count; i++) {
         const BuildAnim *a = &anims->list[i];
         if (a->at.x == x && a->at.y == y && a->progress < 0.5f) return SPR_SCAFFOLD;
     }
-    if (t->density) return SPR_BUILDING + (t->density - 1) * 4 + (x * 7 + y * 13) % 4;
+    if (t->density) return SPR_BUILDING + g->cities[t->city].owner * 12 + (t->density - 1) * 4 + (x * 7 + y * 13) % 4;
     if (t->ruins) return SPR_RUINS;
+    if (t->improved) {
+        static const uint8_t WORKS[] = {[T_COAST] = SPR_FISHERY, [T_GRASS] = SPR_FARM, [T_PLAINS] = SPR_FARM,
+                                        [T_FOREST] = SPR_LUMBER, [T_HILLS] = SPR_MINE, [T_MOUNTAIN] = SPR_MINE};
+        return WORKS[t->terrain];
+    }
     if (t->river || t->road) return -1;
     if (t->terrain == T_FOREST) return SPR_FOREST;
     if (t->terrain == T_HILLS) return SPR_HILLS;
@@ -143,11 +207,75 @@ static int object_sprite(const Tile *t, int x, int y, const BuildAnims *anims)
 #define SCREEN_X (origin_x + col * (TILE_W / 2))
 #define SCREEN_Y (origin_y + row * (TILE_H / 2))
 
-void map_view_draw(const Game *g, Camera cam, Point cursor, bool holding, const BuildAnims *anims)
+void map_view_place(Camera cam, float x, float y, int *left, int *top)
 {
-    // Screen position of tile (0, 0)'s top-left corner.
-    int origin_x = CENTER_X - TILE_W / 2 - (int)lroundf((cam.x - cam.y) * (TILE_W / 2));
-    int origin_y = CENTER_Y - TILE_H / 2 - (int)lroundf((cam.x + cam.y) * (TILE_H / 2));
+    *left = CENTER_X - TILE_W / 2 + (int)lroundf((x - y - cam.x + cam.y) * (TILE_W / 2));
+    *top = CENTER_Y - TILE_H / 2 + (int)lroundf((x + y - cam.x - cam.y) * (TILE_H / 2));
+}
+
+typedef struct { int16_t x, y, row; uint8_t unit; } Standing;
+static Standing standing[MAX_UNITS];
+static int standing_count;
+
+// The units in the picture. Two on one tile stand side by side.
+static void find_units(const MapPicture *p, int row0, int row1)
+{
+    static uint8_t crowd[MAP_SIZE][MAP_SIZE];
+    const Game *g = p->game;
+    memset(crowd, 0, sizeof crowd);
+    standing_count = 0;
+    for (int i = 0; i < g->unit_count; i++) if (g->units[i].active) crowd[g->units[i].at.y][g->units[i].at.x]++;
+    for (int i = 0; i < g->unit_count; i++) {
+        const Unit *u = &g->units[i];
+        if (!u->active || (u->owner != 0 && !(g->tiles[u->at.y][u->at.x].visible & 1))) continue;
+        int x, y, row = (int)ceilf(p->motion->x[i] + p->motion->y[i] - 0.01f);
+        map_view_place(p->cam, p->motion->x[i], p->motion->y[i], &x, &y);
+        if (row < row0 || row > row1 || x < -TILE_W || x > 320) continue;
+        if (crowd[u->at.y][u->at.x] > 1) x += unit_is_civilian(u->type) ? -7 : 7;
+        if (i == p->selected && fmodf(p->motion->time, 0.6f) < 0.3f) y--;       // ready to go
+        standing[standing_count++] = (Standing){x, y - (OBJECT_H - TILE_H), row, i};
+    }
+}
+
+static void draw_bar(int x, int y, int left)
+{
+    rdpq_set_fill_color(RGBA32(20, 18, 16, 255));
+    rdpq_fill_rectangle(x - 1, y - 1, x + HEALTH + 1, y + 2);
+    if (left <= 0) return;
+    rdpq_set_fill_color(left > 6 ? RGBA32(110, 200, 80, 255) : left > 3 ? RGBA32(240, 190, 60, 255) : RGBA32(226, 72, 50, 255));
+    rdpq_fill_rectangle(x, y, x + left, y + 1);
+}
+
+static void draw_health(const MapPicture *p)
+{
+    rdpq_set_mode_fill(RGBA32(0, 0, 0, 255));
+    for (int i = 0; i < standing_count; i++) {
+        const Unit *u = &p->game->units[standing[i].unit];
+        if (u->damage) draw_bar(standing[i].x + 11, standing[i].y + 4, HEALTH - u->damage);
+    }
+}
+
+// The cursor on the ground is easily covered, so an arrow hovers above what it is on.
+static void draw_arrow(const MapPicture *p)
+{
+    const Tile *t = tile_at(p->game, p->cursor.x, p->cursor.y);
+    int x, y;
+    if (p->hide_cursor || (p->selected < 0 && !t->density && unit_at(p->game, p->cursor) < 0)) return;
+    map_view_place(p->cam, p->cursor.x, p->cursor.y, &x, &y);
+    for (int i = 0; i < standing_count; i++) if (standing[i].unit == p->selected) x = standing[i].x;
+    y += (fmodf(p->motion->time, 0.8f) < 0.4f ? -25 : -23);
+    if (x < 0 || x > 320 - TILE_W || y < 0 || y > 230) return;
+    rdpq_set_fill_color(RGBA32(33, 29, 26, 255));
+    for (int i = 0; i < 6; i++) rdpq_fill_rectangle(x + 10 + i, y - 1 + i, x + 22 - i, y + 1 + i);
+    rdpq_set_fill_color(p->selected >= 0 ? RGBA32(240, 90, 60, 255) : RGBA32(255, 243, 176, 255));
+    for (int i = 0; i < 5; i++) rdpq_fill_rectangle(x + 11 + i, y + i, x + 21 - i, y + 1 + i);
+}
+
+void map_view_draw(const MapPicture *p)
+{
+    const Game *g = p->game;
+    int origin_x, origin_y;                         // of tile (0, 0)
+    map_view_place(p->cam, 0, 0, &origin_x, &origin_y);
 
     // Objects reach 16 px above their tile, so start and end a little off screen.
     int row0 = (int)floorf((float)(-TILE_H - origin_y) / (TILE_H / 2));
@@ -159,47 +287,54 @@ void map_view_draw(const Game *g, Camera cam, Point cursor, bool holding, const 
 
     // Ground first: tiles never overlap, so they can be grouped freely.
     for (int row = row0; row <= row1; row++)
-        EACH_COLUMN(row, x, y) add(ground_sprite(tile_at(g, x, y)), SCREEN_X, SCREEN_Y);
-    flush();
-    for (int row = row0; row <= row1; row++)
         EACH_COLUMN(row, x, y) {
             const Tile *t = tile_at(g, x, y);
-            if (t->seen && t->river) add(SPR_RIVER + path_mask(g, x, y, river_joins), SCREEN_X, SCREEN_Y);
+            add(ground_sprite(t), SCREEN_X, SCREEN_Y, !(t->visible & 1) && (t->seen & 1));
         }
     flush();
     for (int row = row0; row <= row1; row++)
         EACH_COLUMN(row, x, y) {
             const Tile *t = tile_at(g, x, y);
-            if (t->seen && t->road && !t->density)
-                add(SPR_ROAD + path_mask(g, x, y, road_joins), SCREEN_X, SCREEN_Y);
+            if ((t->seen & 1) && t->river) add(SPR_RIVER + path_mask(g, x, y, river_joins), SCREEN_X, SCREEN_Y, !(t->visible & 1));
+        }
+    flush();
+    for (int row = row0; row <= row1; row++)
+        EACH_COLUMN(row, x, y) {
+            const Tile *t = tile_at(g, x, y);
+            if ((t->seen & 1) && t->road && !t->density)
+                add(SPR_ROAD + path_mask(g, x, y, road_joins), SCREEN_X, SCREEN_Y, !(t->visible & 1));
         }
     flush();
 
-    // Objects in one row sit side by side, so grouping within a row is safe.
-    for (int row = row0; row <= row1; row++) {
-        EACH_COLUMN(row, x, y) {
-            int spr = object_sprite(tile_at(g, x, y), x, y, anims);
-            if (spr >= 0) add(spr, SCREEN_X, SCREEN_Y - (OBJECT_H - TILE_H));
-        }
-        for (int i = 0; i < g->unit_count; i++) {
-            Point p = g->units[i].at;
-            int col = p.x - p.y;
-            if (g->units[i].active && p.x + p.y == row && col >= col0 && col <= col1)
-                add(SPR_SETTLER, SCREEN_X, SCREEN_Y - (OBJECT_H - TILE_H));
-        }
+    // The cursor lies on the ground, so whatever is there stands on top of it.
+    if (!p->hide_cursor) {
+        int x, y;
+        map_view_place(p->cam, p->cursor.x, p->cursor.y, &x, &y);
+        add(p->selected >= 0 ? SPR_CURSOR_HOLDING : SPR_CURSOR, x, y, false);
         flush();
     }
 
-    int row = cursor.x + cursor.y, col = cursor.x - cursor.y;
-    add(holding ? SPR_CURSOR_HOLDING : SPR_CURSOR, SCREEN_X, SCREEN_Y);
+    // Objects in one row sit side by side, so grouping within a row is safe.
+    find_units(p, row0, row1);
+    for (int row = row0; row <= row1; row++) {
+        EACH_COLUMN(row, x, y) {
+            const Tile *t = tile_at(g, x, y);
+            int spr = object_sprite(g, t, x, y, p->anims);
+            if (spr >= 0) add(spr, SCREEN_X, SCREEN_Y - (OBJECT_H - TILE_H), !(t->visible & 1));
+        }
+        for (int i = 0; i < standing_count; i++) {
+            const Unit *u = &g->units[standing[i].unit];
+            if (standing[i].row == row) add(SPR_UNIT + u->type * MAX_PLAYERS + u->owner, standing[i].x, standing[i].y, false);
+        }
+        flush();
+    }
+    for (int i = 0; i < MAX_CLASHES; i++) {
+        const Clash *c = &p->motion->clashes[i];
+        int x, y;
+        map_view_place(p->cam, c->at.x, c->at.y, &x, &y);
+        if (c->left > 0 && x > -TILE_W && x < 320 && y > -TILE_H && y < 256) add(SPR_CLASH, x, y - 18, false);
+    }
     flush();
-}
-
-void map_view_draw_blank(void)
-{
-    rdpq_set_mode_copy(true);
-    for (int row = -1; row <= 240 / (TILE_H / 2); row++)
-        for (int col = -1 + (row & 1); col <= 320 / (TILE_W / 2); col += 2)
-            add(SPR_FOG, col * (TILE_W / 2), row * (TILE_H / 2));
-    flush();
+    draw_health(p);
+    draw_arrow(p);
 }

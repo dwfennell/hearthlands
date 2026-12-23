@@ -5,14 +5,18 @@ all: game$(if $(AUTOPLAY),-auto).z64
 ROM = game$(if $(AUTOPLAY),-auto)
 BUILD_DIR = build$(if $(AUTOPLAY),-auto)
 SOURCE_DIR = src
+LIBDRAGON_PREVIEW = 2
 
 ifneq ($(N64_INST),)
 include $(N64_INST)/include/n64.mk
+# Text is cut to fit its panel on purpose.
+N64_CFLAGS += -Wno-format-truncation
 
 $(BUILD_DIR)/main.o: CFLAGS += $(if $(AUTOPLAY),-DAUTOPLAY)
 
 OBJS = $(patsubst src/%.c,$(BUILD_DIR)/%.o,$(wildcard src/*.c src/*/*.c))
 N64_MKDFS_ROOT = $(BUILD_DIR)/fs
+SOUNDS = $(patsubst assets/%.wav,$(N64_MKDFS_ROOT)/%.wav64,$(wildcard assets/*.wav))
 SPRITES = $(patsubst assets/%.png,$(N64_MKDFS_ROOT)/%.sprite,$(wildcard assets/*.png))
 
 $(BUILD_DIR)/$(ROM).elf: $(OBJS)
@@ -21,9 +25,14 @@ $(N64_MKDFS_ROOT)/%.sprite: assets/%.png
 	@mkdir -p $(dir $@)
 	$(N64_MKSPRITE) --format CI4 -o $(dir $@) $<
 
-$(BUILD_DIR)/$(ROM).dfs: $(SPRITES)
+$(N64_MKDFS_ROOT)/%.wav64: assets/%.wav
+	@mkdir -p $(dir $@)
+	$(N64_AUDIOCONV) -o $(dir $@) $<
+
+$(BUILD_DIR)/$(ROM).dfs: $(SPRITES) $(SOUNDS)
 $(ROM).z64: $(BUILD_DIR)/$(ROM).dfs
 $(ROM).z64: N64_ROM_TITLE = "Hearthlands"
+$(ROM).z64: N64_ROM_SAVETYPE = sram256k
 
 -include $(patsubst %.o,%.d,$(OBJS))
 endif

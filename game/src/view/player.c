@@ -1,5 +1,6 @@
 #include "player.h"
 
+#include <stdarg.h>
 #include <stdio.h>
 #include "names.h"
 #include "../rules/ai.h"
@@ -11,6 +12,17 @@
 #include "../rules/units.h"
 
 #define SAY(where, ...) snprintf(where, sizeof where, __VA_ARGS__)
+
+static void tell(Player *p, const char *format, ...) __attribute__((format(printf, 2, 3)));
+static void tell(Player *p, const char *format, ...)
+{
+    if (p->news_count == NEWS_LINES) return;
+    va_list args;
+    va_start(args, format);
+    vsnprintf(p->news[p->news_count++], sizeof p->news[0], format, args);
+    va_end(args);
+    p->news_time = NEWS_SECONDS;
+}
 
 static void select_unit(Player *p, const Game *g, int unit)
 {
@@ -88,15 +100,30 @@ static void after_order(Player *p, const Game *g)
 
 // --- Orders ---
 
+static void attack(Player *p, Game *g, Point at)
+{
+    int unit = p->selected, before = g->event_count;
+    combat_attack(g, unit, at);
+    p->screen = SCREEN_MAP;
+    p->news_count = 0;
+    for (int i = before; i < g->event_count; i++) {
+        const Event *e = &g->events[i];
+        const char *foe = e->foe == NOBODY ? "militia" : UNITS[e->foe].name;
+        if (e->kind == EVENT_FIGHT) tell(p, e->extra ? "Your %s beat the %s!" : "Your %s fell to the %s.", UNITS[e->what].name, foe);
+        if (e->kind == EVENT_CAPTURE) tell(p, "%s is yours!", city_name(g, e->what));
+        if (e->kind == EVENT_SEIZED) tell(p, "You seize a %s.", UNITS[e->what].name);
+        if (e->kind == EVENT_DESTROYED) tell(p, "The %s are no more.", player_name(g, e->who));
+    }
+    if (!g->units[unit].active || g->units[unit].owner != 0) p->selected = -1;
+    else focus_move(&p->focus, g->units[unit].at);
+}
+
 static void obey(Player *p, Game *g, int action)
 {
     int unit = p->selected;
     Unit *u = &g->units[unit];
     if (action >= DO_ATTACK) {
-        combat_attack(g, unit, action_target(g, unit, action));
-        p->screen = SCREEN_MAP;
-        if (!u->active || u->owner != 0) p->selected = -1;
-        else focus_move(&p->focus, u->at);
+        attack(p, g, action_target(g, unit, action));
         return;
     }
     switch ((UnitAction)action) {
@@ -221,10 +248,7 @@ static void choose(Player *p, Game *g)
         if (value == GAME_TITLE) p->quit = true;
         break;
     case SCREEN_ATTACK:
-        combat_attack(g, p->selected, p->target);
-        p->screen = SCREEN_MAP;
-        if (!g->units[p->selected].active || g->units[p->selected].owner != 0) p->selected = -1;
-        else focus_move(&p->focus, g->units[p->selected].at);
+        attack(p, g, p->target);
         break;
     case SCREEN_LETTER:
         if (p->offer >= 0) peace_make(g, 0, p->offer);
@@ -343,18 +367,6 @@ const Menu *player_menu(const Player *p)
 
 // --- News ---
 
-static void tell(Player *p, const char *format, ...) __attribute__((format(printf, 2, 3)));
-#include <stdarg.h>
-static void tell(Player *p, const char *format, ...)
-{
-    if (p->news_count == NEWS_LINES) return;
-    va_list args;
-    va_start(args, format);
-    vsnprintf(p->news[p->news_count++], sizeof p->news[0], format, args);
-    va_end(args);
-    p->news_time = NEWS_SECONDS;
-}
-
 void player_news(Player *p, const Game *g)
 {
     p->news_count = 0;
@@ -423,4 +435,23 @@ const char *player_hint(const Player *p, const Game *g)
     if (unit_next_waiting(g, -1) >= 0) return city ? "A:city  R:next unit" : unit >= 0 ? "A:select  R:next unit" : "R:next unit";
     if (next_idle_city(g, -1) >= 0) return city ? "A:city  R:idle city" : "R:idle city";
     return city ? "A:city  START:end turn" : unit >= 0 ? "A:select  START:end turn" : "START:end turn";
+}
+
+void player_info(const Player *p, const Game *g, char *out, int size)
+{
+    static const char *DOING[] = {"", "  dug in", "  building", "  road", "  automatic", "  resting", "  on the way"};
+    Point at = p->focus.cursor;
+    const Tile *t = &g->tiles[at.y][at.x];
+    int unit = p->selected >= 0 && p->screen != SCREEN_GOTO ? p->selected : my_unit_at(g, at);
+    if (unit < 0 && (t->visible & 1)) unit = unit_at(g, at);
+    if (unit >= 0 && (p->selected >= 0 || !t->density)) {
+        const Unit *u = &g->units[unit];
+        if (u->owner) snprintf(out, size, "%s: %s  Health %d", player_name(g, u->owner), UNITS[u->type].name, HEALTH - u->damage);
+        else if (unit_is_civilian(u->type)) snprintf(out, size, "%s  Moves %d%s", UNITS[u->type].name, u->moves, DOING[u->order]);
+        else snprintf(out, size, "%s  Health %d  Moves %d%s", UNITS[u->type].name, HEALTH - u->damage, u->moves, DOING[u->order]);
+    } else if ((t->seen & 1) && t->density) {
+        const City *c = &g->cities[t->city];
+        if (c->owner) snprintf(out, size, "%s  (%s)", city_name(g, t->city), player_name(g, c->owner));
+        else snprintf(out, size, "%s: %s", city_name(g, t->city), c->item == ITEM_NONE ? "making nothing" : item_name(c->item));
+    } else snprintf(out, size, "%s%s", land_name(t), (t->seen & 1) && t->improved ? ", improved" : "");
 }
