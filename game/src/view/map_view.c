@@ -120,10 +120,13 @@ static int ground_sprite(const Tile *t)
     return SPR_TERRAIN + t->terrain;
 }
 
-static int object_sprite(const Tile *t, int x, int y, const BuildAnim *anim)
+static int object_sprite(const Tile *t, int x, int y, const BuildAnims *anims)
 {
     if (!t->seen) return -1;
-    if (anim && anim->active && anim->at.x == x && anim->at.y == y && anim->progress < 0.5f) return SPR_SCAFFOLD;
+    for (int i = 0; anims && i < anims->count; i++) {
+        const BuildAnim *a = &anims->list[i];
+        if (a->at.x == x && a->at.y == y && a->progress < 0.5f) return SPR_SCAFFOLD;
+    }
     if (t->density) return SPR_BUILDING + (t->density - 1) * 4 + (x * 7 + y * 13) % 4;
     if (t->ruins) return SPR_RUINS;
     if (t->river || t->road) return -1;
@@ -140,7 +143,7 @@ static int object_sprite(const Tile *t, int x, int y, const BuildAnim *anim)
 #define SCREEN_X (origin_x + col * (TILE_W / 2))
 #define SCREEN_Y (origin_y + row * (TILE_H / 2))
 
-void map_view_draw(const Game *g, Camera cam, Point cursor, bool holding, const BuildAnim *anim)
+void map_view_draw(const Game *g, Camera cam, Point cursor, bool holding, const BuildAnims *anims)
 {
     // Screen position of tile (0, 0)'s top-left corner.
     int origin_x = CENTER_X - TILE_W / 2 - (int)lroundf((cam.x - cam.y) * (TILE_W / 2));
@@ -175,7 +178,7 @@ void map_view_draw(const Game *g, Camera cam, Point cursor, bool holding, const 
     // Objects in one row sit side by side, so grouping within a row is safe.
     for (int row = row0; row <= row1; row++) {
         EACH_COLUMN(row, x, y) {
-            int spr = object_sprite(tile_at(g, x, y), x, y, anim);
+            int spr = object_sprite(tile_at(g, x, y), x, y, anims);
             if (spr >= 0) add(spr, SCREEN_X, SCREEN_Y - (OBJECT_H - TILE_H));
         }
         for (int i = 0; i < g->settler_count; i++) {
@@ -189,5 +192,14 @@ void map_view_draw(const Game *g, Camera cam, Point cursor, bool holding, const 
 
     int row = cursor.x + cursor.y, col = cursor.x - cursor.y;
     add(holding ? SPR_CURSOR_HOLDING : SPR_CURSOR, SCREEN_X, SCREEN_Y);
+    flush();
+}
+
+void map_view_draw_blank(void)
+{
+    rdpq_set_mode_copy(true);
+    for (int row = -1; row <= 240 / (TILE_H / 2); row++)
+        for (int col = -1 + (row & 1); col <= 320 / (TILE_W / 2); col += 2)
+            add(SPR_FOG, col * (TILE_W / 2), row * (TILE_H / 2));
     flush();
 }

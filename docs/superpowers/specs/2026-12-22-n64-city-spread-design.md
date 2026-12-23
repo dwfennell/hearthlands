@@ -116,7 +116,8 @@ tiles from another city center.
 - **Growth step, outward first:** two of every three growths claim an adjacent
   buildable tile; the third raises the density of the oldest eligible tile. If
   one kind is impossible, do the other. A tile is eligible to get denser when
-  at least 3 of its 4 neighbors are claimed or unbuildable.
+  at least 3 of its 4 neighbors are unbuildable or at least as dense as it is
+  (changed while building, so houses ring the dense center).
 - New tiles are scored: river +3, coast +2, grassland or plains +2, forest 0,
   hills -1, next to a road +2, each neighboring tile already in the city +1,
   plus a small seeded random amount. Ocean and mountains are never claimed.

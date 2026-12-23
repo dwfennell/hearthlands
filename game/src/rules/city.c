@@ -164,7 +164,8 @@ static bool pick_claim(Game *g, int city, Point *out)
     return best > -100;
 }
 
-// The oldest tile that is closed in enough to build upward.
+// The oldest tile that is closed in enough to build upward. A tile turns dense
+// only among houses, so a city thins out toward its edge.
 static bool pick_denser(const Game *g, int city, Point *out)
 {
     int oldest = -1;
@@ -174,7 +175,7 @@ static bool pick_denser(const Game *g, int city, Point *out)
         int closed = 0;
         for (int d = 0; d < 4; d++) {
             int u = x + SIDES[d].x, v = y + SIDES[d].y;
-            closed += !map_buildable(g, u, v) || g->tiles[v][u].density;
+            closed += !map_buildable(g, u, v) || g->tiles[v][u].density >= t->density;
         }
         if (closed < ENCLOSED_SIDES || (oldest >= 0 && t->claimed > oldest)) continue;
         oldest = t->claimed;
@@ -303,4 +304,11 @@ void roads_update(Game *g)
     for (int b = 1; b < g->city_count; b++)
         for (int a = 0; a < b; a++)
             if (!joined(g, a, b) && cities_near(g, a, b)) lay_road(g, a, b);
+}
+
+int city_turns_to_grow(const City *c)
+{
+    int missing = city_store_size(c->population) - c->food_store;
+    if (c->food <= 0) return -1;
+    return missing <= 0 ? 0 : (missing + c->food - 1) / c->food;
 }

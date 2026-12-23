@@ -191,6 +191,21 @@ static void two_out_then_one_up(void)
     check_sums();
 }
 
+static void houses_ring_the_dense_center(void)
+{
+    land(T_GRASS);
+    int c = found(20, 20), of[4] = {0};
+    grow(c, 60);
+    EACH_TILE(x, y) {
+        of[g.tiles[y][x].density]++;
+        if (g.tiles[y][x].density < 3) continue;
+        int built_up = (g.tiles[y][x + 1].density > 1) + (g.tiles[y][x - 1].density > 1) +
+                       (g.tiles[y + 1][x].density > 1) + (g.tiles[y - 1][x].density > 1);
+        CHECK(built_up >= 3);
+    }
+    CHECK_MSG(of[1] > of[2] && of[2] >= 5 && of[3] >= 1, "%d huts, %d houses, %d dense", of[1], of[2], of[3]);
+}
+
 static void follows_a_river(void)
 {
     for (int seed = 1; seed <= 50; seed++) {
@@ -257,6 +272,20 @@ static void boxed_in_city(void)
     CHECK(g.cities[c].tiles == 2 && g.cities[c].population == 6);
     CHECK(g.cities[c].food_store <= city_store_size(6));
     check_sums();
+}
+
+static void says_when_it_will_grow(void)
+{
+    City c = {.population = 5, .food = 2};
+    int need = city_store_size(5);
+    c.food_store = need - 5;
+    CHECK(city_turns_to_grow(&c) == 3);
+    c.food_store = need;
+    CHECK(city_turns_to_grow(&c) == 0);
+    c = (City){.population = 5, .food = 0};
+    CHECK(city_turns_to_grow(&c) == -1);
+    c.food = -2;
+    CHECK(city_turns_to_grow(&c) == -1);
 }
 
 static void roads_join_close_cities(void)
@@ -340,9 +369,9 @@ static void long_game_is_safe(void)
 int main(void)
 {
     RUN(one_tile_per_citizen); RUN(food_first); RUN(yields_add_up); RUN(nearest_city_gets_the_tile);
-    RUN(ties_go_to_the_older_city); RUN(store_fills_then_grows); RUN(two_out_then_one_up); RUN(follows_a_river);
+    RUN(ties_go_to_the_older_city); RUN(store_fills_then_grows); RUN(two_out_then_one_up); RUN(houses_ring_the_dense_center); RUN(follows_a_river);
     RUN(real_maps_stay_sound); RUN(starving_shrinks); RUN(a_city_never_dies); RUN(boxed_in_city);
-    RUN(roads_join_close_cities); RUN(no_road_across_water); RUN(touching_cities_trade);
+    RUN(says_when_it_will_grow); RUN(roads_join_close_cities); RUN(no_road_across_water); RUN(touching_cities_trade);
     RUN(every_change_is_listed); RUN(long_game_is_safe);
     return FINISH();
 }

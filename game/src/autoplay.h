@@ -12,22 +12,27 @@ typedef struct {
     const char *label;
     Point dir, pan;         // held until the next step
     bool a, b, r, start;
+    bool mash, skip;        // Start, or B, every frame until the next step
 } AutoStep;
 
 static const AutoStep AUTO_STEPS[] = {
-    {3, "start"},
+    {2, "title"},
+    {4, "new-game", .start = true},
     {5, "found-first", .a = true},
     {6, "next-settler", .r = true},
-    {7, "too-close", .a = true},
-    {9, "walk", .dir = {1, 1}},
-    {10, "walked"},
-    {10.5f, "turn-2", .start = true},
-    {11, "walk-2", .dir = {1, 1}},
-    {12, "turn-3", .start = true, .dir = {1, 1}},
-    {13, "turn-4", .start = true, .dir = {1, 1}},
-    {14, "turn-5", .start = true, .dir = {0, 1}},
-    {15, "found-second", .a = true},
-    {17, "done"},
+    {6.5f, "walk-1", .dir = {1, 1}},
+    {7.5f, "walk-2", .dir = {1, 1}, .start = true},
+    {8.5f, "walk-3", .dir = {1, 1}, .start = true},
+    {9.5f, "walk-4", .dir = {1, 1}, .start = true},
+    {10.5f, "found-second", .a = true},
+    {11, "turns", .mash = true},
+    {23, "city-info"},
+    {25, "fast", .mash = true, .skip = true},
+    {28, "turns-later", .mash = true},
+    {36, "look-away", .pan = {1, 0}},
+    {39, "turns-away", .mash = true},
+    {45, "faster", .mash = true, .skip = true},
+    {48, "done"},
 };
 
 static Input autoplay(void)
@@ -41,12 +46,14 @@ static Input autoplay(void)
         in = (Input){.a = now.a, .b = now.b, .r = now.r, .start = now.start};
         debugf("auto: %s\n", now.label);
     }
+    in.start |= now.mash;
+    in.b |= now.skip;
     in.dir = now.dir;
     in.pan = now.pan;
     return in;
 }
 
-static void autoplay_log_speed(void)
+static void autoplay_log(int turn)
 {
     static Timing timing = {.skip = 10};     // loading is not play
     static uint32_t last;
@@ -56,7 +63,7 @@ static void autoplay_log_speed(void)
     if (!timing_log_due(&timing)) return;
     float fps, worst;
     timing_read(&timing, &fps, &worst);
-    debugf("fps=%.1f worst_ms=%.1f\n", fps, worst);
+    debugf("turn=%d fps=%.1f worst_ms=%.1f\n", turn, fps, worst);
 }
 
 #endif

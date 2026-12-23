@@ -5,6 +5,9 @@
 #include "../rules/types.h"
 
 typedef struct { float x, y; } Camera;                              // the tile at screen center
-typedef struct { bool active; Point at; float progress; } BuildAnim; // progress 0 to 1
+
+#define MAX_ANIMS 16
+typedef struct { Point at; float progress; } BuildAnim;             // progress 0 to 1
+typedef struct { int count; BuildAnim list[MAX_ANIMS]; } BuildAnims;
 
 #endif
