@@ -37,8 +37,7 @@ $(ROM).z64: N64_ROM_SAVETYPE = sram256k
 -include $(patsubst %.o,%.d,$(OBJS))
 endif
 
-# "make test" runs on the Mac.
-# "make test" and "make simulate" run on the Mac, without the N64 toolchain.
+# These run on the Mac, without the N64 toolchain.
 # The rules, plus the parts of the view that make no N64 calls.
 PURE = $(wildcard src/rules/*.c) $(filter-out %/map_view.c %/hud.c,$(wildcard src/view/*.c))
 # Apple's address checker hangs at startup on macOS 26, so the Mac run checks
@@ -55,12 +54,6 @@ $(HOST)/%: tests/%.c $(PURE) $(wildcard src/*/*.h) tests/check.h tests/world.h
 	@mkdir -p $(dir $@)
 	cc $(HOST_FLAGS) -o $@ $< $(PURE) -lm
 
-# Plays 200 games and reports city sizes, for tuning rules.h.
-simulate:
-	@mkdir -p $(HOST)
-	@cc -std=gnu17 -O2 -Wall -Werror $(TUNE) -o $(HOST)/simulate$(NAME) tools/simulate.c $(PURE) -lm
-	@$(HOST)/simulate$(NAME)
-
 # Rivals play each other, for balancing: make league GAMES=200
 GAMES = 200
 league:
@@ -75,4 +68,4 @@ clean:
 	rm -rf build build-auto game.z64 game-auto.z64
 
 
-.PHONY: all test simulate league memcheck clean
+.PHONY: all test league memcheck clean
