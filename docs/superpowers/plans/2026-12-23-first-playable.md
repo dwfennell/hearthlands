@@ -142,10 +142,10 @@ typedef struct { bool active; Point at; float progress; } BuildAnim;   // in map
 
 - [ ] **Step 1: Add the new sprites** and look at an enlarged sheet. Expected: the settler stands out on every terrain, and the cursor is visible on both sand and forest.
 - [ ] **Step 2: Implement the view** from the look test's sprite renderer. Unseen tiles draw as fog and show nothing beneath. Order: ground, rivers, roads, objects back to front, cursor.
-- [ ] **Step 3: Implement input.** Stick or D-pad moves the cursor one tile at a time: right is +x -y, up is -x -y. The first repeat comes after 0.3 seconds, then 10 per second. The camera eases toward the cursor and never leaves the map.
+- [ ] **Step 3: Implement input.** Stick or D-pad moves the cursor one tile at a time: right is +x -y, up is -x -y. The first repeat comes after 0.3 seconds, then 10 per second. The camera eases toward the cursor and never leaves the map. **The C-buttons pan the camera** freely at 12 tiles per second without moving the cursor (asked for by the user); the next cursor move brings the view back to the cursor.
 - [ ] **Step 4: HUD.** Turn number at the top left, terrain name under the cursor at the bottom left (nothing for fog), one hint line at the bottom right.
 - [ ] **Step 5: Add a self-playing build,** `make -C game AUTOPLAY=1`, from the look test's version, that logs each step and the frame rate once a second. The ROM uses seed 1 for now.
-- [ ] **Step 6: Check in Ares.** Expected: at least 30 fps while scrolling a fully revealed map; the cursor stops at all four edges; no gaps between tiles.
+- [ ] **Step 6: Check in Ares.** Expected: at least 30 fps while scrolling a fully revealed map; the cursor stops at all four edges; C-buttons pan in all four directions and stop at the edges; the view returns on the next cursor move; no gaps between tiles.
 - [ ] **Step 7: Commit** `feat: scrolling map`.
 
 ### Task 3: Settlers and founding
@@ -178,7 +178,7 @@ int  unit_next_waiting(const Game *g, int after);           // settler with move
 - [ ] **Step 2: Run** `make -C game test`. Expected: the new file fails to compile.
 - [ ] **Step 3: Implement the rules.** Moves refill at the end of a turn.
 - [ ] **Step 4: Run** `make -C game test`. Expected: all pass.
-- [ ] **Step 5: Connect the controls.** A on a settler selects it; the stick then moves it. A on a selected settler founds a city. B deselects. C-left and C-right jump to the next settler with moves left. The hint line says what A does now, and says "Can't settle here" when founding is not allowed.
+- [ ] **Step 5: Connect the controls.** A on a settler selects it; the stick then moves it. A on a selected settler founds a city. B deselects. R jumps to the next settler with moves left. The hint line says what A does now, and says "Can't settle here" when founding is not allowed.
 - [ ] **Step 6: Check in Ares:** explore, get blocked by water, found one city, fail to found another too close.
 - [ ] **Step 7: Commit** `feat: settlers and founding`.
 
@@ -252,6 +252,6 @@ Camera playback_camera(const Playback *p);
 - Create: `README.md` (how to build, how to play in Ares, the controls)
 
 - [ ] **Step 1: Run everything:** `make -C game test`, the simulator, and both builds.
-- [ ] **Step 2: Update `play`** so its header lists the game's controls; keyboard mapping adds B (X key), C-left and C-right (comma and period).
+- [ ] **Step 2: Update `play`** so its header lists the game's controls; keyboard: arrows move the cursor, W A S D are the C-buttons, Space is A, X is B, R is R, Return is Start.
 - [ ] **Step 3: Commit** `docs: how to play`.
 - [ ] **Step 4: Open the game in Ares for the user** and ask what they think of the pace and the spread. Stop here. Their answer shapes the plan for build steps 5 and 6.

@@ -160,8 +160,8 @@ coastal ones on trade. This is light pressure and should never permanently end
 the spread of a well-run city. Trade also counts toward the final score.
 
 ### Controls *(my call)*
-Stick or D-pad: move cursor. A: select or confirm. B: back. C-left/right: next
-settler or city needing attention. Z: show land yields. Start: end turn.
+Stick or D-pad: move cursor. C-buttons: pan the map (asked for by the user).
+A: select or confirm. B: back. R: next settler or city needing attention. Z: show land yields. Start: end turn.
 L: pause menu (save, new map, quit).
 
 ### Look
