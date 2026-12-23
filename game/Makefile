@@ -45,7 +45,7 @@ PURE = $(wildcard src/rules/*.c) $(filter-out %/map_view.c %/hud.c,$(wildcard sr
 # array bounds and undefined behavior. "./n64 make -C game memcheck" does the rest.
 CHECKS = undefined
 HOST = build/host
-HOST_FLAGS = -std=gnu17 -O1 -g -Wall -Werror -Wno-misleading-indentation -fsanitize=$(CHECKS) -fno-sanitize-recover=all
+HOST_FLAGS = -std=gnu17 -O1 -g -Wall -Werror -Wno-misleading-indentation -Wno-unknown-warning-option -Wno-format-truncation -fsanitize=$(CHECKS) -fno-sanitize-recover=all
 TESTS = $(patsubst tests/%.c,$(HOST)/%,$(wildcard tests/test_*.c))
 
 test: $(TESTS)

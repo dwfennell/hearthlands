@@ -21,13 +21,16 @@
 #ifndef SITE_SPACING
 #define SITE_SPACING 7              // rivals leave their cities room to spread
 #endif
+#ifndef EXHIBITION_ALARM
+#define EXHIBITION_ALARM 80        // how much more a rival wants to fight whoever builds it
+#endif
 #define UNIT_STEPS 6                // most actions for one unit in one turn
 #define NEAR 4                      // tiles that count as gathered
 #define NO_UNIT -1
 
 Nature NATURE[NATURES] = {
     {"Ashfolk", "Maren", 8, 5, 3},
-    {"Tidewardens", "Oswin", 3, 7, 6},
+    {"Tidewardens", "Oswin", 5, 8, 5},
     {"Oakholders", "Brannoc", 5, 8, 3},
     {"Stonekin", "Hild", 6, 4, 6},
     {"Sunfielders", "Ysolde", 2, 6, 9},
@@ -144,6 +147,15 @@ static int menace(const Game *g, int player)
     return m > 100 ? 100 : m;
 }
 
+// Whoever is building the Great Exhibition is about to win.
+static bool exhibition_at(const Game *g, int city) { return g->cities[city].item == ITEM_BUILDING(B_EXHIBITION); }
+
+static int race_to_stop(const Game *g, int other)
+{
+    for (int i = 0; i < g->city_count; i++) if (g->cities[i].owner == other && exhibition_at(g, i)) return EXHIBITION_ALARM;
+    return 0;
+}
+
 static int wish_for_war(const Game *g, int other)
 {
     int me = ai.player, mine_now = player_strength(g, me), theirs = player_strength(g, other) + 10;
@@ -151,7 +163,7 @@ static int wish_for_war(const Game *g, int other)
     if (gap > 18) return 0;
     int ratio = mine_now * 100 / theirs;
     if (ratio > 250) ratio = 250;
-    return NATURE[g->players[me].nature].war * 6 + (ai.sites ? 0 : 20) + (ratio - 100) / 3 - gap + g->turn / 5 + menace(g, other);
+    return NATURE[g->players[me].nature].war * 6 + (ai.sites ? 0 : 20) + (ratio - 100) / 3 - gap + g->turn / 5 + menace(g, other) + race_to_stop(g, other);
 }
 
 bool ai_accepts_peace(const Game *g, int player, int from)
@@ -205,7 +217,8 @@ static int choose_target(const Game *g)
         int gap = MAP_SIZE;
         for (int j = 0; j < g->city_count; j++)
             if (mine(g, j) && far(g->cities[j].center, c->center) < gap) gap = far(g->cities[j].center, c->center);
-        int score = c->population + 10 - gap * 3 - center_defense(g, i) + (i == g->players[ai.player].target_city ? 12 : 0);
+        int score = c->population + 10 - gap * 3 - center_defense(g, i) + (i == g->players[ai.player].target_city ? 12 : 0)
+                    + (exhibition_at(g, i) ? EXHIBITION_ALARM : 0);
         if (score > best_score) { best_score = score; best = i; }
     }
     return best;
@@ -240,7 +253,8 @@ static void plan(Game *g)
             if (mine(g, j) && d < nearest) { nearest = d; p->rally = g->cities[j].center; }
         }
     }
-    p->focus = p->gold < 25 || p->gold_rate < 0 ? FOCUS_GOLD :
+    p->focus = p->gold > 200 ? FOCUS_SCIENCE :             // plenty saved: learn with it
+               p->gold < 25 || p->gold_rate < 0 ? FOCUS_GOLD :
                NATURE[p->nature].science >= 6 && p->gold > 60 ? FOCUS_SCIENCE : FOCUS_BALANCED;
     if (p->researching == NO_TECH) p->researching = ai_pick_tech(g, ai.player);
 }

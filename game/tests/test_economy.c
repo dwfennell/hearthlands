@@ -120,6 +120,19 @@ static void every_technology_can_be_learned(void)
     CHECK_MSG(__builtin_popcount(g.players[0].techs) == TECHS, "%x", g.players[0].techs);
 }
 
+static void playing_alone_still_has_an_end(void)
+{
+    world();
+    g.player_count = 1;
+    int city = settle_at(0, 20, 20);
+    g.players[0].land = g.land = 10;
+    players_check_win(&g);
+    CHECK(g.win_kind == WIN_NONE);                      // all the land is no feat with nobody else there
+    g.cities[city].buildings = 1 << B_EXHIBITION;
+    players_check_win(&g);
+    CHECK_MSG(g.win_kind == WIN_EXHIBITION && g.winner == 0, "kind %d, winner %d, city %d", g.win_kind, g.winner, city);
+}
+
 static void broke_players_lose_soldiers(void)
 {
     world();
@@ -163,7 +176,7 @@ static void holding_the_land_wins(void)
 int main(void)
 {
     RUN(city_makes_a_unit); RUN(settlers_take_people_along); RUN(needs_the_technology); RUN(buying_finishes_it);
-    RUN(digging_improves_the_land); RUN(limits_pause_growth); RUN(trade_becomes_gold_and_science); RUN(every_technology_can_be_learned); RUN(broke_players_lose_soldiers);
+    RUN(digging_improves_the_land); RUN(limits_pause_growth); RUN(trade_becomes_gold_and_science); RUN(every_technology_can_be_learned); RUN(playing_alone_still_has_an_end); RUN(broke_players_lose_soldiers);
     RUN(paths_go_around); RUN(holding_the_land_wins);
     return FINISH();
 }

@@ -37,7 +37,7 @@ typedef enum {
 #define ITEM_NONE 0
 #define ITEM_UNIT(u) (1 + (u))
 #define ITEM_BUILDING(b) (32 + (b))
-#define ITEM_IS_UNIT(i) ((i) >= 1 && (i) < 32)
+#define ITEM_IS_UNIT(i) ((i) >= 1 && (i) < 1 + UNIT_TYPES)
 #define ITEM_IS_BUILDING(i) ((i) >= 32 && (i) < 32 + BUILDING_TYPES)
 #define ITEM_WEALTH (32 + BUILDING_TYPES)       // production becomes gold, for as long as wanted
 #define ITEM_COUNT (ITEM_WEALTH + 1)

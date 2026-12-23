@@ -371,6 +371,14 @@ void player_news(Player *p, const Game *g)
 {
     p->news_count = 0;
     if (g->player_count < 1) return;
+    uint8_t building = 0;
+    for (int i = 0; i < g->city_count; i++) {
+        const City *c = &g->cities[i];
+        if (c->owner == 0 || c->item != ITEM_BUILDING(B_EXHIBITION)) continue;
+        building |= 1 << c->owner;
+        if (!(p->alarmed >> c->owner & 1)) tell(p, "%s builds the Great Exhibition! Stop it!", city_name(g, i));
+    }
+    p->alarmed = building;
     // What touches the player most comes first.
     for (int pass = 0; pass < 2; pass++)
         for (int i = 0; i < g->event_count; i++) {

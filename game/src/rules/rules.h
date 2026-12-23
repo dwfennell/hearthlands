@@ -124,7 +124,7 @@
 #define DOMINION_PERCENT 50
 #endif
 #ifndef EXHIBITION_COST
-#define EXHIBITION_COST 500
+#define EXHIBITION_COST 1500
 #endif
 
 // attack, defense, moves, range, cost, technology, name, what it becomes
@@ -165,7 +165,7 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
 
 // The real cost is cost x (100 + cost x slope / 100) / 100: later ideas take much longer.
 #ifndef TECH_SLOPE
-#define TECH_SLOPE 60
+#define TECH_SLOPE 80
 #endif
 typedef struct { uint16_t cost; uint8_t needs[2]; const char *name; } TechInfo;
 #define TECH_TABLE { \

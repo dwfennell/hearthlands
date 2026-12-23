@@ -190,7 +190,7 @@ static void city_screen_sets_and_buys(void)
     g.units[0] = (Unit){{20, 20}, 2, true};
     player_start(&p, &g);
     press((Input){.a = true});
-    CHECK(p.screen == SCREEN_CITY);
+    CHECK(p.screen == SCREEN_CITY && p.menu.count == 6);        // settler, worker, scout, warrior, temple, wealth
     press((Input){.dir = {0, 1}});
     press((Input){.a = true});
     CHECK(g.cities[0].item == ITEM_UNIT(U_WORKER) && p.screen == SCREEN_MAP);
@@ -200,6 +200,18 @@ static void city_screen_sets_and_buys(void)
     CHECK(g.players[0].gold < 500 && g.cities[0].build_store == item_cost(ITEM_UNIT(U_WORKER)));
     press((Input){.z = true});
     CHECK(g.cities[0].automatic);
+}
+
+static void warns_of_the_exhibition_once(void)
+{
+    standoff();
+    int city = 0;
+    g.city_count = 1;
+    g.cities[city] = (City){.center = {30, 30}, .owner = 1, .item = ITEM_BUILDING(B_EXHIBITION), .population = 9};
+    player_news(&p, &g);
+    CHECK(p.news_count == 1 && strstr(p.news[0], "Exhibition"));
+    player_news(&p, &g);
+    CHECK(p.news_count == 0);
 }
 
 static void peace_offers_wait_for_an_answer(void)
@@ -248,7 +260,7 @@ static void mashing_is_safe(void)
 int main(void)
 {
     RUN(asks_before_attacking); RUN(start_does_nothing_in_a_menu); RUN(city_screen_sets_and_buys);
-    RUN(peace_offers_wait_for_an_answer); RUN(long_walks_carry_on); RUN(mashing_is_safe);
+    RUN(warns_of_the_exhibition_once); RUN(peace_offers_wait_for_an_answer); RUN(long_walks_carry_on); RUN(mashing_is_safe);
     RUN(starts_ready_to_go); RUN(selected_settler_moves_with_the_cursor); RUN(blocked_settler_keeps_the_cursor);
     RUN(b_lets_go_and_a_picks_up); RUN(a_founds_a_city); RUN(too_close_says_so); RUN(r_goes_to_the_next_settler);
     RUN(r_with_nobody_waiting_does_nothing); RUN(start_ends_the_turn_once); RUN(boxed_in_says_so); RUN(too_few_moves_says_so); RUN(no_affordable_step_means_end_turn);

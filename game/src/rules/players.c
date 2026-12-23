@@ -210,7 +210,8 @@ static void win(Game *g, int player, WinKind kind)
 
 void players_check_win(Game *g)
 {
-    if (g->player_count < 2 || g->win_kind != WIN_NONE) return;
+    if (g->win_kind != WIN_NONE) return;
+    bool alone = g->player_count < 2;
     int alive = 0, last = 0, best = -1;
     for (int p = 0; p < g->player_count; p++) {
         if (!g->players[p].alive) continue;
@@ -220,8 +221,8 @@ void players_check_win(Game *g)
     }
     for (int i = 0; i < g->city_count; i++)
         if (city_has(&g->cities[i], B_EXHIBITION)) win(g, g->cities[i].owner, WIN_EXHIBITION);
-    if (alive == 1) win(g, last, WIN_CONQUEST);
-    for (int p = 0; p < g->player_count; p++)
+    if (alive == 1 && !alone) win(g, last, WIN_CONQUEST);
+    for (int p = 0; p < g->player_count && !alone; p++)
         if (g->players[p].alive && g->players[p].land * 100 >= g->land * DOMINION_PERCENT) win(g, p, WIN_DOMINION);
     if (g->turn >= LAST_TURN && best >= 0) win(g, best, WIN_SCORE);
 }

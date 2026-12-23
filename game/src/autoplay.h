@@ -20,7 +20,8 @@ typedef struct {
 
 static const AutoStep AUTO_STEPS[] = {
     {6, "title", .shot = true},
-    {6.5f, "new-game", .start = true},
+    {6.2f, "choose-new", .dir = {0, 1}},
+    {6.4f, "new-game", .start = true},
     {7.5f, "start", .shot = true},
     {8, "found-first", .a = true},
     {8.5f, "city-menu", .shot = true},

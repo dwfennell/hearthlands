@@ -26,6 +26,7 @@ typedef struct {
     bool too_far;               // the last step needed more moves than were left
     bool blocked_by_peace;
     bool quit;                  // back to the title
+    uint8_t alarmed;            // rivals known to be building the Great Exhibition, as bits
     bool ended;                 // the ending has been shown
     uint8_t screen;
     int city, offer;            // the city or the player that a screen is about; offer: -1 if none
