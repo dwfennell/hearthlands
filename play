@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Plays the look test in Ares with keyboard controls:
+#   arrows scroll, L switch look, A pause, Z stress test, = and - zoom in 3D
+# Uses its own copy of the Ares settings, so your own settings stay unchanged.
+# Set ARES_DEFOCUS=Allow to keep it running while another window is in front.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+rom="$root/look-test/${1:-looktest}.z64"
+settings="$root/look-test/build/ares-settings.bml"
+ares=/Applications/ares.app/Contents/MacOS/ares
+[ -x "$ares" ] || { echo "Ares is not installed: brew install --cask ares-emulator"; exit 1; }
+[ -f "$rom" ] || { echo "No ROM yet. Build it first: ./n64 make -C look-test"; exit 1; }
+
+mkdir -p "$(dirname "$settings")"
+/usr/bin/python3 - "$HOME/Library/Application Support/ares/settings.bml" "$settings" <<'PY'
+import pathlib, re, sys
+source, target = map(pathlib.Path, sys.argv[1:])
+# Key numbers are positions in Ares' own keyboard list (ruby/input/keyboard/quartz.cpp).
+keys = {"L-Up": 92, "L-Down": 93, "L-Left": 94, "L-Right": 95,   # arrow keys
+        "L-Bumper": 51, "A..South": 40, "R-Trigger": 65,         # L, A, Z
+        "R-Up": 33, "R-Down": 32, "Start": 97}                   # =, -, Return
+text = source.read_text() if source.exists() else ""
+text = re.sub(r"^VirtualPad1\n(?:[ \t].*\n?)*", "", text, flags=re.M)
+if text and not text.endswith("\n"):
+    text += "\n"
+pad = "".join(f"  {name}: 0x1/0/{key};;\n" for name, key in keys.items())
+target.write_text(text + "VirtualPad1\n" + pad)
+PY
+exec "$ares" --settings-file "$settings" --setting "Input/Defocus=${ARES_DEFOCUS:-Pause}" \
+     --system "Nintendo 64" --no-file-prompt "$rom"
