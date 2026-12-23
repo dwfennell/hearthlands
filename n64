@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Run a command inside the N64 toolchain container, with this repo at /src.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec docker run --rm --platform linux/amd64 -v "$root:/src" -w /src n64-dev "$@"
