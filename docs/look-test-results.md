@@ -20,4 +20,4 @@ Worst case: the whole screen filled with dense city.
 
 **Not yet tested:** the M64, a real controller, and unplugging a controller.
 
-**Chosen look:** not chosen yet.
+**Chosen look: sprites**, by the user on 2026-12-23, after comparing in Ares.

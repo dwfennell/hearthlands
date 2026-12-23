@@ -1,7 +1,7 @@
 # N64 city-spread game: design
 
 Working title: **Hearthlands** (placeholder; my call).
-Status: draft, awaiting approval.
+Status: approved 2026-12-22. Look chosen 2026-12-23: angled 2D sprites.
 
 Items marked *(my call)* were not discussed with the user and are proposals.
 
@@ -55,8 +55,11 @@ multiplayer, 64DD support. They can come later.
    ground and the camera can zoom. Carries more technical risk.
 
 **Decision:** the user first picked 2, then asked to experiment with both 2
-and 3 and see which they like. So the look is **open**, and is settled by the
-comparison below. Option 1 is out.
+and 3 and see which they like. After the comparison below, they **chose 2,
+angled sprites**, on 2026-12-23. Options 1 and 3 are out.
+
+**Testing:** the user chose emulators only for now (2026-12-22). Work is checked
+in Ares; M64 checks wait until they ask.
 
 ## First: the look comparison (throwaway)
 
@@ -162,10 +165,8 @@ settler or city needing attention. Z: show land yields. Start: end turn.
 L: pause menu (save, new map, quit).
 
 ### Look
-- *If sprites:* 32x16 px diamond tiles; buildings up to 32x32 px, overlapping
+- 32x16 px diamond tiles; buildings up to 32x32 px, overlapping
   upward. About 10 by 30 staggered tiles are visible.
-- *If 3D:* fixed-angle camera with three zoom steps; buildings are low-poly
-  shapes generated in code, vertex-colored or with tiny textures.
 - The view scrolls with the cursor.
 - 4 variants of each density, plus coast, river and road edge pieces.
 - Growth is animated: scaffolding, then the new building, over about half a
@@ -179,15 +180,14 @@ for version 1.
 
 ## Technical direction
 - C with **libdragon, preview branch**, now named Reality Development Kit
-  (RDK, github.com/n64brew/realitydevkit; the old repository is archived). Sprites draw through its rdpq library;
-  3D uses **Tiny3D**. If sprites win, Tiny3D is removed. Pyrite64 is not used:
-  it suits hand-built scenes, and its API is still changing.
+  (RDK, github.com/n64brew/realitydevkit; the old repository is archived). Sprites draw through its rdpq library.
+  Tiny3D and Pyrite64 are not used.
 - Builds run in Docker, already installed on the Mac. The builder verifies the
   image works on Apple Silicon and pins the exact version.
 - **Game rules are plain C with no N64 calls**, so they can be compiled and
-  tested on the Mac, and work with either look.
+  tested on the Mac.
 - Sprite art comes from a script that generates PNGs, checked in as ordinary
-  PNGs so the user can redraw any of them. 3D shapes are generated in code.
+  PNGs so the user can redraw any of them.
 - Test in the Ares emulator, then deploy with sc64deployer over USB.
 - Target 30 frames per second while scrolling *(my call)*.
 - Save: seed, map, cities, settlers and turn, with a version number and
@@ -196,7 +196,7 @@ for version 1.
 ## Build order
 Each step ends in something to run on the M64.
 1. Toolchain, and a test screen on the M64.
-2. The look comparison. **Stop: the user picks a look.**
+2. The look comparison. Done: sprites.
 3. Real map in the chosen look, with scrolling.
 4. Settlers, founding, and spread with animation. Run the rules on the Mac for
    200 turns over many random maps, and tune until the 30 to 40 tile target is
@@ -204,7 +204,8 @@ Each step ends in something to run on the M64.
 5. City choices, fields, buildings, contentment.
 6. Saving, sound, summary screen, tuning.
 
-Plan steps 1 and 2 in detail now; plan 3 to 6 after the look is chosen.
+Steps 3 and 4 are planned together as the first playable version; 5 and 6 after
+the user has played it.
 
 ## Success
 The user founds a city on the M64, plays 50 turns, and wants to see what it
