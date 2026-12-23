@@ -1,6 +1,7 @@
 #include "game.h"
 
 #include <string.h>
+#include "city.h"
 #include "map.h"
 #include "rules.h"
 #include "units.h"
@@ -31,9 +32,22 @@ void game_new(Game *g, uint32_t seed)
     add_settler(g, nearby(g, start));
 }
 
+static void clear_old_ruins(Game *g)
+{
+    for (int y = 0; y < MAP_SIZE; y++)
+        for (int x = 0; x < MAP_SIZE; x++) {
+            Tile *t = &g->tiles[y][x];
+            if (t->ruins && g->turn + 1 - t->claimed >= RUINS_TURNS) t->ruins = t->claimed = 0;
+        }
+}
+
 void game_end_turn(Game *g)
 {
     g->change_count = 0;
+    for (int i = 0; i < g->city_count; i++) city_take_turn(g, i);
+    roads_update(g);
+    clear_old_ruins(g);
+    city_assign_workers(g);
     for (int i = 0; i < g->settler_count; i++) g->settlers[i].moves = SETTLER_MOVES;
     g->turn++;
 }

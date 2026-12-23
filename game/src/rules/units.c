@@ -1,6 +1,7 @@
 #include "units.h"
 
 #include <stdlib.h>
+#include "city.h"
 #include "map.h"
 #include "rules.h"
 
@@ -61,6 +62,7 @@ int unit_found(Game *g, int settler)
     t->worked = t->ruins = 0;
     t->claimed = ++g->claims;
     s->active = false;
+    city_assign_workers(g);
     return city;
 }
 

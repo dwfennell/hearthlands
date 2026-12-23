@@ -46,10 +46,16 @@ $(HOST)/%: tests/%.c $(PURE) $(wildcard src/*/*.h) tests/check.h
 	@mkdir -p $(dir $@)
 	cc $(HOST_FLAGS) -o $@ $< $(PURE) -lm
 
+# Plays 200 games and reports city sizes, for tuning rules.h.
+simulate:
+	@mkdir -p $(HOST)
+	@cc -std=gnu17 -O2 -Wall -Werror $(TUNE) -o $(HOST)/simulate$(NAME) tools/simulate.c $(PURE) -lm
+	@$(HOST)/simulate$(NAME)
+
 memcheck:
 	$(MAKE) test HOST=build/memcheck CHECKS=address,undefined
 
 clean:
 	rm -rf build build-auto game.z64 game-auto.z64
 
-.PHONY: all test memcheck clean
+.PHONY: all test simulate memcheck clean

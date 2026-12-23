@@ -238,7 +238,7 @@ static bool make_rivers(Game *g, Field height)
 }
 
 // How good a first city site is, or -1 if it breaks a rule.
-static int start_score(const Game *g, int x, int y)
+int map_site_score(const Game *g, int x, int y)
 {
     if (!map_buildable(g, x, y)) return -1;
     int room = 0, wide_room = 0, river = 0, near_river = 0, sea = 0;
@@ -256,14 +256,14 @@ static int start_score(const Game *g, int x, int y)
             sea |= t->terrain == T_OCEAN;
         }
     if (room < START_ROOM_MIN || !near_river) return -1;
-    return wide_room + 3 * river + 10 * sea;
+    return wide_room + 3 * river + START_SEA_BONUS * sea;
 }
 
 static bool find_start(const Game *g, Point *start)
 {
     int best = -1;
     EACH_TILE(x, y) {
-        int score = start_score(g, x, y);
+        int score = map_site_score(g, x, y);
         if (score > best) { best = score; *start = (Point){x, y}; }
     }
     return best >= 0;

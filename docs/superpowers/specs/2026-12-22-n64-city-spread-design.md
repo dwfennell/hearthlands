@@ -111,7 +111,8 @@ tiles from another city center.
   highest total yield. The city center always yields 2/1/1 without a worker. A
   tile serves one city, the nearest; ties go to the older city.
 - Each population eats 1 food. Surplus fills a food store; when full, the
-  city grows by 1. The store needed is 6 + population.
+  city grows by 1. The store needed is 6 + 1.8 x population (tuned from
+  6 + population, which overshot the target below).
 - **Growth step, outward first:** two of every three growths claim an adjacent
   buildable tile; the third raises the density of the oldest eligible tile. If
   one kind is impossible, do the other. A tile is eligible to get denser when
