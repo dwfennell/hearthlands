@@ -140,7 +140,7 @@ static void yields_add_up(void)
     g.tiles[20][21].terrain = T_GRASS;
     g.tiles[20][21].river = 1;                  // 3/0/1, plus the center's 2/1/1
     city_assign_workers(&g);
-    CHECK(g.cities[c].food == 3 + 2 - 1 && g.cities[c].production == 1 && g.cities[c].trade == 2);
+    CHECK(g.cities[c].food == 3 + 2 - 1 && g.cities[c].production == 3 && g.cities[c].trade == 2);
 }
 
 static void nearest_city_gets_the_tile(void)

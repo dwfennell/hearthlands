@@ -277,7 +277,7 @@ static void raise_matters(Player *p, Game *g)
     if (g->win_kind != WIN_NONE && !p->ended) { p->ended = true; open_screen(p, SCREEN_ENDING); return; }
     if (g->player_count > 1 && !g->players[0].alive && !p->ended) {
         p->ended = true;
-        write_letter(p, -1, "Your last city has fallen", "Your people live on in other lands.");
+        write_letter(p, -1, "Your last city has fallen", "Watch the others, or leave: L opens the menu.");
         return;
     }
     for (int o = 1; o < g->player_count; o++)

@@ -160,6 +160,8 @@ static int wish_for_war(const Game *g, int other)
 {
     int me = ai.player, mine_now = player_strength(g, me), theirs = player_strength(g, other) + 10;
     int gap = gap_between(g, me, other);
+    static const uint8_t GRACE[] = GRACE_TURNS;
+    if (g->players[other].human && g->turn < GRACE[g->difficulty % 3]) return 0;
     if (gap > 18) return 0;
     int ratio = mine_now * 100 / theirs;
     if (ratio > 250) ratio = 250;

@@ -86,8 +86,32 @@ static void same_seed_same_game(void)
     CHECK(!memcmp(first.tiles, g.tiles, sizeof g.tiles) && first.rng == g.rng);
 }
 
+// Nobody attacks a person before they have found their feet.
+static void people_get_a_grace_period(void)
+{
+    static const int GRACE[] = GRACE_TURNS;
+    int wars = 0;
+    for (int level = 0; level < 3; level++)
+        for (int seed = 1; seed <= 6; seed++) {
+            game_setup(&g, seed, 4, level);
+            for (int p = 1; p < 4; p++) g.players[p].nature = 0;            // all of them warlike
+            for (int i = 0; i < g.unit_count; i++) if (g.units[i].owner == 0 && g.units[i].type == U_SETTLER) unit_found(&g, i);
+            while (g.turn < 90 && !g.win_kind) {
+                int turn = g.turn;
+                game_end_turn(&g);
+                for (int i = 0; i < g.event_count; i++) {
+                    if (g.events[i].kind != EVENT_WAR || g.events[i].other != 0) continue;
+                    CHECK_MSG(turn >= GRACE[level], "level %d: war on turn %d", level, turn);
+                    wars++;
+                }
+            }
+        }
+    CHECK_MSG(wars > 0, "nobody ever attacked");
+}
+
 int main(void)
 {
+    RUN(people_get_a_grace_period);
     RUN(rivals_play_sound_games); RUN(rivals_defend_and_take_open_cities); RUN(automatic_workers_keep_going); RUN(same_seed_same_game);
     return FINISH();
 }

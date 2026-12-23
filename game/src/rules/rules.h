@@ -41,7 +41,7 @@
 #define TOUCHING_TRADE 2            // for each city that touches this one
 
 // Food, production, trade.
-#define YIELD_CENTER {2, 1, 1}
+#define YIELD_CENTER {2, 3, 1}
 #define YIELD_RIVER {1, 0, 1}       // added to the terrain
 #define YIELD_TABLE { \
     [T_OCEAN] = {0, 0, 0}, [T_COAST] = {1, 0, 2}, [T_GRASS] = {2, 0, 0}, [T_PLAINS] = {1, 1, 0}, \
@@ -116,6 +116,7 @@
 #define CAPTURE_KEEPS 70            // percent chance for each building
 
 // Treaties.
+#define GRACE_TURNS {50, 30, 15}    // by difficulty: no rival attacks a person sooner
 #define TRUCE_TURNS 10              // no new war sooner than this after peace or meeting
 
 // Winning.

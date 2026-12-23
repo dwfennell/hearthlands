@@ -8,6 +8,8 @@
 #include "view/player.h"
 #include "view/timing.h"
 
+#define AUTO_MAP 74             // a map where our side does well, for pictures
+
 typedef struct {
     float at;               // seconds since power-on
     const char *label;
@@ -19,29 +21,41 @@ typedef struct {
 } AutoStep;
 
 static const AutoStep AUTO_STEPS[] = {
-    {6, "title", .shot = true},
-    {6.2f, "choose-new", .dir = {0, 1}},
-    {6.4f, "new-game", .start = true},
-    {7.5f, "start", .shot = true},
-    {8, "found-first", .a = true},
-    {8.5f, "city-menu", .shot = true},
-    {9, "pick", .a = true},
-    {9.5f, "robot", .robot = 1, .mash = true},
+    {14, "title", .shot = true},
+    {14.2f, "choose-new", .dir = {0, 1}},
+    {14.4f, "new-game", .start = true},
+    {15, "start", .shot = true},
+    {15.3f, "found-first", .a = true},
+    {15.6f, "city-menu", .shot = true},
+    {16, "pick", .a = true},
+    {16.3f, "robot", .robot = 1, .mash = true},
     {25, "early", .mash = true, .shot = true},
-    {42, "rest", .robot = -1},                  // the frame rate with nothing going on
-    {45, "middle", .shot = true},
-    {45.5f, "close", .b = true},
-    {46, "menu", .l = true},
-    {46.5f, "menu-shot", .shot = true},
-    {47, "menu-close", .b = true},
-    {47.5f, "next", .r = true},
-    {48, "next-shot", .shot = true},
-    {48.5f, "act", .a = true},
-    {49, "act-shot", .shot = true},
-    {49.5f, "act-close", .b = true},
-    {50, "robot-again", .robot = 1, .mash = true},
-    {58, "late", .mash = true, .shot = true},
-    {59, "done"},
+    {34, "towns", .mash = true, .shot = true},
+    {42, "war", .mash = true, .shot = true},
+    {70, "siege", .mash = true, .shot = true},
+    {85, "siege-2", .mash = true, .shot = true},
+    {100, "siege-3", .mash = true, .shot = true},
+    {110, "rest", .robot = -1},                 // the frame rate with nothing going on
+    {114, "close", .b = true},
+    {114.5f, "close", .b = true},
+    {115, "middle", .shot = true},
+    {117, "menu", .l = true},
+    {117.5f, "menu-shot", .shot = true},
+    {119.5f, "down", .dir = {0, 1}},
+    {119.6f, "up", .dir = {0, 0}},
+    {119.8f, "down", .dir = {0, 1}},
+    {119.9f, "up", .dir = {0, 0}},
+    {120.1f, "down", .dir = {0, 1}},
+    {120.2f, "up", .dir = {0, 0}},
+    {120.5f, "rivals", .a = true},
+    {121, "rivals-shot", .shot = true},
+    {123, "back", .b = true},
+    {123.5f, "back", .b = true},
+    {124, "next", .r = true},
+    {125, "next-shot", .shot = true},
+    {127, "act", .a = true},
+    {127.5f, "act-shot", .shot = true},
+    {129.5f, "done"},
 };
 
 static const char *auto_shot;            // the picture wanted, if any
