@@ -190,13 +190,14 @@ for version 1.
   tested on the Mac.
 - Sprite art comes from a script that generates PNGs, checked in as ordinary
   PNGs so the user can redraw any of them.
-- Test in the Ares emulator, then deploy with sc64deployer over USB.
+- Test in the Ares emulator. Deploying with sc64deployer over USB waits until the
+  user asks for M64 checks.
 - Target 30 frames per second while scrolling *(my call)*.
 - Save: seed, map, cities, settlers and turn, with a version number and
   checksum. A bad save is reported and offers a new game.
 
 ## Build order
-Each step ends in something to run on the M64.
+Each step ends in something to run in Ares (see Testing above).
 1. Toolchain, and a test screen on the M64.
 2. The look comparison. Done: sprites.
 3. Real map in the chosen look, with scrolling.
@@ -206,8 +207,8 @@ Each step ends in something to run on the M64.
 5. City choices, fields, buildings, contentment.
 6. Saving, sound, summary screen, tuning.
 
-Steps 3 and 4 are planned together as the first playable version; 5 and 6 after
-the user has played it.
+Steps 3 and 4 are done: the user played them in Ares on 2026-12-23 and said the
+pace and spread feel good, so those numbers stay. Steps 5 and 6 are next.
 
 ## Success
 The user founds a city on the M64, plays 50 turns, and wants to see what it
