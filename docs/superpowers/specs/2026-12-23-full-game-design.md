@@ -1,0 +1,47 @@
+# Hearthlands, the full game: design
+
+The user asked (2026-12-23) for a fun, balanced game with units, workers,
+buildings and enemy AI, gave Claude every design call, and asked for a demo
+artifact kept up to date. Testing stays in Ares. This replaces the "no rivals,
+no combat, no technology" non-goals of the 2026-12-22 design; everything else
+there still holds, above all: **watching cities spread is the point**.
+
+## What makes it Hearthlands and not a Civ copy
+- Land is won by spreading. **Dominion** (holding 40% or more of the land) wins.
+- War happens on the city itself. An enemy standing on an outer tile burns it
+  down a step each turn, and the city regrows when the enemy is driven off.
+- A city falls only when its center does.
+
+## Players
+Up to 4: one human, up to 3 rivals, all on one landmass. Each has two settlers,
+a warrior and a scout. Wins: Dominion, Conquest (last one standing), the Great
+Exhibition (a wonder after the last technology), or highest score at turn 200.
+
+## Units
+One soldier and one civilian per tile. Attack, defense, moves, range and cost
+are in rules.h. Fights are up to ten rounds; each round someone loses 2 of 10
+health, with chances set by strength. The odds are shown before attacking.
+Forest, hills, rivers, houses, walls and digging in help the defender. Ranged
+units hit from 2 tiles and take nothing back. Every city has a militia.
+
+## Workers
+One action, Improve, whose result depends on the land: farm, mine, lumber camp
+or fishery. Also roads. Workers can run themselves. A spreading city paves over
+its own farms, which is the central tension.
+
+## Cities
+Production builds units and buildings. Trade splits into gold and science.
+Gold pays upkeep and can finish a build at once. Any city can run itself.
+Contentment and aqueduct limits as in the first design.
+
+## Rivals
+They follow the player's rules on Normal: same costs, same fog, no free units.
+Easy and Hard only change their income. Four temperaments. Each turn a rival:
+1. sizes up the land, threats and everyone's strength,
+2. picks a stance: expand, build, prepare, attack or defend,
+3. runs each city, then each unit.
+Work is cut into small steps, a few per frame, so the picture keeps moving.
+Everyone turns on a player who is close to winning.
+
+## Not in this version
+Boats, trading between players, hot-seat play.

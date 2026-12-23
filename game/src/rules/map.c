@@ -93,7 +93,7 @@ static bool make_land(Game *g, Field height)
     static Mask mask;
     static Point list[TILES];
     uint32_t *rng = &g->rng;
-    int islands = rng_between(rng, 1, 2), mid = MAP_SIZE / 2;
+    int islands = rng_between(rng, 1, g->player_count > 1 ? 1 : 2), mid = MAP_SIZE / 2;
     Point center[2] = {{rng_between(rng, mid - 3, mid + 3), rng_between(rng, mid - 3, mid + 3)}};
     if (islands == 2) {
         int along = rng_between(rng, 10, 12), across = rng_between(rng, -7, 7);

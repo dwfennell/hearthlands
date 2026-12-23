@@ -145,8 +145,8 @@ def by_depth(items):
 def huts(seed):
     o, rng = Obj(), random.Random(seed + 10)
     spots = [(0.10, 0.12), (0.58, 0.16), (0.16, 0.60), (0.60, 0.60)]
-    for u, v in by_depth(rng.sample(spots, 3)):
-        o.house(u, v, u + 0.28, v + 0.26, 3, 4, WOOD, THATCH, rng.random() < 0.5)
+    for i, (u, v) in enumerate(by_depth(rng.sample(spots, 3))):
+        o.house(u, v, u + 0.28, v + 0.26, 3, 4, WOOD, ROOF if i == 1 else THATCH, rng.random() < 0.5)
     return o.img
 
 
@@ -220,34 +220,265 @@ def mountain():
     return o.img
 
 
-def outline(img):
-    """Dark edge around a shape, so units stand out from the land."""
-    out = img.copy()
-    for y in range(32):
-        for x in range(32):
-            near = [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
-            if img.getpixel((x, y)) == CLEAR and any(
-                    0 <= a < 32 and 0 <= b < 32 and img.getpixel((a, b)) != CLEAR for a, b in near):
-                out.putpixel((x, y), PAL["INK"])
-    return out
+# --- Units ---
+# Small figures drawn pixel by pixel, lit from the left like the buildings. A
+# unit is a few of them standing on the tile, back to front.
+INKS = {"h": "STEEL", "H": "STEEL_DK", "s": "SKIN", "S": "SKIN_DK", "w": "WOOD", "W": "WOOD_DK",
+        "c": "HORSE", "C": "HORSE_DK", "l": "SNOW", "L": "WALL_DK", "k": "INK", "y": "THATCH", "x": "SHADOW"}
+
+FIGURES = {
+    "warrior": """
+....wW...
+.WW.wWh..
+.sS..Wh..
+.sS..W...
+ttTTsW...
+ttTTsW...
+ttTT.W...
+yyTT.....
+.w.W.....
+.w.W.....""",
+    "archer": """
+.tT..W...
+ttTT..W..
+.sS...hW.
+.sS..h.W.
+yyWsshhW.
+yyWW.h.W.
+yyWW..hW.
+.yW...W..
+.w.W.W...
+.w.W.....""",
+    "spearman": """
+......h..
+......h..
+.hH...W..
+hhHH..W..
+.sS...W..
+ttTTT.W..
+tltTTsW..
+tltTT.W..
+ttTTT.W..
+.tTT..W..
+.w.W..W..""",
+    "swordsman": """
+.hH...h..
+hhHH..h..
+.sS...h..
+.sS..Ch..
+ttTTT.h..
+tlTThsW..
+tlTTH.W..
+ttTTH....
+.tTH.....
+.H.H.....
+.W.W.....""",
+    "pikeman": """
+......h..
+.....hhH.
+......W..
+.yyyy.W..
+hhhHHHW..
+.sS...W..
+hhHH..W..
+ttTTssW..
+ttTT..W..
+hhHH..W..
+.t.T..W..
+.W.W..W..""",
+    "musketeer": """
+.kk...h..
+kkkkk.h..
+.sS...W..
+.sS..WW..
+ttTT.W...
+tlTTsW...
+tlTTsW...
+ttTTW....
+.l.L.....
+.l.L.....
+.k.k.....""",
+    "scout": """
+.WWW.....
+WWWWW....
+.sS......
+.sS..W...
+yyTTsW...
+yyTT.W...
+tyTT.W...
+ttTT.W...
+.w.W.W...
+.w.W.W...
+.W.W.....""",
+    "worker": """
+.yyW.....
+yyyWW....
+.sS..hhH.
+.sS.h.W..
+llLL.W...
+tlLTsW...
+ttTTW....
+ttTW.....
+.w.W.....
+.w.W.....
+.W.W.....""",
+    "walker": """
+.WWW.....
+.sS......
+.sS......
+ttTT.....
+ttTTs....
+ttTT.....
+ttTTT....
+.ttTT....
+.w.W.....
+.W.W.....""",
+    "horseman": """
+.......WW.......
+.......sS.....h.
+.......sS....W..
+.cC...ttTT..W...
+cccC..ttTTsW....
+cc.cC.tTTW......
+.c.ccccTTccC....
+...cccccTTccC...
+...cccccccCCCc..
+...cc.....CC.C..
+...c.c...C.C..C.
+...c.c...C.C....
+..C..C...C.C....""",
+    "knight": """
+......hH.......h
+......hhH.....W.
+......sS.....W..
+.hH..hhHH...W...
+hhhH.tlTT..W....
+hh.hHtlTTsW.....
+.h.htttTT.tT....
+...tttttTTttT...
+...tttttTTTTTc..
+...tt.....TT.C..
+...t.c...T.C..C.
+...c.c...C.C....
+..C..C...C.C....""",
+    "cavalry": """
+.......kk.......
+......kkkk....h.
+.......sS....h..
+.cC...ttTT..h...
+cccC..tlTTsh....
+cc.cC.tlTT.y....
+.c.cccctTTcC....
+...ccccyTTccC...
+...cccccccCCCc..
+...cc.....CC.C..
+...c.c...C.C..C.
+...c.c...C.C....
+..C..C...C.C....""",
+}
 
 
-def settler():
-    """A covered cart flying a red banner."""
+def paint(img, name, x, y, team):
+    """Draw a figure with the middle of its feet at x, y, on a small shadow."""
+    rows = FIGURES[name].strip("\n").split("\n")
+    width = max(map(len, rows))
+    inks = INKS | {"t": f"TEAM{team}", "T": f"TEAM{team}_DK"}
+    half = width // 3
+    for sx in range(-half, half + 3):
+        for sy in range(-1, 2):
+            if abs(sy) * 2 + abs(sx - 1) <= half + 2:
+                img.putpixel((x + sx, y + sy), PAL["SHADOW"])
+    left, top = x - (width // 2 if width > 10 else 2), y - len(rows) + 1
+    for row, line in enumerate(rows):
+        for col, ink in enumerate(line):
+            if ink != "." and 0 <= left + col < 32 and 0 <= top + row < 32:
+                img.putpixel((left + col, top + row), PAL[inks[ink]])
+
+
+def squad(name, team, spots):
     o = Obj()
-    d = o.draw
-    d.polygon([(7, 22), (22, 22), (21, 25), (8, 25)], fill=PAL["WOOD"])
-    d.pieslice([6, 11, 23, 32], 180, 360, fill=PAL["SNOW"])
-    d.rectangle([6, 22, 23, 32], fill=CLEAR)
-    d.polygon([(7, 22), (22, 22), (21, 25), (8, 25)], fill=PAL["WOOD"])
-    for x in (11, 15, 19):
-        d.line([(x, 13), (x, 21)], fill=PAL["WALL_DK"])
-    for x in (10, 19):
-        d.ellipse([x - 3, 23, x + 3, 29], fill=PAL["WOOD_DK"])
-        d.point([(x, 26)], fill=PAL["THATCH"])
-    d.line([(23, 4), (23, 22)], fill=PAL["WOOD_DK"])
-    d.polygon([(24, 4), (29, 6), (24, 9)], fill=PAL["BANNER"])
-    return outline(o.img)
+    for x, y in spots:
+        paint(o.img, name, x, y, team)
+    return o.img
+
+
+FOOT = [(16, 20), (8, 24), (22, 25), (14, 28)]
+PAIR = [(18, 21), (12, 28)]
+
+
+def wheel(o, u, v, h, r):
+    x, y = o.at(u, v, h)
+    o.draw.ellipse([x - r + 1, y - r, x + r - 1, y + r], fill=PAL["WOOD_DK"])
+    o.draw.ellipse([x - r + 2, y - r + 1, x + r - 3, y + r - 1], fill=PAL["WOOD"])
+    o.draw.point([(x - 1, y)], fill=PAL["INK"])
+
+
+def settler(team):
+    """A covered wagon with people walking beside it."""
+    o = Obj()
+    o.poly("SHADOW", (0.12, 0.2), (0.98, 0.2), (0.98, 0.72), (0.12, 0.72))
+    wheel(o, 0.3, 0.25, 3, 3)
+    o.walls(0.2, 0.24, 0.86, 0.6, 6, "WOOD", "WOOD_DK")
+    # The cover: a rounded roof, lit on the near side.
+    for v, h, color in ((0.24, 10, "WALL_DK"), (0.32, 13, "WALL_DK"), (0.42, 14, "SNOW"), (0.52, 13, "SNOW"), (0.6, 10, "SNOW")):
+        o.poly(color, (0.18, v, h), (0.86, v, h), (0.86, 0.6, 6), (0.18, 0.6, 6))
+    o.poly("WALL_DK", (0.86, 0.24, 6), (0.86, 0.6, 6), (0.86, 0.58, 11), (0.86, 0.42, 14), (0.86, 0.27, 11))
+    o.poly("WOOD_DK", (0.86, 0.33, 6), (0.86, 0.51, 6), (0.86, 0.48, 10), (0.86, 0.36, 10))
+    for u in (0.36, 0.54, 0.7):
+        o.draw.line([o.at(u, 0.6, 6), o.at(u, 0.54, 12)], fill=PAL["WALL_DK"])
+    wheel(o, 0.32, 0.64, 3, 3)
+    wheel(o, 0.74, 0.64, 3, 3)
+    x, y = o.at(0.18, 0.3, 13)
+    o.draw.line([(x, y - 7), (x, y + 4)], fill=PAL["WOOD_DK"])
+    o.draw.polygon([(x + 1, y - 7), (x + 7, y - 5), (x + 1, y - 3)], fill=PAL[f"TEAM{team}"])
+    o.draw.line([(x + 1, y - 3), (x + 4, y - 4)], fill=PAL[f"TEAM{team}_DK"])
+    paint(o.img, "walker", 7, 28, team)
+    return o.img
+
+
+def catapult(team):
+    o = Obj()
+    o.poly("SHADOW", (0.15, 0.2), (0.95, 0.2), (0.95, 0.8), (0.15, 0.8))
+    wheel(o, 0.3, 0.25, 3, 3)
+    o.walls(0.15, 0.28, 0.85, 0.36, 5, "WOOD", "WOOD_DK")
+    o.walls(0.15, 0.6, 0.85, 0.68, 5, "WOOD", "WOOD_DK")
+    for v in (0.32, 0.64):
+        o.draw.line([o.at(0.4, v, 5), o.at(0.55, v, 14)], fill=PAL["WOOD_DK"], width=2)
+        o.draw.line([o.at(0.75, v, 5), o.at(0.55, v, 14)], fill=PAL["WOOD"])
+    o.draw.line([o.at(0.55, 0.32, 14), o.at(0.55, 0.64, 14)], fill=PAL["THATCH"], width=2)
+    o.draw.line([o.at(0.75, 0.5, 5), o.at(0.2, 0.5, 18)], fill=PAL["THATCH"], width=2)
+    x, y = o.at(0.2, 0.5, 19)
+    o.draw.ellipse([x - 2, y - 2, x + 2, y + 1], fill=PAL["STONE"])
+    o.draw.line([(x, y + 1), (x + 2, y + 1)], fill=PAL["STONE_DK"])
+    wheel(o, 0.3, 0.72, 3, 3)
+    wheel(o, 0.72, 0.72, 3, 3)
+    paint(o.img, "warrior", 5, 28, team)
+    return o.img
+
+
+def cannon(team):
+    o = Obj()
+    o.poly("SHADOW", (0.2, 0.25), (0.95, 0.25), (0.95, 0.75), (0.2, 0.75))
+    wheel(o, 0.55, 0.28, 4, 4)
+    o.draw.line([o.at(0.95, 0.5, 1), o.at(0.5, 0.5, 6)], fill=PAL["WOOD_DK"], width=3)
+    a, b = o.at(0.72, 0.5, 7), o.at(0.2, 0.5, 5)
+    o.draw.line([a, b], fill=PAL["STEEL_DK"], width=4)
+    o.draw.line([(a[0], a[1] - 1), (b[0], b[1] - 1)], fill=PAL["STEEL"], width=2)
+    o.draw.ellipse([b[0] - 2, b[1] - 3, b[0] + 1, b[1] + 2], fill=PAL["INK"])
+    wheel(o, 0.55, 0.74, 4, 4)
+    paint(o.img, "musketeer", 24, 28, team)
+    return o.img
+
+
+UNIT_SPRITES = {
+    "settler": settler, "worker": lambda t: squad("worker", t, PAIR + [(23, 26)]),
+    "scout": lambda t: squad("scout", t, [(15, 26)]), "warrior": lambda t: squad("warrior", t, FOOT),
+    "archer": lambda t: squad("archer", t, FOOT[:3]), "spearman": lambda t: squad("spearman", t, FOOT),
+    "horseman": lambda t: squad("horseman", t, PAIR), "swordsman": lambda t: squad("swordsman", t, FOOT),
+    "catapult": catapult, "pikeman": lambda t: squad("pikeman", t, FOOT),
+    "knight": lambda t: squad("knight", t, PAIR), "musketeer": lambda t: squad("musketeer", t, FOOT),
+    "cannon": cannon, "cavalry": lambda t: squad("cavalry", t, PAIR),
+}
 
 
 def ruins():
@@ -259,6 +490,13 @@ def ruins():
         x, y = o.at(rng.uniform(0.2, 0.8), rng.uniform(0.3, 0.85))
         o.draw.rectangle([x, y, x + 1, y], fill=PAL[rng.choice(["STONE", "STONE_DK", "ROCK_DK"])])
     return o.img
+
+
+def team_roofs(img, team):
+    """The same buildings with roofs in a player's color."""
+    swap = {PAL["ROOF"]: PAL[f"TEAM{team}"], PAL["ROOF_DK"]: PAL[f"TEAM{team}_DK"]}
+    img.putdata([swap.get(p, p) for p in img.getdata()])
+    return img
 
 
 def main():
@@ -274,16 +512,19 @@ def main():
         "field": ground(field),
         "scaffold": scaffold(),
         "fog": ground(speckle("FOG", ["FOG_LT"], 7, 30)),
-        "cursor": cursor("CURSOR"), "cursor_holding": cursor("BANNER"), "settler": settler(), "ruins": ruins(),
+        "cursor": cursor("CURSOR"), "cursor_holding": cursor("BANNER"), "ruins": ruins(),
         "obj_forest": forest(), "obj_hills": hills(), "obj_mountain": mountain(),
     }
     for mask in range(16):
         sprites[f"river{mask}"] = ground(path(mask, RIVER))
         sprites[f"road{mask}"] = ground(path(mask, ROAD))
-    for i in range(4):
-        sprites[f"huts{i}"] = huts(i)
-        sprites[f"houses{i}"] = houses(i)
-        sprites[f"dense{i}"] = dense(i)
+    for team in range(4):
+        for i in range(4):
+            sprites[f"huts{i}_{team}"] = team_roofs(huts(i), team)
+            sprites[f"houses{i}_{team}"] = team_roofs(houses(i), team)
+            sprites[f"dense{i}_{team}"] = team_roofs(dense(i), team)
+        for name, make in UNIT_SPRITES.items():
+            sprites[f"{name}_{team}"] = make(team)
     for name, img in sprites.items():
         save(img, name)
     print(f"{len(sprites)} sprites")

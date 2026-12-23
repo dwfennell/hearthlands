@@ -181,10 +181,10 @@ void map_view_draw(const Game *g, Camera cam, Point cursor, bool holding, const 
             int spr = object_sprite(tile_at(g, x, y), x, y, anims);
             if (spr >= 0) add(spr, SCREEN_X, SCREEN_Y - (OBJECT_H - TILE_H));
         }
-        for (int i = 0; i < g->settler_count; i++) {
-            Point p = g->settlers[i].at;
+        for (int i = 0; i < g->unit_count; i++) {
+            Point p = g->units[i].at;
             int col = p.x - p.y;
-            if (g->settlers[i].active && p.x + p.y == row && col >= col0 && col <= col1)
+            if (g->units[i].active && p.x + p.y == row && col >= col0 && col <= col1)
                 add(SPR_SETTLER, SCREEN_X, SCREEN_Y - (OBJECT_H - TILE_H));
         }
         flush();

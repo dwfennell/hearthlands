@@ -26,8 +26,8 @@ static void terrain(int x0, int y0, int x1, int y1, Terrain t)
 
 static int found(int x, int y)
 {
-    g.settlers[0] = (Settler){{x, y}, 2, true};
-    g.settler_count = 1;
+    g.units[0] = (Unit){{x, y}, 2, true};
+    g.unit_count = 1;
     return unit_found(&g, 0);
 }
 
@@ -39,10 +39,17 @@ static void build(int city, int x, int y, int density)
     g.cities[city].population += density - t->density;
     t->density = density;
     t->city = city;
+    City *c = &g.cities[city];
+    if (x < c->low.x) c->low.x = x;
+    if (y < c->low.y) c->low.y = y;
+    if (x > c->high.x) c->high.x = x;
+    if (y > c->high.y) c->high.y = y;
 }
 
 static void grow(int city, int times)
 {
+    g.cities[city].trade = 1000;                // no limits on size here
+    g.cities[city].buildings = 1 << B_AQUEDUCT;
     while (times--) { g.cities[city].food = 1000; g.cities[city].food_store = 0; city_take_turn(&g, city); }
 }
 
@@ -234,11 +241,11 @@ static void leaves_a_waiting_settler_alone(void)
 {
     land(T_GRASS);
     int c = found(20, 20);
-    g.settlers[1] = (Settler){{21, 20}, 2, true};
-    g.settler_count = 2;
+    g.units[1] = (Unit){{21, 20}, 2, true};
+    g.unit_count = 2;
     grow(c, 40);
     CHECK(!g.tiles[20][21].density);
-    g.settlers[1].active = false;
+    g.units[1].active = false;
     grow(c, 40);                                // once it leaves, the gap fills in
     CHECK(g.tiles[20][21].density);
 }
@@ -347,7 +354,7 @@ static void every_change_is_listed(void)
     for (int seed = 1; seed <= 10; seed++) {
         game_new(&g, seed);
         unit_found(&g, 0);
-        for (int i = 0; i < 6; i++) unit_move(&g, 1, i & 1, 1), g.settlers[1].moves = 2;
+        for (int i = 0; i < 6; i++) unit_move(&g, 1, i & 1, 1), g.units[1].moves = 2;
         unit_found(&g, 1);
         for (int turn = 0; turn < 200; turn++) {
             before = g;

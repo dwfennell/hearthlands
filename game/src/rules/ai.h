@@ -1,0 +1,21 @@
+// Rivals: what computer players do with their turn.
+#ifndef AI_H
+#define AI_H
+
+#include "types.h"
+
+typedef struct {
+    const char *people, *leader;
+    uint8_t war, expand, science;           // 0 to 10
+} Nature;
+#define NATURES 6
+extern Nature NATURE[NATURES];              // not const, so the simulator can tune it
+
+void ai_start(Game *g, int player);
+bool ai_step(Game *g);                      // one small piece of work; false when finished
+int  ai_pick_item(const Game *g, int city, bool soldiers);  // also runs the human's automatic cities
+int  ai_pick_tech(const Game *g, int player);
+void ai_worker(Game *g, int unit);          // also runs the human's automatic workers
+bool ai_accepts_peace(const Game *g, int player, int from);
+
+#endif

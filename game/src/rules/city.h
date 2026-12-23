@@ -1,13 +1,32 @@
-// Cities: working the land, growing, shrinking, roads.
+// Cities: working the land, growing, shrinking, making things, roads.
 #ifndef CITY_H
 #define CITY_H
 
 #include "types.h"
 
+typedef enum { LIMIT_NONE, LIMIT_CONTENT, LIMIT_WATER } CityLimit;
+
+bool city_has(const City *c, BuildingType b);
 int  city_store_size(int population);           // food needed for the next growth
+int  city_content_limit(const City *c);         // people it can hold before unrest
+CityLimit city_limit(const City *c);            // what stops it growing now
 int  city_turns_to_grow(const City *c);         // 0: no room, -1: not enough food
 void city_assign_workers(Game *g);              // every city; also refreshes their yields
+void workers_prepare(Game *g);                  // the same in parts: once, then each city
+void workers_city(Game *g, int city);
 void city_take_turn(Game *g, int city);         // eat, then grow or shrink
+void city_shrink(Game *g, int city, bool ruins);            // the newest tile steps down
+void city_shrink_at(Game *g, int city, Point at, bool ruins);
 void roads_update(Game *g);
+
+int  item_cost(int item);
+const char *item_name(int item);
+bool city_can_make(const Game *g, int city, int item);
+int  city_production(const Game *g, const City *c);         // each turn, with bonuses
+int  city_turns_to_make(const Game *g, int city, int item); // -1 if never
+void city_set_item(Game *g, int city, int item);
+int  city_buy_cost(const Game *g, int city);                // 0 if it cannot be bought
+bool city_buy(Game *g, int city);
+void city_produce(Game *g, int city);                       // end of turn
 
 #endif

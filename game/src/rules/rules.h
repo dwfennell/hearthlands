@@ -2,6 +2,8 @@
 #ifndef RULES_H
 #define RULES_H
 
+#include "types.h"
+
 // Map: shares are percentages of land unless noted.
 #define LAND_PERCENT 48             // of the whole map, before tidying
 #define MOUNTAIN_PERCENT 6
@@ -20,16 +22,18 @@
 #define START_SEA_BONUS 30          // worth this many tiles of extra room
 
 
-// Settlers.
+// Units.
 #define SETTLER_MOVES 2
-#define SIGHT 2                     // tiles revealed around settlers and cities
+#define SIGHT 2                     // tiles revealed around units and cities
 #define CITY_SPACING 3              // least distance between city centers
 
 // Cities.
 #define FIELD_RANGE 2               // citizens work this far from any city tile
 #define SURPLUS_WANTED 2            // food first until this much is left over
 #define STORE_BASE 6                // food needed to grow: base + a share of population
+#ifndef STORE_PERCENT
 #define STORE_PERCENT 180           // that share, in percent
+#endif
 #define DENSITY_MAX 3
 #define ENCLOSED_SIDES 3            // sides built or unbuildable before a tile gets denser
 #define RUINS_TURNS 5
@@ -43,10 +47,150 @@
     [T_OCEAN] = {0, 0, 0}, [T_COAST] = {1, 0, 2}, [T_GRASS] = {2, 0, 0}, [T_PLAINS] = {1, 1, 0}, \
     [T_FOREST] = {1, 2, 0}, [T_HILLS] = {0, 2, 0}, [T_MOUNTAIN] = {0, 0, 0} }
 
+#define IMPROVE_TABLE { \
+    [T_COAST] = {1, 0, 0}, [T_GRASS] = {1, 0, 0}, [T_PLAINS] = {1, 0, 0}, \
+    [T_FOREST] = {0, 1, 0}, [T_HILLS] = {0, 2, 0} }
+#define ROAD_TRADE 1                // for a worked tile with a road
+
 // Where cities like to spread. Each neighbor already in the city adds 1.
 #define SCORE_TABLE { [T_COAST] = 2, [T_GRASS] = 2, [T_PLAINS] = 2, [T_FOREST] = 0, [T_HILLS] = -1 }
 #define SCORE_RIVER 3
 #define SCORE_ROAD 2                // beside a road
 #define SCORE_JITTER 3              // random, from 0 to one less than this
+
+// Limits on how big a city gets. A city at a limit waits; it does not shrink.
+#ifndef CONTENT_BASE
+#define CONTENT_BASE 12             // plus trade
+#endif
+#define CONTENT_TEMPLE 6
+#define CONTENT_LANDMARK 12         // walls, monument
+#define CONTENT_LINK 6              // for each city joined by road, up to three
+#define LINKS_MAX 3
+#define DRY_POPULATION 20           // more needs an aqueduct
+
+// Making things.
+#define SETTLER_PEOPLE 2            // who leave the city with a settler
+#define SETTLER_CITY_MIN 4          // people needed before a settler can leave
+#define BUY_GOLD 2                  // gold for each production still missing
+#define BUY_FEE 10
+#define WEALTH_PERCENT 50            // of production, as gold
+#define WORKSHOP_PERCENT 50
+#define GRANARY_KEEPS 50            // percent of the food store kept after growing
+#define IMPROVE_TURNS 3
+#define ROAD_TURNS 2
+
+// Money and learning, in percent of trade kept as gold by Focus_Kind.
+#define GOLD_SHARE {50, 80, 25}
+#define LIBRARY_PERCENT 50
+#define UNIVERSITY_PERCENT 75
+#define MARKET_PERCENT 50
+#define BANK_PERCENT 50
+#define FREE_UNITS 2                // for each city, before upkeep
+#define START_GOLD 30
+
+// Fighting.
+#define HEALTH 10
+#define WOUND 2                     // lost in each round
+#define HURT_PERCENT 5              // strength kept is 100 - this x damage
+#define COVER_PERCENT 40            // forest and hills
+#define RIVER_PERCENT 20
+#ifndef HOUSES_PERCENT
+#define HOUSES_PERCENT 25           // on your own city's tiles
+#endif
+#ifndef WALLS_PERCENT
+#define WALLS_PERCENT 75            // at the center, on top
+#endif
+#define FORTIFY_PERCENT 40
+#define VETERAN_PERCENT 25
+#define SPEAR_PERCENT 60            // spearmen and pikemen against riders
+#define SIEGE_PERCENT 60            // catapults and cannons against a city center
+#ifndef MILITIA_BASE
+#define MILITIA_BASE 3              // strength of a city with no soldiers
+#endif
+#define MILITIA_PEOPLE 5            // people for each point more
+#define MILITIA_MAX 10
+#define SHOT_MAX 5                  // most damage from range
+#define HEAL_CITY 3
+#define HEAL_FIELD 1
+#define PLUNDER_GOLD 3              // for each house burned
+#define CAPTURE_KEEPS 70            // percent chance for each building
+
+// Treaties.
+#define TRUCE_TURNS 10              // no new war sooner than this after peace or meeting
+
+// Winning.
+#define LAST_TURN 200
+#ifndef DOMINION_PERCENT
+#define DOMINION_PERCENT 45
+#endif
+#ifndef EXHIBITION_COST
+#define EXHIBITION_COST 500
+#endif
+
+// attack, defense, moves, range, cost, technology, name, what it becomes
+typedef struct {
+    uint8_t attack, defense, moves, range, cost, tech, becomes;
+    const char *name;
+} UnitInfo;
+#define UNIT_TABLE { \
+    [U_SETTLER]   = {0, 0, 2, 0, 30, NO_TECH, U_SETTLER, "Settlers"}, \
+    [U_WORKER]    = {0, 0, 2, 0, 20, NO_TECH, U_WORKER, "Workers"}, \
+    [U_SCOUT]     = {1, 2, 4, 1, 12, NO_TECH, U_SCOUT, "Scout"}, \
+    [U_WARRIOR]   = {5, 4, 2, 1, 14, NO_TECH, U_SPEARMAN, "Warriors"}, \
+    [U_ARCHER]    = {6, 4, 2, 2, 24, K_ARCHERY, U_ARCHER, "Archers"}, \
+    [U_SPEARMAN]  = {5, 8, 2, 1, 22, K_BRONZE, U_PIKEMAN, "Spearmen"}, \
+    [U_HORSEMAN]  = {9, 5, 4, 1, 28, K_RIDING, U_KNIGHT, "Horsemen"}, \
+    [U_SWORDSMAN] = {11, 8, 2, 1, 36, K_IRON, U_MUSKETEER, "Swordsmen"}, \
+    [U_CATAPULT]  = {11, 3, 2, 2, 42, K_MATHEMATICS, U_CANNON, "Catapult"}, \
+    [U_PIKEMAN]   = {8, 14, 2, 1, 42, K_FEUDALISM, U_MUSKETEER, "Pikemen"}, \
+    [U_KNIGHT]    = {16, 10, 4, 1, 56, K_CHIVALRY, U_CAVALRY, "Knights"}, \
+    [U_MUSKETEER] = {17, 20, 2, 1, 60, K_GUNPOWDER, U_MUSKETEER, "Musketeers"}, \
+    [U_CANNON]    = {22, 6, 2, 2, 78, K_METALLURGY, U_CANNON, "Cannon"}, \
+    [U_CAVALRY]   = {26, 16, 4, 1, 84, K_TACTICS, U_CAVALRY, "Cavalry"} }
+
+typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; } BuildingInfo;
+#define BUILDING_TABLE { \
+    [B_GRANARY]    = {40, K_POTTERY, 1, "Granary", "Keeps half the food"}, \
+    [B_TEMPLE]     = {30, NO_TECH, 1, "Temple", "Room for 6 more"}, \
+    [B_BARRACKS]   = {40, K_BRONZE, 1, "Barracks", "Soldiers fight 25% better"}, \
+    [B_WALLS]      = {50, K_MASONRY, 0, "Walls", "Defense, room for 12"}, \
+    [B_LIBRARY]    = {55, K_WRITING, 1, "Library", "+50% science"}, \
+    [B_MARKET]     = {60, K_CURRENCY, 0, "Market", "+50% gold"}, \
+    [B_WORKSHOP]   = {70, K_GUILDS, 1, "Workshop", "+50% production"}, \
+    [B_MONUMENT]   = {50, K_PHILOSOPHY, 0, "Monument", "Room for 12 more"}, \
+    [B_AQUEDUCT]   = {80, K_MATHEMATICS, 1, "Aqueduct", "Needed past 20 people"}, \
+    [B_UNIVERSITY] = {110, K_LEARNING, 2, "University", "+75% science"}, \
+    [B_BANK]       = {110, K_BANKING, 0, "Bank", "+50% gold"}, \
+    [B_EXHIBITION] = {EXHIBITION_COST, K_INDUSTRY, 0, "Great Exhibition", "Wins the game"} }
+
+// The real cost is cost x (100 + cost x slope / 100) / 100: later ideas take much longer.
+#ifndef TECH_SLOPE
+#define TECH_SLOPE 60
+#endif
+typedef struct { uint16_t cost; uint8_t needs[2]; const char *name; } TechInfo;
+#define TECH_TABLE { \
+    [K_POTTERY]     = {20, {NO_TECH, NO_TECH}, "Pottery"}, \
+    [K_BRONZE]      = {20, {NO_TECH, NO_TECH}, "Bronze"}, \
+    [K_ARCHERY]     = {20, {NO_TECH, NO_TECH}, "Archery"}, \
+    [K_RIDING]      = {25, {NO_TECH, NO_TECH}, "Riding"}, \
+    [K_MASONRY]     = {30, {NO_TECH, NO_TECH}, "Masonry"}, \
+    [K_WRITING]     = {40, {K_POTTERY, NO_TECH}, "Writing"}, \
+    [K_CURRENCY]    = {60, {K_POTTERY, K_BRONZE}, "Currency"}, \
+    [K_IRON]        = {80, {K_BRONZE, NO_TECH}, "Iron"}, \
+    [K_PHILOSOPHY]  = {90, {K_WRITING, NO_TECH}, "Philosophy"}, \
+    [K_MATHEMATICS] = {100, {K_WRITING, K_MASONRY}, "Mathematics"}, \
+    [K_FEUDALISM]   = {150, {K_IRON, K_MASONRY}, "Feudalism"}, \
+    [K_GUILDS]      = {170, {K_CURRENCY, K_IRON}, "Guilds"}, \
+    [K_CHIVALRY]    = {180, {K_FEUDALISM, K_RIDING}, "Chivalry"}, \
+    [K_LEARNING]    = {220, {K_PHILOSOPHY, K_MATHEMATICS}, "Learning"}, \
+    [K_BANKING]     = {240, {K_GUILDS, K_PHILOSOPHY}, "Banking"}, \
+    [K_GUNPOWDER]   = {320, {K_FEUDALISM, K_LEARNING}, "Gunpowder"}, \
+    [K_METALLURGY]  = {380, {K_GUNPOWDER, K_GUILDS}, "Metallurgy"}, \
+    [K_TACTICS]     = {420, {K_GUNPOWDER, K_CHIVALRY}, "Tactics"}, \
+    [K_INDUSTRY]    = {600, {K_BANKING, K_METALLURGY}, "Industry"} }
+
+extern const UnitInfo UNITS[];
+extern const BuildingInfo BUILDINGS[];
+extern const TechInfo TECHNOLOGIES[];
 
 #endif

@@ -14,8 +14,8 @@ static void meadow(void)
     for (int y = 0; y < MAP_SIZE; y++)
         for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x] = (Tile){.terrain = T_GRASS, .city = NO_CITY};
     g.turn = 1;
-    g.settler_count = 1;
-    g.settlers[0] = (Settler){{20, 20}, SETTLER_MOVES, true};
+    g.unit_count = 1;
+    g.units[0] = (Unit){{20, 20}, SETTLER_MOVES, true};
 }
 
 static void refused(int dx, int dy)
@@ -29,8 +29,8 @@ static void starts_with_two_settlers(void)
 {
     for (uint32_t seed = 1; seed <= 200; seed++) {
         game_new(&g, seed);
-        const Settler *a = &g.settlers[0], *b = &g.settlers[1];
-        CHECK(g.turn == 1 && g.settler_count == 2 && g.city_count == 0);
+        const Unit *a = &g.units[0], *b = &g.units[1];
+        CHECK(g.turn == 1 && g.unit_count == 2 && g.city_count == 0);
         CHECK(a->active && b->active && a->moves == 2 && b->moves == 2);
         CHECK(a->at.x != b->at.x || a->at.y != b->at.y);
         CHECK(map_buildable(&g, a->at.x, a->at.y) && map_buildable(&g, b->at.x, b->at.y));
@@ -41,8 +41,8 @@ static void starts_with_two_settlers(void)
 static void open_land_costs_one(void)
 {
     meadow();
-    CHECK(unit_move(&g, 0, 1, 0) && g.settlers[0].moves == 1 && g.settlers[0].at.x == 21);
-    CHECK(unit_move(&g, 0, 1, 1) && g.settlers[0].moves == 0);
+    CHECK(unit_move(&g, 0, 1, 0) && g.units[0].moves == 1 && g.units[0].at.x == 21);
+    CHECK(unit_move(&g, 0, 1, 1) && g.units[0].moves == 0);
     refused(1, 0);
 }
 
@@ -52,10 +52,10 @@ static void forest_and_hills_cost_two(void)
     g.tiles[20][21].terrain = T_FOREST;
     g.tiles[21][20].terrain = T_HILLS;
     CHECK(unit_move_cost(&g, (Point){21, 20}) == 2 && unit_move_cost(&g, (Point){20, 21}) == 2);
-    CHECK(unit_move(&g, 0, 1, 0) && g.settlers[0].moves == 0);
+    CHECK(unit_move(&g, 0, 1, 0) && g.units[0].moves == 0);
     meadow();
     g.tiles[20][21].terrain = T_FOREST;
-    g.settlers[0].moves = 1;
+    g.units[0].moves = 1;
     refused(1, 0);
 }
 
@@ -71,7 +71,7 @@ static void cannot_enter_ocean_or_mountains(void)
 static void cannot_leave_the_map(void)
 {
     meadow();
-    g.settlers[0].at = (Point){0, 0};
+    g.units[0].at = (Point){0, 0};
     refused(-1, 0);
     refused(0, -1);
 }
@@ -79,8 +79,8 @@ static void cannot_leave_the_map(void)
 static void settlers_do_not_share_a_tile(void)
 {
     meadow();
-    g.settler_count = 2;
-    g.settlers[1] = (Settler){{21, 20}, SETTLER_MOVES, true};
+    g.unit_count = 2;
+    g.units[1] = (Unit){{21, 20}, SETTLER_MOVES, true};
     refused(1, 0);
 }
 
@@ -106,7 +106,7 @@ static void founding_makes_a_hut(void)
     const Tile *t = &g.tiles[20][20];
     CHECK(g.city_count == 1 && c->population == 1 && c->tiles == 1 && c->center.x == 20 && c->center.y == 20);
     CHECK(t->density == 1 && t->city == 0 && t->claimed > 0 && !t->worked);
-    CHECK(!g.settlers[0].active && unit_next_waiting(&g, -1) == -1 && unit_at(&g, (Point){20, 20}) == -1);
+    CHECK(!g.units[0].active && unit_next_waiting(&g, -1) == -1 && unit_at(&g, (Point){20, 20}) == -1);
     CHECK(unit_found(&g, 0) == -1);
 }
 
@@ -116,8 +116,8 @@ static void cities_keep_apart(void)
     for (int i = 0; i < 3; i++) {
         meadow();
         unit_found(&g, 0);
-        g.settler_count = 2;
-        g.settlers[1] = (Settler){{20 + DISTANCE[i], 21}, SETTLER_MOVES, true};
+        g.unit_count = 2;
+        g.units[1] = (Unit){{20 + DISTANCE[i], 21}, SETTLER_MOVES, true};
         CHECK(unit_can_found(&g, 1) == (DISTANCE[i] >= 3));
         CHECK((unit_found(&g, 1) >= 0) == (DISTANCE[i] >= 3));
     }
@@ -126,9 +126,9 @@ static void cities_keep_apart(void)
 static void next_waiting_goes_around(void)
 {
     meadow();
-    g.settler_count = 3;
-    g.settlers[1] = (Settler){{25, 20}, 0, true};
-    g.settlers[2] = (Settler){{30, 20}, 1, true};
+    g.unit_count = 3;
+    g.units[1] = (Unit){{25, 20}, 0, true};
+    g.units[2] = (Unit){{30, 20}, 1, true};
     CHECK(unit_next_waiting(&g, -1) == 0);
     CHECK(unit_next_waiting(&g, 0) == 2);
     CHECK(unit_next_waiting(&g, 2) == 0);
@@ -139,7 +139,7 @@ static void ending_a_turn_restores_moves(void)
     meadow();
     unit_move(&g, 0, 1, 0);
     game_end_turn(&g);
-    CHECK(g.turn == 2 && g.settlers[0].moves == SETTLER_MOVES);
+    CHECK(g.turn == 2 && g.units[0].moves == SETTLER_MOVES);
 }
 
 static void boxed_in_settler_is_harmless(void)

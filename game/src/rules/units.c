@@ -3,13 +3,38 @@
 #include <stdlib.h>
 #include "city.h"
 #include "map.h"
+#include "players.h"
 #include "rules.h"
+
+bool unit_is_civilian(int type) { return type == U_SETTLER || type == U_WORKER; }
+
+static int find_at(const Game *g, Point at, bool civilian)
+{
+    for (int i = 0; i < g->unit_count; i++) {
+        const Unit *u = &g->units[i];
+        if (u->active && u->at.x == at.x && u->at.y == at.y && unit_is_civilian(u->type) == civilian) return i;
+    }
+    return -1;
+}
+
+int unit_soldier_at(const Game *g, Point at) { return find_at(g, at, false); }
+int unit_civilian_at(const Game *g, Point at) { return find_at(g, at, true); }
 
 int unit_at(const Game *g, Point at)
 {
-    for (int i = 0; i < g->settler_count; i++)
-        if (g->settlers[i].active && g->settlers[i].at.x == at.x && g->settlers[i].at.y == at.y) return i;
-    return -1;
+    int soldier = unit_soldier_at(g, at);
+    return soldier >= 0 ? soldier : unit_civilian_at(g, at);
+}
+
+int unit_add(Game *g, int type, int player, Point at)
+{
+    int n = 0;
+    while (n < g->unit_count && g->units[n].active) n++;
+    if (n == MAX_UNITS) return -1;
+    if (n == g->unit_count) g->unit_count++;
+    g->units[n] = (Unit){.at = at, .moves = UNITS[type].moves, .active = true, .type = type, .owner = player};
+    unit_look(g, n);
+    return n;
 }
 
 int unit_move_cost(const Game *g, Point to)
@@ -20,57 +45,209 @@ int unit_move_cost(const Game *g, Point to)
     return t->terrain == T_FOREST || t->terrain == T_HILLS ? 2 : 1;
 }
 
-void unit_reveal(Game *g, Point around, int range)
+void unit_reveal(Game *g, int player, Point around, int range)
 {
     for (int y = around.y - range; y <= around.y + range; y++)
         for (int x = around.x - range; x <= around.x + range; x++)
-            if (map_inside(x, y)) g->tiles[y][x].seen = 1;
+            if (map_inside(x, y)) {
+                g->tiles[y][x].seen |= 1 << player;
+                g->tiles[y][x].visible |= 1 << player;
+            }
 }
 
-bool unit_move(Game *g, int settler, int dx, int dy)
+static int sight(int type) { return type == U_SCOUT ? SIGHT + 1 : SIGHT; }
+
+void unit_look(Game *g, int unit)
 {
-    Settler *s = &g->settlers[settler];
-    Point to = {s->at.x + dx, s->at.y + dy};
+    const Unit *u = &g->units[unit];
+    int range = sight(u->type);
+    unit_reveal(g, u->owner, u->at, range);
+    if (g->player_count < 2) return;
+    for (int i = 0; i < g->unit_count; i++) {
+        const Unit *o = &g->units[i];
+        if (o->active && o->owner != u->owner && abs(o->at.x - u->at.x) <= range && abs(o->at.y - u->at.y) <= range)
+            players_meet(g, u->owner, o->owner);
+    }
+    for (int y = u->at.y - range; y <= u->at.y + range; y++)
+        for (int x = u->at.x - range; x <= u->at.x + range; x++)
+            if (map_inside(x, y) && g->tiles[y][x].density) players_meet(g, u->owner, g->cities[g->tiles[y][x].city].owner);
+}
+
+void units_see(Game *g)
+{
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g->tiles[y][x].visible = 0;
+    for (int y = 0; y < MAP_SIZE; y++)
+        for (int x = 0; x < MAP_SIZE; x++)
+            if (g->tiles[y][x].density) unit_reveal(g, g->cities[g->tiles[y][x].city].owner, (Point){x, y}, SIGHT);
+    for (int i = 0; i < g->unit_count; i++)
+        if (g->units[i].active) unit_reveal(g, g->units[i].owner, g->units[i].at, sight(g->units[i].type));
+}
+
+bool unit_can_step(const Game *g, int unit, Point to)
+{
+    const Unit *u = &g->units[unit];
+    if (!unit_move_cost(g, to)) return false;
+    const Tile *t = &g->tiles[to.y][to.x];
+    bool civilian = unit_is_civilian(u->type);
+    if (t->density) {
+        int owner = g->cities[t->city].owner;
+        if (owner != u->owner) {
+            const Point c = g->cities[t->city].center;
+            if (civilian || !at_war(g, u->owner, owner) || (c.x == to.x && c.y == to.y)) return false;
+        }
+    }
+    int soldier = unit_soldier_at(g, to), other = unit_civilian_at(g, to);
+    if (soldier >= 0 && (!civilian || g->units[soldier].owner != u->owner)) return false;
+    if (other < 0) return true;
+    if (g->units[other].owner == u->owner) return !civilian;
+    return !civilian && u->type != U_SCOUT && at_war(g, u->owner, g->units[other].owner);
+}
+
+// Workers change sides. Settlers do too, and become workers.
+static void seize(Game *g, int by, Point at)
+{
+    int n = unit_civilian_at(g, at);
+    if (n < 0 || g->units[n].owner == by) return;
+    event_add(g, (Event){.kind = EVENT_SEIZED, .who = by, .other = g->units[n].owner, .what = g->units[n].type, .at = at});
+    g->units[n] = (Unit){.at = at, .active = true, .type = U_WORKER, .owner = by};
+}
+
+bool unit_move(Game *g, int unit, int dx, int dy)
+{
+    Unit *u = &g->units[unit];
+    Point to = {u->at.x + dx, u->at.y + dy};
     int cost = unit_move_cost(g, to);
-    if (!s->active || (!dx && !dy) || !cost || cost > s->moves || unit_at(g, to) >= 0) return false;
-    s->at = to;
-    s->moves -= cost;
-    unit_reveal(g, to, SIGHT);
+    if (!u->active || (!dx && !dy) || !cost || cost > u->moves || !unit_can_step(g, unit, to)) return false;
+    seize(g, u->owner, to);
+    u->at = to;
+    u->moves -= cost;
+    u->acted = 1;
+    if (u->order != ORDER_AUTO) u->order = ORDER_NONE;
+    unit_look(g, unit);
     return true;
 }
 
-bool unit_can_found(const Game *g, int settler)
+bool unit_can_found(const Game *g, int unit)
 {
-    const Settler *s = &g->settlers[settler];
-    if (!s->active || g->city_count >= MAX_CITIES || g->tiles[s->at.y][s->at.x].density) return false;
+    const Unit *u = &g->units[unit];
+    if (!u->active || u->type != U_SETTLER || g->city_count >= MAX_CITIES || g->tiles[u->at.y][u->at.x].density) return false;
     for (int i = 0; i < g->city_count; i++) {
-        int dx = abs(g->cities[i].center.x - s->at.x), dy = abs(g->cities[i].center.y - s->at.y);
+        int dx = abs(g->cities[i].center.x - u->at.x), dy = abs(g->cities[i].center.y - u->at.y);
         if ((dx > dy ? dx : dy) < CITY_SPACING) return false;
     }
     return true;
 }
 
-int unit_found(Game *g, int settler)
+int unit_found(Game *g, int unit)
 {
-    if (!unit_can_found(g, settler)) return -1;
-    Settler *s = &g->settlers[settler];
-    int city = g->city_count++;
-    g->cities[city] = (City){.center = s->at, .population = 1, .tiles = 1};
-    Tile *t = &g->tiles[s->at.y][s->at.x];
+    if (!unit_can_found(g, unit)) return -1;
+    Unit *u = &g->units[unit];
+    int city = g->city_count++, name = 0;
+    for (int i = 0; i < city; i++) if (g->cities[i].name / 16 == u->owner) name++;
+    g->cities[city] = (City){.center = u->at, .low = u->at, .high = u->at, .population = 1, .tiles = 1,
+                             .owner = u->owner, .name = u->owner * 16 + name % 16};
+    Tile *t = &g->tiles[u->at.y][u->at.x];
     t->density = 1;
     t->city = city;
-    t->worked = t->ruins = 0;
+    t->worked = t->ruins = t->improved = t->work = 0;
     t->claimed = ++g->claims;
-    s->active = false;
+    u->active = false;
+    event_add(g, (Event){.kind = EVENT_FOUNDED, .who = u->owner, .other = NOBODY, .what = city, .at = u->at});
     city_assign_workers(g);
     return city;
 }
 
 int unit_next_waiting(const Game *g, int after)
 {
-    for (int i = 1; i <= g->settler_count; i++) {
-        int n = (after + i) % g->settler_count;
-        if (g->settlers[n].active && g->settlers[n].moves) return n;
+    for (int i = 1; i <= g->unit_count; i++) {
+        int n = (after + i + g->unit_count) % g->unit_count;
+        const Unit *u = &g->units[n];
+        if (u->active && u->owner == 0 && u->moves && u->order == ORDER_NONE) return n;
     }
     return -1;
+}
+
+// --- Digging ---
+
+static bool can_dig(const Game *g, int unit)
+{
+    const Unit *u = &g->units[unit];
+    return u->active && u->type == U_WORKER && !g->tiles[u->at.y][u->at.x].density;
+}
+
+bool unit_can_improve(const Game *g, int unit)
+{
+    return can_dig(g, unit) && !g->tiles[g->units[unit].at.y][g->units[unit].at.x].improved;
+}
+
+bool unit_can_road(const Game *g, int unit)
+{
+    return can_dig(g, unit) && !g->tiles[g->units[unit].at.y][g->units[unit].at.x].road;
+}
+
+void unit_order(Game *g, int unit, Order order)
+{
+    Unit *u = &g->units[unit];
+    if (order == ORDER_IMPROVE && !unit_can_improve(g, unit)) return;
+    if (order == ORDER_ROAD && !unit_can_road(g, unit)) return;
+    if (order != u->order && order != ORDER_AUTO) g->tiles[u->at.y][u->at.x].work = 0;
+    if (order == ORDER_AUTO) u->automatic = 1;
+    if (order == ORDER_NONE) u->automatic = 0;
+    u->order = order;
+    if (order == ORDER_IMPROVE || order == ORDER_ROAD) u->moves = 0;
+}
+
+static void dig(Game *g, Unit *u)
+{
+    Tile *t = &g->tiles[u->at.y][u->at.x];
+    bool road = u->order == ORDER_ROAD;
+    Order after = u->automatic ? ORDER_AUTO : ORDER_NONE;
+    if (t->density) { u->order = after; return; }
+    if (++t->work < (road ? ROAD_TURNS : IMPROVE_TURNS)) return;
+    if (road) t->road = 1;
+    else t->improved = 1;
+    t->work = 0;
+    u->order = after;
+}
+
+void units_refresh(Game *g)
+{
+    for (int i = 0; i < g->unit_count; i++) {
+        Unit *u = &g->units[i];
+        if (!u->active) continue;
+        if (u->order == ORDER_IMPROVE || u->order == ORDER_ROAD) dig(g, u);
+        const Tile *t = &g->tiles[u->at.y][u->at.x];
+        bool home = t->density && g->cities[t->city].owner == u->owner;
+        if (!u->acted) {
+            int heal = home ? HEAL_CITY : HEAL_FIELD;
+            u->damage = u->damage > heal ? u->damage - heal : 0;
+        }
+        if (!u->damage && u->order == ORDER_SLEEP) u->order = ORDER_NONE;
+        u->acted = 0;
+        u->moves = UNITS[u->type].moves;
+    }
+}
+
+// --- Upgrades ---
+
+int unit_upgrade_cost(const Game *g, int unit)
+{
+    const Unit *u = &g->units[unit];
+    const Tile *t = &g->tiles[u->at.y][u->at.x];
+    int to = UNITS[u->type].becomes;
+    if (!u->active || to == u->type || !tech_known(g, u->owner, UNITS[to].tech) || u->moves < UNITS[u->type].moves) return 0;
+    if (!t->density || g->cities[t->city].owner != u->owner) return 0;
+    return BUY_FEE + (UNITS[to].cost - UNITS[u->type].cost) * BUY_GOLD;
+}
+
+bool unit_upgrade(Game *g, int unit)
+{
+    int cost = unit_upgrade_cost(g, unit);
+    Unit *u = &g->units[unit];
+    if (!cost || g->players[u->owner].gold < cost) return false;
+    g->players[u->owner].gold -= cost;
+    u->type = UNITS[u->type].becomes;
+    u->moves = 0;
+    u->acted = 1;
+    return true;
 }

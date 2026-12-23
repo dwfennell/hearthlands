@@ -14,9 +14,9 @@ static void meadow(void)
     for (int y = 0; y < MAP_SIZE; y++)
         for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x] = (Tile){.terrain = T_GRASS, .city = NO_CITY};
     g.turn = 1;
-    g.settler_count = 2;
-    g.settlers[0] = (Settler){{20, 20}, SETTLER_MOVES, true};
-    g.settlers[1] = (Settler){{30, 20}, SETTLER_MOVES, true};
+    g.unit_count = 2;
+    g.units[0] = (Unit){{20, 20}, SETTLER_MOVES, true};
+    g.units[1] = (Unit){{30, 20}, SETTLER_MOVES, true};
     player_start(&p, &g);
 }
 
@@ -40,7 +40,7 @@ static void selected_settler_moves_with_the_cursor(void)
 {
     meadow();
     press((Input){.dir = {1, 1}});
-    CHECK(g.settlers[0].at.x == 21 && g.settlers[0].at.y == 20 && cursor_at(21, 20));
+    CHECK(g.units[0].at.x == 21 && g.units[0].at.y == 20 && cursor_at(21, 20));
 }
 
 static void blocked_settler_keeps_the_cursor(void)
@@ -48,7 +48,7 @@ static void blocked_settler_keeps_the_cursor(void)
     meadow();
     g.tiles[20][21].terrain = T_OCEAN;
     press((Input){.dir = {1, 1}});
-    CHECK(g.settlers[0].at.x == 20 && cursor_at(20, 20));
+    CHECK(g.units[0].at.x == 20 && cursor_at(20, 20));
 }
 
 static void b_lets_go_and_a_picks_up(void)
@@ -57,7 +57,7 @@ static void b_lets_go_and_a_picks_up(void)
     press((Input){.b = true});
     CHECK(p.selected == -1 && hint_has("A:move settler"));
     press((Input){.dir = {1, 1}});
-    CHECK(g.settlers[0].at.x == 20 && cursor_at(21, 20));
+    CHECK(g.units[0].at.x == 20 && cursor_at(21, 20));
     press((Input){.a = true});
     CHECK(p.selected == -1 && g.city_count == 0);
     press((Input){.dir = {-1, -1}});
@@ -75,7 +75,7 @@ static void a_founds_a_city(void)
 static void too_close_says_so(void)
 {
     meadow();
-    g.settlers[1].at = (Point){21, 20};
+    g.units[1].at = (Point){21, 20};
     press((Input){.a = true});
     press((Input){.r = true});
     CHECK(p.selected == 1 && cursor_at(21, 20) && hint_has("Can't settle here"));
@@ -95,7 +95,7 @@ static void r_goes_to_the_next_settler(void)
 static void r_with_nobody_waiting_does_nothing(void)
 {
     meadow();
-    g.settlers[0].active = g.settlers[1].active = false;
+    g.units[0].active = g.units[1].active = false;
     p.selected = -1;
     press((Input){.r = true});
     CHECK(p.selected == -1 && cursor_at(20, 20) && hint_has("START:end turn"));
@@ -114,12 +114,12 @@ static void too_few_moves_says_so(void)
 {
     meadow();
     g.tiles[20][21].terrain = T_FOREST;
-    g.settlers[0].moves = 1;
+    g.units[0].moves = 1;
     press((Input){.dir = {1, 1}});
-    CHECK(g.settlers[0].at.x == 20 && hint_has("Too few moves"));
+    CHECK(g.units[0].at.x == 20 && hint_has("Too few moves"));
     press((Input){.dir = {-1, -1}});
-    CHECK(g.settlers[0].at.x == 19 && !hint_has("Too few moves"));
-    g.settlers[0] = (Settler){{20, 20}, 1, true};
+    CHECK(g.units[0].at.x == 19 && !hint_has("Too few moves"));
+    g.units[0] = (Unit){{20, 20}, 1, true};
     press((Input){.dir = {1, 1}});
     press((Input){.start = true});
     CHECK(!hint_has("Too few moves"));
@@ -129,7 +129,7 @@ static void no_affordable_step_means_end_turn(void)
 {
     meadow();
     for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) if (u || v) g.tiles[20 + v][20 + u].terrain = T_FOREST;
-    g.settlers[0].moves = 1;
+    g.units[0].moves = 1;
     CHECK(hint_has("START:end turn"));
 }
 

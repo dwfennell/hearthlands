@@ -42,7 +42,7 @@ TESTS = $(patsubst tests/%.c,$(HOST)/%,$(wildcard tests/test_*.c))
 test: $(TESTS)
 	@fail=0; for t in $(TESTS); do echo "== $$t"; $$t || fail=1; done; exit $$fail
 
-$(HOST)/%: tests/%.c $(PURE) $(wildcard src/*/*.h) tests/check.h
+$(HOST)/%: tests/%.c $(PURE) $(wildcard src/*/*.h) tests/check.h tests/world.h
 	@mkdir -p $(dir $@)
 	cc $(HOST_FLAGS) -o $@ $< $(PURE) -lm
 
@@ -52,10 +52,18 @@ simulate:
 	@cc -std=gnu17 -O2 -Wall -Werror $(TUNE) -o $(HOST)/simulate$(NAME) tools/simulate.c $(PURE) -lm
 	@$(HOST)/simulate$(NAME)
 
+# Rivals play each other, for balancing: make league GAMES=200
+GAMES = 200
+league:
+	@mkdir -p $(HOST)
+	@/usr/bin/cc -std=gnu17 -O2 -Wall -Werror $(TUNE) -o $(HOST)/league$(NAME) tools/league.c $(wildcard src/rules/*.c)
+	@$(HOST)/league$(NAME) $(GAMES)
+
 memcheck:
 	$(MAKE) test HOST=build/memcheck CHECKS=address,undefined
 
 clean:
 	rm -rf build build-auto game.z64 game-auto.z64
 
-.PHONY: all test simulate memcheck clean
+
+.PHONY: all test simulate league memcheck clean

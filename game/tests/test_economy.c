@@ -1,0 +1,169 @@
+#include "world.h"
+
+static void city_makes_a_unit(void)
+{
+    world();
+    int c = settle_at(0, 20, 20);
+    city_set_item(&g, c, ITEM_UNIT(U_WARRIOR));
+    int turns = city_turns_to_make(&g, c, g.cities[c].item), before = g.unit_count;
+    for (int i = 0; i < turns; i++) city_produce(&g, c);
+    int u = unit_soldier_at(&g, (Point){20, 20});
+    CHECK(u >= 0 && g.units[u].type == U_WARRIOR && g.unit_count <= before + 1 && g.cities[c].item == ITEM_NONE);
+    CHECK(g.events[g.event_count - 1].kind == EVENT_BUILT);
+}
+
+static void settlers_take_people_along(void)
+{
+    world();
+    int c = settle_at(0, 20, 20);
+    city_set_item(&g, c, ITEM_UNIT(U_SETTLER));
+    g.cities[c].build_store = 100;
+    city_produce(&g, c);
+    CHECK(unit_civilian_at(&g, (Point){20, 20}) < 0);       // too small to send anyone
+    crowd(c, 6);
+    city_produce(&g, c);
+    CHECK(unit_civilian_at(&g, (Point){20, 20}) >= 0 && g.cities[c].population == 4);
+}
+
+static void needs_the_technology(void)
+{
+    world();
+    int c = settle_at(0, 20, 20);
+    CHECK(!city_can_make(&g, c, ITEM_UNIT(U_ARCHER)) && !city_can_make(&g, c, ITEM_BUILDING(B_LIBRARY)));
+    g.players[0].techs = 1 << K_ARCHERY | 1 << K_BRONZE;
+    CHECK(city_can_make(&g, c, ITEM_UNIT(U_ARCHER)) && city_can_make(&g, c, ITEM_UNIT(U_SPEARMAN)));
+    CHECK(!city_can_make(&g, c, ITEM_UNIT(U_WARRIOR)));     // spearmen replace them
+    CHECK(tech_available(&g, 0, K_IRON) && !tech_available(&g, 0, K_CURRENCY) && !tech_available(&g, 0, K_BRONZE));
+}
+
+static void buying_finishes_it(void)
+{
+    world();
+    int c = settle_at(0, 20, 20);
+    city_set_item(&g, c, ITEM_BUILDING(B_TEMPLE));
+    int cost = city_buy_cost(&g, c);
+    CHECK(cost == BUY_FEE + 30 * BUY_GOLD && city_buy(&g, c) && g.players[0].gold == 100 - cost);
+    city_produce(&g, c);
+    CHECK(city_has(&g.cities[c], B_TEMPLE));
+    city_set_item(&g, c, ITEM_BUILDING(B_TEMPLE));
+    CHECK(g.cities[c].item == ITEM_NONE);
+    g.players[0].gold = 0;
+    city_set_item(&g, c, ITEM_UNIT(U_SETTLER));
+    CHECK(!city_buy(&g, c));
+}
+
+static void digging_improves_the_land(void)
+{
+    static const Terrain LAND[] = {T_GRASS, T_HILLS, T_FOREST};
+    for (int i = 0; i < 3; i++) {
+        world();
+        g.tiles[20][21].terrain = LAND[i];
+        int c = settle_at(0, 20, 20), w = put(U_WORKER, 0, 21, 20);
+        for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++)
+            if ((x != 20 && x != 21) || y != 20) g.tiles[y][x].terrain = T_OCEAN;
+        city_assign_workers(&g);
+        int before = g.cities[c].food + g.cities[c].production;
+        unit_order(&g, w, ORDER_IMPROVE);
+        for (int t = 0; t < IMPROVE_TURNS; t++) { CHECK(!g.tiles[20][21].improved); units_refresh(&g); }
+        city_assign_workers(&g);
+        CHECK(g.tiles[20][21].improved && g.units[w].order == ORDER_NONE && !unit_can_improve(&g, w));
+        CHECK_MSG(g.cities[c].food + g.cities[c].production > before, "terrain %d", LAND[i]);
+    }
+}
+
+static void limits_pause_growth(void)
+{
+    world();
+    int c = settle_at(0, 20, 20);
+    crowd(c, CONTENT_BASE + 5);
+    g.cities[c].buildings = 0;
+    g.cities[c].trade = 0;
+    g.cities[c].links = 0;
+    int people = g.cities[c].population;
+    CHECK(city_limit(&g.cities[c]) == LIMIT_CONTENT);
+    g.cities[c].food = 1000;
+    city_take_turn(&g, c);
+    CHECK(g.cities[c].population == people);
+    g.cities[c].buildings = 1 << B_MONUMENT;
+    CHECK(city_limit(&g.cities[c]) == LIMIT_NONE);
+    city_take_turn(&g, c);
+    CHECK(g.cities[c].population == people + 1);
+    g.cities[c].population = DRY_POPULATION;
+    CHECK(city_limit(&g.cities[c]) == LIMIT_WATER);
+}
+
+static void trade_becomes_gold_and_science(void)
+{
+    world();
+    int c = settle_at(0, 20, 20);
+    g.cities[c].trade = 20;
+    g.players[0].researching = K_POTTERY;
+    player_take_turn(&g, 0);
+    CHECK(g.players[0].gold == 110 && g.players[0].science == 10);
+    g.players[0].science = tech_cost(&g, K_POTTERY);
+    player_take_turn(&g, 0);
+    CHECK(tech_known(&g, 0, K_POTTERY) && g.players[0].researching == NO_TECH);
+    g.players[0].focus = FOCUS_GOLD;
+    int gold = g.players[0].gold;
+    player_take_turn(&g, 0);
+    CHECK(g.players[0].gold == gold + 16);
+}
+
+static void every_technology_can_be_learned(void)
+{
+    world();
+    g.cities[settle_at(0, 20, 20)].trade = 200;
+    for (int turn = 0; turn < 2000 && __builtin_popcount(g.players[0].techs) < TECHS; turn++) {
+        for (int t = 0; t < TECHS && g.players[0].researching == NO_TECH; t++) if (tech_available(&g, 0, t)) g.players[0].researching = t;
+        player_take_turn(&g, 0);
+    }
+    CHECK_MSG(__builtin_popcount(g.players[0].techs) == TECHS, "%x", g.players[0].techs);
+}
+
+static void broke_players_lose_soldiers(void)
+{
+    world();
+    settle_at(0, 20, 20);
+    g.cities[0].trade = 0;
+    g.players[0].gold = 0;
+    for (int i = 0; i < 6; i++) put(U_WARRIOR, 0, 10 + i, 10);
+    player_take_turn(&g, 0);
+    int left = 0;
+    for (int i = 0; i < g.unit_count; i++) left += g.units[i].active;
+    CHECK(left == 5 && g.players[0].gold == 0);
+}
+
+static void paths_go_around(void)
+{
+    world();
+    static PathField f;
+    for (int y = 0; y < MAP_SIZE - 1; y++) g.tiles[y][25].terrain = T_MOUNTAIN;
+    Point goal = {30, 5};
+    int u = put(U_SCOUT, 0, 20, 5), steps = 0;
+    path_field(&g, 0, &goal, 1, 200, f);
+    CHECK(f[5][20] != PATH_FAR && f[5][20] > 60);
+    Point s;
+    while (path_next(&g, u, f, &s) && steps++ < 200) g.units[u].at = s;
+    CHECK_MSG(g.units[u].at.x == 30 && g.units[u].at.y == 5, "stopped at %d,%d", g.units[u].at.x, g.units[u].at.y);
+}
+
+static void holding_the_land_wins(void)
+{
+    world();
+    settle_at(0, 20, 20);
+    settle_at(1, 40, 40);
+    g.land = 10;
+    players_count_land(&g);
+    g.players[0].land = 4;
+    g.players[1].land = 1;
+    players_check_win(&g);
+    CHECK(g.win_kind == WIN_DOMINION && g.winner == 0);
+}
+
+int main(void)
+{
+    RUN(city_makes_a_unit); RUN(settlers_take_people_along); RUN(needs_the_technology); RUN(buying_finishes_it);
+    RUN(digging_improves_the_land); RUN(limits_pause_growth); RUN(trade_becomes_gold_and_science); RUN(every_technology_can_be_learned); RUN(broke_players_lose_soldiers);
+    RUN(paths_go_around); RUN(holding_the_land_wins);
+    return FINISH();
+}

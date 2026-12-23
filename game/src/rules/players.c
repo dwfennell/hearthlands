@@ -1,0 +1,227 @@
+#include "players.h"
+
+#include <string.h>
+#include "city.h"
+#include "rules.h"
+
+const UnitInfo UNITS[] = UNIT_TABLE;
+const BuildingInfo BUILDINGS[] = BUILDING_TABLE;
+const TechInfo TECHNOLOGIES[] = TECH_TABLE;
+
+bool at_war(const Game *g, int a, int b)
+{
+    return a != b && a < MAX_PLAYERS && b < MAX_PLAYERS && g->players[a].relation[b] == WAR;
+}
+
+// When full, the oldest event makes room.
+void event_add(Game *g, Event e)
+{
+    if (g->event_count == MAX_EVENTS) {
+        memmove(g->events, g->events + 1, sizeof g->events - sizeof g->events[0]);
+        g->event_count--;
+    }
+    g->events[g->event_count++] = e;
+}
+
+// --- Learning ---
+
+bool tech_known(const Game *g, int player, int tech)
+{
+    return tech >= TECHS || (g->players[player].techs >> tech & 1);
+}
+
+bool tech_available(const Game *g, int player, int tech)
+{
+    if (tech >= TECHS || tech_known(g, player, tech)) return false;
+    const TechInfo *t = &TECHNOLOGIES[tech];
+    return tech_known(g, player, t->needs[0]) && tech_known(g, player, t->needs[1]);
+}
+
+int tech_cost(const Game *g, int tech) 
+{
+    (void)g;
+    int cost = TECHNOLOGIES[tech].cost;
+    return cost * (100 + cost * TECH_SLOPE / 100) / 100;
+}
+
+static void learn(Game *g, int player)
+{
+    Player_State *p = &g->players[player];
+    if (p->researching >= TECHS || p->science < tech_cost(g, p->researching)) return;
+    p->science -= tech_cost(g, p->researching);
+    p->techs |= 1u << p->researching;
+    event_add(g, (Event){.kind = EVENT_TECH, .who = player, .other = NOBODY, .what = p->researching});
+    p->researching = NO_TECH;
+}
+
+// --- Treaties ---
+
+static void set_relation(Game *g, int a, int b, Relation r)
+{
+    g->players[a].relation[b] = g->players[b].relation[a] = r;
+    g->players[a].since[b] = g->players[b].since[a] = 0;
+    g->players[a].offers &= ~(1 << b);
+    g->players[b].offers &= ~(1 << a);
+}
+
+void players_meet(Game *g, int a, int b)
+{
+    if (a == b || g->players[a].relation[b] != UNMET) return;
+    set_relation(g, a, b, PEACE);
+    event_add(g, (Event){.kind = EVENT_MET, .who = a, .other = b});
+}
+
+bool war_allowed(const Game *g, int a, int b)
+{
+    return a != b && g->players[a].relation[b] == PEACE && g->players[a].since[b] >= TRUCE_TURNS;
+}
+
+void war_declare(Game *g, int a, int b)
+{
+    if (!war_allowed(g, a, b)) return;
+    set_relation(g, a, b, WAR);
+    event_add(g, (Event){.kind = EVENT_WAR, .who = a, .other = b});
+}
+
+void peace_make(Game *g, int a, int b)
+{
+    if (!at_war(g, a, b)) return;
+    set_relation(g, a, b, PEACE);
+    event_add(g, (Event){.kind = EVENT_PEACE, .who = a, .other = b});
+}
+
+// --- Money ---
+
+int income_percent(const Game *g, int player)
+{
+    static const uint8_t RIVAL[] = {75, 100, 130};
+    return g->players[player].human ? 100 : RIVAL[g->difficulty % 3];
+}
+
+static int upkeep(const Game *g, int player)
+{
+    int soldiers = 0, cities = 0, total = 0;
+    for (int i = 0; i < g->city_count; i++) {
+        if (g->cities[i].owner != player) continue;
+        cities++;
+        for (int b = 0; b < BUILDING_TYPES; b++)
+            if (g->cities[i].buildings >> b & 1) total += BUILDINGS[b].upkeep;
+    }
+    for (int i = 0; i < g->unit_count; i++)
+        soldiers += g->units[i].active && g->units[i].owner == player && g->units[i].type > U_WORKER;
+    int extra = soldiers - FREE_UNITS * cities;
+    return total + (extra > 0 ? extra : 0);
+}
+
+// Lets the least useful soldier go when the money runs out.
+static void disband_one(Game *g, int player)
+{
+    int worst = -1;
+    for (int i = 0; i < g->unit_count; i++) {
+        const Unit *u = &g->units[i];
+        if (!u->active || u->owner != player || u->type <= U_WORKER) continue;
+        if (worst < 0 || UNITS[u->type].cost < UNITS[g->units[worst].type].cost) worst = i;
+    }
+    if (worst < 0) return;
+    g->units[worst].active = false;
+    event_add(g, (Event){.kind = EVENT_BROKE, .who = player, .other = NOBODY, .what = g->units[worst].type, .at = g->units[worst].at});
+}
+
+void player_take_turn(Game *g, int player)
+{
+    static const uint8_t SHARE[] = GOLD_SHARE;
+    Player_State *p = &g->players[player];
+    int gold = 0, science = 0;
+    for (int i = 0; i < g->city_count; i++) {
+        const City *c = &g->cities[i];
+        if (c->owner != player) continue;
+        int kept = c->trade * SHARE[p->focus], learned = c->trade * (100 - SHARE[p->focus]);
+        gold += kept * (100 + (city_has(c, B_MARKET) ? MARKET_PERCENT : 0) + (city_has(c, B_BANK) ? BANK_PERCENT : 0)) / 100;
+        science += learned * (100 + (city_has(c, B_LIBRARY) ? LIBRARY_PERCENT : 0) +
+                              (city_has(c, B_UNIVERSITY) ? UNIVERSITY_PERCENT : 0)) / 100;
+    }
+    int percent = income_percent(g, player);
+    p->gold_rate = gold / 100 * percent / 100 - upkeep(g, player);
+    p->science_rate = (science + 50) / 100 * percent / 100;
+    int total = p->gold + p->gold_rate;
+    if (total < 0) { disband_one(g, player); total = 0; }
+    p->gold = total > 9999 ? 9999 : total;
+    // Work done with no goal is kept, up to a point.
+    int stored = p->science + p->science_rate, most = p->researching == NO_TECH ? 200 : 30000;
+    p->science = stored > most && stored > p->science ? (p->science > most ? p->science : most) : stored;
+    learn(g, player);
+    for (int i = 0; i < MAX_PLAYERS; i++) if (p->since[i] < 255) p->since[i]++;
+}
+
+// --- Standing ---
+
+int player_cities(const Game *g, int player)
+{
+    int n = 0;
+    for (int i = 0; i < g->city_count; i++) n += g->cities[i].owner == player;
+    return n;
+}
+
+int player_strength(const Game *g, int player)
+{
+    int total = 0;
+    for (int i = 0; i < g->unit_count; i++) {
+        const Unit *u = &g->units[i];
+        if (!u->active || u->owner != player || u->type <= U_SCOUT) continue;
+        total += (UNITS[u->type].attack + UNITS[u->type].defense) * (HEALTH - u->damage / 2);
+    }
+    return total / HEALTH;
+}
+
+void players_count_land(Game *g)
+{
+    int people[MAX_PLAYERS] = {0};
+    for (int i = 0; i < g->player_count; i++) g->players[i].land = 0;
+    for (int y = 0; y < MAP_SIZE; y++)
+        for (int x = 0; x < MAP_SIZE; x++) {
+            int city = g->tiles[y][x].city;
+            if (city != NO_CITY) g->players[g->cities[city].owner].land++;
+        }
+    for (int i = 0; i < g->city_count; i++) people[g->cities[i].owner] += g->cities[i].population;
+    for (int i = 0; i < g->player_count; i++)
+        g->players[i].score = people[i] * 2 + g->players[i].land + __builtin_popcount(g->players[i].techs) * 8;
+}
+
+void players_check_alive(Game *g)
+{
+    for (int p = 0; p < g->player_count; p++) {
+        if (!g->players[p].alive || player_cities(g, p)) continue;
+        bool settlers = false;
+        for (int i = 0; i < g->unit_count; i++)
+            settlers |= g->units[i].active && g->units[i].owner == p && g->units[i].type == U_SETTLER;
+        if (settlers) continue;
+        g->players[p].alive = 0;
+        for (int i = 0; i < g->unit_count; i++) if (g->units[i].owner == p) g->units[i].active = false;
+        event_add(g, (Event){.kind = EVENT_DESTROYED, .who = p, .other = NOBODY});
+    }
+}
+
+static void win(Game *g, int player, WinKind kind)
+{
+    if (g->win_kind != WIN_NONE) return;
+    g->winner = player;
+    g->win_kind = kind;
+}
+
+void players_check_win(Game *g)
+{
+    if (g->player_count < 2 || g->win_kind != WIN_NONE) return;
+    int alive = 0, last = 0, best = -1;
+    for (int p = 0; p < g->player_count; p++) {
+        if (!g->players[p].alive) continue;
+        alive++;
+        last = p;
+        if (best < 0 || g->players[p].score > g->players[best].score) best = p;
+    }
+    for (int i = 0; i < g->city_count; i++)
+        if (city_has(&g->cities[i], B_EXHIBITION)) win(g, g->cities[i].owner, WIN_EXHIBITION);
+    if (alive == 1) win(g, last, WIN_CONQUEST);
+    for (int p = 0; p < g->player_count; p++)
+        if (g->players[p].alive && g->players[p].land * 100 >= g->land * DOMINION_PERCENT) win(g, p, WIN_DOMINION);
+    if (g->turn >= LAST_TURN && best >= 0) win(g, best, WIN_SCORE);
+}

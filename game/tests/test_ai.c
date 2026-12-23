@@ -1,0 +1,93 @@
+#include "world.h"
+
+// Everything that must hold in any game, however long.
+static void check_world(int seed)
+{
+    int people[MAX_CITIES] = {0}, tiles[MAX_CITIES] = {0};
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) {
+        const Tile *t = &g.tiles[y][x];
+        CHECK(t->city == NO_CITY || t->city < g.city_count);
+        if (!t->density) continue;
+        CHECK_MSG(map_buildable(&g, x, y) && t->city != NO_CITY, "seed %d", seed);
+        people[t->city] += t->density;
+        tiles[t->city]++;
+        const City *c = &g.cities[t->city];
+        CHECK(x >= c->low.x && x <= c->high.x && y >= c->low.y && y <= c->high.y);
+    }
+    for (int i = 0; i < g.city_count; i++) {
+        const City *c = &g.cities[i];
+        CHECK_MSG(people[i] == c->population && tiles[i] == c->tiles, "seed %d turn %d city %d: %d/%d", seed, g.turn, i, people[i], c->population);
+        CHECK(c->population > 0 && g.tiles[c->center.y][c->center.x].city == i && g.players[c->owner].alive);
+    }
+    for (int i = 0; i < g.unit_count; i++) {
+        const Unit *a = &g.units[i];
+        if (!a->active) continue;
+        CHECK(map_buildable(&g, a->at.x, a->at.y) && a->damage < HEALTH && g.players[a->owner].alive);
+        for (int j = 0; j < i; j++) {
+            const Unit *b = &g.units[j];
+            if (!b->active || b->at.x != a->at.x || b->at.y != a->at.y) continue;
+            CHECK_MSG(a->owner == b->owner && unit_is_civilian(a->type) != unit_is_civilian(b->type), "seed %d turn %d: two units at %d,%d", seed, g.turn, a->at.x, a->at.y);
+        }
+    }
+    for (int a = 0; a < g.player_count; a++) for (int b = 0; b < g.player_count; b++)
+        CHECK(g.players[a].relation[b] == g.players[b].relation[a] && g.players[a].gold >= 0);
+}
+
+static void rivals_play_sound_games(void)
+{
+    int cities = 0, fights = 0, techs = 0;
+    for (int seed = 1; seed <= 12; seed++) {
+        game_setup(&g, seed, 4, 1);
+        g.players[0].human = 0;
+        while (g.turn < 200 && !g.win_kind) {
+            game_end_turn(&g);
+            for (int i = 0; i < g.event_count; i++) fights += g.events[i].kind == EVENT_FIGHT;
+            if (g.turn % 5 == 0) check_world(seed);
+        }
+        cities += g.city_count;
+        for (int p = 0; p < 4; p++) techs += __builtin_popcount(g.players[p].techs);
+    }
+    CHECK_MSG(cities >= 12 * 12 && fights > 100 && techs > 12 * 20, "%d cities, %d fights, %d techs", cities, fights, techs);
+}
+
+static void rivals_defend_and_take_open_cities(void)
+{
+    world();
+    int city = settle_at(0, 24, 20);
+    settle_at(1, 16, 20);
+    for (int i = 0; i < 4; i++) put(U_SWORDSMAN, 1, 18, 18 + i);
+    unit_reveal(&g, 1, (Point){24, 20}, 2);
+    units_see(&g);
+    int turn = 0;
+    while (g.cities[city].owner == 0 && turn++ < 25) game_end_turn(&g);
+    CHECK_MSG(g.cities[city].owner == 1, "not taken in %d turns", turn);
+}
+
+static void automatic_workers_keep_going(void)
+{
+    world();
+    int c = settle_at(0, 20, 20), w = put(U_WORKER, 0, 20, 20), improved = 0;
+    crowd(c, 8);
+    unit_order(&g, w, ORDER_AUTO);
+    for (int i = 0; i < 40; i++) game_end_turn(&g);
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) improved += g.tiles[y][x].improved;
+    CHECK_MSG(improved >= 5, "%d improved", improved);
+}
+
+static void same_seed_same_game(void)
+{
+    static Game first;
+    for (int round = 0; round < 2; round++) {
+        game_setup(&g, 5, 4, 1);
+        g.players[0].human = 0;
+        while (g.turn < 80) game_end_turn(&g);
+        if (!round) first = g;
+    }
+    CHECK(!memcmp(first.tiles, g.tiles, sizeof g.tiles) && first.rng == g.rng);
+}
+
+int main(void)
+{
+    RUN(rivals_play_sound_games); RUN(rivals_defend_and_take_open_cities); RUN(automatic_workers_keep_going); RUN(same_seed_same_game);
+    return FINISH();
+}

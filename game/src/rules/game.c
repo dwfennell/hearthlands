@@ -1,35 +1,98 @@
 #include "game.h"
 
+#include <stdlib.h>
 #include <string.h>
+#include "ai.h"
 #include "city.h"
+#include "combat.h"
 #include "map.h"
+#include "players.h"
 #include "rules.h"
 #include "units.h"
 
-static void add_settler(Game *g, Point at)
-{
-    g->settlers[g->settler_count++] = (Settler){at, SETTLER_MOVES, true};
-    unit_reveal(g, at, SIGHT + 1);
-}
-
-// The closest free tile to a point. A good start always has one.
+// The closest free tile to a point. A good start always has some.
 static Point nearby(const Game *g, Point at)
 {
-    for (int range = 1; range <= START_ROOM_RANGE; range++)
+    for (int range = 1; range <= START_ROOM_RANGE + 1; range++)
         for (int y = at.y - range; y <= at.y + range; y++)
             for (int x = at.x - range; x <= at.x + range; x++)
-                if ((x != at.x || y != at.y) && unit_move_cost(g, (Point){x, y})) return (Point){x, y};
+                if ((x != at.x || y != at.y) && unit_move_cost(g, (Point){x, y}) && unit_at(g, (Point){x, y}) < 0)
+                    return (Point){x, y};
     return at;
+}
+
+static void add_player(Game *g, int player, Point start)
+{
+    unit_add(g, U_SETTLER, player, start);
+    unit_reveal(g, player, start, SIGHT + 1);
+    Point second = nearby(g, start);
+    unit_add(g, U_SETTLER, player, second);
+    unit_reveal(g, player, second, SIGHT + 1);
+}
+
+static void count_land(Game *g)
+{
+    g->land = 0;
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g->land += map_buildable(g, x, y);
 }
 
 void game_new(Game *g, uint32_t seed)
 {
     memset(g, 0, sizeof *g);
+    g->player_count = 1;
+    g->players[0] = (Player_State){.alive = 1, .human = 1, .researching = NO_TECH, .target_city = NO_CITY, .gold = START_GOLD};
     map_generate(g, seed);
+    count_land(g);
     g->turn = 1;
-    Point start = map_start(g);
-    add_settler(g, start);
-    add_settler(g, nearby(g, start));
+    add_player(g, 0, map_start(g));
+}
+
+// Picks starts one by one, each good and far from the ones before.
+static void pick_starts(const Game *g, int count, Point *starts)
+{
+    starts[0] = map_start(g);
+    for (int n = 1; n < count; n++) {
+        int best = -1;
+        starts[n] = starts[0];
+        for (int y = 0; y < MAP_SIZE; y++)
+            for (int x = 0; x < MAP_SIZE; x++) {
+                int site = map_site_score(g, x, y), nearest = MAP_SIZE;
+                if (site < 0) continue;
+                for (int i = 0; i < n; i++) {
+                    int dx = abs(x - starts[i].x), dy = abs(y - starts[i].y), d = dx > dy ? dx : dy;
+                    if (d < nearest) nearest = d;
+                }
+                int score = (nearest > 20 ? 20 : nearest) * 12 + site;
+                if (score > best) { best = score; starts[n] = (Point){x, y}; }
+            }
+    }
+}
+
+void game_setup(Game *g, uint32_t seed, int players, int difficulty)
+{
+    Point starts[MAX_PLAYERS];
+    memset(g, 0, sizeof *g);
+    g->player_count = players;
+    g->difficulty = difficulty;
+    g->winner = NOBODY;
+    map_generate(g, seed);
+    count_land(g);
+    g->turn = 1;
+    pick_starts(g, players, starts);
+    // Nobody always gets the best start.
+    for (int i = players - 1; i > 0; i--) {
+        int j = rng_next(&g->rng) % (i + 1);
+        Point t = starts[i]; starts[i] = starts[j]; starts[j] = t;
+    }
+    int nature = rng_next(&g->rng) % NATURES;
+    for (int p = 0; p < players; p++) {
+        g->players[p] = (Player_State){.alive = 1, .human = p == 0, .researching = NO_TECH, .target_city = NO_CITY,
+                                       .gold = START_GOLD, .nature = (nature + p) % NATURES};
+        add_player(g, p, starts[p]);
+        unit_add(g, U_WARRIOR, p, starts[p]);
+        unit_add(g, U_SCOUT, p, nearby(g, starts[p]));
+    }
+    units_see(g);
 }
 
 static void clear_old_ruins(Game *g)
@@ -41,13 +104,81 @@ static void clear_old_ruins(Game *g)
         }
 }
 
+// Things the human has left to run themselves.
+static void run_automatic(Game *g)
+{
+    for (int i = 0; i < g->unit_count; i++) {
+        const Unit *u = &g->units[i];
+        if (u->active && u->type == U_WORKER && g->players[u->owner].human && u->automatic && u->order == ORDER_AUTO) ai_worker(g, i);
+    }
+    for (int i = 0; i < g->city_count; i++) {
+        City *c = &g->cities[i];
+        if (g->players[c->owner].human && c->automatic && (c->item == ITEM_NONE || c->item == ITEM_WEALTH)) city_set_item(g, i, ai_pick_item(g, i, false));
+    }
+}
+
+void turn_start(Game *g, TurnWork *w)
+{
+    *w = (TurnWork){0};
+    g->change_count = 0;
+    g->event_count = 0;
+    run_automatic(g);
+}
+
+static bool next_index(TurnWork *w, int count)
+{
+    if (++w->index < count) return true;
+    w->index = 0;
+    w->phase++;
+    return true;
+}
+
+bool turn_step(Game *g, TurnWork *w)
+{
+    switch ((TurnPhase)w->phase) {
+    case TURN_RIVALS:
+        if (w->index >= g->player_count) { w->phase++; w->index = 0; return true; }
+        if (!g->players[w->index].alive || g->players[w->index].human) { w->index++; return true; }
+        if (!w->ready) { ai_start(g, w->index); w->ready = true; return true; }
+        if (!ai_step(g)) { w->ready = false; w->index++; }
+        return true;
+    case TURN_CITIES:
+        if (w->index == 0) combat_burn(g);
+        if (w->index < g->city_count) {
+            city_take_turn(g, w->index);
+            city_produce(g, w->index);
+        }
+        return next_index(w, g->city_count);
+    case TURN_PLAYERS:
+        if (w->index < g->player_count && g->players[w->index].alive) player_take_turn(g, w->index);
+        return next_index(w, g->player_count);
+    case TURN_ROADS:
+        roads_update(g);
+        clear_old_ruins(g);
+        w->phase++;
+        return true;
+    case TURN_WORKERS:
+        if (!w->ready) { units_refresh(g); workers_prepare(g); w->ready = true; return true; }
+        if (w->index < g->city_count) workers_city(g, w->index);
+        next_index(w, g->city_count);
+        if (w->phase != TURN_WORKERS) w->ready = false;
+        return true;
+    case TURN_FINISH:
+        units_see(g);
+        players_count_land(g);
+        players_check_alive(g);
+        players_check_win(g);
+        g->turn++;
+        w->phase++;
+        return false;
+    case TURN_DONE: break;
+    }
+    return false;
+}
+
 void game_end_turn(Game *g)
 {
-    g->change_count = 0;
-    for (int i = 0; i < g->city_count; i++) city_take_turn(g, i);
-    roads_update(g);
-    clear_old_ruins(g);
-    city_assign_workers(g);
-    for (int i = 0; i < g->settler_count; i++) g->settlers[i].moves = SETTLER_MOVES;
-    g->turn++;
+    TurnWork w;
+    turn_start(g, &w);
+    while (turn_step(g, &w)) {}
 }

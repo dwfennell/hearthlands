@@ -1,0 +1,17 @@
+// Finding the way. A field holds how many moves each tile is from a goal.
+#ifndef PATH_H
+#define PATH_H
+
+#include "types.h"
+
+#define PATH_FAR 0xFF
+typedef uint8_t PathField[MAP_SIZE][MAP_SIZE];
+
+// Moves from every tile to the nearest goal, for this player's units. Goals
+// themselves may be anywhere. Stops at `limit` moves.
+void path_field(const Game *g, int player, const Point *goals, int goal_count, int limit, PathField out);
+bool path_open(const Game *g, int player, int x, int y);    // may its units stand there?
+// The free tile beside a unit that is nearest the goal; false if none is nearer.
+bool path_next(const Game *g, int unit, PathField field, Point *step);
+
+#endif

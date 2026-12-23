@@ -38,6 +38,22 @@
 #define PAL_FOG_LT     0x343944
 #define PAL_ROAD       0xC8AE7E
 #define PAL_ROAD_DK    0x8C7450
+// Each player's color: roofs, shields and flags, lit and in shade.
+#define PAL_TEAM0      0xC0603F
+#define PAL_TEAM0_DK   0x8F4330
+#define PAL_TEAM1      0x4A72C0
+#define PAL_TEAM1_DK   0x33508E
+#define PAL_TEAM2      0x9A5CB4
+#define PAL_TEAM2_DK   0x6C3F82
+#define PAL_TEAM3      0x2FA08C
+#define PAL_TEAM3_DK   0x1F7064
+#define PAL_SKIN       0xE0AE82
+#define PAL_SKIN_DK    0xB07E58
+#define PAL_STEEL      0xC4CBD2
+#define PAL_STEEL_DK   0x7C8791
+#define PAL_HORSE      0x9C6B45
+#define PAL_HORSE_DK   0x6B4530
+#define PAL_SHADOW     0x4A5636
 #define PAL_INK        0x211D1A
 #define PAL_CURSOR     0xFFF3B0
 #define PAL_BANNER     0xD8412F

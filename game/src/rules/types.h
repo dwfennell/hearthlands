@@ -6,40 +6,113 @@
 #include <stdint.h>
 
 #define MAP_SIZE 48
-#define MAX_CITIES 32
-#define MAX_SETTLERS 16
+#define MAX_PLAYERS 4
+#define MAX_CITIES 48
+#define MAX_UNITS 160
 #define MAX_CHANGES 128
+#define MAX_EVENTS 48
 #define NO_CITY 0xFF
+#define NOBODY 0xFF
 
 typedef enum { T_OCEAN, T_COAST, T_GRASS, T_PLAINS, T_FOREST, T_HILLS, T_MOUNTAIN } Terrain;
 typedef struct { int8_t x, y; } Point;
 
+typedef enum {
+    U_SETTLER, U_WORKER, U_SCOUT, U_WARRIOR, U_ARCHER, U_SPEARMAN, U_HORSEMAN, U_SWORDSMAN,
+    U_CATAPULT, U_PIKEMAN, U_KNIGHT, U_MUSKETEER, U_CANNON, U_CAVALRY, UNIT_TYPES
+} UnitType;
+
+typedef enum {
+    B_GRANARY, B_TEMPLE, B_BARRACKS, B_WALLS, B_LIBRARY, B_MARKET, B_WORKSHOP, B_MONUMENT,
+    B_AQUEDUCT, B_UNIVERSITY, B_BANK, B_EXHIBITION, BUILDING_TYPES
+} BuildingType;
+
+typedef enum {
+    K_POTTERY, K_BRONZE, K_ARCHERY, K_RIDING, K_MASONRY, K_WRITING, K_CURRENCY, K_IRON,
+    K_PHILOSOPHY, K_MATHEMATICS, K_FEUDALISM, K_GUILDS, K_CHIVALRY, K_LEARNING, K_BANKING, K_GUNPOWDER,
+    K_METALLURGY, K_TACTICS, K_INDUSTRY, TECHS, NO_TECH = 0xFF
+} Tech;
+
+// What a city is making: nothing, a unit, or a building.
+#define ITEM_NONE 0
+#define ITEM_UNIT(u) (1 + (u))
+#define ITEM_BUILDING(b) (32 + (b))
+#define ITEM_IS_UNIT(i) ((i) >= 1 && (i) < 32)
+#define ITEM_IS_BUILDING(i) ((i) >= 32 && (i) < 32 + BUILDING_TYPES)
+#define ITEM_WEALTH (32 + BUILDING_TYPES)       // production becomes gold, for as long as wanted
+#define ITEM_COUNT (ITEM_WEALTH + 1)
+
 typedef struct {
-    uint8_t terrain : 3, river : 1, road : 1, seen : 1, ruins : 1;
-    uint8_t density : 2, worked : 1;
+    uint8_t terrain : 3, river : 1, road : 1, improved : 1, ruins : 1, worked : 1;
+    uint8_t density : 2, work : 4;      // work: turns of digging done here
+    uint8_t seen : 4, visible : 4;      // one bit for each player
     uint8_t city;           // owner of a built or worked tile, or NO_CITY
     uint16_t claimed;       // built: order it was built in; ruins: turn it fell; else 0
 } Tile;
 
 typedef struct {
-    Point center;
+    Point center, low, high;            // low and high box in the built tiles
     uint16_t population, food_store, growths, tiles;
     int16_t food, production, trade;    // per turn, after feeding citizens
+    int16_t build_store;
+    uint16_t buildings;                 // one bit for each BuildingType
+    uint8_t owner, item, damage, links, name;
+    uint8_t automatic : 1, bought : 1;
 } City;
 
-typedef struct { Point at; uint8_t moves; bool active; } Settler;
+typedef enum { ORDER_NONE, ORDER_FORTIFY, ORDER_IMPROVE, ORDER_ROAD, ORDER_AUTO, ORDER_SLEEP } Order;
+
+// All zeros after `active` is a healthy settler of the first player.
+typedef struct {
+    Point at;
+    uint8_t moves;
+    bool active;
+    uint8_t type, owner, damage, order;
+    uint8_t veteran : 1, acted : 1, automatic : 1;     // automatic: a worker that runs itself
+} Unit;
+
+typedef enum { UNMET, PEACE, WAR } Relation;
+typedef enum { FOCUS_BALANCED, FOCUS_GOLD, FOCUS_SCIENCE } Focus_Kind;
+typedef enum { STANCE_EXPAND, STANCE_BUILD, STANCE_PREPARE, STANCE_ATTACK, STANCE_DEFEND } Stance;
+
+typedef struct {
+    uint8_t alive, human, nature, focus;        // nature: which temperament a rival has
+    int16_t gold, science;
+    int16_t gold_rate, science_rate;            // last turn's, for display
+    uint32_t techs;
+    uint8_t researching;
+    uint8_t relation[MAX_PLAYERS], since[MAX_PLAYERS];      // since: turns, stops at 255
+    uint8_t offers;                             // peace offered to these players, as bits
+    uint16_t land, score;
+    // What a rival is planning.
+    uint8_t stance, target_city, marching;
+    Point rally;
+} Player_State;
 
 typedef enum { CHANGE_BUILD, CHANGE_SHRINK, CHANGE_ROAD } ChangeKind;
 typedef struct { ChangeKind kind; Point at; uint8_t city; } Change;
 
+typedef enum {
+    EVENT_FIGHT, EVENT_SHOT, EVENT_CAPTURE, EVENT_BUILT, EVENT_TECH, EVENT_WAR, EVENT_PEACE,
+    EVENT_MET, EVENT_DESTROYED, EVENT_FULL, EVENT_BROKE, EVENT_FOUNDED, EVENT_SEIZED
+} EventKind;
+// Fights: who = attacker, other = defender, what = attacking unit type, extra = 1 if it won.
+typedef struct { uint8_t kind, who, other, what, extra; Point from, at; } Event;
+
+typedef enum { WIN_NONE, WIN_DOMINION, WIN_CONQUEST, WIN_EXHIBITION, WIN_SCORE } WinKind;
+
 typedef struct {
     uint32_t seed, rng;
-    uint16_t turn, claims;
-    uint8_t city_count, settler_count, change_count;
+    uint16_t turn, claims, land;        // land: tiles anyone could build on
+    uint8_t player_count, city_count, unit_count, difficulty;
+    uint8_t winner, win_kind, change_count, event_count;
+    Player_State players[MAX_PLAYERS];
     Tile tiles[MAP_SIZE][MAP_SIZE];     // [y][x]
     City cities[MAX_CITIES];
-    Settler settlers[MAX_SETTLERS];
-    Change changes[MAX_CHANGES];        // what the last turn did, in order
+    Unit units[MAX_UNITS];
+    // Not saved: what the last turn did, in order.
+    Change changes[MAX_CHANGES];
+    Event events[MAX_EVENTS];
 } Game;
 
 #endif

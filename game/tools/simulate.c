@@ -42,7 +42,7 @@ int main(void)
     static Game g;
     for (int seed = 1; seed <= SEEDS; seed++) {
         game_new(&g, seed);
-        g.settlers[1].at = second_site(&g, g.settlers[0].at);
+        g.units[1].at = second_site(&g, g.units[0].at);
         unit_found(&g, 0);
         unit_found(&g, 1);
         for (int c = 0; c < 4; c++) {
