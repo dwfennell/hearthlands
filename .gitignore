@@ -1,0 +1,5 @@
+look-test/build/
+*.z64
+tools/
+.DS_Store
+.superpowers/
