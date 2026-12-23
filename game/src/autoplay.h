@@ -4,6 +4,7 @@
 #define AUTOPLAY_H
 
 #include <libdragon.h>
+#include "view/player.h"
 #include "view/timing.h"
 
 typedef struct {
@@ -15,34 +16,34 @@ typedef struct {
 
 static const AutoStep AUTO_STEPS[] = {
     {3, "start"},
-    {5, "cursor-right", .dir = {1, 0}},
-    {7, "cursor-diagonal", .dir = {1, 1}},
-    {9, "cursor-to-edge", .dir = {-1, 0}},
-    {14, "pan-right", .pan = {1, 0}},
-    {17, "pan-down", .pan = {0, 1}},
-    {20, "pan-left", .pan = {-1, 0}},
-    {23, "pan-up", .pan = {0, -1}},
-    {27, "let-go"},
-    {28, "back-to-cursor", .dir = {1, 0}},
-    {29, "done"},
+    {5, "found-first", .a = true},
+    {6, "next-settler", .r = true},
+    {7, "too-close", .a = true},
+    {9, "walk", .dir = {1, 1}},
+    {10, "walked"},
+    {10.5f, "turn-2", .start = true},
+    {11, "walk-2", .dir = {1, 1}},
+    {12, "turn-3", .start = true, .dir = {1, 1}},
+    {13, "turn-4", .start = true, .dir = {1, 1}},
+    {14, "turn-5", .start = true, .dir = {0, 1}},
+    {15, "found-second", .a = true},
+    {17, "done"},
 };
 
-static void autoplay(joypad_buttons_t *pressed, Point *dir, Point *pan)
+static Input autoplay(void)
 {
     static unsigned step;
     static AutoStep now;
     const unsigned count = sizeof AUTO_STEPS / sizeof AUTO_STEPS[0];
-    *pressed = (joypad_buttons_t){0};
+    Input in = {0};
     if (step < count && TICKS_TO_MS(get_ticks()) >= AUTO_STEPS[step].at * 1000) {
         now = AUTO_STEPS[step++];
-        pressed->a = now.a;
-        pressed->b = now.b;
-        pressed->r = now.r;
-        pressed->start = now.start;
+        in = (Input){.a = now.a, .b = now.b, .r = now.r, .start = now.start};
         debugf("auto: %s\n", now.label);
     }
-    *dir = now.dir;
-    *pan = now.pan;
+    in.dir = now.dir;
+    in.pan = now.pan;
+    return in;
 }
 
 static void autoplay_log_speed(void)

@@ -78,7 +78,7 @@ RIVER = [(0.06, "RIVER_LT"), (0.17, "RIVER"), (0.22, "SAND_DK")]
 ROAD = [(0.08, "ROAD"), (0.13, "ROAD_DK")]
 
 
-def cursor():
+def cursor(color):
     """A bright diamond outline with a dark line inside, to show on any ground."""
     img = Image.new("RGBA", (32, 16), CLEAR)
     for py in range(15):
@@ -86,7 +86,7 @@ def cursor():
         for i in range(5):
             for px in (16 - half + i, 15 + half - i):
                 if (16 - px) * (px - 15) <= 0 or half > i:
-                    img.putpixel((px, py), PAL["CURSOR" if i < 3 else "INK"])
+                    img.putpixel((px, py), PAL[color if i < 3 else "INK"])
     return img
 
 
@@ -274,7 +274,7 @@ def main():
         "field": ground(field),
         "scaffold": scaffold(),
         "fog": ground(speckle("FOG", ["FOG_LT"], 7, 30)),
-        "cursor": cursor(), "settler": settler(), "ruins": ruins(),
+        "cursor": cursor("CURSOR"), "cursor_holding": cursor("BANNER"), "settler": settler(), "ruins": ruins(),
         "obj_forest": forest(), "obj_hills": hills(), "obj_mountain": mountain(),
     }
     for mask in range(16):

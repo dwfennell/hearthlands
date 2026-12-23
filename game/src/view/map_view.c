@@ -16,7 +16,7 @@ enum {
     SPR_TERRAIN,                                    // 7, in Terrain order
     SPR_FIELD = SPR_TERRAIN + T_MOUNTAIN + 1,
     SPR_FOG,
-    SPR_CURSOR,
+    SPR_CURSOR, SPR_CURSOR_HOLDING,
     SPR_RIVER,                                      // 16, by connected sides
     SPR_ROAD = SPR_RIVER + PATH_PIECES,             // 16, by connected sides
     SPR_GROUND_END = SPR_ROAD + PATH_PIECES,
@@ -60,6 +60,7 @@ void map_view_init(void)
     sprites[SPR_FIELD] = load("field");
     sprites[SPR_FOG] = load("fog");
     sprites[SPR_CURSOR] = load("cursor");
+    sprites[SPR_CURSOR_HOLDING] = load("cursor_holding");
     sprites[SPR_SCAFFOLD] = load("scaffold");
     sprites[SPR_FOREST] = load("obj_forest");
     sprites[SPR_HILLS] = load("obj_hills");
@@ -139,7 +140,7 @@ static int object_sprite(const Tile *t, int x, int y, const BuildAnim *anim)
 #define SCREEN_X (origin_x + col * (TILE_W / 2))
 #define SCREEN_Y (origin_y + row * (TILE_H / 2))
 
-void map_view_draw(const Game *g, Camera cam, Point cursor, const BuildAnim *anim)
+void map_view_draw(const Game *g, Camera cam, Point cursor, bool holding, const BuildAnim *anim)
 {
     // Screen position of tile (0, 0)'s top-left corner.
     int origin_x = CENTER_X - TILE_W / 2 - (int)lroundf((cam.x - cam.y) * (TILE_W / 2));
@@ -187,6 +188,6 @@ void map_view_draw(const Game *g, Camera cam, Point cursor, const BuildAnim *ani
     }
 
     int row = cursor.x + cursor.y, col = cursor.x - cursor.y;
-    add(SPR_CURSOR, SCREEN_X, SCREEN_Y);
+    add(holding ? SPR_CURSOR_HOLDING : SPR_CURSOR, SCREEN_X, SCREEN_Y);
     flush();
 }

@@ -1,10 +1,10 @@
 // Hearthlands: found a city and watch it spread.
 #include <libdragon.h>
 
-#include "rules/map.h"
-#include "view/controls.h"
+#include "rules/game.h"
 #include "view/hud.h"
 #include "view/map_view.h"
+#include "view/player.h"
 
 #ifdef AUTOPLAY
 #include "autoplay.h"
@@ -16,6 +16,19 @@
 static int axis(int stick, bool plus, bool minus)
 {
     return (stick > STICK_THRESHOLD || plus) - (stick < -STICK_THRESHOLD || minus);
+}
+
+__attribute__((unused)) static Input read_input(void)     // autoplay replaces it
+{
+    joypad_poll();
+    joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
+    joypad_buttons_t held = joypad_get_buttons_held(JOYPAD_PORT_1);
+    joypad_inputs_t in = joypad_get_inputs(JOYPAD_PORT_1);
+    return (Input){
+        .dir = {axis(in.stick_x, held.d_right, held.d_left), axis(-in.stick_y, held.d_down, held.d_up)},
+        .pan = {held.c_right - held.c_left, held.c_down - held.c_up},
+        .a = pressed.a, .b = pressed.b, .r = pressed.r, .start = pressed.start,
+    };
 }
 
 int main(void)
@@ -30,34 +43,24 @@ int main(void)
     map_view_init();
 
     static Game game;
-    static Focus focus;
-    static Stepper stepper;
-    map_generate(&game, 1);
-    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) game.tiles[y][x].seen = 1;
-    game.turn = 1;
-    focus_set(&focus, map_start(&game));
+    static Player player;
+    game_new(&game, 1);
+    player_start(&player, &game);
 
     while (1) {
         float dt = display_get_delta_time();
         if (dt > MAX_STEP) dt = MAX_STEP;
 
-        joypad_poll();
-        joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
-        joypad_buttons_t held = joypad_get_buttons_held(JOYPAD_PORT_1);
-        joypad_inputs_t in = joypad_get_inputs(JOYPAD_PORT_1);
-        Point dir = {axis(in.stick_x, held.d_right, held.d_left), axis(-in.stick_y, held.d_down, held.d_up)};
-        Point pan = {held.c_right - held.c_left, held.c_down - held.c_up};
 #ifdef AUTOPLAY
-        autoplay(&pressed, &dir, &pan);
+        Input in = autoplay();
+#else
+        Input in = read_input();
 #endif
-
-        Point step = screen_to_map(stepper_update(&stepper, dir, dt));
-        if (step.x || step.y) focus_move(&focus, (Point){focus.cursor.x + step.x, focus.cursor.y + step.y});
-        focus_update(&focus, pan, dt);
+        if (player_update(&player, &game, in, dt)) game_end_turn(&game);
 
         rdpq_attach(display_get(), NULL);
-        map_view_draw(&game, focus.cam, focus.cursor, NULL);
-        hud_draw(&game, focus.cursor, "");
+        map_view_draw(&game, player.focus.cam, player.focus.cursor, player.selected >= 0, NULL);
+        hud_draw(&game, player.focus.cursor, player_hint(&player, &game));
         rdpq_detach_show();
 #ifdef AUTOPLAY
         autoplay_log_speed();

@@ -18,4 +18,10 @@
 #define START_ROOM_RANGE 2
 #define START_ROOM_MIN 8            // buildable tiles within that range
 
+
+// Settlers.
+#define SETTLER_MOVES 2
+#define SIGHT 2                     // tiles revealed around settlers and cities
+#define CITY_SPACING 3              // least distance between city centers
+
 #endif
