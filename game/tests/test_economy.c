@@ -278,6 +278,33 @@ static void holding_every_capital_wins(void)
     CHECK(g.win_kind == WIN_CONQUEST && g.winner == 0 && g.cities[second].owner == 1);
 }
 
+// The quick search for one unit must send it the same way as the full one.
+static void a_quick_route_is_the_same_route(void)
+{
+    static PathField full, quick;
+    int walks = 0;
+    for (int world = 0; world < WORLDS; world++) {
+        game_setup_world(&g, 12 + world, 4, 1, world);
+        g.players[0].human = 0;
+        for (int i = 0; i < 90; i++) game_end_turn(&g);
+        for (int u = 0; u < g.unit_count; u++) {
+            Unit *unit = &g.units[u];
+            if (!unit->active) continue;
+            for (int city = 0; city < g.city_count; city += 3) {
+                Point goals[2] = {g.cities[city].center, g.cities[(city + 5) % g.city_count].center}, a = {-1, -1}, b = {-1, -1};
+                if (unit_is_boat(unit->type)) path_sea(&g, goals, 2, 60, full);
+                else path_field(&g, unit->owner, goals, 2, 60, full);
+                path_for(&g, u, goals, 2, 60, quick);
+                bool way = path_next(&g, u, full, &a);
+                CHECK(path_next(&g, u, quick, &b) == way && a.x == b.x && a.y == b.y);
+                CHECK(full[unit->at.y][unit->at.x] == quick[unit->at.y][unit->at.x]);
+                walks += way;
+            }
+        }
+    }
+    CHECK(walks > 200);
+}
+
 int main(void)
 {
     RUN(holding_every_capital_wins);
@@ -287,5 +314,6 @@ int main(void)
     RUN(city_makes_a_unit); RUN(settlers_take_people_along); RUN(needs_the_technology); RUN(buying_finishes_it);
     RUN(digging_improves_the_land); RUN(limits_pause_growth); RUN(trade_becomes_gold_and_science); RUN(every_technology_can_be_learned); RUN(playing_alone_still_has_an_end); RUN(broke_players_lose_soldiers);
     RUN(paths_go_around); RUN(holding_the_land_wins);
+    RUN(a_quick_route_is_the_same_route);
     return FINISH();
 }

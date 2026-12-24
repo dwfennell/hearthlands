@@ -25,7 +25,7 @@ int unit_cargo(const Game *g, int boat, int after)
     if (!unit_is_boat(g->units[boat].type) || !g->tiles[at.y][at.x].sea) return -1;
     for (int i = after + 1; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
-        if (u->active && u->at.x == at.x && u->at.y == at.y && !unit_is_boat(u->type)) return i;
+        if (u->at.x == at.x && u->at.y == at.y && u->active && !unit_is_boat(u->type)) return i;
     }
     return -1;
 }
@@ -48,7 +48,7 @@ static int find_at(const Game *g, Point at, bool civilian)
 {
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
-        if (u->active && u->at.x == at.x && u->at.y == at.y && unit_is_civilian(u->type) == civilian && !unit_aboard(g, i)) return i;
+        if (u->at.x == at.x && u->at.y == at.y && u->active && unit_is_civilian(u->type) == civilian && !unit_aboard(g, i)) return i;
     }
     return -1;
 }
@@ -236,8 +236,7 @@ bool unit_keep_going(Game *g, int unit)
     static PathField field;
     Unit *u = &g->units[unit];
     Point step;
-    if (unit_is_boat(u->type)) path_sea(g, &u->goal, 1, 200, field);
-    else path_field(g, u->owner, &u->goal, 1, 200, field);
+    path_for(g, unit, &u->goal, 1, 200, field);
     int start = field[u->at.y][u->at.x];
     while (u->moves && path_next(g, unit, field, &step))
         if (!unit_move(g, unit, step.x - u->at.x, step.y - u->at.y)) break;

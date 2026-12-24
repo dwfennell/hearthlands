@@ -98,3 +98,12 @@ Numbers settled by playing rivals against each other, 100 to 200 games at a time
   across the sea all game fell behind the builders.
 - A player as good as a rival wins 39, 26 and 8% among islands.
 - On score, a discovery is worth 16 points, a person 2 and a tile 1.
+
+### Speed (2026-12-24)
+
+Routes were most of a rival's turn. Each tile is now looked up once for a search,
+and a search for one unit stops when it reaches that unit (`path_for`). Among
+islands, the longest piece of a rival's turn went from 31 ms to 20 ms and a unit's
+average from 3.1 ms to 1.7 ms. 40 whole games play out exactly as before. The
+longest pieces left are the plans for the sea. The game takes 0.8 MB of the
+console's 4 MB.

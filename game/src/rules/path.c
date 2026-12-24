@@ -17,22 +17,50 @@ bool path_open(const Game *g, int player, int x, int y)
     return owner == player || at_war(g, player, owner);
 }
 
-// Dial's algorithm: steps cost 1 or 2, so a ring of short lists replaces a heap.
-static void fill(const Game *g, int player, bool sea, const Point *goals, int goal_count, int limit, PathField out)
+// What it costs to enter each tile, or 0 where these units cannot go. There is a
+// closed border all around, so the search never has to ask where the map ends.
+#define WIDE (MAP_SIZE + 2)
+#define AT(x, y) (((y) + 1) * WIDE + (x) + 1)
+static uint8_t enter[WIDE * WIDE];
+
+static void look_up(const Game *g, int player, bool sea)
 {
-    static bool done[QUEUE];
+    bool open[MAX_CITIES];
+    for (int i = 0; i < g->city_count; i++) open[i] = g->cities[i].owner == player || at_war(g, player, g->cities[i].owner);
+    for (int y = 0; y < MAP_SIZE; y++)
+        for (int x = 0; x < MAP_SIZE; x++) {
+            const Tile *t = &g->tiles[y][x];
+            enter[AT(x, y)] = sea ? t->sea : t->density && !open[t->city] ? 0 : unit_move_cost(g, (Point){x, y});
+        }
+}
+
+// A goal may be somewhere closed, such as a town at peace.
+static int goal_cost(const Game *g, bool sea, int n)
+{
+    int cost = sea ? 1 : unit_move_cost(g, (Point){n % WIDE - 1, n / WIDE - 1});
+    return cost ? cost : 1;
+}
+
+// Dial's algorithm: steps cost 1 or 2, so a ring of short lists replaces a heap.
+// Stops once it knows the way from `until`, if that is not NULL.
+static void fill(const Game *g, int player, bool sea, const Point *goals, int goal_count, int limit, const Point *until, PathField out)
+{
+    static const int8_t AROUND[8] = {-WIDE - 1, -WIDE, -WIDE + 1, -1, 1, WIDE - 1, WIDE, WIDE + 1};
+    static uint8_t moves[WIDE * WIDE];
+    static bool done[WIDE * WIDE];
     uint16_t head[BUCKETS];
-    memset(out, PATH_FAR, sizeof(PathField));
+    memset(moves, PATH_FAR, sizeof moves);
     memset(done, 0, sizeof done);
     memset(head, 0xFF, sizeof head);
+    look_up(g, player, sea);
     // A tile can be listed twice if it got cheaper, so links live with entries.
     static uint16_t entry_tile[QUEUE * 3];
     static uint16_t entry_next[QUEUE * 3];
-    int entries = 0;
+    int entries = 0, last = until ? AT(until->x, until->y) : -1;
     for (int i = 0; i < goal_count; i++) {
-        int n = goals[i].y * MAP_SIZE + goals[i].x;
-        if (out[goals[i].y][goals[i].x] == 0) continue;
-        out[goals[i].y][goals[i].x] = 0;
+        int n = AT(goals[i].x, goals[i].y);
+        if (moves[n] == 0) continue;
+        moves[n] = 0;
         entry_tile[entries] = n;
         entry_next[entries] = head[0];
         head[0] = entries++;
@@ -43,36 +71,42 @@ static void fill(const Game *g, int player, bool sea, const Point *goals, int go
         if (head[b] == 0xFFFF) { empty++; continue; }
         empty = 0;
         while (head[b] != 0xFFFF) {
-            int e = head[b], n = entry_tile[e], x = n % MAP_SIZE, y = n / MAP_SIZE;
+            int e = head[b], n = entry_tile[e];
             head[b] = entry_next[e];
-            if (done[n] || out[y][x] != d) continue;
+            if (done[n] || moves[n] != d) continue;
+            if (n == last) goto known;                  // everything nearer the goal is settled
             done[n] = true;
             // Walking toward the goal means entering this tile, so its cost counts.
-            int cost = sea ? 1 : unit_move_cost(g, (Point){x, y});
-            if (!cost) cost = 1;
-            for (int v = -1; v <= 1; v++)
-                for (int u = -1; u <= 1; u++) {
-                    int tx = x + u, ty = y + v;
-                    if ((!u && !v) || !(sea ? map_inside(tx, ty) && g->tiles[ty][tx].sea : path_open(g, player, tx, ty)) || out[ty][tx] <= d + cost) continue;
-                    if (entries == QUEUE * 3) return;
-                    out[ty][tx] = d + cost;
-                    int to = (d + cost) % BUCKETS;
-                    entry_tile[entries] = ty * MAP_SIZE + tx;
-                    entry_next[entries] = head[to];
-                    head[to] = entries++;
-                }
+            int there = d + (enter[n] ? enter[n] : goal_cost(g, sea, n)), to = there % BUCKETS;
+            for (int i = 0; i < 8; i++) {
+                int next = n + AROUND[i];
+                if (!enter[next] || moves[next] <= there) continue;
+                if (entries == QUEUE * 3) goto known;
+                moves[next] = there;
+                entry_tile[entries] = next;
+                entry_next[entries] = head[to];
+                head[to] = entries++;
+            }
         }
     }
+known:
+    for (int y = 0; y < MAP_SIZE; y++) memcpy(out[y], &moves[AT(0, y)], MAP_SIZE);
 }
 
 void path_field(const Game *g, int player, const Point *goals, int goal_count, int limit, PathField out)
 {
-    fill(g, player, false, goals, goal_count, limit, out);
+    fill(g, player, false, goals, goal_count, limit, NULL, out);
 }
 
 void path_sea(const Game *g, const Point *goals, int goal_count, int limit, PathField out)
 {
-    fill(g, 0, true, goals, goal_count, limit, out);
+    fill(g, 0, true, goals, goal_count, limit, NULL, out);
+}
+
+void path_for(const Game *g, int unit, const Point *goals, int goal_count, int limit, PathField out)
+{
+    const Unit *u = &g->units[unit];
+    fill(g, u->owner, unit_is_boat(u->type), goals, goal_count, limit, &u->at, out);
 }
 
 bool path_next(const Game *g, int unit, PathField field, Point *step)

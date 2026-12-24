@@ -26,16 +26,9 @@ uint32_t rng_next(uint32_t *state)
 static int rng_below(uint32_t *state, int n) { return rng_next(state) % n; }
 static int rng_between(uint32_t *state, int lo, int hi) { return lo + rng_below(state, hi - lo + 1); }
 
-bool map_inside(int x, int y) { return x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE; }
-
 static bool is_ocean(const Game *g, int x, int y)
 {
     return !map_inside(x, y) || g->tiles[y][x].terrain == T_OCEAN;
-}
-
-bool map_buildable(const Game *g, int x, int y)
-{
-    return !is_ocean(g, x, y) && g->tiles[y][x].terrain != T_MOUNTAIN;
 }
 
 // Smooth random noise from 0 to TOP: three layers, each finer and weaker.

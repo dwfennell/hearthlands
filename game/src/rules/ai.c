@@ -658,8 +658,8 @@ static bool enemy_near(const Game *g, int player, Point at, int range)
 {
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
-        if (u->active && at_war(g, player, u->owner) && unit_is_soldier(u->type) && !unit_aboard(g, i) && far(u->at, at) <= range &&
-            (g->tiles[u->at.y][u->at.x].visible >> player & 1)) return true;
+        if (u->active && far(u->at, at) <= range && at_war(g, player, u->owner) && unit_is_soldier(u->type) &&
+            (g->tiles[u->at.y][u->at.x].visible >> player & 1) && !unit_aboard(g, i)) return true;
     }
     return false;
 }
@@ -671,7 +671,7 @@ static bool go_home(Game *g, int unit)
     int count = 0;
     for (int i = 0; i < g->city_count; i++) if (g->cities[i].owner == g->units[unit].owner) goals[count++] = g->cities[i].center;
     if (!count) return false;
-    path_field(g, g->units[unit].owner, goals, count, 60, field);
+    path_for(g, unit, goals, count, 60, field);
     return walk(g, unit, field);
 }
 
@@ -700,7 +700,7 @@ static bool work(Game *g, int unit)
             if (wants_work(g, u->owner, x, y) && unit_civilian_at(g, at) < 0 && !enemy_near(g, u->owner, at, 2)) goals[count++] = at;
         }
     if (!count) return false;
-    path_field(g, u->owner, goals, count, 40, field);
+    path_for(g, unit, goals, count, 40, field);
     return walk(g, unit, field);
 }
 
@@ -855,7 +855,7 @@ static bool explore_sea(Game *g, int unit)
             if (edge) goals[count++] = (Point){x, y};
         }
     if (!count) return false;
-    path_sea(g, goals, count, 120, field);
+    path_for(g, unit, goals, count, 120, field);
     return walk(g, unit, field);
 }
 
@@ -903,7 +903,7 @@ static bool run_warship(Game *g, int unit)
         if (o->active && unit_is_boat(o->type) && at_war(g, ai.player, o->owner) && sees(g, o->at)) goals[count++] = o->at;
     }
     if (count) {
-        path_sea(g, goals, count, 20, field);
+        path_for(g, unit, goals, count, 20, field);
         if (walk(g, unit, field)) return true;
     }
     if (g->players[ai.player].marching && ai.overseas) return walk(g, unit, ai.landing);
@@ -935,7 +935,7 @@ static bool settle(Game *g, int unit)
         return false;
     }
     if (best.x == u->at.x && best.y == u->at.y) { unit_found(g, unit); return false; }
-    path_field(g, ai.player, &best, 1, 60, field);
+    path_for(g, unit, &best, 1, 60, field);
     bool moved = walk(g, unit, field);
     bool there = u->at.x == best.x && u->at.y == best.y;
     if (there) { unit_found(g, unit); return false; }
@@ -976,7 +976,7 @@ static bool explore(Game *g, int unit)
     }
     if (own) count = own;                           // nothing of its own: help the others
     if (!count) return false;
-    path_field(g, ai.player, goals, count, 80, field);
+    path_for(g, unit, goals, count, 80, field);
     return walk(g, unit, field);
 }
 
@@ -1041,7 +1041,7 @@ static bool fight(Game *g, int unit)
             unit_order(g, unit, ORDER_FORTIFY);
             return false;
         }
-        path_field(g, ai.player, &center, 1, 40, field);
+        path_for(g, unit, &center, 1, 40, field);
         return walk(g, unit, field);
     }
     if (wants_ride(g, unit) && !(p->stance == STANCE_ATTACK && !ai.overseas)) return ride(g, unit);

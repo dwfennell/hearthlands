@@ -341,20 +341,22 @@ static void lay_road(Game *g, int a, int b)
     if (other->high.y > box.high.y) box.high.y = other->high.y;
     int x0 = at_least(box.low.x - ROAD_RANGE), x1 = at_most(box.high.x + ROAD_RANGE);
     int y0 = at_least(box.low.y - ROAD_RANGE), y1 = at_most(box.high.y + ROAD_RANGE);
-    int width = x1 - x0 + 1, area = width * (y1 - y0 + 1);
+    int width = x1 - x0 + 1, height = y1 - y0 + 1;
+    static uint8_t effort[MAP_SIZE][MAP_SIZE];      // or 0 where no road can go
+    for (int y = y0; y <= y1; y++)
+        for (int x = x0; x <= x1; x++) effort[y][x] = path_open(g, g->cities[a].owner, x, y) ? road_effort(&g->tiles[y][x]) : 0;
     memset(cost, 0xFF, sizeof cost);
     cost[from.y][from.x] = 0;
     for (bool changed = true; changed;) {
         changed = false;
         for (int pass = 0; pass < 2; pass++)
-            for (int i = 0; i < area; i++) {
-                int n = pass ? area - 1 - i : i, x = x0 + n % width, y = y0 + n / width;
-                if (!path_open(g, g->cities[a].owner, x, y)) continue;
-                int effort = road_effort(&g->tiles[y][x]);
+            for (int i = 0; i < width * height; i++) {
+                int x = pass ? x1 - i % width : x0 + i % width, y = pass ? y1 - i / width : y0 + i / width;
+                if (!effort[y][x]) continue;
                 for (int d = 0; d < 4; d++) {
                     int u = x + SIDES[d].x, v = y + SIDES[d].y;
-                    if (!map_inside(u, v) || cost[v][u] == 0xFFFF || cost[v][u] + effort >= cost[y][x]) continue;
-                    cost[y][x] = cost[v][u] + effort;
+                    if (!map_inside(u, v) || cost[v][u] == 0xFFFF || cost[v][u] + effort[y][x] >= cost[y][x]) continue;
+                    cost[y][x] = cost[v][u] + effort[y][x];
                     back[y][x] = d;
                     changed = true;
                 }
