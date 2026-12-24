@@ -108,7 +108,7 @@ extern const PeopleInfo PEOPLE[PEOPLES];
     [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 15, "Cities learn faster"}, \
     [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 15, "Cities make things faster"}, \
     [SUNFIELDERS] = {"Sunfielders", BONUS_DIGGING, 1, "Workers finish a turn sooner"}, \
-    [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 25, "Soldiers defend harder"} }
+    [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 35, "Soldiers defend harder"} }
 
 // Fighting.
 #define HEALTH 10
