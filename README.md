@@ -1,43 +1,90 @@
 # Hearthlands
 
-A turn-based strategy game for the Nintendo 64. Found cities and watch them
-spread along rivers and coasts, then hold the land against up to three rivals.
+A turn-based strategy game for the **Nintendo 64**, in the spirit of the first two
+Civilizations. Found cities, watch them spread along rivers and coasts, and hold
+the land against up to three rivals who have plans of their own.
 
-You win by holding half the land, by holding every capital, by building the
-Great Exhibition, or with the best score at turn 200. Play on one land, or among
-islands, where galleys carry your settlers and armies over the sea.
+![Turn 80: a teal army storms a red town while blue soldiers wait by the river](docs/demo/shots/hero.png)
 
-## Play it on a Mac
+It is written in C with [libdragon](https://github.com/DragonMinded/libdragon) and
+runs as an ordinary N64 ROM. So far it has been played only in the Ares emulator,
+not on a real console.
 
-Needs [Ares](https://ares-emu.net) (`brew install --cask ares-emulator`).
+## The game
+
+- **Cities that spread by themselves.** Houses follow rivers and coasts, wrap
+  around hills and grow denser as people move in.
+- **17 kinds of unit, 12 buildings, 21 technologies.** Workers add farms, mines,
+  lumber camps, fisheries and roads.
+- **Rivals worth playing against.** Six peoples with different temperaments scout,
+  settle, gather armies, lay siege, make peace and land troops from the sea.
+- **One land or islands.** Galleys carry four units each; war galleys and frigates
+  hunt them. Every map number makes a different world.
+- **Three save slots**, saved after every turn.
+
+There are four ways to win:
+
+| Victory | How |
+|---|---|
+| Dominion | Hold half of all the land |
+| Conquest | Hold every people's first city, your own included |
+| Great Exhibition | Learn Industry and build it, while everyone comes to stop you |
+| Score | Have the best one at turn 200 |
+
+| | |
+|---|---|
+| ![A red city beside its forest and river, with a blue town across the hills](docs/demo/shots/rise.png) | ![Purple and blue armies attack three red cities at once](docs/demo/shots/war.png) |
+| ![Galleys crowd the shore among islands](docs/demo/shots/sea.png) | ![The city screen, with units and buildings to make](docs/demo/shots/city.png) |
+
+## Play it
+
+There is no ready-made ROM here yet, so [build it](#build-it) first. Then, on a Mac
+with [Ares](https://ares-emu.net) (`brew install --cask ares-emulator`):
 
     ./play
 
-| Keyboard | N64 | What it does |
-|---|---|---|
-| Arrows (two together for a diagonal) | Stick or D-pad | Move the cursor or the selected unit; walk into an enemy to attack, onto a galley to board it; push a galley at the shore to land |
-| W A S D | C-buttons | Look around the map |
-| Space | A | Select; open a unit's orders (found a city, build, attack) or a city |
-| X | B | Let go or go back; hold to hurry the rivals |
-| R | R | Next unit that needs you, then the next idle city; buy, in a city |
-| Z | Z | Soldiers hold and dig in, others wait this turn; in a city, let it choose for itself |
-| Q | L | Menu: research, taxes, cities, rivals, help |
-| Return | Start | End the turn, at any time |
+On other systems, open `game/game.z64` in Ares.
 
-The game saves itself after every turn. There is room for three games.
+| N64 | `./play` keyboard | What it does |
+|---|---|---|
+| Stick or D-pad | Arrows (two together for a diagonal) | Move the cursor or the selected unit |
+| C-buttons | W A S D | Look around the map |
+| A | Space | Select; open a unit's orders or a city |
+| B | X | Let go or go back; hold to hurry the rivals |
+| R | R | Next unit that needs you, then the next idle city; in a city, buy |
+| Z | Z | Soldiers hold and dig in, others wait this turn; in a city, let it choose for itself |
+| L | Q | Menu: research, taxes, cities, rivals, help |
+| Start | Return | End the turn, at any time |
+
+Walk into an enemy to attack. Walk onto a galley to board it, and push the galley
+at the shore to land.
 
 ## Build it
 
-Needs Docker. The first command takes several minutes, once.
+You need Docker. The first command takes several minutes, but only once.
 
     docker build -t n64-dev docker
-    ./n64 make -C game              # game/game.z64
-    make -C game -j4 test           # rules, rivals and screens, on the Mac
+    ./n64 make -C game              # makes game/game.z64
+
+The rules make no N64 calls, so they can be tested without an emulator:
+
+    make -C game -j4 test           # rules, rivals, saves and screens, on a Mac
     ./n64 make -C game -j4 memcheck # the same, looking for memory mistakes
     make -C game league GAMES=200   # rivals play each other, for balancing
 
-`game/tools/compare.sh` runs the league with several settings at once; `WORLD=1`
-plays it among islands.
-`game/src/rules/rules.h` holds the numbers worth tuning. The pictures come from
-`game/art/make_sprites.py` (needs Pillow) and the sounds and music from
-`game/sound/make_sounds.py` (needs NumPy).
+## Find your way around
+
+| Where | What |
+|---|---|
+| `game/src/rules/` | The whole game: map, cities, units, combat, rivals |
+| `game/src/rules/rules.h` | The numbers worth tuning |
+| `game/src/view/` | What the player sees and does: menus, map drawing, saves |
+| `game/src/n64/`, `game/src/main.c` | The parts that talk to the console |
+| `game/tests/` | Tests for all of it |
+| `game/tools/` | The league, and `compare.sh` for trying several settings at once |
+| `game/art/`, `game/sound/` | Scripts that make every picture and sound (Pillow, NumPy) |
+| `docs/superpowers/specs/` | How the game was designed, and what balancing found |
+
+Rivals think a little in every frame, so the picture keeps moving on their turn.
+
+Built together with [Claude Code](https://claude.com/claude-code).
