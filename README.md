@@ -18,10 +18,10 @@ Needs [Ares](https://ares-emu.net) (`brew install --cask ares-emulator`).
 | W A S D | C-buttons | Look around the map |
 | Space | A | Select; open a unit's orders (found a city, build, attack) or a city |
 | X | B | Let go or go back; hold to hurry the rivals |
-| R | R | Next unit with nothing to do, then the next idle city; buy, in a city |
-| Z | Z | Dig in or wait; in a city, let it choose for itself |
+| R | R | Next unit that needs you, then the next idle city; buy, in a city |
+| Z | Z | Soldiers hold and dig in, others wait this turn; in a city, let it choose for itself |
 | Q | L | Menu: research, taxes, cities, rivals, help |
-| Return | Start | End the turn |
+| Return | Start | End the turn, at any time |
 
 The game saves itself in the cartridge's memory after every turn.
 

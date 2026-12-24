@@ -407,6 +407,50 @@ ttTTT....
 .ttTT....
 .w.W.....
 .W.W.....""",
+    "leader": """
+.WWW...W
+WWWWW..W
+.sSS...W
+.sS....W
+ttTT...W
+ttTTTsSW
+ttTT...W
+ttTT...W
+.tTT...W
+.w.W...W
+.w.W...W
+.W.W....""",
+    "carrier": """
+.kkk....
+.sSk....
+.sSyyy..
+llLyyyy.
+llLLyyy.
+slLLyy..
+llLL....
+llLLL...
+lllLL...
+.w.W....""",
+    "child": """
+.yy.
+.sS.
+ttTT
+ttTT
+.tT.
+.w.W""",
+    "pack ox": """
+......yyyyWW......
+.....tyyyWWWT.....
+.....ttyyWWTT.....
+l.l..tttttTTTT....
+cccccttttTTTTTcC..
+ccccccttttTTTccCC.
+lccccccccccccCCC.C
+.ll.ccccccccCCCC.C
+....ccccccCCCCCC..
+....cc.CC..cc.CC..
+....cc.CC..cc.CC..
+....kk.kk..kk.kk..""",
     "horseman": """
 .......WW.......
 .......sS.....h.
@@ -488,25 +532,12 @@ def wheel(o, u, v, h, r):
 
 
 def settler(team):
-    """A covered wagon with people walking beside it."""
+    """A family on the move, leading an ox loaded with all they own."""
     o = Obj()
-    o.poly("SHADOW", (0.12, 0.2), (0.98, 0.2), (0.98, 0.72), (0.12, 0.72))
-    wheel(o, 0.3, 0.25, 3, 3)
-    o.walls(0.2, 0.24, 0.86, 0.6, 6, "WOOD", "WOOD_DK")
-    # The cover: a rounded roof, lit on the near side.
-    for v, h, color in ((0.24, 10, "WALL_DK"), (0.32, 13, "WALL_DK"), (0.42, 14, "SNOW"), (0.52, 13, "SNOW"), (0.6, 10, "SNOW")):
-        o.poly(color, (0.18, v, h), (0.86, v, h), (0.86, 0.6, 6), (0.18, 0.6, 6))
-    o.poly("WALL_DK", (0.86, 0.24, 6), (0.86, 0.6, 6), (0.86, 0.58, 11), (0.86, 0.42, 14), (0.86, 0.27, 11))
-    o.poly("WOOD_DK", (0.86, 0.33, 6), (0.86, 0.51, 6), (0.86, 0.48, 10), (0.86, 0.36, 10))
-    for u in (0.36, 0.54, 0.7):
-        o.draw.line([o.at(u, 0.6, 6), o.at(u, 0.54, 12)], fill=PAL["WALL_DK"])
-    wheel(o, 0.32, 0.64, 3, 3)
-    wheel(o, 0.74, 0.64, 3, 3)
-    x, y = o.at(0.18, 0.3, 13)
-    o.draw.line([(x, y - 7), (x, y + 4)], fill=PAL["WOOD_DK"])
-    o.draw.polygon([(x + 1, y - 7), (x + 7, y - 5), (x + 1, y - 3)], fill=PAL[f"TEAM{team}"])
-    o.draw.line([(x + 1, y - 3), (x + 4, y - 4)], fill=PAL[f"TEAM{team}_DK"])
-    paint(o.img, "walker", 7, 28, team)
+    paint(o.img, "pack ox", 19, 21, team)
+    paint(o.img, "carrier", 23, 27, team)
+    paint(o.img, "leader", 7, 26, team)
+    paint(o.img, "child", 15, 29, team)
     return o.img
 
 

@@ -84,13 +84,14 @@ void menu_orders(Menu *m, const Game *g, int unit)
     }
     if (u->type == U_WORKER || u->type == U_SCOUT) menu_add(m, DO_AUTO, true, u->type == U_WORKER ? "Work by themselves" : "Explore by itself");
     if (!unit_is_civilian(u->type)) {
-        menu_add(m, DO_FORTIFY, true, "Dig in  (+%d%% defense)", FORTIFY_PERCENT);
+        menu_add(m, DO_FORTIFY, true, "Hold and dig in  (+%d%% defense)", FORTIFY_PERCENT);
         if (u->damage) menu_add(m, DO_HEAL, true, "Rest until healed");
         int cost = unit_upgrade_cost(g, unit);
         if (cost) menu_add(m, DO_UPGRADE, g->players[0].gold >= cost, "Become %s  (%d gold)", UNITS[t->becomes].name, cost);
     }
     menu_add(m, DO_GOTO, u->moves, "Go to...");
-    menu_add(m, DO_SKIP, true, "Wait here this turn");
+    if (unit_is_civilian(u->type)) menu_add(m, DO_FORTIFY, true, "Hold until called");
+    menu_add(m, DO_SKIP, true, "Wait this turn");
     menu_add(m, DO_DISBAND, true, "Disband");
     SAY(m->foot, "A:do it  B:back");
 }
@@ -225,7 +226,7 @@ void menu_help(Menu *m)
     static const char *LINES[] = {
         "Found cities. They spread by themselves:", "along rivers and coasts, around hills.", "",
         "Win by holding half the land, building", "the Great Exhibition, or being the last", "one left. Or score best by turn 200.", "",
-        "A:orders, city   B:let go   R:next unit", "Z:dig in, wait   L:menu     START:end turn", "Enemies on your houses burn them down!"};
+        "A:orders, city   B:let go   R:next unit", "Z:hold or wait   L:menu     START:end turn", "Enemies on your houses burn them down!"};
     menu_clear(m, "How to play");
     for (unsigned i = 0; i < sizeof LINES / sizeof LINES[0]; i++) menu_add(m, 0, false, "%s", LINES[i]);
     m->at = -1;

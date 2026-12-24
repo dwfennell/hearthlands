@@ -1,3 +1,4 @@
+#include <string.h>
 #include "player.h"
 
 #include <stdarg.h>
@@ -37,6 +38,34 @@ static void open_screen(Player *p, Screen screen)
     p->menu.at = p->menu.top = 0;
 }
 
+// --- Going around everyone before the turn ends ---
+
+static bool passed_unit(const Player *p, int unit) { return p->passed_units[unit / 32] >> unit % 32 & 1; }
+
+static int next_unit(const Player *p, const Game *g)
+{
+    for (int i = 0, n = p->selected; i < g->unit_count; i++) {
+        n = unit_next_waiting(g, n);
+        if (n < 0) return -1;
+        if (n != p->selected && !passed_unit(p, n)) return n;
+    }
+    return -1;
+}
+
+static int next_city(const Player *p, const Game *g)
+{
+    for (int i = 0; i < g->city_count; i++) {
+        const City *c = &g->cities[i];
+        if (c->owner == 0 && c->item == ITEM_NONE && !c->automatic && !(p->passed_cities >> i & 1)) return i;
+    }
+    return -1;
+}
+
+static const char *next_hint(const Player *p, const Game *g)
+{
+    return next_unit(p, g) >= 0 ? "R:next unit" : next_city(p, g) >= 0 ? "R:next city" : "START:end turn";
+}
+
 void player_start(Player *p, const Game *g)
 {
     *p = (Player){.selected = -1, .offer = -1};
@@ -44,6 +73,7 @@ void player_start(Player *p, const Game *g)
     if (unit >= 0) {
         p->selected = unit;
         focus_set(&p->focus, g->units[unit].at);
+        if (g->turn <= 1 && next_unit(p, g) >= 0) { tell(p, "You lead 2 settlers, warriors and a scout."); p->news_time = 10; }
         return;
     }
     focus_set(&p->focus, (Point){MAP_SIZE / 2, MAP_SIZE / 2});
@@ -89,13 +119,26 @@ static void open_city(Player *p, const Game *g, int city)
     menu_move(&p->menu, row);
 }
 
+// On to the next one that needs the player. After the last, round again.
+static void go_around(Player *p, const Game *g)
+{
+    if (p->selected >= 0) p->passed_units[p->selected / 32] |= 1u << p->selected % 32;
+    int unit = next_unit(p, g), city = unit < 0 ? next_city(p, g) : -1;
+    if (unit < 0 && city < 0) {
+        unit = unit_next_waiting(g, p->selected);
+        if (unit < 0) city = next_idle_city(g, p->city);
+    }
+    if (unit >= 0) select_unit(p, g, unit);
+    else if (city >= 0) { p->passed_cities |= 1ull << city; open_city(p, g, city); }
+}
+
 static void after_order(Player *p, const Game *g)
 {
     p->screen = SCREEN_MAP;
     if (p->selected < 0) return;
     const Unit *u = &g->units[p->selected];
     if (!u->active || !u->moves || u->order != ORDER_NONE) {
-        int next = unit_next_waiting(g, p->selected);
+        int next = next_unit(p, g);
         p->selected = -1;
         if (next >= 0) select_unit(p, g, next);
     } else focus_move(&p->focus, u->at);
@@ -240,6 +283,7 @@ static void choose(Player *p, Game *g)
         if (value < 0) break;
         city_set_item(g, p->city, value);
         p->screen = SCREEN_MAP;
+        select_unit(p, g, next_unit(p, g));
         break;
     case SCREEN_RESEARCH:
         if (value >= 0) g->players[0].researching = value;
@@ -363,6 +407,18 @@ static void greet(Player *p, const Game *g)
     }
 }
 
+// A moment after a unit's last step the next one takes over, unless a direction
+// is still held, which would send that one walking too.
+static void hand_over(Player *p, const Game *g, Input in, float dt)
+{
+    bool tired = p->selected >= 0 && !g->units[p->selected].moves && !unit_can_found(g, p->selected);
+    if (!tired || in.dir.x || in.dir.y) { p->rest = 0; return; }
+    p->rest += dt;
+    if (p->rest < HAND_OVER) return;
+    p->rest = 0;
+    select_unit(p, g, next_unit(p, g));
+}
+
 bool player_update(Player *p, Game *g, Input in, float dt)
 {
     if (p->news_time > 0 && (p->news_time -= dt) <= 0) p->news_count = 0;
@@ -372,6 +428,7 @@ bool player_update(Player *p, Game *g, Input in, float dt)
     focus_update(&p->focus, in.pan, dt);
     if (p->screen == SCREEN_GOTO) return update_goto(p, g, in, dt);
     if (p->screen != SCREEN_MAP) return update_screen(p, g, in, dt);
+    hand_over(p, g, in, dt);
 
     Point step = screen_to_map(stepper_update(&p->stepper, in.dir, dt));
     if (step.x || step.y) {
@@ -385,11 +442,7 @@ bool player_update(Player *p, Game *g, Input in, float dt)
     else if (in.b) p->selected = -1;
     else if (in.l) open_screen(p, SCREEN_GAME);
     else if (in.z && p->selected >= 0) obey(p, g, unit_is_civilian(g->units[p->selected].type) ? DO_SKIP : DO_FORTIFY);
-    else if (in.r) {
-        int unit = unit_next_waiting(g, p->selected), city = unit < 0 ? next_idle_city(g, p->city) : -1;
-        if (city >= 0) open_city(p, g, city);
-        else select_unit(p, g, unit);
-    }
+    else if (in.r) go_around(p, g);
     update_menu(p, g);
     return in.start && p->screen == SCREEN_MAP;
 }
@@ -405,6 +458,12 @@ void player_news(Player *p, const Game *g)
 {
     p->news_count = 0;
     p->events_seen = g->event_count;
+    memset(p->passed_units, 0, sizeof p->passed_units);
+    p->passed_cities = 0;
+    if (p->selected < 0 || !g->units[p->selected].active || g->units[p->selected].owner != 0 || g->units[p->selected].order != ORDER_NONE) {
+        p->selected = -1;
+        select_unit(p, g, next_unit(p, g));
+    }
     if (g->player_count < 1) return;
     uint8_t building = 0;
     for (int i = 0; i < g->city_count; i++) {
@@ -461,31 +520,32 @@ static bool can_step(const Game *g, int unit, int moves)
 
 const char *player_hint(const Player *p, const Game *g)
 {
+    static char hint[MENU_WIDTH + 2];
     if (p->screen == SCREEN_GOTO) return "A:go here  B:back";
+    const char *next = next_hint(p, g), *does = "";
     if (p->selected >= 0) {
         const Unit *u = &g->units[p->selected];
         bool can_found = unit_can_found(g, p->selected), settler = u->type == U_SETTLER;
-        bool can_move = can_step(g, p->selected, u->moves);
-        if (p->too_far) return "Too few moves  START:end turn";
         if (p->blocked_by_peace) return "At peace. L:menu to declare war";
-        if (!can_step(g, p->selected, UNITS[u->type].moves))
-            return can_found ? "No way out  A:found city" : "No way out  START:end turn";
-        if (can_found) return can_move ? "A:found city" : "A:found city  START:end turn";
-        if (!can_move) return u->moves ? "A:orders" : "START:end turn";
-        return settler ? "Can't settle here" : "A:orders";
+        if (p->too_far) does = "Too few moves  ";
+        else if (!can_step(g, p->selected, UNITS[u->type].moves)) does = can_found ? "No way out  A:orders  " : "No way out  ";
+        else if (can_found) does = "A:orders, found city  ";
+        else if (!u->moves) does = "";
+        else does = settler ? "Can't settle here  " : "A:orders  ";
+    } else {
+        int unit = my_unit_at(g, p->focus.cursor);
+        bool waiting = unit >= 0 && g->units[unit].moves && g->units[unit].order == ORDER_NONE;
+        if (waiting) does = g->units[unit].type == U_SETTLER ? "A:move settler  " : "A:select  ";
+        else if (my_city_at(g, p->focus.cursor) >= 0) does = "A:city  ";
+        else if (unit >= 0) does = "A:select  ";
     }
-    int unit = my_unit_at(g, p->focus.cursor);
-    if (unit >= 0 && g->units[unit].moves && g->units[unit].order == ORDER_NONE)
-        return g->units[unit].type == U_SETTLER ? "A:move settler" : "A:select";
-    bool city = my_city_at(g, p->focus.cursor) >= 0;
-    if (unit_next_waiting(g, -1) >= 0) return city ? "A:city  R:next unit" : unit >= 0 ? "A:select  R:next unit" : "R:next unit";
-    if (next_idle_city(g, -1) >= 0) return city ? "A:city  R:idle city" : "R:idle city";
-    return city ? "A:city  START:end turn" : unit >= 0 ? "A:select  START:end turn" : "START:end turn";
+    SAY(hint, "%s%s", does, next);
+    return hint;
 }
 
 void player_info(const Player *p, const Game *g, char *out, int size)
 {
-    static const char *DOING[] = {"", "  dug in", "  building", "  road", "  automatic", "  resting", "  on the way"};
+    static const char *DOING[] = {"", "  holding", "  building", "  road", "  automatic", "  resting", "  on the way"};
     Point at = p->focus.cursor;
     const Tile *t = &g->tiles[at.y][at.x];
     int unit = p->selected >= 0 && p->screen != SCREEN_GOTO ? p->selected : my_unit_at(g, at);

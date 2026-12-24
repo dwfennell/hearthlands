@@ -21,11 +21,22 @@ static Point nearby(const Game *g, Point at)
     return at;
 }
 
+// Two steps away, to the side if possible, so the two groups are easy to tell apart.
+static Point beside(const Game *g, Point at)
+{
+    static const Point AWAY[] = {{2, -2}, {-2, 2}, {2, 0}, {0, 2}, {-2, 0}, {0, -2}, {2, 2}, {-2, -2}};
+    for (int i = 0; i < 8; i++) {
+        Point half = {at.x + AWAY[i].x / 2, at.y + AWAY[i].y / 2}, to = {at.x + AWAY[i].x, at.y + AWAY[i].y};
+        if (unit_move_cost(g, half) && unit_move_cost(g, to) && unit_at(g, to) < 0) return to;
+    }
+    return nearby(g, at);
+}
+
 static void add_player(Game *g, int player, Point start)
 {
     unit_add(g, U_SETTLER, player, start);
     unit_reveal(g, player, start, SIGHT + 1);
-    Point second = nearby(g, start);
+    Point second = beside(g, start);
     unit_add(g, U_SETTLER, player, second);
     unit_reveal(g, player, second, SIGHT + 1);
 }
@@ -89,7 +100,7 @@ void game_setup(Game *g, uint32_t seed, int players, int difficulty)
         g->players[p] = (Player_State){.alive = 1, .human = p == 0, .researching = NO_TECH, .target_city = NO_CITY,
                                        .gold = START_GOLD, .nature = (nature + p) % NATURES};
         add_player(g, p, starts[p]);
-        unit_add(g, U_WARRIOR, p, starts[p]);
+        unit_add(g, U_WARRIOR, p, nearby(g, starts[p]));
         unit_add(g, U_SCOUT, p, nearby(g, starts[p]));
     }
     units_see(g);

@@ -1,3 +1,5 @@
+#include <stdlib.h>
+#include "../src/rules/game.h"
 #include <string.h>
 #include "../src/rules/game.h"
 #include "../src/rules/map.h"
@@ -151,8 +153,26 @@ static void boxed_in_settler_is_harmless(void)
     CHECK(g.turn == 2);
 }
 
+static void settlers_start_apart(void)
+{
+    static Game real;
+    int apart = 0, all = 0;
+    for (int seed = 1; seed <= 50; seed++) {
+        game_setup(&real, seed, 4, 0);
+        for (int i = 0; i + 1 < real.unit_count; i++) {
+            if (real.units[i].type != U_SETTLER || real.units[i + 1].type != U_SETTLER) continue;
+            all++;
+            CHECK(unit_soldier_at(&real, real.units[i].at) < 0);           // nobody stands in the way
+            Point a = real.units[i].at, b = real.units[i + 1].at;
+            apart += abs(a.x - b.x) == 2 || abs(a.y - b.y) == 2;
+        }
+    }
+    CHECK_MSG(apart * 10 >= all * 9, "%d of %d", apart, all);
+}
+
 int main(void)
 {
+    RUN(settlers_start_apart);
     RUN(starts_with_two_settlers); RUN(open_land_costs_one); RUN(forest_and_hills_cost_two);
     RUN(cannot_enter_ocean_or_mountains); RUN(cannot_leave_the_map); RUN(settlers_do_not_share_a_tile);
     RUN(exploring_reveals); RUN(founding_makes_a_hut); RUN(cities_keep_apart); RUN(next_waiting_goes_around);

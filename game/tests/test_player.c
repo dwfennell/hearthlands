@@ -37,7 +37,7 @@ static bool hint_has(const char *text) { return strstr(player_hint(&p, &g), text
 static void starts_ready_to_go(void)
 {
     meadow();
-    CHECK(p.selected == 0 && cursor_at(20, 20) && hint_has("A:found city"));
+    CHECK(p.selected == 0 && cursor_at(20, 20) && hint_has("A:orders") && hint_has("found city"));
 }
 
 static void selected_settler_moves_with_the_cursor(void)
@@ -140,6 +140,7 @@ static void no_affordable_step_means_end_turn(void)
     meadow();
     for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) if (u || v) g.tiles[20 + v][20 + u].terrain = T_FOREST;
     g.units[0].moves = 1;
+    g.units[1].moves = 0;
     CHECK(hint_has("START:end turn"));
 }
 
@@ -147,8 +148,88 @@ static void boxed_in_says_so(void)
 {
     meadow();
     for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) if (u || v) g.tiles[20 + v][20 + u].terrain = T_OCEAN;
+    g.units[1].moves = 0;
     CHECK(hint_has("No way out"));
     CHECK(press((Input){.start = true}));
+}
+
+static void wait_a_moment(void) { for (int i = 0; i < 60; i++) player_update(&p, &g, (Input){0}, 1 / 60.0f); }
+
+static void r_visits_everyone(void)
+{
+    meadow();
+    CHECK(hint_has("R:next unit") && !hint_has("START"));
+    press((Input){.r = true});
+    CHECK(p.selected == 1 && g.units[0].moves && hint_has("START:end turn"));       // everyone has had a turn
+    press((Input){.r = true});
+    CHECK(p.selected == 0 && hint_has("START:end turn"));                           // going round again is fine
+    CHECK(press((Input){.start = true}));
+    player_news(&p, &g);
+    CHECK(hint_has("R:next unit"));                                                 // a new turn asks again
+}
+
+static void r_visits_idle_cities_too(void)
+{
+    meadow();
+    int city = unit_found(&g, 0);
+    g.units[1].moves = 0;
+    p.selected = -1;
+    CHECK(hint_has("R:next city") && !hint_has("START"));
+    press((Input){.r = true});
+    CHECK(p.screen == SCREEN_CITY && p.city == city);
+    press((Input){.b = true});                                                      // left idle on purpose
+    CHECK(hint_has("START:end turn") && press((Input){.start = true}));
+}
+
+static void hold_lasts_and_wait_does_not(void)
+{
+    meadow();
+    static Menu m;
+    menu_orders(&m, &g, 0);
+    int row = 0;
+    while (row < m.count - 1 && !strstr(m.lines[row].text, "Hold")) row++;
+    CHECK(strstr(m.lines[row].text, "Hold") != NULL);
+    press((Input){.a = true});
+    p.menu.at = row;
+    press((Input){.a = true});                              // hold the first
+    CHECK(p.selected == 1 && g.units[0].order != ORDER_NONE);
+    press((Input){.z = true});                              // the second waits
+    game_end_turn(&g);
+    player_news(&p, &g);
+    CHECK(p.selected == 1 && unit_next_waiting(&g, 1) == 1);
+    press((Input){.b = true});                              // go to the first: it obeys again
+    p.focus.cursor = g.units[0].at;
+    press((Input){.a = true});
+    press((Input){.dir = {1, 1}});
+    CHECK(g.units[0].at.x == 21 && g.units[0].order == ORDER_NONE);
+}
+
+static void start_ends_early(void)
+{
+    meadow();
+    CHECK(hint_has("R:next unit") && press((Input){.start = true}));
+}
+
+static void a_tired_unit_hands_over(void)
+{
+    meadow();
+    g.units[0].type = U_SCOUT;
+    g.units[0].moves = 1;
+    player_update(&p, &g, (Input){.dir = {-1, 0}}, 1);
+    for (int i = 0; i < 60; i++) player_update(&p, &g, (Input){.dir = {-1, 0}}, 1 / 60.0f);
+    CHECK(!g.units[0].moves && p.selected == 0);            // not while a direction is held
+    Point other = g.units[1].at;
+    wait_a_moment();
+    CHECK(p.selected == 1 && g.units[1].at.x == other.x && g.units[1].at.y == other.y);
+}
+
+static void a_new_city_hands_over(void)
+{
+    meadow();
+    press((Input){.a = true});
+    press((Input){.a = true});
+    press((Input){.a = true});
+    CHECK(g.city_count == 1 && p.screen == SCREEN_MAP && p.selected == 1);
 }
 
 // Two players at war, with a spearman of ours facing a warrior.
@@ -350,6 +431,7 @@ static void small_cities_cannot_pick_settlers(void)
 
 int main(void)
 {
+    RUN(r_visits_everyone); RUN(r_visits_idle_cities_too); RUN(start_ends_early); RUN(hold_lasts_and_wait_does_not); RUN(a_tired_unit_hands_over); RUN(a_new_city_hands_over);
     RUN(a_seized_unit_is_let_go); RUN(refusing_peace_lasts_a_while); RUN(disbanding_asks_first);
     RUN(shots_and_meetings_are_told); RUN(the_defeated_still_see_the_ending); RUN(small_cities_cannot_pick_settlers);
     RUN(asks_before_attacking); RUN(start_does_nothing_in_a_menu); RUN(city_screen_sets_and_buys);
