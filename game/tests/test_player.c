@@ -430,6 +430,78 @@ static void small_cities_cannot_pick_settlers(void)
     CHECK(m.lines[0].value == ITEM_UNIT(U_SETTLER) && !m.lines[0].on && strstr(m.lines[0].text, "4 people"));
 }
 
+// Sea from x = 21, with a galley waiting beside the first settlers.
+static void harbor(void)
+{
+    meadow();
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 21; x < MAP_SIZE; x++) g.tiles[y][x] = (Tile){.terrain = T_OCEAN, .city = NO_CITY, .sea = 1};
+    g.player_count = 1;
+    g.players[0].alive = g.players[0].human = 1;
+    g.units[1] = (Unit){{21, 20}, 5, true, .type = U_GALLEY};
+}
+
+static void walking_onto_a_boat_boards_it(void)
+{
+    harbor();
+    press((Input){.dir = {1, 1}});
+    CHECK(unit_aboard(&g, 0) && p.selected == -1 && p.news_count == 1 && strstr(p.news[0], "aboard"));
+    CHECK(hint_has("R:next unit"));
+    press((Input){.r = true});
+    CHECK(p.selected == 1);
+    char info[60];
+    player_info(&p, &g, info, sizeof info);
+    CHECK(strstr(info, "1 aboard"));
+}
+
+static void pushing_at_the_shore_lands_them(void)
+{
+    harbor();
+    unit_move(&g, 0, 1, 0);
+    p.selected = 1;
+    press((Input){.dir = {-1, -1}});
+    CHECK(unit_aboard(&g, 0) && strstr(p.news[0], "next turn"));       // they boarded only now
+    units_refresh(&g);
+    p.news_count = 0;
+    CHECK(hint_has("Push"));
+    press((Input){.dir = {-1, -1}});
+    CHECK(g.units[0].at.x == 20 && g.units[1].at.x == 21 && p.selected == 1);
+}
+
+static void passengers_can_be_picked_from_the_menu(void)
+{
+    harbor();
+    unit_move(&g, 0, 1, 0);
+    units_refresh(&g);
+    p.selected = 1;
+    press((Input){.a = true});
+    CHECK(p.screen == SCREEN_ORDERS && p.menu.lines[0].value == DO_CARGO && strstr(p.menu.lines[0].text, "Settlers"));
+    press((Input){.a = true});
+    CHECK(p.screen == SCREEN_MAP && p.selected == 0);
+    press((Input){.dir = {-1, 0}});
+    CHECK(!unit_aboard(&g, 0));
+}
+
+static void disbanding_a_boat_mentions_who_is_aboard(void)
+{
+    harbor();
+    g.units[0].type = U_WORKER;
+    unit_move(&g, 0, 1, 0);
+    units_refresh(&g);
+    p.selected = 1;
+    press((Input){.a = true});
+    while (p.menu.at >= 0 && p.menu.lines[p.menu.at].value != DO_DISBAND) {
+        int was = p.menu.at;
+        menu_move(&p.menu, 1);
+        if (p.menu.at <= was) break;
+    }
+    press((Input){.a = true});
+    CHECK(p.screen == SCREEN_DISBAND && strstr(p.menu.info[1], "aboard"));
+    p.screen = SCREEN_MAP;
+    p.selected = 0;
+    press((Input){.a = true});
+    for (int i = 0; i < p.menu.count; i++) CHECK(p.menu.lines[i].value != DO_AUTO);
+}
+
 static void capitals_are_told(void)
 {
     standoff();
@@ -450,7 +522,7 @@ static void capitals_are_told(void)
 
 int main(void)
 {
-    RUN(r_visits_everyone); RUN(r_visits_idle_cities_too); RUN(start_ends_early); RUN(capitals_are_told); RUN(hold_lasts_and_wait_does_not); RUN(only_r_moves_on);
+    RUN(r_visits_everyone); RUN(r_visits_idle_cities_too); RUN(start_ends_early); RUN(capitals_are_told); RUN(disbanding_a_boat_mentions_who_is_aboard); RUN(walking_onto_a_boat_boards_it); RUN(pushing_at_the_shore_lands_them); RUN(passengers_can_be_picked_from_the_menu); RUN(hold_lasts_and_wait_does_not); RUN(only_r_moves_on);
     RUN(a_seized_unit_is_let_go); RUN(refusing_peace_lasts_a_while); RUN(disbanding_asks_first);
     RUN(shots_and_meetings_are_told); RUN(the_defeated_still_see_the_ending); RUN(small_cities_cannot_pick_settlers);
     RUN(asks_before_attacking); RUN(start_does_nothing_in_a_menu); RUN(city_screen_sets_and_buys);

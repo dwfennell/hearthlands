@@ -15,11 +15,13 @@
 #define NOBODY 0xFF
 
 typedef enum { T_OCEAN, T_COAST, T_GRASS, T_PLAINS, T_FOREST, T_HILLS, T_MOUNTAIN } Terrain;
+typedef enum { WORLD_LAND, WORLD_ISLANDS, WORLDS } World;
 typedef struct { int8_t x, y; } Point;
 
 typedef enum {
     U_SETTLER, U_WORKER, U_SCOUT, U_WARRIOR, U_ARCHER, U_SPEARMAN, U_HORSEMAN, U_SWORDSMAN,
-    U_CATAPULT, U_PIKEMAN, U_KNIGHT, U_MUSKETEER, U_CANNON, U_CAVALRY, UNIT_TYPES
+    U_CATAPULT, U_PIKEMAN, U_KNIGHT, U_MUSKETEER, U_CANNON, U_CAVALRY,
+    U_GALLEY, U_WAR_GALLEY, U_FRIGATE, UNIT_TYPES        // boats come last
 } UnitType;
 
 typedef enum {
@@ -30,7 +32,7 @@ typedef enum {
 typedef enum {
     K_POTTERY, K_BRONZE, K_ARCHERY, K_RIDING, K_MASONRY, K_WRITING, K_CURRENCY, K_IRON,
     K_PHILOSOPHY, K_MATHEMATICS, K_FEUDALISM, K_GUILDS, K_CHIVALRY, K_LEARNING, K_BANKING, K_GUNPOWDER,
-    K_METALLURGY, K_TACTICS, K_INDUSTRY, TECHS, NO_TECH = 0xFF
+    K_METALLURGY, K_TACTICS, K_INDUSTRY, K_SAILING, K_NAVIGATION, TECHS, NO_TECH = 0xFF
 } Tech;
 
 // What a city is making: nothing, a unit, or a building.
@@ -44,7 +46,7 @@ typedef enum {
 
 typedef struct {
     uint8_t terrain : 3, river : 1, road : 1, improved : 1, ruins : 1, worked : 1;
-    uint8_t density : 2, work : 4;      // work: turns of digging done here
+    uint8_t density : 2, work : 4, sea : 1;     // work: turns of digging done here; sea: boats can go here
     uint8_t seen : 4, visible : 4;      // one bit for each player
     uint8_t city;           // owner of a built or worked tile, or NO_CITY
     uint16_t claimed;       // built: order it was built in; ruins: turn it fell; else 0
@@ -62,6 +64,7 @@ typedef struct {
 
 typedef enum { ORDER_NONE, ORDER_FORTIFY, ORDER_IMPROVE, ORDER_ROAD, ORDER_AUTO, ORDER_SLEEP, ORDER_GOTO } Order;
 
+// A land unit on a sea tile is aboard the boat there.
 // All zeros after `active` is a healthy settler of the first player.
 typedef struct {
     Point at;
@@ -108,7 +111,7 @@ typedef enum { WIN_NONE, WIN_DOMINION, WIN_CONQUEST, WIN_EXHIBITION, WIN_SCORE }
 typedef struct {
     uint32_t seed, rng;
     uint16_t turn, claims, land;        // land: tiles anyone could build on
-    uint8_t player_count, city_count, old_unit_count, difficulty;      // old: only read from version 2 saves
+    uint8_t player_count, city_count, world, difficulty;       // world: version 2 saves kept unit_count here
     uint8_t winner, win_kind, change_count, event_count;
     uint16_t unit_count;
     Player_State players[MAX_PLAYERS];

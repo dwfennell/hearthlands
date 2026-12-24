@@ -13,8 +13,9 @@ there still holds, above all: **watching cities spread is the point**.
 - A city falls only when its center does.
 
 ## Players
-Up to 4: one human, up to 3 rivals, all on one landmass. Each has two settlers,
-a warrior and a scout. Wins: Dominion, Conquest (every capital), the Great
+Up to 4: one human, up to 3 rivals. The world is one landmass, or islands: a
+home for each player around a small free one. Each has two settlers, a warrior
+and a scout. Wins: Dominion, Conquest (every capital), the Great
 Exhibition (a wonder after the last technology), or highest score at turn 200.
 
 ## Units
@@ -23,6 +24,17 @@ are in rules.h. Fights are up to ten rounds; each round someone loses 2 of 10
 health, with chances set by strength. The odds are shown before attacking.
 Forest, hills, rivers, houses, walls and digging in help the defender. Ranged
 units hit from 2 tiles and take nothing back. Every city has a militia.
+
+## Boats
+Galleys (Sailing) carry four land units and cannot fight back. War Galleys
+(Navigation) and Frigates (Metallurgy) fight at sea; a Frigate also shells the
+shore from two tiles away. Cities with a coast make them. A land unit on a sea
+tile is aboard the boat there: it rides along, cannot act, and drowns with it.
+Boarding and landing each end a unit's move, so an army ashore can be hit before
+it strikes. Swords do not reach across the shoreline; bows and guns do.
+
+Rivals explore by sea, settle new land, and gather an army at a port, wait for
+enough of it to be aboard, and land near their target.
 
 ## Workers
 One action, Improve, whose result depends on the land: farm, mine, lumber camp
@@ -36,7 +48,7 @@ Contentment and aqueduct limits as in the first design.
 
 ## Rivals
 They follow the player's rules on Normal: same costs, same fog, no free units.
-Easy and Hard only change their income. Four temperaments. Each turn a rival:
+Gentle and Hard only change their income, and all of them earn less among islands. Four temperaments. Each turn a rival:
 1. sizes up the land, threats and everyone's strength,
 2. picks a stance: expand, build, prepare, attack or defend,
 3. runs each city, then each unit.
@@ -44,7 +56,7 @@ Work is cut into small steps, a few per frame, so the picture keeps moving.
 Everyone turns on a player who is close to winning.
 
 ## Not in this version
-Boats, trading between players, hot-seat play.
+Trading between players, hot-seat play.
 
 ## As built (2026-12-23)
 
@@ -69,3 +81,9 @@ Numbers settled by playing rivals against each other, 100 to 200 games at a time
   everyone. Playing alone ends with it too, or with the score at turn 200.
 - A rival's turn is cut into pieces of at most 35 ms, about 7 ms a frame, so
   the picture and music keep going. Drawing takes about 7 ms of 16.
+- Among islands, 200 games: 4% Dominion, 44% Exhibition, 52% on score. About 5
+  cities a game are taken from the sea and 26 boats sunk. Temperaments win 16 to
+  31%. Wars there are driven less by temper, because a fierce people that fought
+  across the sea all game fell behind the builders.
+- A player as good as a rival wins 39, 26 and 8% among islands.
+- On score, a discovery is worth 16 points, a person 2 and a tile 1.

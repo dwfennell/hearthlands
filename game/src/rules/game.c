@@ -59,16 +59,26 @@ void game_new(Game *g, uint32_t seed)
 }
 
 // Picks starts one by one, each good and far from the ones before.
+// Among islands, each on one of its own.
 static void pick_starts(const Game *g, int count, Point *starts)
 {
-    starts[0] = map_start(g);
-    for (int n = 1; n < count; n++) {
+    static uint8_t land[MAP_SIZE][MAP_SIZE];
+    bool islands = g->world == WORLD_ISLANDS;
+    int size[256] = {0};
+    if (islands) {
+        map_regions(g, false, land);
+        for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) size[land[y][x]]++;
+    } else starts[0] = map_start(g);
+    for (int n = islands ? 0 : 1; n < count; n++) {
         int best = -1;
-        starts[n] = starts[0];
+        starts[n] = n ? starts[0] : map_start(g);
         for (int y = 0; y < MAP_SIZE; y++)
             for (int x = 0; x < MAP_SIZE; x++) {
                 int site = map_site_score(g, x, y), nearest = MAP_SIZE;
                 if (site < 0) continue;
+                bool taken = islands && size[land[y][x]] < ISLAND_HOME_MIN;
+                for (int i = 0; i < n && islands; i++) taken |= land[starts[i].y][starts[i].x] == land[y][x];
+                if (taken) continue;
                 for (int i = 0; i < n; i++) {
                     int dx = abs(x - starts[i].x), dy = abs(y - starts[i].y), d = dx > dy ? dx : dy;
                     if (d < nearest) nearest = d;
@@ -79,12 +89,15 @@ static void pick_starts(const Game *g, int count, Point *starts)
     }
 }
 
-void game_setup(Game *g, uint32_t seed, int players, int difficulty)
+void game_setup(Game *g, uint32_t seed, int players, int difficulty) { game_setup_world(g, seed, players, difficulty, WORLD_LAND); }
+
+void game_setup_world(Game *g, uint32_t seed, int players, int difficulty, World world)
 {
     Point starts[MAX_PLAYERS];
     memset(g, 0, sizeof *g);
     g->player_count = players;
     g->difficulty = difficulty;
+    g->world = world;
     g->winner = NOBODY;
     map_generate(g, seed);
     count_land(g);

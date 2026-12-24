@@ -72,19 +72,23 @@ void menu_orders(Menu *m, const Game *g, int unit)
     const UnitInfo *t = &UNITS[u->type];
     const Tile *here = &g->tiles[u->at.y][u->at.x];
     menu_clear(m, t->name);
+    bool boat = unit_is_boat(u->type);
     if (!unit_is_civilian(u->type))
         SAY(m->info[0], "Attack %d  Defense %d  Health %d/%d%s", t->attack, t->defense, HEALTH - u->damage, HEALTH, u->veteran ? "  Veteran" : "");
     SAY(m->info[1], "%s   Moves %d/%d", land_name(here), u->moves, t->moves);
     add_attacks(m, g, unit);
+    for (int i = unit_cargo(g, unit, -1); i >= 0; i = unit_cargo(g, unit, i))
+        menu_add(m, DO_CARGO + i, g->units[i].moves, "Land %s%s", UNITS[g->units[i].type].name, g->units[i].moves ? "" : "  (next turn)");
     if (u->order != ORDER_NONE) menu_add(m, DO_WAKE, true, "Wake up");
     if (u->type == U_SETTLER) menu_add(m, DO_FOUND, unit_can_found(g, unit), "Found a city");
     if (u->type == U_WORKER) {
         menu_add(m, DO_IMPROVE, unit_can_improve(g, unit) && u->moves, "Build a %s  (%d turns)", improve_name(here), IMPROVE_TURNS);
         menu_add(m, DO_ROAD, unit_can_road(g, unit) && u->moves, "Build a road  (%d turns)", ROAD_TURNS);
     }
-    if (u->type == U_WORKER || u->type == U_SCOUT) menu_add(m, DO_AUTO, true, u->type == U_WORKER ? "Work by themselves" : "Explore by itself");
+    if ((u->type == U_WORKER || u->type == U_SCOUT || boat) && !unit_aboard(g, unit)) menu_add(m, DO_AUTO, true, u->type == U_WORKER ? "Work by themselves" : "Explore by itself");
     if (!unit_is_civilian(u->type)) {
-        menu_add(m, DO_FORTIFY, true, "Hold and dig in  (+%d%% defense)", FORTIFY_PERCENT);
+        if (boat) menu_add(m, DO_FORTIFY, true, "Hold until called");
+        else menu_add(m, DO_FORTIFY, true, "Hold and dig in  (+%d%% defense)", FORTIFY_PERCENT);
         if (u->damage) menu_add(m, DO_HEAL, true, "Rest until healed");
         int cost = unit_upgrade_cost(g, unit);
         if (cost) menu_add(m, DO_UPGRADE, g->players[0].gold >= cost, "Become %s  (%d gold)", UNITS[t->becomes].name, cost);
@@ -104,6 +108,7 @@ static void describe(Menu *m, int item)
         const UnitInfo *t = &UNITS[item - 1];
         if (item - 1 == U_SETTLER) SAY(m->note, "Founds a city. Takes %d people along.", SETTLER_PEOPLE);
         else if (item - 1 == U_WORKER) SAY(m->note, "Builds farms, mines and roads.");
+        else if (unit_capacity(item - 1)) SAY(m->note, "Carries %d units over the sea.", unit_capacity(item - 1));
         else SAY(m->note, "Attack %d  Defense %d  Moves %d%s", t->attack, t->defense, t->moves, t->range > 1 ? "  Shoots" : "");
     } else if (ITEM_IS_BUILDING(item)) SAY(m->note, "%s", BUILDINGS[item - 32].help);
     else if (item == ITEM_WEALTH) SAY(m->note, "Turns half of production into gold.");
@@ -210,7 +215,7 @@ void menu_game(Menu *m, const Game *g)
     static const char *FOCUS[] = {"balanced", "gold", "science"};
     const Player_State *p = &g->players[0];
     menu_clear(m, "Hearthlands");
-    SAY(m->info[0], "Turn %d of %d   Map %lu", g->turn, LAST_TURN, (unsigned long)g->seed);
+    SAY(m->info[0], "Turn %d of %d   Map %lu%s", g->turn, LAST_TURN, (unsigned long)g->seed, g->world == WORLD_ISLANDS ? "  Islands" : "");
     SAY(m->info[1], "Gold %d (%+d)   Science %d a turn", p->gold, p->gold_rate, p->science_rate);
     if (p->researching < TECHS) menu_add(m, GAME_RESEARCH, true, "Learning: %s", TECHNOLOGIES[p->researching].name);
     else menu_add(m, GAME_RESEARCH, true, "Learning: nothing yet");
@@ -225,7 +230,7 @@ void menu_game(Menu *m, const Game *g)
 void menu_help(Menu *m)
 {
     static const char *LINES[] = {
-        "Found cities. They spread by themselves:", "along rivers and coasts, around hills.", "",
+        "Found cities. They spread by themselves.", "Walk onto a galley to board it, and push", "the galley at a shore to land.",
         "Win by holding half the land or all the", "capitals (*), by building the Great", "Exhibition, or on score at turn 200.", "",
         "A:orders, city   B:let go   R:next unit", "Z:hold or wait   L:menu     START:end turn", "Enemies on your houses burn them down!"};
     menu_clear(m, "How to play");

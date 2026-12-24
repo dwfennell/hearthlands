@@ -31,7 +31,9 @@ bool combat_can_attack(const Game *g, int unit, Point at)
     const Unit *u = &g->units[unit];
     if (!u->active || !u->moves || unit_is_civilian(u->type) || !map_inside(at.x, at.y)) return false;
     int dx = abs(at.x - u->at.x), dy = abs(at.y - u->at.y), distance = dx > dy ? dx : dy;
-    if (!distance || distance > UNITS[u->type].range) return false;
+    if (!distance || distance > UNITS[u->type].range || unit_aboard(g, unit)) return false;
+    // Boats and soldiers only reach each other by shooting.
+    if (UNITS[u->type].range < 2 && g->tiles[at.y][at.x].sea != unit_is_boat(u->type)) return false;
     int who = holder(g, at);
     return who != NOBODY && at_war(g, u->owner, who) && (g->tiles[at.y][at.x].visible >> u->owner & 1);
 }
@@ -59,7 +61,7 @@ int combat_defense_strength(const Game *g, int attacker_type, Point at)
         base = UNITS[u->type].defense;
         damage = u->damage;
         if (t->density && g->cities[t->city].owner == u->owner) bonus += HOUSES_PERCENT;
-        if (u->order == ORDER_FORTIFY) bonus += FORTIFY_PERCENT;
+        if (u->order == ORDER_FORTIFY && !unit_is_boat(u->type)) bonus += FORTIFY_PERCENT;
         if (u->veteran) bonus += VETERAN_PERCENT;
         if ((u->type == U_SPEARMAN || u->type == U_PIKEMAN) && is_rider(attacker_type)) bonus += SPEAR_PERCENT;
     } else if (center >= 0) {
@@ -155,7 +157,7 @@ FightResult combat_attack(Game *g, int unit, Point at)
         int most = soldier >= 0 ? HEALTH : HEALTH - 1;
         *hurt = *hurt + damage > most ? most : *hurt + damage;
         e.kind = EVENT_SHOT;
-        if (soldier >= 0 && *hurt >= HEALTH) { g->units[soldier].active = false; e.extra = 1; }
+        if (soldier >= 0 && *hurt >= HEALTH) { unit_remove(g, soldier); e.extra = 1; }
         event_add(g, e);
         return FIGHT_SHOT;
     }
@@ -169,13 +171,13 @@ FightResult combat_attack(Game *g, int unit, Point at)
     e.extra = u->damage < HEALTH;
     event_add(g, e);
     if (u->damage >= HEALTH) {
-        u->active = false;
+        unit_remove(g, unit);
         *hurt = *hurt > HEALTH ? HEALTH : *hurt;
         players_check_alive(g);
         return FIGHT_LOST;
     }
     if (soldier >= 0) {
-        g->units[soldier].active = false;
+        unit_remove(g, soldier);
         if (center >= 0) return FIGHT_WON;          // the militia still holds the center
     }
     if (center >= 0) {
@@ -183,7 +185,7 @@ FightResult combat_attack(Game *g, int unit, Point at)
         u->at = at;
         unit_look(g, unit);
     } else if (unit_can_step(g, unit, at)) {
-        u->moves = unit_move_cost(g, at);           // follow up, then stop
+        u->moves = unit_step_cost(g, unit, at);          // follow up, then stop
         unit_move(g, unit, at.x - u->at.x, at.y - u->at.y);
         u->moves = 0;
     }

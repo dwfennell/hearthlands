@@ -4,6 +4,7 @@
 #include "types.h"
 
 void game_new(Game *g, uint32_t seed);      // alone on a new map, with two settlers
+void game_setup_world(Game *g, uint32_t seed, int players, int difficulty, World world);
 void game_setup(Game *g, uint32_t seed, int players, int difficulty);       // player 0 is the human
 
 // A turn, in small parts so the picture can keep moving. First standing orders are

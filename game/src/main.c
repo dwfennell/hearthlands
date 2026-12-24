@@ -137,9 +137,9 @@ static void title_screen(void)
         TitleChoice choice = title_update(&title, next_input(), TICKS_READ() / 7, dt);
         if (choice == TITLE_CONTINUE && save_read(&game)) return;
 #ifdef AUTOPLAY
-        title.map = AUTO_MAP, title.difficulty = 0;
+        title.map = AUTO_MAP, title.difficulty = 0, title.world = AUTO_WORLD;
 #endif
-        if (choice == TITLE_NEW) { game_setup(&game, title.map, title.rivals + 1, title.difficulty); return; }
+        if (choice == TITLE_NEW) { game_setup_world(&game, title.map, title.rivals + 1, title.difficulty, title.world); return; }
 
         if (thinking) thinking = think(cam, false);
         else if ((rest += dt) > TITLE_TURN) {

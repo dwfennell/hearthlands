@@ -9,11 +9,46 @@
 
 bool unit_is_civilian(int type) { return type == U_SETTLER || type == U_WORKER; }
 
+bool unit_is_boat(int type) { return type >= U_GALLEY; }
+bool unit_is_soldier(int type) { return type > U_SCOUT && !unit_is_boat(type); }
+int unit_capacity(int type) { return type == U_GALLEY ? GALLEY_ROOM : 0; }
+
+bool unit_aboard(const Game *g, int unit)
+{
+    const Unit *u = &g->units[unit];
+    return g->tiles[u->at.y][u->at.x].sea && !unit_is_boat(u->type);
+}
+
+int unit_cargo(const Game *g, int boat, int after)
+{
+    Point at = g->units[boat].at;
+    if (!unit_is_boat(g->units[boat].type) || !g->tiles[at.y][at.x].sea) return -1;
+    for (int i = after + 1; i < g->unit_count; i++) {
+        const Unit *u = &g->units[i];
+        if (u->active && u->at.x == at.x && u->at.y == at.y && !unit_is_boat(u->type)) return i;
+    }
+    return -1;
+}
+
+int unit_cargo_count(const Game *g, int boat)
+{
+    int count = 0;
+    for (int i = unit_cargo(g, boat, -1); i >= 0; i = unit_cargo(g, boat, i)) count++;
+    return count;
+}
+
+void unit_remove(Game *g, int unit)
+{
+    for (int i = unit_cargo(g, unit, -1); i >= 0; i = unit_cargo(g, unit, i)) g->units[i].active = false;
+    g->units[unit].active = false;
+}
+
+// Whoever is aboard a boat is out of sight: at sea, only the boat is found.
 static int find_at(const Game *g, Point at, bool civilian)
 {
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
-        if (u->active && u->at.x == at.x && u->at.y == at.y && unit_is_civilian(u->type) == civilian) return i;
+        if (u->active && u->at.x == at.x && u->at.y == at.y && unit_is_civilian(u->type) == civilian && !unit_aboard(g, i)) return i;
     }
     return -1;
 }
@@ -51,6 +86,12 @@ int unit_move_cost(const Game *g, Point to)
     const Tile *t = &g->tiles[to.y][to.x];
     if (t->density || t->road) return 1;
     return t->terrain == T_FOREST || t->terrain == T_HILLS ? 2 : 1;
+}
+
+int unit_step_cost(const Game *g, int unit, Point to)
+{
+    if (map_inside(to.x, to.y) && g->tiles[to.y][to.x].sea) return 1;
+    return unit_is_boat(g->units[unit].type) ? 0 : unit_move_cost(g, to);
 }
 
 void unit_reveal(Game *g, int player, Point around, int range)
@@ -94,8 +135,13 @@ void units_see(Game *g)
 bool unit_can_step(const Game *g, int unit, Point to)
 {
     const Unit *u = &g->units[unit];
-    if (!unit_move_cost(g, to)) return false;
+    if (!unit_step_cost(g, unit, to)) return false;
     const Tile *t = &g->tiles[to.y][to.x];
+    if (t->sea) {
+        int boat = unit_soldier_at(g, to);
+        if (unit_is_boat(u->type)) return boat < 0;
+        return boat >= 0 && g->units[boat].owner == u->owner && unit_cargo_count(g, boat) < unit_capacity(g->units[boat].type);
+    }
     bool civilian = unit_is_civilian(u->type);
     if (t->density) {
         int owner = g->cities[t->city].owner;
@@ -125,13 +171,20 @@ bool unit_move(Game *g, int unit, int dx, int dy)
 {
     Unit *u = &g->units[unit];
     Point to = {u->at.x + dx, u->at.y + dy};
-    int cost = unit_move_cost(g, to);
+    int cost = unit_step_cost(g, unit, to);
     if (!u->active || (!dx && !dy) || !cost || cost > u->moves || !unit_can_step(g, unit, to)) return false;
-    seize(g, u->owner, to);
+    // Getting on or off a boat takes the rest of the turn.
+    bool afloat = unit_aboard(g, unit) || (g->tiles[to.y][to.x].sea && !unit_is_boat(u->type));
+    if (!g->tiles[to.y][to.x].sea) seize(g, u->owner, to);
+    for (int i = unit_cargo(g, unit, -1), next; i >= 0; i = next) {
+        next = unit_cargo(g, unit, i);
+        g->units[i].at = to;
+    }
     u->at = to;
-    u->moves -= cost;
+    u->moves = afloat ? 0 : u->moves - cost;
     u->acted = 1;
     if (u->order != ORDER_AUTO && u->order != ORDER_GOTO) u->order = ORDER_NONE;
+    if (unit_aboard(g, unit)) u->order = ORDER_NONE, u->automatic = 0;
     unit_look(g, unit);
     return true;
 }
@@ -139,7 +192,7 @@ bool unit_move(Game *g, int unit, int dx, int dy)
 bool unit_can_found(const Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
-    if (!u->active || u->type != U_SETTLER || g->city_count >= MAX_CITIES || g->tiles[u->at.y][u->at.x].density) return false;
+    if (!u->active || u->type != U_SETTLER || g->city_count >= MAX_CITIES || unit_aboard(g, unit) || g->tiles[u->at.y][u->at.x].density) return false;
     for (int i = 0; i < g->city_count; i++) {
         int dx = abs(g->cities[i].center.x - u->at.x), dy = abs(g->cities[i].center.y - u->at.y);
         if ((dx > dy ? dx : dy) < CITY_SPACING) return false;
@@ -171,7 +224,7 @@ int unit_next_waiting(const Game *g, int after)
     for (int i = 1; i <= g->unit_count; i++) {
         int n = (after + i + g->unit_count) % g->unit_count;
         const Unit *u = &g->units[n];
-        if (u->active && u->owner == 0 && u->moves && u->order == ORDER_NONE) return n;
+        if (u->active && u->owner == 0 && u->moves && u->order == ORDER_NONE && !unit_aboard(g, n)) return n;
     }
     return -1;
 }
@@ -183,12 +236,13 @@ bool unit_keep_going(Game *g, int unit)
     static PathField field;
     Unit *u = &g->units[unit];
     Point step;
-    path_field(g, u->owner, &u->goal, 1, 200, field);
+    if (unit_is_boat(u->type)) path_sea(g, &u->goal, 1, 200, field);
+    else path_field(g, u->owner, &u->goal, 1, 200, field);
     int start = field[u->at.y][u->at.x];
     while (u->moves && path_next(g, unit, field, &step))
         if (!unit_move(g, unit, step.x - u->at.x, step.y - u->at.y)) break;
     int left = field[u->at.y][u->at.x];
-    bool more = left > 0 && start != PATH_FAR && (left < start || u->moves < UNITS[u->type].moves);      // or wait for a fresh start
+    bool more = left > 0 && left != PATH_FAR && (left < start || u->moves < UNITS[u->type].moves);      // or wait for a fresh start
     if (!more) u->order = ORDER_NONE;
     return more;
 }
@@ -205,7 +259,7 @@ void unit_go(Game *g, int unit, Point goal)
 static bool can_dig(const Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
-    return u->active && u->type == U_WORKER && !g->tiles[u->at.y][u->at.x].density;
+    return u->active && u->type == U_WORKER && !unit_aboard(g, unit) && !g->tiles[u->at.y][u->at.x].density;
 }
 
 bool unit_can_improve(const Game *g, int unit)
@@ -243,16 +297,24 @@ static void dig(Game *g, Unit *u)
     u->order = after;
 }
 
+// Boats are looked after beside their own cities.
+static bool at_home(const Game *g, const Unit *u)
+{
+    int reach = unit_is_boat(u->type) ? 1 : 0;
+    for (int y = u->at.y - reach; y <= u->at.y + reach; y++)
+        for (int x = u->at.x - reach; x <= u->at.x + reach; x++)
+            if (map_inside(x, y) && g->tiles[y][x].density && g->cities[g->tiles[y][x].city].owner == u->owner) return true;
+    return false;
+}
+
 void units_refresh(Game *g)
 {
     for (int i = 0; i < g->unit_count; i++) {
         Unit *u = &g->units[i];
         if (!u->active) continue;
         if (u->order == ORDER_IMPROVE || u->order == ORDER_ROAD) dig(g, u);
-        const Tile *t = &g->tiles[u->at.y][u->at.x];
-        bool home = t->density && g->cities[t->city].owner == u->owner;
         if (!u->acted) {
-            int heal = home ? HEAL_CITY : HEAL_FIELD;
+            int heal = at_home(g, u) ? HEAL_CITY : HEAL_FIELD;
             u->damage = u->damage > heal ? u->damage - heal : 0;
         }
         if (!u->damage && u->order == ORDER_SLEEP) u->order = ORDER_NONE;
@@ -266,10 +328,9 @@ void units_refresh(Game *g)
 int unit_upgrade_cost(const Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
-    const Tile *t = &g->tiles[u->at.y][u->at.x];
     int to = UNITS[u->type].becomes;
     if (!u->active || to == u->type || !tech_known(g, u->owner, UNITS[to].tech) || u->moves < UNITS[u->type].moves) return 0;
-    if (!t->density || g->cities[t->city].owner != u->owner) return 0;
+    if (!at_home(g, u)) return 0;
     return BUY_FEE + (UNITS[to].cost - UNITS[u->type].cost) * BUY_GOLD;
 }
 

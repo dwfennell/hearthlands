@@ -436,6 +436,25 @@ const char *item_name(int item)
     return ITEM_IS_BUILDING(item) ? BUILDINGS[item - 32].name : item == ITEM_WEALTH ? "Wealth" : "Nothing";
 }
 
+bool city_dock(const Game *g, int city, bool must_be_free, Point *out)
+{
+    const City *c = &g->cities[city];
+    int best = 1000;
+    EACH_NEAR(c, 1, x, y) {
+        Point at = {x, y};
+        int dx = x - c->center.x, dy = y - c->center.y, d = dx * dx + dy * dy;
+        if (!g->tiles[y][x].sea || d >= best || (must_be_free && unit_soldier_at(g, at) >= 0)) continue;
+        bool beside = false;
+        for (int v = y - 1; v <= y + 1; v++)
+            for (int u = x - 1; u <= x + 1; u++)
+                beside |= map_inside(u, v) && g->tiles[v][u].density && g->tiles[v][u].city == city;
+        if (!beside) continue;
+        best = d;
+        *out = at;
+    }
+    return best < 1000;
+}
+
 bool city_can_make(const Game *g, int city, int item)
 {
     const City *c = &g->cities[city];
@@ -443,7 +462,8 @@ bool city_can_make(const Game *g, int city, int item)
         const UnitInfo *u = &UNITS[item - 1];
         // Old kinds drop off the list once something better replaces them.
         bool outdated = u->becomes != item - 1 && tech_known(g, c->owner, UNITS[u->becomes].tech);
-        return tech_known(g, c->owner, u->tech) && !outdated && (item == c->item || units_room(g, c->owner));
+        Point dock;
+        return tech_known(g, c->owner, u->tech) && !outdated && (!unit_is_boat(item - 1) || city_dock(g, city, false, &dock)) && (item == c->item || units_room(g, c->owner));
     }
     if (item == ITEM_WEALTH) return true;
     if (!ITEM_IS_BUILDING(item)) return false;
@@ -531,7 +551,7 @@ void city_produce(Game *g, int city)
         int type = made - 1;
         Point at;
         bool wait = type == U_SETTLER && c->population < SETTLER_CITY_MIN;
-        if (wait || !place_unit(g, c, unit_is_civilian(type), &at)) { c->build_store = cost; return; }
+        if (wait || !(unit_is_boat(type) ? city_dock(g, city, true, &at) : place_unit(g, c, unit_is_civilian(type), &at))) { c->build_store = cost; return; }
         int unit = unit_add(g, type, c->owner, at);
         if (unit < 0) {
             c->build_store = cost;

@@ -120,8 +120,9 @@ void peace_make(Game *g, int a, int b)
 
 int income_percent(const Game *g, int player)
 {
-    static const uint8_t RIVAL[] = {75, 100, 130};
-    return g->players[player].human ? 100 : RIVAL[g->difficulty % 3];
+    // Islands are a race to grow, where the same edge counts for more.
+    static const uint8_t RIVAL[WORLDS][3] = {{75, 100, 130}, ISLAND_INCOME};
+    return g->players[player].human ? 100 : RIVAL[g->world % WORLDS][g->difficulty % 3];
 }
 
 static int upkeep(const Game *g, int player)
@@ -159,11 +160,11 @@ static void disband_one(Game *g, int player)
     int worst = -1;
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
-        if (!u->active || u->owner != player || u->type <= U_WORKER) continue;
+        if (!u->active || u->owner != player || u->type <= U_WORKER || unit_cargo_count(g, i)) continue;
         if (worst < 0 || UNITS[u->type].cost < UNITS[g->units[worst].type].cost) worst = i;
     }
     if (worst < 0) { sell_one(g, player); return; }
-    g->units[worst].active = false;
+    unit_remove(g, worst);
     event_add(g, (Event){.kind = EVENT_BROKE, .who = player, .other = NOBODY, .what = g->units[worst].type, .at = g->units[worst].at});
 }
 
@@ -224,7 +225,7 @@ int player_strength(const Game *g, int player)
     int total = 0;
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
-        if (!u->active || u->owner != player || u->type <= U_SCOUT) continue;
+        if (!u->active || u->owner != player || !unit_is_soldier(u->type)) continue;
         total += (UNITS[u->type].attack + UNITS[u->type].defense) * (HEALTH - u->damage / 2);
     }
     return total / HEALTH;
@@ -241,7 +242,7 @@ void players_count_land(Game *g)
         }
     for (int i = 0; i < g->city_count; i++) people[g->cities[i].owner] += g->cities[i].population;
     for (int i = 0; i < g->player_count; i++)
-        g->players[i].score = people[i] * 2 + g->players[i].land + __builtin_popcount(g->players[i].techs) * 8;
+        g->players[i].score = people[i] * 2 + g->players[i].land + __builtin_popcount(g->players[i].techs) * TECH_SCORE;
 }
 
 void players_check_alive(Game *g)

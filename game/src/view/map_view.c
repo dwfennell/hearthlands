@@ -27,7 +27,7 @@ enum {
     SPR_FOREST, SPR_HILLS, SPR_MOUNTAIN, SPR_RUINS,
     SPR_FARM, SPR_MINE, SPR_LUMBER, SPR_FISHERY,
     SPR_BUILDING,                                   // 4 players x 3 densities x 4 variants
-    SPR_UNIT = SPR_BUILDING + MAX_PLAYERS * 12,     // 14 types x 4 players, in front of buildings
+    SPR_UNIT = SPR_BUILDING + MAX_PLAYERS * 12,     // each type x 4 players, in front of buildings
     SPR_CLASH = SPR_UNIT + UNIT_TYPES * MAX_PLAYERS,
     SPR_COUNT,
 };
@@ -78,7 +78,7 @@ void map_view_init(void)
     static const char *TERRAIN[] = {"ocean", "coast", "grass", "plains", "forest", "hills", "mountain"};
     static const char *DENSITY[] = {"huts", "houses", "dense"};
     static const char *UNIT[UNIT_TYPES] = {"settler", "worker", "scout", "warrior", "archer", "spearman", "horseman",
-        "swordsman", "catapult", "pikeman", "knight", "musketeer", "cannon", "cavalry"};
+        "swordsman", "catapult", "pikeman", "knight", "musketeer", "cannon", "cavalry", "galley", "war_galley", "frigate"};
     for (int i = 0; i <= T_MOUNTAIN; i++) sprites[SPR_TERRAIN + i] = load(TERRAIN[i]);
     for (int i = 0; i < PATH_PIECES; i++) {
         sprites[SPR_RIVER + i] = load_numbered("river", i);
@@ -224,10 +224,10 @@ static void find_units(const MapPicture *p, int row0, int row1)
     const Game *g = p->game;
     memset(crowd, 0, sizeof crowd);
     standing_count = 0;
-    for (int i = 0; i < g->unit_count; i++) if (g->units[i].active) crowd[g->units[i].at.y][g->units[i].at.x]++;
+    for (int i = 0; i < g->unit_count; i++) if (g->units[i].active && !unit_aboard(g, i)) crowd[g->units[i].at.y][g->units[i].at.x]++;
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
-        if (!u->active || (u->owner != 0 && !(g->tiles[u->at.y][u->at.x].visible & 1))) continue;
+        if (!u->active || unit_aboard(g, i) || (u->owner != 0 && !(g->tiles[u->at.y][u->at.x].visible & 1))) continue;
         int x, y, row = (int)ceilf(p->motion->x[i] + p->motion->y[i] - 0.01f);
         map_view_place(p->cam, p->motion->x[i], p->motion->y[i], &x, &y);
         if (row < row0 || row > row1 || x < -TILE_W || x > 320) continue;
@@ -252,6 +252,14 @@ static void draw_health(const MapPicture *p)
     for (int i = 0; i < standing_count; i++) {
         const Unit *u = &p->game->units[standing[i].unit];
         if (u->damage) draw_bar(standing[i].x + 11, standing[i].y + 4, HEALTH - u->damage);
+        int aboard = u->owner == 0 ? unit_cargo_count(p->game, standing[i].unit) : 0;
+        for (int n = 0; n < aboard; n++) {          // a mark for each passenger
+            int x = standing[i].x + 16 - aboard * 2 + n * 4, y = standing[i].y + 29;
+            rdpq_set_fill_color(RGBA32(20, 18, 16, 255));
+            rdpq_fill_rectangle(x - 1, y - 1, x + 3, y + 3);
+            rdpq_set_fill_color(RGBA32(255, 243, 176, 255));
+            rdpq_fill_rectangle(x, y, x + 2, y + 2);
+        }
     }
 }
 

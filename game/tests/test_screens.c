@@ -79,7 +79,7 @@ static void title_sets_up_a_game(void)
     CHECK(title_update(&t, (Input){.start = true}, 0, 0.1f) == TITLE_NEW && t.map == 7 && t.rivals == 3);
     menu_move(&t.menu, 1);
     CHECK(title_update(&t, (Input){.a = true}, 0, 0.1f) == TITLE_WAITING && t.rivals == 0);
-    menu_move(&t.menu, 2);
+    menu_move(&t.menu, 3);
     title_update(&t, (Input){.a = true}, 1234, 0.1f);
     CHECK(t.map == 1235);
 }
@@ -95,7 +95,7 @@ static void older_saves_still_open(void)
     int units = old.unit_count;
     CHECK(units > 8);
     g.unit_count = 0;                                       // as version 2 left it
-    g.old_unit_count = units;
+    g.world = units;
     memset(&g.units[OLD_MAX_UNITS], 0x5A, (MAX_UNITS - OLD_MAX_UNITS) * sizeof(Unit));      // never written
     SaveHeader h = {SAVE_MAGIC, 2, OLD_SAVE_BYTES, save_sum(&g, OLD_SAVE_BYTES)};
     CHECK(save_open(&h, &g));
@@ -103,7 +103,7 @@ static void older_saves_still_open(void)
     g.cities[0].population++;
     CHECK(!save_open(&h, &g));                              // damaged
     SaveHeader now = save_header(&old);
-    CHECK(save_open(&now, &old) && old.unit_count == units);
+    CHECK(save_open(&now, &old) && old.unit_count == units && old.world == WORLD_LAND);
 }
 
 static void a_saved_game_is_not_replaced_by_accident(void)
@@ -121,8 +121,21 @@ static void a_saved_game_is_not_replaced_by_accident(void)
     CHECK(title_update(&t, (Input){.a = true}, 0, 0.1f) == TITLE_NEW);
 }
 
+static void the_world_can_be_islands(void)
+{
+    static Title t;
+    title_start(&t, false, 7);
+    CHECK(t.world == WORLD_LAND);
+    int row = 0;
+    while (row < t.menu.count && !strstr(t.menu.lines[row].text, "World")) row++;
+    t.menu.at = row;
+    title_update(&t, (Input){.a = true}, 1, 0.02f);
+    CHECK(t.world == WORLD_ISLANDS && strstr(t.menu.lines[row].text, "Islands"));
+}
+
 int main(void)
 {
+    RUN(the_world_can_be_islands);
     RUN(older_saves_still_open); RUN(a_saved_game_is_not_replaced_by_accident);
     RUN(saves_are_checked); RUN(a_saved_game_goes_on_the_same); RUN(units_slide_and_jumps_snap);
     RUN(only_visible_fights_show); RUN(title_sets_up_a_game);

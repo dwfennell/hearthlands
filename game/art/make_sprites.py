@@ -575,6 +575,76 @@ def cannon(team):
     return o.img
 
 
+# Boats sail toward the lower right. All of these are in pixels.
+def hull(o, deck, side, rail, planks=("WOOD", "WOOD_DK", "THATCH_DK")):
+    """A hull on the water: the wake, the side we see, the deck, the rail."""
+    o.draw.line([(side[-1][0] - 3, side[-1][1] + 1), (side[-2][0] + 3, side[-2][1] + 2)], fill=PAL["OCEAN_LT"], width=2)
+    o.draw.polygon(side, fill=PAL[planks[1]])
+    o.draw.polygon(deck, fill=PAL[planks[2]])
+    o.draw.line(rail, fill=PAL[planks[0]], width=2)
+
+
+def sail(o, mast, top, foot, left, right, team=None, cloth=("SNOW", "WALL_DK")):
+    """A square sail that bellies toward the bow, with a band in the team's color."""
+    o.draw.line([(mast, top - 2), (mast, foot + 4)], fill=PAL["WOOD_DK"])
+    o.draw.polygon([(left, top), (right, top + 3), (right + 1, foot + 2), (left + 1, foot - 1)], fill=PAL[cloth[0]])
+    o.draw.line([(left, top), (left + 1, foot - 1)], fill=PAL[cloth[1]])
+    o.draw.line([(left + 1, foot - 1), (right + 1, foot + 2)], fill=PAL[cloth[1]])
+    if team is not None:
+        middle = (top + foot) // 2
+        o.draw.line([(left + 1, middle - 1), (right, middle + 2)], fill=PAL[f"TEAM{team}"], width=3)
+
+
+def pennant(o, x, y, team):
+    o.draw.polygon([(x, y), (x + 5, y + 1), (x, y + 3)], fill=PAL[f"TEAM{team}"])
+
+
+def galley(team):
+    """Broad and round, with bales on deck."""
+    o = Obj()
+    hull(o, [(4, 15), (10, 13), (22, 18), (28, 23), (21, 24), (6, 19)],
+         [(4, 15), (6, 19), (20, 24), (28, 22), (24, 28), (18, 29), (8, 25), (5, 21)],
+         [(4, 15), (6, 19), (20, 24), (28, 22)])
+    o.draw.rectangle([9, 15, 11, 17], fill=PAL["THATCH"])
+    o.draw.rectangle([20, 19, 22, 21], fill=PAL["THATCH"])
+    sail(o, 15, 4, 16, 9, 20, team)
+    return o.img
+
+
+def war_galley(team):
+    """Long and low: oars, a row of shields, and a ram."""
+    o = Obj()
+    for x in range(7, 24, 3):
+        o.draw.line([(x, 20 + (x - 7) // 3), (x - 3, 25 + (x - 7) // 3)], fill=PAL["THATCH"])
+    hull(o, [(2, 13), (7, 12), (24, 20), (29, 25), (22, 24), (5, 17)],
+         [(2, 11), (5, 17), (22, 24), (28, 24), (31, 28), (22, 28), (7, 22), (3, 17)],
+         [(2, 11), (5, 17), (22, 24), (28, 24)])
+    o.draw.line([(27, 27), (31, 28)], fill=PAL["STEEL"], width=2)
+    for x in range(7, 23, 3):
+        y = 18 + (x - 7) * 7 // 17
+        o.draw.rectangle([x, y, x + 1, y + 2], fill=PAL[f"TEAM{team}"])
+        o.draw.point([(x + 1, y + 2)], fill=PAL[f"TEAM{team}_DK"])
+    sail(o, 15, 4, 14, 10, 20, None, (f"TEAM{team}", f"TEAM{team}_DK"))
+    o.draw.line([(11, 8), (20, 11)], fill=PAL["SNOW"], width=2)
+    return o.img
+
+
+def frigate(team):
+    """Two masts of sail over a high side with guns."""
+    o = Obj()
+    hull(o, [(3, 13), (8, 12), (23, 19), (29, 23), (22, 23), (5, 17)],
+         [(3, 11), (5, 16), (21, 23), (29, 21), (25, 29), (19, 30), (7, 25), (4, 20)],
+         [(3, 11), (5, 16), (21, 23), (29, 21)])
+    o.draw.line([(5, 19), (20, 26)], fill=PAL["WALL"], width=2)
+    for x in range(7, 20, 4):
+        o.draw.rectangle([x, 19 + (x - 5) * 7 // 15, x + 1, 20 + (x - 5) * 7 // 15], fill=PAL["INK"])
+    for mast, top in (10, 3), (20, 6):
+        sail(o, mast, top + 7, top + 13, mast - 5, mast + 4)
+        sail(o, mast, top + 1, top + 6, mast - 4, mast + 3)
+        pennant(o, mast, top - 3, team)
+    return o.img
+
+
 UNIT_SPRITES = {
     "settler": settler, "worker": lambda t: squad("worker", t, PAIR + [(23, 26)]),
     "scout": lambda t: squad("scout", t, [(15, 26)]), "warrior": lambda t: squad("warrior", t, FOOT),
@@ -583,6 +653,7 @@ UNIT_SPRITES = {
     "catapult": catapult, "pikeman": lambda t: squad("pikeman", t, FOOT),
     "knight": lambda t: squad("knight", t, PAIR), "musketeer": lambda t: squad("musketeer", t, FOOT),
     "cannon": cannon, "cavalry": lambda t: squad("cavalry", t, PAIR),
+    "galley": galley, "war_galley": war_galley, "frigate": frigate,
 }
 
 

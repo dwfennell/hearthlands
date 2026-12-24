@@ -22,10 +22,15 @@ static void check_world(int seed)
     for (int i = 0; i < g.unit_count; i++) {
         const Unit *a = &g.units[i];
         if (!a->active) continue;
-        CHECK(map_buildable(&g, a->at.x, a->at.y) && a->damage < HEALTH && g.players[a->owner].alive);
+        bool afloat = g.tiles[a->at.y][a->at.x].sea;
+        if (unit_aboard(&g, i)) {
+            int boat = unit_soldier_at(&g, a->at);
+            CHECK_MSG(boat >= 0 && g.units[boat].owner == a->owner && unit_cargo_count(&g, boat) <= unit_capacity(g.units[boat].type), "seed %d turn %d: %s in the water", seed, g.turn, UNITS[a->type].name);
+        }
+        CHECK((unit_is_boat(a->type) ? afloat : afloat || map_buildable(&g, a->at.x, a->at.y)) && a->damage < HEALTH && g.players[a->owner].alive);
         for (int j = 0; j < i; j++) {
             const Unit *b = &g.units[j];
-            if (!b->active || b->at.x != a->at.x || b->at.y != a->at.y) continue;
+            if (!b->active || unit_aboard(&g, i) || unit_aboard(&g, j) || b->at.x != a->at.x || b->at.y != a->at.y) continue;
             CHECK_MSG(a->owner == b->owner && unit_is_civilian(a->type) != unit_is_civilian(b->type), "seed %d turn %d: two units at %d,%d", seed, g.turn, a->at.x, a->at.y);
         }
     }
@@ -48,6 +53,15 @@ static void rivals_play_sound_games(void)
         for (int p = 0; p < 4; p++) techs += __builtin_popcount(g.players[p].techs);
     }
     CHECK_MSG(cities >= 12 * 12 && fights > 100 && techs > 12 * 20, "%d cities, %d fights, %d techs", cities, fights, techs);
+}
+
+static void island_games_are_sound_too(void)
+{
+    for (int seed = 1; seed <= 8; seed++) {
+        game_setup_world(&g, seed, 2 + seed % 3, 1, WORLD_ISLANDS);
+        g.players[0].human = 0;
+        while (g.turn < 200 && !g.win_kind) { game_end_turn(&g); if (g.turn % 3 == 0) check_world(seed); }
+    }
 }
 
 static void rivals_defend_and_take_open_cities(void)
@@ -112,6 +126,6 @@ static void people_get_a_grace_period(void)
 int main(void)
 {
     RUN(people_get_a_grace_period);
-    RUN(rivals_play_sound_games); RUN(rivals_defend_and_take_open_cities); RUN(automatic_workers_keep_going); RUN(same_seed_same_game);
+    RUN(rivals_play_sound_games); RUN(island_games_are_sound_too); RUN(rivals_defend_and_take_open_cities); RUN(automatic_workers_keep_going); RUN(same_seed_same_game);
     return FINISH();
 }

@@ -87,6 +87,55 @@ static int flood(const Game *g, Mask seen, Point from, Point list[TILES])
     return n;
 }
 
+// Four homes around a small island, each inside its own part of the sea. False
+// if one came out too small.
+static bool make_islands(Game *g, Field height)
+{
+    enum { ISLANDS = 5 };
+    static Mask mask;
+    static Point list[TILES];
+    uint32_t *rng = &g->rng;
+    int mid = MAP_SIZE / 2, turn = rng_between(rng, -3, 3);
+    Point center[ISLANDS];
+    static const Point CORNER[] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
+    for (int i = 0; i < 4; i++)                     // a square, leaning one way or the other
+        center[i] = (Point){mid + CORNER[i].x * 12 - CORNER[i].y * turn + rng_between(rng, -1, 1),
+                            mid + CORNER[i].y * 12 + CORNER[i].x * turn + rng_between(rng, -1, 1)};
+    center[4] = (Point){mid, mid};
+
+    make_noise(height, rng);
+    EACH_TILE(x, y) {
+        int near = TILES, next = TILES;
+        for (int i = 0; i < ISLANDS; i++) {
+            int dx = x - center[i].x, dy = y - center[i].y, d = dx * dx + dy * dy + (i == 4 ? 60 : 0);
+            if (d < near) { next = near; near = d; }
+            else if (d < next) next = d;
+        }
+        // Squares grow apart twice as fast as the distance does.
+        int between = 0;
+        while ((between + 1) * (between + 1) <= near) between++;
+        bool channel = next - near < CHANNEL_WIDTH * (between + 1);
+        int h = height[y][x] / 2 + TOP / 2 - near * 3;
+        height[y][x] = channel || h < 1 ? 0 : h;
+        mask[y][x] = true;
+    }
+    int sea = cutoff(height, mask, ISLAND_LAND_PERCENT);
+    if (sea < 1) sea = 1;
+    EACH_TILE(x, y) {
+        bool edge = x < 2 || y < 2 || x >= MAP_SIZE - 2 || y >= MAP_SIZE - 2;
+        g->tiles[y][x].terrain = !edge && height[y][x] >= sea ? T_GRASS : T_OCEAN;
+    }
+    memset(mask, 0, sizeof mask);
+    int homes = 0;
+    EACH_TILE(x, y) {
+        int n = flood(g, mask, (Point){x, y}, list);
+        homes += n >= ISLAND_HOME_MIN;
+        if (n < ISLET_MIN)
+            while (n > 0) { n--; g->tiles[list[n].y][list[n].x].terrain = T_OCEAN; }
+    }
+    return homes >= 4;
+}
+
 // Land and sea. False if the land came out as the wrong number of islands.
 static bool make_land(Game *g, Field height)
 {
@@ -164,7 +213,7 @@ static void make_terrain(Game *g, Field height)
 }
 
 // Follows `down` from a source to the sea or another river. Returns the length,
-// or 0 if the river would be too short, cross a mountain, or run beside water
+// or 0 if the river would cross a mountain, or run beside water
 // it should have joined.
 static int trace_river(Game *g, uint8_t down[MAP_SIZE][MAP_SIZE], Point p, Point path[TILES], bool *joined)
 {
@@ -189,13 +238,14 @@ static int trace_river(Game *g, uint8_t down[MAP_SIZE][MAP_SIZE], Point p, Point
         *joined = !is_ocean(g, next.x, next.y) && g->tiles[next.y][next.x].river;
         p = next;
     }
-    return ok && n >= RIVER_MIN_LENGTH ? n : 0;
+    return ok ? n : 0;
 }
 
 // Rivers take the easiest way to the sea over uneven ground. That makes them
 // wander and join up, and they always arrive. False if fewer than two did.
 static bool make_rivers(Game *g, Field height)
 {
+    int shortest = g->world == WORLD_ISLANDS ? ISLAND_RIVER_MIN : RIVER_MIN_LENGTH;
     static Field effort, cost;
     static uint8_t down[MAP_SIZE][MAP_SIZE];
     static Point sources[TILES], path[TILES];
@@ -228,6 +278,7 @@ static bool make_rivers(Game *g, Field height)
         int pick = rng_below(&g->rng, source_count);
         bool joined;
         int n = trace_river(g, down, sources[pick], path, &joined);
+        if (n < shortest) n = 0;
         sources[pick] = sources[--source_count];
         if (!n) continue;
         for (int i = 0; i < n; i++) g->tiles[path[i].y][path[i].x].river = 1;
@@ -255,7 +306,7 @@ int map_site_score(const Game *g, int x, int y)
             near_river += t->river && range <= 1;
             sea |= t->terrain == T_OCEAN;
         }
-    if (room < START_ROOM_MIN || !near_river) return -1;
+    if (room < START_ROOM_MIN || (!near_river && g->world != WORLD_ISLANDS)) return -1;
     return wide_room + 3 * river + START_SEA_BONUS * sea;
 }
 
@@ -284,6 +335,42 @@ static bool every_terrain_present(const Game *g)
     return true;
 }
 
+// Numbers everything joined to a tile, among the tiles `allows` lets through.
+static void spread(const Game *g, uint8_t out[MAP_SIZE][MAP_SIZE], Point from, int number, bool (*allows)(const Game *, int, int), bool corners)
+{
+    static Point list[TILES];
+    int n = 0;
+    list[n++] = from;
+    out[from.y][from.x] = number;
+    for (int i = 0; i < n; i++)
+        for (int v = -1; v <= 1; v++)
+            for (int u = -1; u <= 1; u++) {
+                int x = list[i].x + u, y = list[i].y + v;
+                if ((u && v && !corners) || !map_inside(x, y) || out[y][x] || !allows(g, x, y)) continue;
+                out[y][x] = number;
+                list[n++] = (Point){x, y};
+            }
+}
+
+static bool is_land(const Game *g, int x, int y) { return !is_ocean(g, x, y); }
+
+// The sea is whatever joins the edge of the map. The rest are lakes.
+void map_mark_sea(Game *g)
+{
+    static uint8_t found[MAP_SIZE][MAP_SIZE];
+    memset(found, 0, sizeof found);
+    if (is_ocean(g, 0, 0)) spread(g, found, (Point){0, 0}, 1, is_ocean, true);
+    EACH_TILE(x, y) g->tiles[y][x].sea = found[y][x];
+}
+
+void map_regions(const Game *g, bool walkable, uint8_t out[MAP_SIZE][MAP_SIZE])
+{
+    int count = 0;
+    bool (*allows)(const Game *, int, int) = walkable ? map_buildable : is_land;
+    memset(out, 0, MAP_SIZE * MAP_SIZE);
+    EACH_TILE(x, y) if (!out[y][x] && allows(g, x, y) && count < 255) spread(g, out, (Point){x, y}, ++count, allows, walkable);
+}
+
 void map_generate(Game *g, uint32_t seed)
 {
     static Field height;
@@ -291,9 +378,10 @@ void map_generate(Game *g, uint32_t seed)
     for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
         memset(g->tiles, 0, sizeof g->tiles);
         EACH_TILE(x, y) g->tiles[y][x].city = NO_CITY;
-        if (!make_land(g, height)) continue;
+        if (!(g->world == WORLD_ISLANDS ? make_islands(g, height) : make_land(g, height))) continue;
         make_terrain(g, height);
         Point start;
-        if (every_terrain_present(g) && make_rivers(g, height) && find_start(g, &start)) return;
+        if (every_terrain_present(g) && make_rivers(g, height) && find_start(g, &start)) break;
     }
+    map_mark_sea(g);
 }

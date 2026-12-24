@@ -18,7 +18,7 @@ bool path_open(const Game *g, int player, int x, int y)
 }
 
 // Dial's algorithm: steps cost 1 or 2, so a ring of short lists replaces a heap.
-void path_field(const Game *g, int player, const Point *goals, int goal_count, int limit, PathField out)
+static void fill(const Game *g, int player, bool sea, const Point *goals, int goal_count, int limit, PathField out)
 {
     static bool done[QUEUE];
     uint16_t head[BUCKETS];
@@ -48,12 +48,12 @@ void path_field(const Game *g, int player, const Point *goals, int goal_count, i
             if (done[n] || out[y][x] != d) continue;
             done[n] = true;
             // Walking toward the goal means entering this tile, so its cost counts.
-            int cost = unit_move_cost(g, (Point){x, y});
+            int cost = sea ? 1 : unit_move_cost(g, (Point){x, y});
             if (!cost) cost = 1;
             for (int v = -1; v <= 1; v++)
                 for (int u = -1; u <= 1; u++) {
                     int tx = x + u, ty = y + v;
-                    if ((!u && !v) || !path_open(g, player, tx, ty) || out[ty][tx] <= d + cost) continue;
+                    if ((!u && !v) || !(sea ? map_inside(tx, ty) && g->tiles[ty][tx].sea : path_open(g, player, tx, ty)) || out[ty][tx] <= d + cost) continue;
                     if (entries == QUEUE * 3) return;
                     out[ty][tx] = d + cost;
                     int to = (d + cost) % BUCKETS;
@@ -63,6 +63,16 @@ void path_field(const Game *g, int player, const Point *goals, int goal_count, i
                 }
         }
     }
+}
+
+void path_field(const Game *g, int player, const Point *goals, int goal_count, int limit, PathField out)
+{
+    fill(g, player, false, goals, goal_count, limit, out);
+}
+
+void path_sea(const Game *g, const Point *goals, int goal_count, int limit, PathField out)
+{
+    fill(g, 0, true, goals, goal_count, limit, out);
 }
 
 bool path_next(const Game *g, int unit, PathField field, Point *step)

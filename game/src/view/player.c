@@ -168,6 +168,11 @@ static void obey(Player *p, Game *g, int action)
 {
     int unit = p->selected;
     Unit *u = &g->units[unit];
+    if (action >= DO_CARGO) {                       // then the stick says where to
+        p->selected = action - DO_CARGO;
+        p->screen = SCREEN_MAP;
+        return;
+    }
     if (action >= DO_ATTACK) {
         attack(p, g, action_target(g, unit, action));
         return;
@@ -176,7 +181,7 @@ static void obey(Player *p, Game *g, int action)
     case DO_FOUND: { int city = unit_found(g, unit); if (city >= 0) { open_city(p, g, city); return; } break; }
     case DO_IMPROVE: unit_order(g, unit, ORDER_IMPROVE); break;
     case DO_ROAD: unit_order(g, unit, ORDER_ROAD); break;
-    case DO_AUTO: unit_order(g, unit, ORDER_AUTO); if (u->type == U_WORKER) ai_worker(g, unit); else ai_scout(g, unit); break;
+    case DO_AUTO: unit_order(g, unit, ORDER_AUTO); if (u->type == U_WORKER) ai_worker(g, unit); else ai_scout(g, unit); break;       // boats look around too
     case DO_FORTIFY: unit_order(g, unit, ORDER_FORTIFY); break;
     case DO_HEAL: unit_order(g, unit, ORDER_SLEEP); break;
     case DO_SKIP: u->moves = 0; break;
@@ -184,9 +189,32 @@ static void obey(Player *p, Game *g, int action)
     case DO_GOTO: p->screen = SCREEN_GOTO; return;
     case DO_UPGRADE: unit_upgrade(g, unit); break;
     case DO_DISBAND: open_screen(p, SCREEN_DISBAND); return;
-    case DO_ATTACK: break;
+    case DO_ATTACK: case DO_CARGO: break;
     }
     after_order(p, g);
+}
+
+// The first passenger that could step to a tile if it had not moved yet, or -1.
+static int passenger_for(const Game *g, int boat, Point to)
+{
+    int tired = -1;
+    for (int i = unit_cargo(g, boat, -1); i >= 0; i = unit_cargo(g, boat, i)) {
+        if (!unit_can_step(g, i, to) || unit_step_cost(g, i, to) > UNITS[g->units[i].type].moves) continue;
+        if (g->units[i].moves >= unit_step_cost(g, i, to)) return i;
+        tired = i;
+    }
+    return tired;
+}
+
+// A boat pushed at the shore puts someone ashore there.
+static void land_passenger(Player *p, Game *g, Point step)
+{
+    Point at = g->units[p->selected].at, to = {at.x + step.x, at.y + step.y};
+    int who = passenger_for(g, p->selected, to);
+    p->news_count = 0;
+    if (who < 0) return;
+    if (unit_move(g, who, step.x, step.y)) tell(p, "Ashore: %s.", UNITS[g->units[who].type].name);
+    else tell(p, "They can land next turn.");
 }
 
 static void step_unit(Player *p, Game *g, Point step)
@@ -205,8 +233,16 @@ static void step_unit(Player *p, Game *g, Point step)
         p->blocked_by_peace = owner != 0 && !at_war(g, 0, owner);
         p->too_far = unit_can_step(g, p->selected, to) && unit_move_cost(g, to) > u->moves;
     }
+    bool ashore = map_inside(to.x, to.y) && !g->tiles[to.y][to.x].sea;
+    if (unit_is_boat(u->type) && ashore) { land_passenger(p, g, step); return; }
     unit_move(g, p->selected, step.x, step.y);
     focus_move(&p->focus, u->at);
+    if (!ashore && u->at.x == to.x && u->at.y == to.y && unit_aboard(g, p->selected)) {
+        int boat = unit_soldier_at(g, to);
+        p->news_count = 0;
+        tell(p, "%s aboard, %d of %d.", UNITS[u->type].name, unit_cargo_count(g, boat), unit_capacity(g->units[boat].type));
+        p->selected = -1;
+    }
 }
 
 // --- Screens ---
@@ -243,6 +279,7 @@ static void update_menu(Player *p, Game *g)
     case SCREEN_DISBAND:
         menu_clear(m, "Disband them?");
         SAY(m->info[0], "Your %s will be gone for good.", UNITS[g->units[p->selected].type].name);
+        if (unit_cargo_count(g, p->selected)) SAY(m->info[1], "The %d aboard will drown.", unit_cargo_count(g, p->selected));
         SAY(m->foot, "A:disband  B:no");
         break;
     case SCREEN_MAP: case SCREEN_GOTO: return;
@@ -309,7 +346,7 @@ static void choose(Player *p, Game *g)
     case SCREEN_ENDING: p->screen = SCREEN_MAP; break;
     case SCREEN_HELP: case SCREEN_MAP: case SCREEN_GOTO: break;
     case SCREEN_DISBAND:
-        g->units[p->selected].active = false;
+        unit_remove(g, p->selected);
         after_order(p, g);
         break;
     }
@@ -500,8 +537,20 @@ static bool can_step(const Game *g, int unit, int moves)
     for (int v = -1; v <= 1; v++)
         for (int u = -1; u <= 1; u++) {
             Point to = {at.x + u, at.y + v};
-            int cost = unit_move_cost(g, to);
+            int cost = unit_step_cost(g, unit, to);
             if ((u || v) && cost && cost <= moves && unit_can_step(g, unit, to)) return true;
+        }
+    return false;
+}
+
+static bool can_land_someone(const Game *g, int boat)
+{
+    Point at = g->units[boat].at;
+    for (int y = at.y - 1; y <= at.y + 1; y++)
+        for (int x = at.x - 1; x <= at.x + 1; x++) {
+            if (!map_inside(x, y) || g->tiles[y][x].sea) continue;
+            int who = passenger_for(g, boat, (Point){x, y});
+            if (who >= 0 && g->units[who].moves) return true;
         }
     return false;
 }
@@ -516,7 +565,8 @@ const char *player_hint(const Player *p, const Game *g)
         bool can_found = unit_can_found(g, p->selected), settler = u->type == U_SETTLER;
         if (p->blocked_by_peace) return "At peace. L:menu to declare war";
         if (p->too_far) does = "Too few moves  ";
-        else if (!can_step(g, p->selected, UNITS[u->type].moves)) does = can_found ? "No way out  A:orders  " : "No way out  ";
+        else if (!can_step(g, p->selected, UNITS[u->type].moves) && !unit_cargo_count(g, p->selected)) does = can_found ? "No way out  A:orders  " : "No way out  ";
+        else if (can_land_someone(g, p->selected)) does = "Push at shore to land  ";
         else if (can_found) does = "A:orders, found city  ";
         else if (!u->moves) does = "";
         else does = settler ? "Can't settle here  " : "A:orders  ";
@@ -542,6 +592,7 @@ void player_info(const Player *p, const Game *g, char *out, int size)
         const Unit *u = &g->units[unit];
         if (u->owner) snprintf(out, size, "%s: %s  Health %d", player_name(g, u->owner), UNITS[u->type].name, HEALTH - u->damage);
         else if (unit_is_civilian(u->type)) snprintf(out, size, "%s  Moves %d%s", UNITS[u->type].name, u->moves, DOING[u->order]);
+        else if (unit_capacity(u->type)) snprintf(out, size, "%s  Health %d  Moves %d  %d aboard%s", UNITS[u->type].name, HEALTH - u->damage, u->moves, unit_cargo_count(g, unit), DOING[u->order]);
         else snprintf(out, size, "%s  Health %d  Moves %d%s", UNITS[u->type].name, HEALTH - u->damage, u->moves, DOING[u->order]);
     } else if ((t->seen & 1) && t->density) {
         const City *c = &g->cities[t->city];

@@ -4,4 +4,5 @@
 .superpowers/
 game/build/
 game/build-auto/
-game/game.ram
+game/build-auto-islands/
+game/*.ram

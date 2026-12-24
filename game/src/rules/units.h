@@ -5,12 +5,20 @@
 #include "types.h"
 
 bool unit_is_civilian(int type);                            // settlers and workers
+bool unit_is_boat(int type);
+bool unit_is_soldier(int type);                             // fights on land; not scouts
+int  unit_capacity(int type);                               // how many it can carry
+bool unit_aboard(const Game *g, int unit);                  // being carried
+int  unit_cargo(const Game *g, int boat, int after);        // the next unit it carries, or -1; start with -1
+int  unit_cargo_count(const Game *g, int boat);
+void unit_remove(Game *g, int unit);                        // and whoever it carries
 int  unit_at(const Game *g, Point at);                      // a unit there, soldiers first, or -1
 int  unit_soldier_at(const Game *g, Point at);
 int  unit_civilian_at(const Game *g, Point at);
 bool units_room(const Game *g, int player);      // below the limit for one player
 int  unit_add(Game *g, int type, int player, Point at);     // its index, or -1 if there are too many
 int  unit_move_cost(const Game *g, Point to);               // 1, 2, or 0 if nobody can enter
+int  unit_step_cost(const Game *g, int unit, Point to);     // the same for this unit: boats, boarding
 bool unit_can_step(const Game *g, int unit, Point to);      // ignoring how many moves are left
 bool unit_move(Game *g, int unit, int dx, int dy);          // one step in 8 directions
 bool unit_can_found(const Game *g, int unit);

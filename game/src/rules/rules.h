@@ -21,6 +21,12 @@
 #define START_ROOM_MIN 8            // buildable tiles within that range
 #define START_SEA_BONUS 30          // worth this many tiles of extra room
 
+// Island worlds: four homes around a small one in the middle.
+#define ISLAND_LAND_PERCENT 42
+#define ISLAND_HOME_MIN 130         // tiles, so that nobody starts on a rock
+#define ISLAND_RIVER_MIN 4
+#define CHANNEL_WIDTH 3             // sea kept between them
+
 
 // Units.
 #define SETTLER_MOVES 2
@@ -119,6 +125,12 @@
 #define CAPTURE_KEEPS 70            // percent chance for each building
 
 // Treaties.
+#ifndef ISLAND_INCOME
+#define ISLAND_INCOME {50, 90, 115}
+#endif
+#ifndef TECH_SCORE
+#define TECH_SCORE 16               // points for each discovery; 2 a person, 1 a tile
+#endif
 #define GRACE_TURNS {50, 30, 15}    // by difficulty: no rival attacks a person sooner
 #define PATIENCE_TURNS 12           // after a person refuses peace
 #define TRUCE_TURNS 10              // no new war sooner than this after peace or meeting
@@ -132,6 +144,9 @@
 #define EXHIBITION_COST 1500
 #endif
 
+#ifndef GALLEY_DEFENSE
+#define GALLEY_DEFENSE 9            // soldiers drown with it, so it should be hard to sink
+#endif
 // attack, defense, moves, range, cost, technology, name, what it becomes
 typedef struct {
     uint8_t attack, defense, moves, range, cost, tech, becomes;
@@ -151,7 +166,11 @@ typedef struct {
     [U_KNIGHT]    = {16, 10, 4, 1, 56, K_CHIVALRY, U_CAVALRY, "Knights"}, \
     [U_MUSKETEER] = {17, 20, 2, 1, 60, K_GUNPOWDER, U_MUSKETEER, "Musketeers"}, \
     [U_CANNON]    = {22, 6, 2, 2, 78, K_METALLURGY, U_CANNON, "Cannon"}, \
-    [U_CAVALRY]   = {26, 16, 4, 1, 84, K_TACTICS, U_CAVALRY, "Cavalry"} }
+    [U_CAVALRY]   = {26, 16, 4, 1, 84, K_TACTICS, U_CAVALRY, "Cavalry"}, \
+    [U_GALLEY]    = {0, GALLEY_DEFENSE, 5, 0, 30, K_SAILING, U_GALLEY, "Galley"}, \
+    [U_WAR_GALLEY] = {11, 9, 5, 1, 40, K_NAVIGATION, U_FRIGATE, "War Galley"}, \
+    [U_FRIGATE]   = {20, 18, 6, 2, 80, K_METALLURGY, U_FRIGATE, "Frigate"} }
+#define GALLEY_ROOM 4               // units it can carry
 
 typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; } BuildingInfo;
 #define BUILDING_TABLE { \
@@ -192,7 +211,9 @@ typedef struct { uint16_t cost; uint8_t needs[2]; const char *name; } TechInfo;
     [K_GUNPOWDER]   = {320, {K_FEUDALISM, K_LEARNING}, "Gunpowder"}, \
     [K_METALLURGY]  = {380, {K_GUNPOWDER, K_GUILDS}, "Metallurgy"}, \
     [K_TACTICS]     = {420, {K_GUNPOWDER, K_CHIVALRY}, "Tactics"}, \
-    [K_INDUSTRY]    = {600, {K_BANKING, K_METALLURGY}, "Industry"} }
+    [K_INDUSTRY]    = {600, {K_BANKING, K_METALLURGY}, "Industry"}, \
+    [K_SAILING]     = {30, {K_POTTERY, NO_TECH}, "Sailing"}, \
+    [K_NAVIGATION]  = {130, {K_SAILING, K_IRON}, "Navigation"} }
 
 extern const UnitInfo UNITS[];
 extern const BuildingInfo BUILDINGS[];

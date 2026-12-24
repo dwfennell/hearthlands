@@ -19,6 +19,7 @@ void city_shrink(Game *g, int city, bool ruins);            // the newest tile s
 void city_shrink_at(Game *g, int city, Point at, bool ruins);
 void roads_update(Game *g);
 
+bool city_dock(const Game *g, int city, bool must_be_free, Point *out);     // a sea tile beside it
 int  item_cost(int item);
 const char *item_name(int item);
 bool city_can_make(const Game *g, int city, int item);

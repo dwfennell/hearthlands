@@ -10,7 +10,7 @@ typedef enum { TITLE_WAITING, TITLE_CONTINUE, TITLE_NEW } TitleChoice;
 typedef struct {
     Menu menu;
     Stepper stepper;
-    int rivals, difficulty;
+    int rivals, difficulty, world;
     uint32_t map;
     bool sure;                      // asking whether to replace the saved game
     bool saved;                     // there is a game to carry on

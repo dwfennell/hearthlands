@@ -8,7 +8,14 @@
 #include "view/player.h"
 #include "view/timing.h"
 
+// "make AUTOPLAY=1 ISLANDS=1" plays on islands instead.
+#ifdef AUTO_ISLANDS
+#define AUTO_WORLD WORLD_ISLANDS
+#define AUTO_MAP 3
+#else
+#define AUTO_WORLD WORLD_LAND
 #define AUTO_MAP 74             // a map where our side does well, for pictures
+#endif
 
 typedef struct {
     float at;               // seconds since power-on
@@ -34,7 +41,9 @@ static const AutoStep AUTO_STEPS[] = {
     {21.5f, "found-first", .a = true},
     {22, "city-menu", .shot = true},
     {24, "pick", .a = true},
-    {24.5f, "robot", .robot = 1, .mash = true},
+    {24.6f, "close", .b = true},
+    {24.8f, "close", .b = true},
+    {25, "robot", .robot = 1, .mash = true},
     {30, "early", .mash = true, .shot = true},
     {34, "towns", .mash = true, .shot = true},
     {42, "war", .mash = true, .shot = true},
