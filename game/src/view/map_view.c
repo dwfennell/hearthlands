@@ -13,7 +13,7 @@
 #define CENTER_X 160
 #define CENTER_Y 120
 #define PATH_PIECES 16
-#define MAX_DRAWS 1024
+#define MAX_DRAWS 2048
 
 enum {
     SPR_TERRAIN,                                    // 7, in Terrain order
@@ -213,7 +213,7 @@ void map_view_place(Camera cam, float x, float y, int *left, int *top)
     *top = CENTER_Y - TILE_H / 2 + (int)lroundf((x + y - cam.x - cam.y) * (TILE_H / 2));
 }
 
-typedef struct { int16_t x, y, row; uint8_t unit; } Standing;
+typedef struct { int16_t x, y, row, unit; } Standing;
 static Standing standing[MAX_UNITS];
 static int standing_count;
 

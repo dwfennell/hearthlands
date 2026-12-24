@@ -33,7 +33,7 @@ bool save_read(Game *g)
     if (!present) return false;
     sram_read(&header, 0, sizeof header);
     sram_read(g, GAME_AT, SAVE_BYTES);
-    if (save_matches(&header, g)) return true;
+    if (save_open(&header, g)) return true;
     memset(g, 0, sizeof *g);
     return false;
 }

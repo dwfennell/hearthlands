@@ -182,14 +182,30 @@ static void no_player_can_use_up_all_the_units(void)
     CHECK(!units_room(&g, 1) && units_room(&g, 0) && city_can_make(&g, city, ITEM_UNIT(U_WARRIOR)));
 }
 
-static void the_dead_leave_room_for_more(void)
+static void the_unit_limit_is_the_same_for_everyone_always(void)
 {
     world();
     for (int p = 0; p < 2; p++) g.players[p].alive = 1;
-    while (unit_add(&g, U_WARRIOR, 0, (Point){5, 5}) >= 0) {}
-    CHECK(!units_room(&g, 0));
-    g.players[1].alive = 0;
-    CHECK(units_room(&g, 0));
+    int first = 0, alone = 0;
+    while (unit_add(&g, U_WARRIOR, 0, (Point){5, 5}) >= 0) first++;
+    g.players[1].alive = 0;                         // knocking someone out makes no room
+    while (unit_add(&g, U_WARRIOR, 0, (Point){5, 5}) >= 0) alone++;
+    CHECK(first == UNIT_LIMIT && alone == 0 && UNIT_LIMIT * MAX_PLAYERS <= MAX_UNITS);
+}
+
+static void big_armies_all_get_their_turn(void)
+{
+    world();
+    g.players[0].alive = 1;
+    g.player_count = 1;
+    for (int i = 0; i < 300; i++) g.units[i] = (Unit){{5, 5}, 2, true, .type = U_WARRIOR};
+    g.unit_count = 300;
+    g.players[0].human = 1;
+    g.units[299].at = (Point){20, 20};
+    g.units[299].goal = (Point){20, 30};
+    g.units[299].order = ORDER_GOTO;
+    game_end_turn(&g);
+    CHECK(g.units[299].at.y > 20);
 }
 
 static void debts_sell_buildings_when_no_soldiers_are_left(void)
@@ -266,7 +282,7 @@ int main(void)
 {
     RUN(holding_every_capital_wins);
     RUN(peace_sends_soldiers_home);
-    RUN(the_dead_leave_room_for_more); RUN(no_player_can_use_up_all_the_units); RUN(debts_sell_buildings_when_no_soldiers_are_left);
+    RUN(big_armies_all_get_their_turn); RUN(the_unit_limit_is_the_same_for_everyone_always); RUN(no_player_can_use_up_all_the_units); RUN(debts_sell_buildings_when_no_soldiers_are_left);
     RUN(walks_survive_a_costly_step); RUN(only_what_cities_do_is_left_to_show);
     RUN(city_makes_a_unit); RUN(settlers_take_people_along); RUN(needs_the_technology); RUN(buying_finishes_it);
     RUN(digging_improves_the_land); RUN(limits_pause_growth); RUN(trade_becomes_gold_and_science); RUN(every_technology_can_be_learned); RUN(playing_alone_still_has_an_end); RUN(broke_players_lose_soldiers);

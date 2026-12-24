@@ -85,6 +85,9 @@
 #define UNIVERSITY_PERCENT 75
 #define MARKET_PERCENT 50
 #define BANK_PERCENT 50
+#ifndef UNIT_LIMIT
+#define UNIT_LIMIT 120              // for each player, whoever else is left
+#endif
 #define FREE_UNITS 2                // for each city, before upkeep
 #define START_GOLD 30
 

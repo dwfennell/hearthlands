@@ -8,7 +8,7 @@
 #define MAP_SIZE 48
 #define MAX_PLAYERS 4
 #define MAX_CITIES 48
-#define MAX_UNITS 160
+#define MAX_UNITS 480               // upkeep keeps armies well below this
 #define MAX_CHANGES 128
 #define MAX_EVENTS 48
 #define NO_CITY 0xFF
@@ -108,8 +108,9 @@ typedef enum { WIN_NONE, WIN_DOMINION, WIN_CONQUEST, WIN_EXHIBITION, WIN_SCORE }
 typedef struct {
     uint32_t seed, rng;
     uint16_t turn, claims, land;        // land: tiles anyone could build on
-    uint8_t player_count, city_count, unit_count, difficulty;
+    uint8_t player_count, city_count, old_unit_count, difficulty;      // old: only read from version 2 saves
     uint8_t winner, win_kind, change_count, event_count;
+    uint16_t unit_count;
     Player_State players[MAX_PLAYERS];
     Tile tiles[MAP_SIZE][MAP_SIZE];     // [y][x]
     City cities[MAX_CITIES];

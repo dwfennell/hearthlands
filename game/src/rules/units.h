@@ -8,7 +8,7 @@ bool unit_is_civilian(int type);                            // settlers and work
 int  unit_at(const Game *g, Point at);                      // a unit there, soldiers first, or -1
 int  unit_soldier_at(const Game *g, Point at);
 int  unit_civilian_at(const Game *g, Point at);
-bool units_room(const Game *g, int player);      // each player has a fair share of the list
+bool units_room(const Game *g, int player);      // below the limit for one player
 int  unit_add(Game *g, int type, int player, Point at);     // its index, or -1 if there are too many
 int  unit_move_cost(const Game *g, Point to);               // 1, 2, or 0 if nobody can enter
 bool unit_can_step(const Game *g, int unit, Point to);      // ignoring how many moves are left

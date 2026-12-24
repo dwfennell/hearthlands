@@ -9,7 +9,7 @@ void game_setup(Game *g, uint32_t seed, int players, int difficulty);       // p
 // A turn, in small parts so the picture can keep moving. First standing orders are
 // carried out, then the rivals move, then the world does.
 typedef enum { TURN_ORDERS, TURN_RIVALS, TURN_CITIES, TURN_PLAYERS, TURN_ROADS, TURN_WORKERS, TURN_FINISH, TURN_DONE } TurnPhase;
-typedef struct { uint8_t phase, index; bool ready; } TurnWork;
+typedef struct { uint8_t phase; bool ready; uint16_t index; } TurnWork;
 void turn_start(Game *g, TurnWork *w);
 bool turn_step(Game *g, TurnWork *w);       // false once the turn is over
 void game_end_turn(Game *g);                // all of it at once

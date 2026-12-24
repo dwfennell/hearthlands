@@ -84,6 +84,28 @@ static void title_sets_up_a_game(void)
     CHECK(t.map == 1235);
 }
 
+// Before there was room for 480 units, there was room for 160, counted in a byte.
+static void older_saves_still_open(void)
+{
+    static Game old;
+    game_setup(&old, 9, 4, 1);
+    for (int i = 0; i < 20; i++) game_end_turn(&old);
+    static Game g;
+    g = old;
+    int units = old.unit_count;
+    CHECK(units > 8);
+    g.unit_count = 0;                                       // as version 2 left it
+    g.old_unit_count = units;
+    memset(&g.units[OLD_MAX_UNITS], 0x5A, (MAX_UNITS - OLD_MAX_UNITS) * sizeof(Unit));      // never written
+    SaveHeader h = {SAVE_MAGIC, 2, OLD_SAVE_BYTES, save_sum(&g, OLD_SAVE_BYTES)};
+    CHECK(save_open(&h, &g));
+    CHECK(g.unit_count == units && !memcmp(g.units, old.units, sizeof g.units) && g.turn == old.turn);
+    g.cities[0].population++;
+    CHECK(!save_open(&h, &g));                              // damaged
+    SaveHeader now = save_header(&old);
+    CHECK(save_open(&now, &old) && old.unit_count == units);
+}
+
 static void a_saved_game_is_not_replaced_by_accident(void)
 {
     Title t;
@@ -101,7 +123,7 @@ static void a_saved_game_is_not_replaced_by_accident(void)
 
 int main(void)
 {
-    RUN(a_saved_game_is_not_replaced_by_accident);
+    RUN(older_saves_still_open); RUN(a_saved_game_is_not_replaced_by_accident);
     RUN(saves_are_checked); RUN(a_saved_game_goes_on_the_same); RUN(units_slide_and_jumps_snap);
     RUN(only_visible_fights_show); RUN(title_sets_up_a_game);
     return FINISH();

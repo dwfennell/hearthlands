@@ -31,9 +31,7 @@ bool units_room(const Game *g, int player)
 {
     int count = 0;
     for (int i = 0; i < g->unit_count; i++) count += g->units[i].active && g->units[i].owner == player;
-    int sharing = 0;
-    for (int p = 0; p < g->player_count; p++) sharing += g->players[p].alive;
-    return count < MAX_UNITS / (sharing ? sharing : 1);
+    return count < UNIT_LIMIT;
 }
 
 int unit_add(Game *g, int type, int player, Point at)

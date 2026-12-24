@@ -50,13 +50,16 @@ Boats, trading between players, hot-seat play.
 
 Numbers settled by playing rivals against each other, 100 to 200 games at a time:
 
-- Games end around turn 170: about 32% by Dominion, 60% by the Great
-  Exhibition, 7% on score and 1 or 2% by Conquest.
+- Games end around turn 170: about 38% by Dominion, 45% by the Great
+  Exhibition, 16% on score and 1% by Conquest.
 - Conquest means holding every capital, the first city each people founded.
   As "last one standing" it never happened in any test. A simple player that
   wants nothing else now manages it in 42, 15 and 4% of Gentle games against
   one, two and three rivals.
-- The 160 units are shared equally among the players still alive.
+- Each player may have 120 units, whoever else is left, so knocking someone out
+  makes no room for more. The list holds 480. Upkeep is the real limit: with
+  four rivals playing, someone is at 120 in about 4% of turns. A rival that
+  only spams soldiers wins 20% of its games, against 22% when it plays normally.
 - Every temperament wins 21 to 30% of its games (25% is fair).
 - A player as good as a rival wins about 60% on Gentle, 23% on Fair and 3 to 6% on Hard.
 - No rival declares war on a person before turn 50, 30 or 15 (Gentle, Fair,
