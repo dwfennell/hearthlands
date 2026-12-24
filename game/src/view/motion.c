@@ -40,7 +40,7 @@ void motion_update(Motion *m, const Game *g, float dt)
     for (; m->events < g->event_count; m->events++) {
         const Event *e = &g->events[m->events];
         bool fight = e->kind == EVENT_FIGHT || e->kind == EVENT_SHOT;
-        if (fight && (g->tiles[e->at.y][e->at.x].visible & 1)) add_clash(m, e->at);
+        if (fight && (g->tiles[e->at.y][e->at.x].visible >> g->now & 1)) add_clash(m, e->at);
     }
 }
 
@@ -57,7 +57,7 @@ bool motion_busy(const Motion *m, const Game *g, Camera cam)
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
         if (!u->active || (m->x[i] == u->at.x && m->y[i] == u->at.y)) continue;
-        if ((u->owner == 0 || (g->tiles[u->at.y][u->at.x].visible & 1)) && motion_in_view(cam, u->at.x, u->at.y)) return true;
+        if ((u->owner == g->now || (g->tiles[u->at.y][u->at.x].visible >> g->now & 1)) && motion_in_view(cam, u->at.x, u->at.y)) return true;
     }
     return false;
 }

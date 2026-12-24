@@ -224,7 +224,7 @@ int unit_next_waiting(const Game *g, int after)
     for (int i = 1; i <= g->unit_count; i++) {
         int n = (after + i + g->unit_count) % g->unit_count;
         const Unit *u = &g->units[n];
-        if (u->active && u->owner == 0 && u->moves && u->order == ORDER_NONE && !unit_aboard(g, n)) return n;
+        if (u->active && u->owner == g->now && u->moves && u->order == ORDER_NONE && !unit_aboard(g, n)) return n;
     }
     return -1;
 }

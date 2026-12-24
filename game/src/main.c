@@ -7,7 +7,7 @@
 #include "view/hud.h"
 #include "view/map_view.h"
 #include "view/playback.h"
-#include "view/player.h"
+#include "view/seats.h"
 #include "view/title.h"
 
 #ifdef AUTOPLAY
@@ -26,7 +26,7 @@
 #define TITLE_TURN 0.7f             // seconds between turns there
 
 static Game game, before;
-static Player player;
+static Seats seats;
 static Playback playback;
 static Motion motion;
 static TurnWork work;
@@ -35,18 +35,28 @@ static int slot;                    // where this game is saved
 
 // --- Input ---
 
+// Everyone can plug in their own controller, or pass the first one around.
+static bool own_controller(int player) { return joypad_is_connected(JOYPAD_PORT_1 + player); }
+
 #ifndef AUTOPLAY
 static int axis(int stick, bool plus, bool minus)
 {
     return (stick > STICK_THRESHOLD || plus) - (stick < -STICK_THRESHOLD || minus);
 }
 
-static Input read_input(void)
+// Whoever's turn begins can take it with their own controller or with the first:
+// the one that pressed A counts until the next pass. passing_to: that player, or -1.
+static Input read_input(int passing_to)
 {
+    static joypad_port_t port = JOYPAD_PORT_1;
     joypad_poll();
-    joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
-    joypad_buttons_t held = joypad_get_buttons_held(JOYPAD_PORT_1);
-    joypad_inputs_t in = joypad_get_inputs(JOYPAD_PORT_1);
+    if (passing_to >= 0) {
+        joypad_port_t own = JOYPAD_PORT_1 + passing_to;
+        port = joypad_get_buttons_pressed(own).a ? own : JOYPAD_PORT_1;
+    }
+    joypad_buttons_t pressed = joypad_get_buttons_pressed(port);
+    joypad_buttons_t held = joypad_get_buttons_held(port);
+    joypad_inputs_t in = joypad_get_inputs(port);
     return (Input){
         .dir = {axis(in.stick_x, held.d_right, held.d_left), axis(-in.stick_y, held.d_down, held.d_up)},
         .pan = {held.c_right - held.c_left, held.c_down - held.c_up},
@@ -56,12 +66,13 @@ static Input read_input(void)
 }
 #endif
 
-static Input next_input(void)
+static Input next_input(int passing_to)
 {
 #ifdef AUTOPLAY
+    (void)passing_to;
     return autoplay();
 #else
-    return read_input();
+    return read_input(passing_to);
 #endif
 }
 
@@ -132,6 +143,9 @@ static void title_screen(void)
     SlotInfo saved[SLOTS];
     for (int i = 0; i < SLOTS; i++) saved[i] = slots_info(&slots, i);
     title_start(&title, saved, slots_newest(&slots), TICKS_READ() / 1000 % MAP_NUMBERS + 1);
+#ifdef AUTOPLAY
+    title_open(&title, PAGE_SETUP);
+#endif
     start_world();
     Camera cam = {MAP_SIZE / 2, MAP_SIZE / 2}, goal = cam;
     float visit = 0, rest = 0;
@@ -139,10 +153,9 @@ static void title_screen(void)
     bool thinking = true;
     while (1) {
         float dt = frame_time();
-        TitleChoice choice = title_update(&title, next_input(), TICKS_READ() / 7, dt);
+        TitleChoice choice = title_update(&title, next_input(0), TICKS_READ() / 7, dt);
 #ifdef AUTOPLAY
         // Always a new game, in the first slot.
-        if (choice == TITLE_CONTINUE) title_open(&title, PAGE_SETUP), choice = TITLE_WAITING;
         if (choice == TITLE_NEW || title.page == PAGE_REPLACE) choice = TITLE_NEW, title.slot = 0;
 #endif
         if (choice != TITLE_WAITING) slot = title.slot;
@@ -185,7 +198,7 @@ static void event_sounds(const Game *g)
     int from = g->event_count < motion.events ? 0 : motion.events;
     for (int i = from; i < g->event_count; i++) {
         const Event *e = &g->events[i];
-        bool mine = e->who == 0, on_me = e->other == 0, visible = g->tiles[e->at.y][e->at.x].visible & 1;
+        bool mine = e->who == g->now, on_me = e->other == g->now, visible = g->tiles[e->at.y][e->at.x].visible >> g->now & 1;
         if (e->kind == EVENT_FIGHT && visible) sound_play(SOUND_FIGHT);
         if (e->kind == EVENT_SHOT && visible) sound_play(SOUND_SHOT);
         if (e->kind == EVENT_CAPTURE && (mine || on_me)) sound_play(mine ? SOUND_HORN : SOUND_LOST);
@@ -195,24 +208,24 @@ static void event_sounds(const Game *g)
     }
 }
 
-static void input_sounds(Input in, Point cursor_before, int row_before)
+static void input_sounds(const Player *p, Input in, Point cursor_before, int row_before)
 {
-    Point now = player.focus.cursor;
+    Point now = p->focus.cursor;
     if (in.a || in.l || in.r) sound_play(SOUND_SELECT);
     else if (in.b) sound_play(SOUND_BACK);
-    else if (now.x != cursor_before.x || now.y != cursor_before.y || player.menu.at != row_before) sound_play(SOUND_STEP);
+    else if (now.x != cursor_before.x || now.y != cursor_before.y || p->menu.at != row_before) sound_play(SOUND_STEP);
 }
 
 // Looks at the last thing that happened to the player.
-static void look_at_trouble(float dt)
+static void look_at_trouble(Focus *focus, float dt)
 {
     for (int i = game.event_count - 1; i >= 0; i--) {
         const Event *e = &game.events[i];
         bool trouble = e->kind == EVENT_FIGHT || e->kind == EVENT_SHOT || e->kind == EVENT_CAPTURE;
-        if (!trouble || e->other != 0) continue;
-        player.focus.panned = true;
-        player.focus.cam.x += (e->at.x - player.focus.cam.x) * dt * 8;
-        player.focus.cam.y += (e->at.y - player.focus.cam.y) * dt * 8;
+        if (!trouble || e->other != game.now) continue;
+        focus->panned = true;
+        focus->cam.x += (e->at.x - focus->cam.x) * dt * 8;
+        focus->cam.y += (e->at.y - focus->cam.y) * dt * 8;
         return;
     }
 }
@@ -220,66 +233,95 @@ static void look_at_trouble(float dt)
 static void save(void)
 {
     uint32_t start = TICKS_READ();
-    if (!slots_write(&slots, slot, &game)) player_tell(&player, "No room to save. Your last save is kept.");
+    if (!slots_write(&slots, slot, &game)) player_tell(&seats.people[game.now], "No room to save. Your last save is kept.");
     autoplay_save(TICKS_SINCE(start));
 }
 
-typedef enum { PLAYING, RIVALS_MOVE, CITIES_GROW } Stage;
+// With several people the map is hidden until the next one is ready.
+typedef enum { PLAYING, RIVALS_MOVE, PASSING, CITIES_GROW } Stage;
 
 static void play(void)
 {
-    Stage stage = PLAYING;
-    player_start(&player, &game);
+    seats_start(&seats, &game);
+    before = game;
     motion_reset(&motion, &game);
+    Stage stage = game_people(&game) > 1 ? PASSING : PLAYING;
     save();
 
-    while (!player.quit) {
+    while (1) {
         float dt = frame_time();
-        Input in = next_input();
+        Input in = next_input(stage == PASSING ? game.now : -1);
         autoplay_world(&game);
         autoplay_part(-1);
+        Player *player = &seats.people[game.now];
+        bool shared = game_people(&game) > 1, show = false;
         if (stage == PLAYING) {
-            Point cursor = player.focus.cursor;
-            int row = player.menu.at;
-            if (player_update(&player, &game, in, dt)) {
+            Point cursor = player->focus.cursor;
+            int row = player->menu.at;
+            if (player_update(player, &game, in, dt)) {
                 sound_play(SOUND_TURN);
-                turn_start(&game, &work);
-                stage = RIVALS_MOVE;
-            } else input_sounds(in, cursor, row);
+                if (seats_end_turn(&seats, &game)) {
+                    turn_start(&game, &work);
+                    stage = RIVALS_MOVE;
+                } else {
+                    stage = PASSING;
+                    save();
+                }
+            } else input_sounds(player, in, cursor, row);
+            if (player->quit) break;
         } else if (stage == RIVALS_MOVE) {
-            look_at_trouble(dt);
-            bool wait = work.phase <= TURN_RIVALS && !in.hurry && motion_busy(&motion, &game, player.focus.cam);
-            if (!wait && !think(player.focus.cam, !in.hurry)) {
-                player.focus.panned = false;
-                playback_start(&playback, &before, &game, player.focus.cam);
-                stage = CITIES_GROW;
+            if (!shared) look_at_trouble(&player->focus, dt);
+            bool wait = !shared && work.phase <= TURN_RIVALS && !in.hurry && motion_busy(&motion, &game, player->focus.cam);
+            if (!wait && !think(player->focus.cam, !shared && !in.hurry)) {
+                player->focus.panned = false;
+                game_next_person(&game);
+                if (game_people(&game) > 1 || player != &seats.people[game.now]) {
+                    stage = PASSING;
+                    save();
+                } else show = true;
+            }
+        } else if (stage == PASSING) {
+            if (in.a) {
+                sound_play(SOUND_SELECT);
+                motion_reset(&motion, &game);
+                show = true;
             }
         } else {
             int built = playback.applied;
             if (!playback_update(&playback, dt, in.b || in.hurry)) {
                 stage = PLAYING;
-                player_news(&player, &game);
-                save();
+                seats_begin_turn(&seats, &game);
+                if (!shared) save();
             } else if (playback.applied > built) sound_play(SOUND_BUILD);
+        }
+        player = &seats.people[game.now];
+        if (show) {
+            before.now = game.now;
+            playback_start(&playback, &before, &game, player->focus.cam);
+            stage = CITIES_GROW;
         }
 
         BuildAnims anims = {0};
         if (stage == CITIES_GROW) playback_anims(&playback, &anims);
         bool cities_working = stage == RIVALS_MOVE && work.phase > TURN_RIVALS;
         const Game *shown = stage == CITIES_GROW ? playback_game(&playback) : cities_working ? &before : &game;
-        Camera cam = stage == CITIES_GROW ? playback_camera(&playback) : player.focus.cam;
-        event_sounds(shown);
+        Camera cam = stage == CITIES_GROW ? playback_camera(&playback) : player->focus.cam;
+        bool hidden = stage == PASSING || (stage == RIVALS_MOVE && shared);
+        if (!hidden) event_sounds(shown);
         motion_update(&motion, shown, dt);
 
         autoplay_part(PART_THINK);
         surface_t *frame = display_get();
         rdpq_attach(frame, NULL);
         autoplay_part(-1);
-        map_view_draw(&(MapPicture){.game = shown, .motion = &motion, .anims = &anims, .cam = cam,
-                                    .cursor = player.focus.cursor, .selected = stage == PLAYING ? player.selected : -1,
-                                    .hide_cursor = stage != PLAYING});
-        autoplay_part(PART_MAP);
-        hud_draw(shown, &player, &game, cam, stage == PLAYING ? NULL : stage == CITIES_GROW ? "Your lands grow...  B:skip" : "Rivals move...  B:hurry");
+        if (hidden) hud_draw_pass(&game, stage == RIVALS_MOVE, own_controller(game.now ? game.now : 1));
+        else {
+            map_view_draw(&(MapPicture){.game = shown, .motion = &motion, .anims = &anims, .cam = cam,
+                                        .cursor = player->focus.cursor, .selected = stage == PLAYING ? player->selected : -1,
+                                        .hide_cursor = stage != PLAYING});
+            autoplay_part(PART_MAP);
+            hud_draw(shown, player, &game, cam, stage == PLAYING ? NULL : stage == CITIES_GROW ? "Your lands grow...  B:skip" : "Rivals move...  B:hurry");
+        }
         show_frame(frame);
     }
     save();

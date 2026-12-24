@@ -1,9 +1,9 @@
 # "./n64 make -C game" builds game.z64. "AUTOPLAY=1" builds game-auto.z64, a
 # self-playing copy for checking in an emulator.
-all: game$(if $(AUTOPLAY),-auto$(if $(ISLANDS),-islands)).z64
+all: game$(if $(AUTOPLAY),-auto$(if $(ISLANDS),-islands)$(if $(PEOPLE),-people)).z64
 
-ROM = game$(if $(AUTOPLAY),-auto$(if $(ISLANDS),-islands))
-BUILD_DIR = build$(if $(AUTOPLAY),-auto$(if $(ISLANDS),-islands))
+ROM = game$(if $(AUTOPLAY),-auto$(if $(ISLANDS),-islands)$(if $(PEOPLE),-people))
+BUILD_DIR = build$(if $(AUTOPLAY),-auto$(if $(ISLANDS),-islands)$(if $(PEOPLE),-people))
 SOURCE_DIR = src
 LIBDRAGON_PREVIEW = 2
 
@@ -12,7 +12,7 @@ include $(N64_INST)/include/n64.mk
 # Text is cut to fit its panel on purpose.
 N64_CFLAGS += -Wno-format-truncation
 
-$(BUILD_DIR)/main.o: CFLAGS += $(if $(AUTOPLAY),-DAUTOPLAY $(if $(ISLANDS),-DAUTO_ISLANDS))
+$(BUILD_DIR)/main.o: CFLAGS += $(if $(AUTOPLAY),-DAUTOPLAY $(if $(ISLANDS),-DAUTO_ISLANDS) $(if $(PEOPLE),-DAUTO_PEOPLE))
 
 OBJS = $(patsubst src/%.c,$(BUILD_DIR)/%.o,$(wildcard src/*.c src/*/*.c))
 N64_MKDFS_ROOT = $(BUILD_DIR)/fs
@@ -65,7 +65,7 @@ memcheck:
 	$(MAKE) test HOST=build/memcheck CHECKS=address,undefined
 
 clean:
-	rm -rf build build-auto build-auto-islands game.z64 game-auto.z64 game-auto-islands.z64
+	rm -rf build build-auto build-auto-islands build-auto-people game.z64 game-auto.z64 game-auto-islands.z64 game-auto-people.z64
 
 
 .PHONY: all test league memcheck clean

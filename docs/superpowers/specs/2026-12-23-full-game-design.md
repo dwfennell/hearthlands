@@ -107,3 +107,33 @@ islands, the longest piece of a rival's turn went from 31 ms to 20 ms and a unit
 average from 3.1 ms to 1.7 ms. 40 whole games play out exactly as before. The
 longest pieces left are the plans for the sea. The game takes 0.8 MB of the
 console's 4 MB.
+
+### Peoples and the setup screen (2026-12-24)
+
+Each people has a temperament (only used when a rival plays them) and one bonus
+(for anyone): Ashfolk attack +20%, Tidewardens gold +10%, Oakholders science +15%,
+Stonekin production +15%, Sunfielders dig a turn faster, Frostmere defense +25%.
+Wins over 1200 games, where 25% is fair:
+
+| | Ashfolk | Tidewardens | Oakholders | Stonekin | Sunfielders | Frostmere |
+|---|---|---|---|---|---|---|
+| One land | 27% | 27% | 28% | 27% | 23% | 18% |
+| Islands | 20% | 27% | 26% | 24% | 33% | 21% |
+
+A stand-in player as good as a rival wins 56/21/2% on Gentle/Fair/Hard on one land,
+and 38/27/8% on islands. Games from before peoples play on without a bonus.
+
+### Several players (2026-12-24)
+
+Four seats, people first, then rivals. People move one after another; when all have
+moved (`Player_State.moved`), the world does. `Game.now` is the person at the
+controller: every screen shows what that player knows, so nothing else in the view
+needs to know that there are several. `view/seats.c` holds one `Player` for each and
+passes on events, so everyone hears what happened to them while they were away.
+
+- The map is hidden between two people, and while rivals move. Only A goes on, so
+  mashing START cannot show the next player's map.
+- Whichever controller presses A, their own or the first, plays that turn.
+- Peace between people is an offer that waits for the other's turn.
+- The fallen get one last look, then sit out.
+- The balance between people and rivals has only been measured with one person.

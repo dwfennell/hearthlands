@@ -27,9 +27,37 @@ typedef struct {
     int robot;              // 1: a rival plays our side too; -1: stop that
 } AutoStep;
 
+// "make AUTOPLAY=1 PEOPLE=2" shows two people taking turns instead.
+#ifdef AUTO_PEOPLE
 static const AutoStep AUTO_STEPS[] = {
-    {14, "title", .shot = true},
-    {14.5f, "new-game", .start = true},
+    {15, "down", .dir = {0, 1}},
+    {15.1f, "stop"},
+    {15.5f, "two", .a = true},
+    {16.5f, "friends", .shot = true},
+    {17.5f, "begin", .start = true},
+    {18.5f, "pass", .shot = true},
+    {20.5f, "ready", .a = true},
+    {21, "wait"},
+    {22, "first", .shot = true},
+    {24, "orders", .a = true},
+    {24.5f, "found", .a = true},
+    {25, "close", .b = true},
+    {25.5f, "end", .start = true},
+    {26.5f, "pass-2", .shot = true},
+    {28.5f, "not-start", .start = true},        // must not skip the pass screen
+    {29, "ready", .a = true},
+    {30.5f, "second", .shot = true},
+    {32.5f, "orders", .a = true},
+    {33, "found", .a = true},
+    {33.5f, "close", .b = true},
+    {34, "end", .start = true},
+    {38, "pass-3", .shot = true},
+    {40, "ready", .a = true},
+    {43, "round-2", .shot = true},
+    {45, "done"},
+};
+#else
+static const AutoStep AUTO_STEPS[] = {
     {15, "down", .dir = {0, 1}},
     {15.1f, "stop"},
     {16, "setup", .shot = true},
@@ -71,6 +99,7 @@ static const AutoStep AUTO_STEPS[] = {
     {127.5f, "act-shot", .shot = true},
     {129.5f, "done"},
 };
+#endif
 
 static const char *auto_shot;            // the picture wanted, if any
 static int auto_robot;

@@ -58,7 +58,7 @@ static int next_city(const Player *p, const Game *g)
 {
     for (int i = 0; i < g->city_count; i++) {
         const City *c = &g->cities[i];
-        if (c->owner == 0 && c->item == ITEM_NONE && !c->automatic && !(p->passed_cities >> i & 1)) return i;
+        if (c->owner == g->now && c->item == ITEM_NONE && !c->automatic && !(p->passed_cities >> i & 1)) return i;
     }
     return -1;
 }
@@ -79,20 +79,20 @@ void player_start(Player *p, const Game *g)
         return;
     }
     focus_set(&p->focus, (Point){MAP_SIZE / 2, MAP_SIZE / 2});
-    for (int i = g->city_count - 1; i >= 0; i--) if (g->cities[i].owner == 0) focus_set(&p->focus, g->cities[i].center);
+    for (int i = g->city_count - 1; i >= 0; i--) if (g->cities[i].owner == g->now) focus_set(&p->focus, g->cities[i].center);
 }
 
 static int my_city_at(const Game *g, Point at)
 {
     const Tile *t = &g->tiles[at.y][at.x];
-    return t->density && g->cities[t->city].owner == 0 ? t->city : -1;
+    return t->density && g->cities[t->city].owner == g->now ? t->city : -1;
 }
 
 static int my_unit_at(const Game *g, Point at)
 {
     int soldier = unit_soldier_at(g, at), other = unit_civilian_at(g, at);
-    if (soldier >= 0 && g->units[soldier].owner != 0) soldier = -1;
-    if (other >= 0 && g->units[other].owner != 0) other = -1;
+    if (soldier >= 0 && g->units[soldier].owner != g->now) soldier = -1;
+    if (other >= 0 && g->units[other].owner != g->now) other = -1;
     // Whoever still has something to do comes first.
     if (soldier >= 0 && other >= 0 && !g->units[soldier].moves) return other;
     if (other >= 0 && soldier >= 0 && g->units[soldier].order != ORDER_NONE && g->units[other].moves) return other;
@@ -103,7 +103,7 @@ static int next_idle_city(const Game *g, int after)
 {
     for (int i = 1; i <= g->city_count; i++) {
         int n = (after + i) % g->city_count;
-        if (g->cities[n].owner == 0 && g->cities[n].item == ITEM_NONE && !g->cities[n].automatic) return n;
+        if (g->cities[n].owner == g->now && g->cities[n].item == ITEM_NONE && !g->cities[n].automatic) return n;
     }
     return -1;
 }
@@ -162,7 +162,7 @@ static void attack(Player *p, Game *g, Point at)
         if (e->kind == EVENT_SEIZED) tell(p, "You seize a %s.", UNITS[e->what].name);
         if (e->kind == EVENT_DESTROYED) tell(p, "The %s are no more.", player_name(g, e->who));
     }
-    if (!g->units[unit].active || g->units[unit].owner != 0) p->selected = -1;
+    if (!g->units[unit].active || g->units[unit].owner != g->now) p->selected = -1;
     else focus_move(&p->focus, g->units[unit].at);
 }
 
@@ -231,8 +231,8 @@ static void step_unit(Player *p, Game *g, Point step)
     }
     if (map_inside(to.x, to.y)) {
         const Tile *t = &g->tiles[to.y][to.x];
-        int other = unit_at(g, to), owner = t->density ? g->cities[t->city].owner : other >= 0 ? g->units[other].owner : 0;
-        p->blocked_by_peace = owner != 0 && !at_war(g, 0, owner);
+        int other = unit_at(g, to), owner = t->density ? g->cities[t->city].owner : other >= 0 ? g->units[other].owner : g->now;
+        p->blocked_by_peace = owner != g->now && !at_war(g, g->now, owner);
         p->too_far = unit_can_step(g, p->selected, to) && unit_move_cost(g, to) > u->moves;
     }
     bool ashore = map_inside(to.x, to.y) && !g->tiles[to.y][to.x].sea;
@@ -252,6 +252,7 @@ static void step_unit(Player *p, Game *g, Point step)
 static void update_menu(Player *p, Game *g)
 {
     Menu *m = &p->menu;
+    m->team = g->now;
     switch ((Screen)p->screen) {
     case SCREEN_ORDERS: menu_orders(m, g, p->selected); break;
     case SCREEN_CITY: menu_city(m, g, p->city); break;
@@ -300,13 +301,14 @@ static void write_letter(Player *p, int offer, const char *title, const char *te
 static void choose_rival(Player *p, Game *g, int other)
 {
     char text[MENU_WIDTH + 2];
-    if (at_war(g, 0, other)) {
-        bool yes = (g->players[other].offers & 1) || ai_accepts_peace(g, other, 0);
-        if (yes) peace_make(g, 0, other);
-        SAY(text, yes ? "%s accept. The war is over." : "%s refuse. The war goes on.", player_name(g, other));
+    if (at_war(g, g->now, other)) {
+        bool person = g->players[other].human, yes = (g->players[other].offers >> g->now & 1) || (!person && ai_accepts_peace(g, other, g->now));
+        if (yes) peace_make(g, g->now, other);
+        else if (person) g->players[g->now].offers |= 1 << other;
+        SAY(text, yes ? "%s accept. The war is over." : person ? "%s will hear it on their turn." : "%s refuse. The war goes on.", player_name(g, other));
         write_letter(p, -1, "Your offer of peace", text);
-    } else if (war_allowed(g, 0, other)) {
-        war_declare(g, 0, other);
+    } else if (war_allowed(g, g->now, other)) {
+        war_declare(g, g->now, other);
         SAY(text, "You are now at war with the %s.", player_name(g, other));
         write_letter(p, -1, "War!", text);
     }
@@ -323,14 +325,14 @@ static void choose(Player *p, Game *g)
         p->screen = SCREEN_MAP;
         break;
     case SCREEN_RESEARCH:
-        if (value >= 0) g->players[0].researching = value;
+        if (value >= 0) g->players[g->now].researching = value;
         p->learned[0] = 0;
         p->screen = SCREEN_MAP;
         break;
-    case SCREEN_RIVALS: if (value > 0) choose_rival(p, g, value); break;
+    case SCREEN_RIVALS: if (value >= 0) choose_rival(p, g, value); break;
     case SCREEN_CITIES: if (value >= 0) open_city(p, g, value); break;
     case SCREEN_GAME:
-        if (value == GAME_FOCUS) g->players[0].focus = (g->players[0].focus + 1) % 3;
+        if (value == GAME_FOCUS) g->players[g->now].focus = (g->players[g->now].focus + 1) % 3;
         if (value == GAME_RESEARCH) open_screen(p, SCREEN_RESEARCH);
         if (value == GAME_RIVALS) open_screen(p, SCREEN_RIVALS);
         if (value == GAME_CITIES) open_screen(p, SCREEN_CITIES);
@@ -341,7 +343,7 @@ static void choose(Player *p, Game *g)
         attack(p, g, p->target);
         break;
     case SCREEN_LETTER:
-        if (p->offer >= 0) peace_make(g, 0, p->offer);
+        if (p->offer >= 0) peace_make(g, g->now, p->offer);
         p->offer = -1;
         p->screen = SCREEN_MAP;
         break;
@@ -357,7 +359,7 @@ static void choose(Player *p, Game *g)
 static void back(Player *p, Game *g)
 {
     if (p->screen == SCREEN_LETTER && p->offer >= 0) {
-        g->players[p->offer].offers &= ~1;
+        g->players[p->offer].offers &= ~(1 << g->now);
         g->players[p->offer].patience = PATIENCE_TURNS;
     }
     bool nested = p->screen == SCREEN_HELP || p->screen == SCREEN_RIVALS || p->screen == SCREEN_CITIES;
@@ -370,15 +372,15 @@ static void back(Player *p, Game *g)
 // Things that need an answer, one at a time, whenever the map is showing.
 static void raise_matters(Player *p, Game *g)
 {
-    if (p->screen != SCREEN_MAP || g->player_count < 1 || !g->players[0].human) return;
+    if (p->screen != SCREEN_MAP || g->player_count < 1 || !g->players[g->now].human) return;
     if (g->win_kind != WIN_NONE && !p->ended) { p->ended = true; open_screen(p, SCREEN_ENDING); return; }
-    if (g->player_count > 1 && !g->players[0].alive && !p->fallen) {
+    if (g->player_count > 1 && !g->players[g->now].alive && !p->fallen) {
         p->fallen = true;
         write_letter(p, -1, "Your last city has fallen", "Watch the others, or leave: L opens the menu.");
         return;
     }
-    for (int o = 1; o < g->player_count; o++)
-        if ((g->players[o].offers & 1) && g->players[o].alive) {
+    for (int o = 0; o < g->player_count; o++)
+        if ((g->players[o].offers >> g->now & 1) && g->players[o].alive) {
             char title[MENU_WIDTH + 2];
             SAY(title, "The %s want peace", player_name(g, o));
             write_letter(p, o, title, "Will you end the war?");
@@ -440,14 +442,14 @@ static void greet(Player *p, const Game *g)
     if (g->event_count < p->events_seen) p->events_seen = 0;
     for (; p->events_seen < g->event_count; p->events_seen++) {
         const Event *e = &g->events[p->events_seen];
-        if (e->kind == EVENT_MET && (e->who == 0 || e->other == 0)) tell(p, "You meet the %s.", player_name(g, e->who ? e->who : e->other));
+        if (e->kind == EVENT_MET && (e->who == g->now || e->other == g->now)) tell(p, "You meet the %s.", player_name(g, e->who == g->now ? e->other : e->who));
     }
 }
 
 bool player_update(Player *p, Game *g, Input in, float dt)
 {
     if (p->news_time > 0 && (p->news_time -= dt) <= 0) p->news_count = 0;
-    if (p->selected >= 0 && (!g->units[p->selected].active || g->units[p->selected].owner != 0)) p->selected = -1;
+    if (p->selected >= 0 && (!g->units[p->selected].active || g->units[p->selected].owner != g->now)) p->selected = -1;
     greet(p, g);
     raise_matters(p, g);
     focus_update(&p->focus, in.pan, dt);
@@ -480,32 +482,49 @@ const Menu *player_menu(const Player *p)
 
 static bool is_capital(const Game *g, int city) { return player_capital(g, g->cities[city].name / 16) == city; }
 
+// What this player should know about, out of everything that happened.
+static bool concerns(const Event *e, int player)
+{
+    return e->who == player || (e->other == player && e->kind != EVENT_BUILT) || e->kind == EVENT_CAPTURE || e->kind == EVENT_DESTROYED || e->kind == EVENT_WAR;
+}
+
+void player_hear(Player *p, const Game *g, int player)
+{
+    for (int i = 0; i < g->event_count; i++) {
+        if (!concerns(&g->events[i], player)) continue;
+        if (p->heard_count == MAX_EVENTS) memmove(p->heard, p->heard + 1, sizeof p->heard - sizeof p->heard[0]), p->heard_count--;
+        p->heard[p->heard_count++] = g->events[i];
+    }
+}
+
 void player_news(Player *p, const Game *g)
 {
+    player_hear(p, g, g->now);
     p->news_count = 0;
     p->events_seen = g->event_count;
     memset(p->passed_units, 0, sizeof p->passed_units);
     p->passed_cities = 0;
     if (p->selected >= 0 && g->units[p->selected].order != ORDER_NONE) p->selected = -1;
-    if (g->player_count < 1) return;
+    if (g->player_count < 1) { p->heard_count = 0; return; }
     uint8_t building = 0;
     for (int i = 0; i < g->city_count; i++) {
         const City *c = &g->cities[i];
-        if (c->owner == 0 || c->item != ITEM_BUILDING(B_EXHIBITION)) continue;
+        if (c->owner == g->now || c->item != ITEM_BUILDING(B_EXHIBITION)) continue;
         building |= 1 << c->owner;
         if (!(p->alarmed >> c->owner & 1)) tell(p, "%s builds the Great Exhibition!", city_name(g, i));
     }
     p->alarmed = building;
     // What touches the player most comes first.
     for (int pass = 0; pass < 2; pass++)
-        for (int i = 0; i < g->event_count; i++) {
-            const Event *e = &g->events[i];
-            bool mine = e->who == 0, on_me = e->other == 0 && e->kind != EVENT_BUILT;
-            bool known = e->who < MAX_PLAYERS && g->players[0].relation[e->who] != UNMET;
+        for (int i = 0; i < p->heard_count; i++) {
+            const Event *e = &p->heard[i];
+            bool mine = e->who == g->now, on_me = e->other == g->now && e->kind != EVENT_BUILT;
+            bool known = e->who < MAX_PLAYERS && g->players[g->now].relation[e->who] != UNMET;
             const char *who = player_name(g, e->who);
             if (pass == 0) {
                 if (e->kind == EVENT_CAPTURE && on_me) tell(p, "The %s take %s!", who, city_name(g, e->what));
                 if (e->kind == EVENT_WAR && on_me) tell(p, "The %s declare war on you!", who);
+                if (e->kind == EVENT_PEACE && (mine || on_me)) tell(p, "You are at peace with the %s.", player_name(g, mine ? e->other : e->who));
                 if (e->kind == EVENT_MET && (mine || on_me)) tell(p, "You meet the %s.", player_name(g, mine ? e->other : e->who));
                 if (e->kind == EVENT_FIGHT && on_me) tell(p, e->extra ? "%s beat your %s." : "%s fail against your %s.", who, e->foe == NOBODY ? "militia" : UNITS[e->foe].name);
                 if (e->kind == EVENT_SEIZED && on_me) tell(p, "The %s seize your %s.", who, UNITS[e->what].name);
@@ -524,9 +543,10 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_WAR && !on_me && !mine && known) tell(p, "The %s attack the %s.", who, player_name(g, e->other));
             }
         }
-    if (g->players[0].human && g->players[0].researching == NO_TECH && !p->learned[0]) {
-        for (int t = 0; t < TECHS; t++) if (tech_available(g, 0, t)) { SAY(p->learned, "Nobody is studying anything."); break; }
-        if (!player_cities(g, 0)) p->learned[0] = 0;
+    p->heard_count = 0;
+    if (g->players[g->now].human && g->players[g->now].researching == NO_TECH && !p->learned[0]) {
+        for (int t = 0; t < TECHS; t++) if (tech_available(g, g->now, t)) { SAY(p->learned, "Nobody is studying anything."); break; }
+        if (!player_cities(g, g->now)) p->learned[0] = 0;
     }
 }
 
@@ -589,16 +609,16 @@ void player_info(const Player *p, const Game *g, char *out, int size)
     Point at = p->focus.cursor;
     const Tile *t = &g->tiles[at.y][at.x];
     int unit = p->selected >= 0 && p->screen != SCREEN_GOTO ? p->selected : my_unit_at(g, at);
-    if (unit < 0 && (t->visible & 1)) unit = unit_at(g, at);
+    if (unit < 0 && (t->visible >> g->now & 1)) unit = unit_at(g, at);
     if (unit >= 0 && (p->selected >= 0 || !t->density)) {
         const Unit *u = &g->units[unit];
-        if (u->owner) snprintf(out, size, "%s: %s  Health %d", player_name(g, u->owner), UNITS[u->type].name, HEALTH - u->damage);
+        if (u->owner != g->now) snprintf(out, size, "%s: %s  Health %d", player_name(g, u->owner), UNITS[u->type].name, HEALTH - u->damage);
         else if (unit_is_civilian(u->type)) snprintf(out, size, "%s  Moves %d%s", UNITS[u->type].name, u->moves, DOING[u->order]);
         else if (unit_capacity(u->type)) snprintf(out, size, "%s  Health %d  Moves %d  %d aboard%s", UNITS[u->type].name, HEALTH - u->damage, u->moves, unit_cargo_count(g, unit), DOING[u->order]);
         else snprintf(out, size, "%s  Health %d  Moves %d%s", UNITS[u->type].name, HEALTH - u->damage, u->moves, DOING[u->order]);
-    } else if ((t->seen & 1) && t->density) {
+    } else if ((t->seen >> g->now & 1) && t->density) {
         const City *c = &g->cities[t->city];
-        if (c->owner) snprintf(out, size, "%s  (%s)", city_name(g, t->city), player_name(g, c->owner));
+        if (c->owner != g->now) snprintf(out, size, "%s  (%s)", city_name(g, t->city), player_name(g, c->owner));
         else snprintf(out, size, "%s: %s", city_name(g, t->city), c->item == ITEM_NONE ? "making nothing" : item_name(c->item));
-    } else snprintf(out, size, "%s%s", land_name(t), (t->seen & 1) && t->improved ? ", improved" : "");
+    } else snprintf(out, size, "%s%s", land_name(g, t), (t->seen >> g->now & 1) && t->improved ? ", improved" : "");
 }

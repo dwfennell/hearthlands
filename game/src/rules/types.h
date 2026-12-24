@@ -94,6 +94,7 @@ typedef struct {
     uint8_t stance, target_city, marching;
     Point rally;
     uint8_t people;                             // 1 + which one, or 0 in games from before they could be chosen
+    uint8_t moved;                              // a person who has ended this turn
 } Player_State;
 
 typedef enum { CHANGE_BUILD, CHANGE_SHRINK, CHANGE_ROAD } ChangeKind;
@@ -120,7 +121,9 @@ typedef struct {
     Tile tiles[MAP_SIZE][MAP_SIZE];     // [y][x]
     City cities[MAX_CITIES];
     Unit units[MAX_UNITS];
-    // Not saved: what the last turn did, in order.
+    // Not saved.
+    uint8_t now;                        // the person at the controller; the screens show what they know
+    // What the last turn did, in order.
     Change changes[MAX_CHANGES];
     Event events[MAX_EVENTS];
 } Game;

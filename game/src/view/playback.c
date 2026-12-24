@@ -16,11 +16,11 @@ static int busiest_change(const Game *g)
     int count[MAX_CITIES] = {0}, best = -1;
     for (int i = 0; i < g->change_count; i++) {
         const Change *c = &g->changes[i];
-        if (g->tiles[c->at.y][c->at.x].seen & 1) count[c->city]++;
+        if (g->tiles[c->at.y][c->at.x].seen >> g->now & 1) count[c->city]++;
     }
     for (int i = 0; i < g->change_count; i++) {
         const Change *c = &g->changes[i];
-        if (!(g->tiles[c->at.y][c->at.x].seen & 1)) continue;
+        if (!(g->tiles[c->at.y][c->at.x].seen >> g->now & 1)) continue;
         if (best < 0 || count[c->city] > count[g->changes[best].city]) best = i;
     }
     return best;
@@ -31,7 +31,7 @@ static void list_changes(Playback *p, Camera cam)
     p->count = 0;
     for (int i = 0; i < p->after->change_count; i++) {
         Point at = p->after->changes[i].at;
-        if ((p->after->tiles[at.y][at.x].seen & 1) && on_screen(cam, at)) p->order[p->count++] = i;
+        if ((p->after->tiles[at.y][at.x].seen >> p->after->now & 1) && on_screen(cam, at)) p->order[p->count++] = i;
     }
 }
 

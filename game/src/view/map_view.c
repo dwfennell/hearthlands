@@ -162,6 +162,8 @@ static const Tile *tile_at(const Game *g, int x, int y)
     return map_inside(x, y) ? &g->tiles[y][x] : &OUTSIDE;
 }
 
+static uint8_t eye = 1;                 // the bit in a tile of whoever is looking
+
 static bool river_joins(const Tile *t) { return t->river || t->terrain == T_OCEAN; }
 static bool road_joins(const Tile *t) { return t->road || t->density; }
 
@@ -174,14 +176,14 @@ static int path_mask(const Game *g, int x, int y, bool (*joins)(const Tile *))
 
 static int ground_sprite(const Tile *t)
 {
-    if (!(t->seen & 1)) return SPR_FOG;
+    if (!(t->seen & eye)) return SPR_FOG;
     if (t->worked && (t->terrain == T_GRASS || t->terrain == T_PLAINS)) return SPR_FIELD;
     return SPR_TERRAIN + t->terrain;
 }
 
 static int object_sprite(const Game *g, const Tile *t, int x, int y, const BuildAnims *anims)
 {
-    if (!(t->seen & 1)) return -1;
+    if (!(t->seen & eye)) return -1;
     for (int i = 0; anims && i < anims->count; i++) {
         const BuildAnim *a = &anims->list[i];
         if (a->at.x == x && a->at.y == y && a->progress < 0.5f) return SPR_SCAFFOLD;
@@ -227,7 +229,7 @@ static void find_units(const MapPicture *p, int row0, int row1)
     for (int i = 0; i < g->unit_count; i++) if (g->units[i].active && !unit_aboard(g, i)) crowd[g->units[i].at.y][g->units[i].at.x]++;
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
-        if (!u->active || unit_aboard(g, i) || (u->owner != 0 && !(g->tiles[u->at.y][u->at.x].visible & 1))) continue;
+        if (!u->active || unit_aboard(g, i) || (u->owner != g->now && !(g->tiles[u->at.y][u->at.x].visible & eye))) continue;
         int x, y, row = (int)ceilf(p->motion->x[i] + p->motion->y[i] - 0.01f);
         map_view_place(p->cam, p->motion->x[i], p->motion->y[i], &x, &y);
         if (row < row0 || row > row1 || x < -TILE_W || x > 320) continue;
@@ -252,7 +254,7 @@ static void draw_health(const MapPicture *p)
     for (int i = 0; i < standing_count; i++) {
         const Unit *u = &p->game->units[standing[i].unit];
         if (u->damage) draw_bar(standing[i].x + 11, standing[i].y + 4, HEALTH - u->damage);
-        int aboard = u->owner == 0 ? unit_cargo_count(p->game, standing[i].unit) : 0;
+        int aboard = u->owner == p->game->now ? unit_cargo_count(p->game, standing[i].unit) : 0;
         for (int n = 0; n < aboard; n++) {          // a mark for each passenger
             int x = standing[i].x + 16 - aboard * 2 + n * 4, y = standing[i].y + 29;
             rdpq_set_fill_color(RGBA32(20, 18, 16, 255));
@@ -282,6 +284,7 @@ static void draw_arrow(const MapPicture *p)
 void map_view_draw(const MapPicture *p)
 {
     const Game *g = p->game;
+    eye = 1 << g->now;
     int origin_x, origin_y;                         // of tile (0, 0)
     map_view_place(p->cam, 0, 0, &origin_x, &origin_y);
 
@@ -297,20 +300,20 @@ void map_view_draw(const MapPicture *p)
     for (int row = row0; row <= row1; row++)
         EACH_COLUMN(row, x, y) {
             const Tile *t = tile_at(g, x, y);
-            add(ground_sprite(t), SCREEN_X, SCREEN_Y, !(t->visible & 1) && (t->seen & 1));
+            add(ground_sprite(t), SCREEN_X, SCREEN_Y, !(t->visible & eye) && (t->seen & eye));
         }
     flush();
     for (int row = row0; row <= row1; row++)
         EACH_COLUMN(row, x, y) {
             const Tile *t = tile_at(g, x, y);
-            if ((t->seen & 1) && t->river) add(SPR_RIVER + path_mask(g, x, y, river_joins), SCREEN_X, SCREEN_Y, !(t->visible & 1));
+            if ((t->seen & eye) && t->river) add(SPR_RIVER + path_mask(g, x, y, river_joins), SCREEN_X, SCREEN_Y, !(t->visible & eye));
         }
     flush();
     for (int row = row0; row <= row1; row++)
         EACH_COLUMN(row, x, y) {
             const Tile *t = tile_at(g, x, y);
-            if ((t->seen & 1) && t->road && !t->density)
-                add(SPR_ROAD + path_mask(g, x, y, road_joins), SCREEN_X, SCREEN_Y, !(t->visible & 1));
+            if ((t->seen & eye) && t->road && !t->density)
+                add(SPR_ROAD + path_mask(g, x, y, road_joins), SCREEN_X, SCREEN_Y, !(t->visible & eye));
         }
     flush();
 
@@ -328,7 +331,7 @@ void map_view_draw(const MapPicture *p)
         EACH_COLUMN(row, x, y) {
             const Tile *t = tile_at(g, x, y);
             int spr = object_sprite(g, t, x, y, p->anims);
-            if (spr >= 0) add(spr, SCREEN_X, SCREEN_Y - (OBJECT_H - TILE_H), !(t->visible & 1));
+            if (spr >= 0) add(spr, SCREEN_X, SCREEN_Y - (OBJECT_H - TILE_H), !(t->visible & eye));
         }
         for (int i = 0; i < standing_count; i++) {
             const Unit *u = &g->units[standing[i].unit];

@@ -1,4 +1,5 @@
-// What the player is doing: cursor, chosen unit, open screen. No N64 calls here.
+// What one person is doing: cursor, chosen unit, open screen. The functions take the
+// person at the controller (Game.now) unless they say otherwise. No N64 calls here.
 #ifndef PLAYER_H
 #define PLAYER_H
 
@@ -31,6 +32,8 @@ typedef struct {
     uint8_t alarmed;            // rivals known to be building the Great Exhibition, as bits
     bool fallen;                // the loss of the last city has been told
     int events_seen;
+    Event heard[MAX_EVENTS];    // what happened since this player last looked, for the news
+    int heard_count;
     bool ended;                 // the ending has been shown
     uint8_t screen;
     int city, offer;            // the city or the player that a screen is about; offer: -1 if none
@@ -47,7 +50,8 @@ void player_start(Player *p, const Game *g);                        // first uni
 bool player_update(Player *p, Game *g, Input in, float dt);         // true: end the turn
 const char *player_hint(const Player *p, const Game *g);            // what the buttons do now
 void player_info(const Player *p, const Game *g, char *out, int size);     // what is under the cursor
-void player_news(Player *p, const Game *g);                         // after a turn: what happened
+void player_hear(Player *p, const Game *g, int player);              // notes the events that concern a player
+void player_news(Player *p, const Game *g);                         // before a turn: hears, then tells what happened
 void player_tell(Player *p, const char *message);                   // adds a line to the news
 const Menu *player_menu(const Player *p);                           // NULL if only the map is open
 

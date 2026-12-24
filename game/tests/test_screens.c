@@ -153,6 +153,35 @@ static void peoples_can_be_chosen(void)
     CHECK(t.rivals == 1 && row_with("Rival 1") >= 0 && row_with("Rival 2") < 0);
 }
 
+// Up to four seats, people first; everyone has their own people.
+static void friends_can_join(void)
+{
+    title_start(&t, NONE, -1, 7);
+    CHECK(title_game(&t).humans == 1 && title_game(&t).players == 4);
+    press("Rival 1", (Input){.a = true});
+    press("Players", (Input){.a = true});
+    CHECK(t.humans == 2 && t.rivals == 2 && row_with("Your people") < 0 && row_with("Player 1") >= 0 && row_with("Player 2") >= 0 && row_with("Player 3") < 0);
+    CHECK(row_with("Rival 1") > row_with("Player 2") && row_with("Rival 3") < 0);
+    CHECK(people_on("Player 1") < PEOPLES && people_on("Player 2") < PEOPLES && people_on("Player 1") != people_on("Player 2"));
+    for (int i = 0; i < PEOPLES; i++) { press("Player 2", (Input){.a = true}); CHECK(people_on("Player 2") < PEOPLES && people_on("Player 2") != people_on("Player 1")); }
+    press("Players", (Input){.a = true});
+    press("Players", (Input){.a = true});
+    CHECK(t.humans == 4 && t.rivals == 0 && row_with("Player 4") >= 0 && row_with("Rivals") >= 0);
+    int seen = 0;
+    GameSetup s = title_game(&t);
+    for (int p = 0; p < 4; p++) seen |= 1 << s.people[p];
+    CHECK(s.humans == 4 && s.players == 4 && __builtin_popcount(seen) == 4 && seen < 1 << PEOPLES);
+    press("Rivals", (Input){.a = true});
+    CHECK(t.rivals == 0);                                           // no seat left
+    press("Players", (Input){.a = true});
+    CHECK(t.humans == 1 && row_with("Your people") >= 0);
+    press("Players", (Input){.dir = {1, 0}});
+    CHECK(press("Rivals", (Input){.a = true}) == TITLE_WAITING && t.rivals == 1 && people_on("Rival 1") == ANYONE);
+    press("Rivals", (Input){.dir = {-1, 0}});
+    press("Rivals", (Input){.dir = {-1, 0}});
+    CHECK(t.rivals == 2);                                           // around, as far as there are seats
+}
+
 // Every line fits the panel, and the panel fits the screen.
 static void the_title_fits(void)
 {
@@ -160,6 +189,7 @@ static void the_title_fits(void)
     for (int i = 0; i < 300; i++) {
         CHECK(t.menu.count <= MENU_ROWS + 1);
         for (int k = 0; k < t.menu.count; k++) CHECK(strlen(t.menu.lines[k].text) <= TITLE_WIDTH);
+        CHECK(t.humans >= 1 && t.humans + t.rivals <= MAX_PLAYERS);
         title_update(&t, i % 7 ? (Input){.dir = {1, 0}} : (Input){.dir = {0, 1}}, i, 1);
         title_update(&t, (Input){0}, i, 1);
     }
@@ -230,6 +260,6 @@ int main(void)
     RUN(older_saves_still_open); RUN(a_saved_game_is_not_replaced_by_accident);
     RUN(saves_are_checked); RUN(a_saved_game_goes_on_the_same); RUN(units_slide_and_jumps_snap);
     RUN(only_visible_fights_show); RUN(title_sets_up_a_game);
-    RUN(title_lists_the_saved_games); RUN(the_setup_can_be_left); RUN(peoples_can_be_chosen); RUN(the_title_fits);
+    RUN(title_lists_the_saved_games); RUN(the_setup_can_be_left); RUN(peoples_can_be_chosen); RUN(friends_can_join); RUN(the_title_fits);
     return FINISH();
 }

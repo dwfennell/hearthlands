@@ -20,6 +20,10 @@ not on a real console.
   settle, gather armies, lay siege, make peace and land troops from the sea.
 - **One land or islands.** Galleys carry four units each; war galleys and frigates
   hunt them. Every map number makes a different world.
+- **Up to four players on one console.** Take turns with one controller or one each,
+  against each other and any rivals that fit in the four seats. The map stays hidden
+  between turns, and everyone gets the news they missed.
+- **Six peoples, each good at something**, from harder attacks to faster learning.
 - **Three save slots**, saved after every turn.
 
 There are four ways to win:
@@ -55,6 +59,9 @@ On other systems, open `game/game.z64` in Ares.
 | Z | Z | Soldiers hold and dig in, others wait this turn; in a city, let it choose for itself |
 | L | Q | Menu: research, taxes, cities, rivals, help |
 | Start | Return | End the turn, at any time |
+
+With several players, the next one presses A when they are ready, on their own
+controller or on the first. Peace between two players needs a yes from both.
 
 Walk into an enemy to attack. Walk onto a galley to board it, and push the galley
 at the shore to land.

@@ -5,8 +5,10 @@
 const char *player_name(const Game *g, int player)
 {
     if (player >= MAX_PLAYERS) return "Nobody";
-    return player == 0 ? "You" : PEOPLE[g->players[player].nature % PEOPLES].name;
+    return player == g->now ? "You" : people_name(g, player);
 }
+
+const char *people_name(const Game *g, int player) { return PEOPLE[g->players[player].nature % PEOPLES].name; }
 
 const char *city_name(const Game *g, int city)
 {
@@ -29,10 +31,10 @@ const char *city_name(const Game *g, int city)
     return NAMES[people ? LIST[(people - 1) % PEOPLES] : founder][name % 16];
 }
 
-const char *land_name(const Tile *t)
+const char *land_name(const Game *g, const Tile *t)
 {
     static const char *NAMES[] = {"Ocean", "Shore", "Grassland", "Plains", "Forest", "Hills", "Mountains"};
-    if (!(t->seen & 1)) return "";
+    if (!(t->seen >> g->now & 1)) return "";
     return t->river ? "River" : NAMES[t->terrain];
 }
 

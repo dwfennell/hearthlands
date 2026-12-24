@@ -4,11 +4,16 @@
 #include "types.h"
 
 // Who plays, and where. In people, a People for each player, or ANYONE.
-typedef struct { uint32_t seed; int players, difficulty; World world; uint8_t people[MAX_PLAYERS]; } GameSetup;
+// The first of the players are humans (0 counts as 1), the rest are rivals.
+typedef struct { uint32_t seed; int players, difficulty; World world; uint8_t people[MAX_PLAYERS]; int humans; } GameSetup;
 void game_setup_with(Game *g, const GameSetup *s);
 void game_new(Game *g, uint32_t seed);      // alone on a new map, with two settlers
 void game_setup_world(Game *g, uint32_t seed, int players, int difficulty, World world);
 void game_setup(Game *g, uint32_t seed, int players, int difficulty);       // player 0 is the human
+
+// Each person moves in turn; then the world does.
+bool game_next_person(Game *g);             // on to whoever has not moved yet; false if everyone has
+int  game_people(const Game *g);            // how many people are still at it
 
 // A turn, in small parts so the picture can keep moving. First standing orders are
 // carried out, then the rivals move, then the world does.

@@ -45,7 +45,7 @@ void hud_draw_cities(const Game *g, Camera cam)
 {
     for (int i = 0; i < g->city_count; i++) {
         const City *c = &g->cities[i];
-        if (!(g->tiles[c->center.y][c->center.x].seen & 1) || !motion_in_view(cam, c->center.x, c->center.y)) continue;
+        if (!(g->tiles[c->center.y][c->center.x].seen >> g->now & 1) || !motion_in_view(cam, c->center.x, c->center.y)) continue;
         if (g->tiles[c->center.y][c->center.x].density == 0) continue;
         char label[32];
         int x, y, width = snprintf(label, sizeof label, "%s%s %d", player_capital(g, c->name / 16) == i ? "*" : "", city_name(g, i), c->population) * LETTER;
@@ -85,7 +85,7 @@ static void draw_menu(const Menu *m)
 static void draw_top(const Game *g)
 {
     char words[MENU_WIDTH + 2];
-    const Player_State *p = &g->players[0];
+    const Player_State *p = &g->players[g->now];
     box(0, 0, 320, 24, RGB(PAL_FOG));
     snprintf(words, sizeof words, "Turn %d", g->turn);
     text(MARGIN, 20, STYLE_PLAIN, words);
@@ -116,6 +116,24 @@ void hud_draw(const Game *shown, const Player *p, const Game *now, Camera cam, c
         box(MARGIN - 4, 28 + i * 12, MARGIN + width + 4, 39 + i * 12, RGB(PAL_INK));
         text(MARGIN, 37 + i * 12, STYLE_PLAIN, p->news[i]);
     }
+}
+
+void hud_draw_pass(const Game *g, bool working, bool own_controller)
+{
+    char title[MENU_WIDTH + 2], turn[MENU_WIDTH + 2], what[MENU_WIDTH + 2];
+    snprintf(title, sizeof title, "%s, your turn", people_name(g, g->now));
+    snprintf(turn, sizeof turn, "Player %d   Turn %d", g->now + 1, g->turn);
+    if (own_controller && g->now) snprintf(what, sizeof what, "Controller %d or 1: press A when ready", g->now + 1);
+    else if (own_controller) snprintf(what, sizeof what, "Controller 1: press A when ready");
+    else snprintf(what, sizeof what, "Pass the controller, then press A");
+    box(0, 0, 320, 240, RGB(PAL_INK));
+    if (working) { text(160 - 18 * LETTER / 2, 122, STYLE_PLAIN, "The world moves..."); return; }
+    box(24, 84, 296, 156, RGB(TEAM[g->now]));
+    box(26, 86, 294, 154, RGB(PAL_FOG));
+    box(26, 86, 294, 104, RGB(TEAM_DARK[g->now]));
+    text(160 - (int)strlen(title) * LETTER / 2, 98, STYLE_PLAIN, title);
+    text(160 - (int)strlen(turn) * LETTER / 2, 122, STYLE_PLAIN, turn);
+    text(160 - (int)strlen(what) * LETTER / 2, 142, STYLE_GOLD, what);
 }
 
 void hud_draw_title(const Title *t)

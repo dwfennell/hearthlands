@@ -5,7 +5,7 @@
 
 // The lines with a number after them come once for each slot or player.
 enum {
-    LINE_NEW, LINE_START, LINE_RIVALS, LINE_DIFFICULTY, LINE_WORLD, LINE_MAP, LINE_KEEP, LINE_ABOUT,
+    LINE_NEW, LINE_START, LINE_HUMANS, LINE_RIVALS, LINE_DIFFICULTY, LINE_WORLD, LINE_MAP, LINE_KEEP, LINE_ABOUT,
     LINE_GAME = 10, LINE_REPLACE = 20, LINE_PEOPLE = 30
 };
 
@@ -25,11 +25,15 @@ static void write_setup(Title *t)
 {
     Menu *m = &t->menu;
     menu_add(m, LINE_START, true, "Start the game");
-    menu_add(m, LINE_PEOPLE, true, "Your people  < %s >", PEOPLE[t->people[0]].name);
+    menu_add(m, LINE_HUMANS, true, "Players      < %d >", t->humans);
     if (t->rivals) menu_add(m, LINE_RIVALS, true, "Rivals       < %d >", t->rivals);
-    else menu_add(m, LINE_RIVALS, true, "Rivals       < none >");
-    for (int p = 1; p <= t->rivals; p++)
-        menu_add(m, LINE_PEOPLE + p, true, "  Rival %d    < %s >", p, t->people[p] == ANYONE ? "Anyone" : PEOPLE[t->people[p]].name);
+    else menu_add(m, LINE_RIVALS, t->humans < MAX_PLAYERS, "Rivals       < none >");
+    for (int p = 0; p < t->humans + t->rivals; p++) {
+        const char *people = t->people[p] == ANYONE ? "Anyone" : PEOPLE[t->people[p]].name;
+        if (p >= t->humans) menu_add(m, LINE_PEOPLE + p, true, "  Rival %d    < %s >", p - t->humans + 1, people);
+        else if (t->humans == 1) menu_add(m, LINE_PEOPLE, true, "Your people  < %s >", people);
+        else menu_add(m, LINE_PEOPLE + p, true, "  Player %d   < %s >", p + 1, people);
+    }
     menu_add(m, LINE_DIFFICULTY, t->rivals > 0, "Difficulty   < %s >", LEVELS[t->difficulty]);
     menu_add(m, LINE_WORLD, true, "World        < %s >", t->world == WORLD_ISLANDS ? "Islands" : "One land");
     menu_add(m, LINE_MAP, true, "Map          < %lu >", (unsigned long)t->map);
@@ -63,7 +67,7 @@ void title_open(Title *t, TitlePage page)
 
 void title_start(Title *t, const SlotInfo saved[SLOTS], int newest, uint32_t map)
 {
-    *t = (Title){.rivals = 3, .difficulty = 1, .map = map, .newest = newest, .people = {map % PEOPLES, ANYONE, ANYONE, ANYONE}};
+    *t = (Title){.humans = 1, .rivals = 3, .difficulty = 1, .map = map, .newest = newest, .people = {map % PEOPLES, ANYONE, ANYONE, ANYONE}};
     memcpy(t->saved, saved, sizeof t->saved);
     title_open(t, PAGE_GAMES);
 }
@@ -71,19 +75,32 @@ void title_start(Title *t, const SlotInfo saved[SLOTS], int newest, uint32_t map
 // Nobody plays the same people as someone else. Only rivals can be left open.
 static void change_people(Title *t, int player, int by)
 {
-    int choices = PEOPLES + (player > 0), at = t->people[player] == ANYONE ? PEOPLES : t->people[player];
+    int choices = PEOPLES + (player >= t->humans), at = t->people[player] == ANYONE ? PEOPLES : t->people[player];
     for (bool taken = by != 0; taken;) {
         at = (at + by + choices) % choices;
         taken = false;
-        for (int p = 0; p <= t->rivals; p++) taken |= p != player && t->people[p] == at;
+        for (int p = 0; p < t->humans + t->rivals; p++) taken |= p != player && t->people[p] == at;
     }
     t->people[player] = at == PEOPLES ? ANYONE : at;
 }
 
 static void change_rivals(Title *t, int by)
 {
-    t->rivals = (t->rivals + by + MAX_PLAYERS) % MAX_PLAYERS;
-    for (int p = t->rivals + 1; p < MAX_PLAYERS; p++) t->people[p] = ANYONE;
+    int choices = MAX_PLAYERS - t->humans + 1;
+    t->rivals = (t->rivals + by + choices) % choices;
+    for (int p = t->humans + t->rivals; p < MAX_PLAYERS; p++) t->people[p] = ANYONE;
+}
+
+// Rivals make room when there are not enough seats.
+static void change_humans(Title *t, int by)
+{
+    if (!by) return;
+    int before = t->humans;
+    t->humans = (t->humans - 1 + by + MAX_PLAYERS) % MAX_PLAYERS + 1;
+    if (t->rivals > MAX_PLAYERS - t->humans) t->rivals = MAX_PLAYERS - t->humans;
+    for (int p = t->humans; p < before; p++) t->people[p] = ANYONE;
+    change_rivals(t, 0);
+    for (int p = before; p < t->humans; p++) if (t->people[p] == ANYONE) change_people(t, p, 1);
 }
 
 static TitleChoice begin(Title *t)
@@ -113,6 +130,7 @@ TitleChoice title_update(Title *t, Input in, uint32_t random, float dt)
     if (in.b) { title_open(t, PAGE_GAMES); return TITLE_WAITING; }
     if (in.start || (in.a && line == LINE_START)) return begin(t);
     if (line >= LINE_PEOPLE) change_people(t, line - LINE_PEOPLE, by);
+    if (line == LINE_HUMANS) change_humans(t, by);
     if (line == LINE_RIVALS) change_rivals(t, by);
     if (line == LINE_DIFFICULTY) t->difficulty = (t->difficulty + by + 3) % 3;
     if (line == LINE_WORLD) t->world = (t->world + by + WORLDS) % WORLDS;
@@ -124,7 +142,7 @@ TitleChoice title_update(Title *t, Input in, uint32_t random, float dt)
 
 GameSetup title_game(const Title *t)
 {
-    GameSetup s = {t->map, t->rivals + 1, t->difficulty, t->world, {0}};
+    GameSetup s = {.seed = t->map, .players = t->humans + t->rivals, .difficulty = t->difficulty, .world = t->world, .humans = t->humans};
     memcpy(s.people, t->people, sizeof s.people);
     return s;
 }

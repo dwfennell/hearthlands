@@ -132,7 +132,7 @@ void game_setup_with(Game *g, const GameSetup *s)
     }
     int first = rng_next(&g->rng) % PEOPLES;
     for (int p = 0; p < players; p++) {
-        g->players[p] = (Player_State){.alive = 1, .human = p == 0, .researching = NO_TECH, .target_city = NO_CITY, .gold = START_GOLD};
+        g->players[p] = (Player_State){.alive = 1, .human = p < (s->humans ? s->humans : 1), .researching = NO_TECH, .target_city = NO_CITY, .gold = START_GOLD};
         add_player(g, p, starts[p]);
         unit_add(g, U_WARRIOR, p, nearby(g, starts[p]));
         unit_add(g, U_SCOUT, p, nearby(g, starts[p]));
@@ -171,6 +171,29 @@ static void run_automatic_cities(Game *g)
         City *c = &g->cities[i];
         if (g->players[c->owner].human && c->automatic && (c->item == ITEM_NONE || c->item == ITEM_WEALTH)) city_set_item(g, i, ai_pick_item(g, i, false));
     }
+}
+
+// --- Turns ---
+
+bool game_next_person(Game *g)
+{
+    for (int p = 0; p < g->player_count; p++)
+        if (g->players[p].human && !g->players[p].moved) { g->now = p; return true; }
+    return false;
+}
+
+int game_people(const Game *g)
+{
+    int n = 0;
+    for (int p = 0; p < g->player_count; p++) n += g->players[p].human && (g->players[p].alive || !g->players[p].moved);
+    return n;
+}
+
+// The fallen sit out, but someone has to keep watching.
+static void new_round(Game *g)
+{
+    for (int p = 0; p < g->player_count; p++) if (g->players[p].alive) g->players[p].moved = 0;
+    for (int p = 0; p < g->player_count && !game_people(g); p++) if (g->players[p].human) g->players[p].moved = 0;
 }
 
 void turn_start(Game *g, TurnWork *w)
@@ -234,6 +257,7 @@ bool turn_step(Game *g, TurnWork *w)
         players_count_land(g);
         players_check_alive(g);
         players_check_win(g);
+        new_round(g);
         g->turn++;
         w->phase++;
         return false;

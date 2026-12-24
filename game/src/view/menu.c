@@ -14,7 +14,6 @@
 void menu_clear(Menu *m, const char *title)
 {
     m->count = 0;
-    m->team = 0;
     m->info[0][0] = m->info[1][0] = m->note[0] = m->foot[0] = 0;
     SAY(m->title, "%s", title);
 }
@@ -75,7 +74,7 @@ void menu_orders(Menu *m, const Game *g, int unit)
     bool boat = unit_is_boat(u->type);
     if (!unit_is_civilian(u->type))
         SAY(m->info[0], "Attack %d  Defense %d  Health %d/%d%s", t->attack, t->defense, HEALTH - u->damage, HEALTH, u->veteran ? "  Veteran" : "");
-    SAY(m->info[1], "%s   Moves %d/%d", land_name(here), u->moves, t->moves);
+    SAY(m->info[1], "%s   Moves %d/%d", land_name(g, here), u->moves, t->moves);
     add_attacks(m, g, unit);
     for (int i = unit_cargo(g, unit, -1); i >= 0; i = unit_cargo(g, unit, i))
         menu_add(m, DO_CARGO + i, g->units[i].moves, "Land %s%s", UNITS[g->units[i].type].name, g->units[i].moves ? "" : "  (next turn)");
@@ -91,7 +90,7 @@ void menu_orders(Menu *m, const Game *g, int unit)
         else menu_add(m, DO_FORTIFY, true, "Hold and dig in  (+%d%% defense)", FORTIFY_PERCENT);
         if (u->damage) menu_add(m, DO_HEAL, true, "Rest until healed");
         int cost = unit_upgrade_cost(g, unit);
-        if (cost) menu_add(m, DO_UPGRADE, g->players[0].gold >= cost, "Become %s  (%d gold)", UNITS[t->becomes].name, cost);
+        if (cost) menu_add(m, DO_UPGRADE, g->players[g->now].gold >= cost, "Become %s  (%d gold)", UNITS[t->becomes].name, cost);
     }
     menu_add(m, DO_GOTO, u->moves, "Go to...");
     if (unit_is_civilian(u->type)) menu_add(m, DO_FORTIFY, true, "Hold until called");
@@ -157,12 +156,12 @@ static void unlocks(char *out, int size, int tech)
 
 void menu_research(Menu *m, const Game *g, const char *news)
 {
-    const Player_State *p = &g->players[0];
+    const Player_State *p = &g->players[g->now];
     menu_clear(m, "What should we learn?");
     if (news && news[0]) SAY(m->info[0], "%s", news);
     SAY(m->info[1], "Science %d a turn, %d saved", p->science_rate, p->science);
     for (int t = 0; t < TECHS; t++) {
-        if (!tech_available(g, 0, t)) continue;
+        if (!tech_available(g, g->now, t)) continue;
         int left = tech_cost(g, t) - p->science, rate = p->science_rate > 0 ? p->science_rate : 1;
         menu_add(m, t, true, "%s%-14s %3d turns", t == p->researching ? ">" : " ", TECHNOLOGIES[t].name, left > 0 ? (left + rate - 1) / rate : 1);
     }
@@ -177,27 +176,28 @@ void menu_research(Menu *m, const Game *g, const char *news)
 void menu_rivals(Menu *m, const Game *g)
 {
     menu_clear(m, "Rivals");
-    int mine = player_strength(g, 0) + 10;
-    if (g->player_count > 1) SAY(m->info[0], "You hold %d%% of the land. %d%% wins.", g->players[0].land * 100 / (g->land ? g->land : 1), DOMINION_PERCENT);
-    if (g->player_count > 1) SAY(m->info[1], "You hold %d of %d capitals. All of them wins.", player_capitals(g, 0), g->player_count);
-    for (int p = 1; p < g->player_count; p++) {
+    int mine = player_strength(g, g->now) + 10;
+    if (g->player_count > 1) SAY(m->info[0], "You hold %d%% of the land. %d%% wins.", g->players[g->now].land * 100 / (g->land ? g->land : 1), DOMINION_PERCENT);
+    if (g->player_count > 1) SAY(m->info[1], "You hold %d of %d capitals. All of them wins.", player_capitals(g, g->now), g->player_count);
+    for (int p = 0; p < g->player_count; p++) {
         const Player_State *o = &g->players[p];
+        if (p == g->now) continue;
         if (!o->alive) { menu_add(m, p, false, "%-12s destroyed", player_name(g, p)); continue; }
-        if (o->relation[0] == UNMET) { menu_add(m, p, false, "Someone you have not met"); continue; }
+        if (o->relation[g->now] == UNMET) { menu_add(m, p, false, "Someone you have not met"); continue; }
         int ratio = (player_strength(g, p) + 10) * 100 / mine;
-        menu_add(m, p, true, "%-12s %-5s %2d%% land  %-8s %.*s", player_name(g, p), o->relation[0] == WAR ? "WAR" : "peace",
+        menu_add(m, p, true, "%-12s %-5s %2d%% land  %-8s %.*s", player_name(g, p), o->relation[g->now] == WAR ? "WAR" : "peace",
                  o->land * 100 / (g->land ? g->land : 1), ratio > 130 ? "stronger" : ratio < 75 ? "weaker" : "equal", player_capitals(g, p), "****");
     }
     if (g->player_count < 2) SAY(m->info[1], "You have the land to yourself.");
     menu_move(m, 0);
     int p = menu_value(m);
-    if (g->players[0].people) SAY(m->note, "You: %s.", PEOPLE[g->players[0].people - 1].good_at);
-    if (p > 0) {
+    if (g->players[g->now].people) SAY(m->note, "You: %s.", PEOPLE[g->players[g->now].people - 1].good_at);
+    if (p >= 0) {
         m->team = p;
         if (g->players[p].people) SAY(m->note, "%s: %s.", player_name(g, p), PEOPLE[g->players[p].people - 1].good_at);
-        if (g->players[0].relation[p] == WAR) SAY(m->foot, "A:offer peace  B:back");
-        else if (war_allowed(g, 0, p)) SAY(m->foot, "A:declare war  B:back");
-        else SAY(m->foot, "Treaty: %d more turns  B:back", TRUCE_TURNS - g->players[0].since[p]);
+        if (g->players[g->now].relation[p] == WAR) SAY(m->foot, "A:offer peace  B:back");
+        else if (war_allowed(g, g->now, p)) SAY(m->foot, "A:declare war  B:back");
+        else SAY(m->foot, "Treaty: %d more turns  B:back", TRUCE_TURNS - g->players[g->now].since[p]);
     } else SAY(m->foot, "B:back");
 }
 
@@ -206,7 +206,7 @@ void menu_cities(Menu *m, const Game *g)
     menu_clear(m, "Your cities");
     for (int i = 0; i < g->city_count; i++) {
         const City *c = &g->cities[i];
-        if (c->owner != 0) continue;
+        if (c->owner != g->now) continue;
         menu_add(m, i, true, "%-12s %3d  %s", city_name(g, i), c->population, c->item == ITEM_NONE ? "- idle -" : item_name(c->item));
     }
     SAY(m->foot, "A:go there  B:back");
@@ -215,7 +215,7 @@ void menu_cities(Menu *m, const Game *g)
 void menu_game(Menu *m, const Game *g)
 {
     static const char *FOCUS[] = {"balanced", "gold", "science"};
-    const Player_State *p = &g->players[0];
+    const Player_State *p = &g->players[g->now];
     menu_clear(m, "Hearthlands");
     SAY(m->info[0], "Turn %d of %d   Map %lu%s", g->turn, LAST_TURN, (unsigned long)g->seed, g->world == WORLD_ISLANDS ? "  Islands" : "");
     SAY(m->info[1], "Gold %d (%+d)   Science %d a turn", p->gold, p->gold_rate, p->science_rate);
@@ -244,9 +244,9 @@ void menu_help(Menu *m)
 void menu_ending(Menu *m, const Game *g)
 {
     static const char *HOW[] = {"", [WIN_DOMINION] = "holds half the land", [WIN_CONQUEST] = "holds every capital", [WIN_EXHIBITION] = "built the Great Exhibition", [WIN_SCORE] = "has the best score"};
-    menu_clear(m, g->winner == 0 ? "You win!" : "The game is over");
+    menu_clear(m, g->winner == g->now ? "You win!" : "The game is over");
     m->team = g->winner;
-    SAY(m->info[0], "%s %s.", g->winner == 0 ? "Your people:" : player_name(g, g->winner), HOW[g->win_kind]);
+    SAY(m->info[0], "%s %s.", g->winner == g->now ? "Your people:" : player_name(g, g->winner), HOW[g->win_kind]);
     SAY(m->info[1], "Turn %d", g->turn);
     for (int i = 0; i < g->player_count; i++) {
         int rank = 0, pick = 0;

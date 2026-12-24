@@ -6,3 +6,4 @@ game/build/
 game/build-auto/
 game/build-auto-islands/
 game/*.ram
+game/build-auto-people/

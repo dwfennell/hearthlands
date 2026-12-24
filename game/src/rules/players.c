@@ -264,6 +264,7 @@ void players_check_alive(Game *g)
             settlers |= g->units[i].active && g->units[i].owner == p && g->units[i].type == U_SETTLER;
         if (settlers) continue;
         g->players[p].alive = 0;
+        g->players[p].moved = 0;                // one last look
         for (int i = 0; i < g->unit_count; i++) if (g->units[i].owner == p) g->units[i].active = false;
         event_add(g, (Event){.kind = EVENT_DESTROYED, .who = p, .other = NOBODY});
     }
