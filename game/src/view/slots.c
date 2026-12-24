@@ -1,0 +1,122 @@
+#include "slots.h"
+
+#include <stddef.h>
+#include <string.h>
+#include "pack.h"
+#include "save_format.h"
+
+#define SLOT_MAGIC 0x48534C54
+#define PARTS 5
+#define ROOM (SLOT_BLOCK - sizeof(SlotHeader))
+#define COUNT(list) (int)(sizeof (list) / sizeof *(list))
+
+_Static_assert(SLOTS * SLOT_COPIES * SLOT_BLOCK <= SAVE_SPACE, "the slots do not fit in the save memory");
+_Static_assert(sizeof(SlotHeader) % 16 == 0, "copies must start on even addresses");
+_Static_assert(sizeof(Player_State) <= PACK_RECORD && sizeof(City) <= PACK_RECORD && sizeof(Tile) <= PACK_RECORD
+               && sizeof(Unit) <= PACK_RECORD && offsetof(Game, players) <= PACK_RECORD, "a record is too big to pack");
+
+// Where each copy goes. The first slot starts past the end of an old save, so
+// that one can be moved here without ever being the only half-written copy.
+static const uint8_t PLACE[SLOTS * SLOT_COPIES] = {5, 0, 1, 3, 2, 4};
+_Static_assert(5 * SLOT_BLOCK >= sizeof(SaveHeader) + SAVE_BYTES, "moving an old save would overwrite it");
+
+static uint8_t packed[ROOM] __attribute__((aligned(16)));
+
+static uint32_t copy_at(int copy) { return PLACE[copy] * SLOT_BLOCK; }
+
+static uint32_t add_up(uint32_t sum, const void *data, size_t bytes)
+{
+    for (size_t i = 0; i < bytes; i++) sum = (sum ^ ((const uint8_t *)data)[i]) * 16777619u;
+    return sum;
+}
+
+static uint32_t copy_sum(SlotHeader h)
+{
+    h.sum = 0;
+    return add_up(add_up(2166136261u, &h, sizeof h), packed, h.bytes);
+}
+
+// Everything worth keeping. Cities and units past the last one are left out.
+static void game_parts(Game *g, int cities, int units, PackPart parts[PARTS])
+{
+    parts[0] = (PackPart){g, offsetof(Game, players), 1, 0};
+    parts[1] = (PackPart){g->players, sizeof(Player_State), MAX_PLAYERS, 0};
+    parts[2] = (PackPart){g->tiles, sizeof(Tile), MAP_SIZE * MAP_SIZE, MAP_SIZE};
+    parts[3] = (PackPart){g->cities, sizeof(City), cities, 0};
+    parts[4] = (PackPart){g->units, sizeof(Unit), units, 0};
+}
+
+static bool load_copy(Slots *s, int copy)       // into `packed`
+{
+    SlotHeader h;
+    s->memory.read(&h, copy_at(copy), sizeof h);
+    if (h.magic != SLOT_MAGIC || h.version != SLOT_VERSION || h.bytes > ROOM) return false;
+    s->memory.read(packed, copy_at(copy) + sizeof h, (h.bytes + 1) & ~1u);
+    if (h.sum != copy_sum(h)) return false;
+    s->copies[copy] = h;
+    return true;
+}
+
+// Which copy of a slot is newer, or which is older. With none, it is the first.
+static int pick_copy(const Slots *s, int slot, bool newer)
+{
+    const SlotHeader *h = &s->copies[slot * SLOT_COPIES];
+    return slot * SLOT_COPIES + (newer ? h[1].order > h[0].order : h[1].order < h[0].order);
+}
+
+void slots_open(Slots *s, SaveMemory memory, Game *scratch)
+{
+    *s = (Slots){.memory = memory};
+    for (int i = 0; i < COUNT(s->copies); i++) load_copy(s, i);
+    if (slots_info(s, 0).used) return;
+    SaveHeader old;
+    memory.read(&old, 0, sizeof old);
+    if (old.magic != SAVE_MAGIC) return;
+    memset(scratch, 0, sizeof *scratch);
+    memory.read(scratch, sizeof old, SAVE_BYTES);
+    if (!save_open(&old, scratch) || !slots_write(s, 0, scratch)) return;
+    memset(&old, 0, sizeof old);
+    memory.write(&old, 0, sizeof old);
+}
+
+bool slots_write(Slots *s, int slot, const Game *g)
+{
+    PackPart parts[PARTS];
+    int copy = pick_copy(s, slot, false);
+    game_parts((Game *)g, g->city_count, g->unit_count, parts);     // packing leaves the game as it is
+    size_t bytes = pack(parts, PARTS, packed, sizeof packed);
+    if (!bytes) return false;
+    SlotHeader h = {.magic = SLOT_MAGIC, .version = SLOT_VERSION, .order = 1, .bytes = bytes};
+    h.info = (SlotInfo){.turn = g->turn, .used = true, .ended = g->win_kind != WIN_NONE, .world = g->world,
+                        .difficulty = g->difficulty, .rivals = g->player_count - 1};
+    for (int i = 0; i < COUNT(s->copies); i++) if (s->copies[i].order >= h.order) h.order = s->copies[i].order + 1;
+    h.sum = copy_sum(h);
+    // The header goes last: until then the sum does not match, and the other copy counts.
+    s->memory.write(packed, copy_at(copy) + sizeof h, (bytes + 1) & ~1u);
+    s->memory.write(&h, copy_at(copy), sizeof h);
+    s->copies[copy] = h;
+    return true;
+}
+
+bool slots_read(Slots *s, int slot, Game *g)
+{
+    for (int i = 0; i < SLOT_COPIES; i++) {
+        PackPart parts[PARTS];
+        int copy = pick_copy(s, slot, i == 0);
+        memset(g, 0, sizeof *g);
+        game_parts(g, MAX_CITIES, MAX_UNITS, parts);
+        if (s->copies[copy].order && load_copy(s, copy) && unpack(parts, PARTS, packed, s->copies[copy].bytes)) return true;
+    }
+    memset(g, 0, sizeof *g);
+    return false;
+}
+
+SlotInfo slots_info(const Slots *s, int slot) { return s->copies[pick_copy(s, slot, true)].info; }
+
+int slots_newest(const Slots *s)
+{
+    int best = -1;
+    for (int i = 0; i < SLOTS; i++)
+        if (slots_info(s, i).used && (best < 0 || s->copies[pick_copy(s, i, true)].order > s->copies[pick_copy(s, best, true)].order)) best = i;
+    return best;
+}

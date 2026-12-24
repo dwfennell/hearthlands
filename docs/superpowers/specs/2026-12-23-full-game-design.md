@@ -36,6 +36,17 @@ it strikes. Swords do not reach across the shoreline; bows and guns do.
 Rivals explore by sea, settle new land, and gather an army at a port, wait for
 enough of it to be aboard, and land near their target.
 
+## Saving
+
+Three slots, saved after every turn, in the ordinary 32 KB of save memory. A game
+is 21 KB in memory; packed (`view/pack.c`) the largest of 60 whole games was 3.2 KB.
+So each slot keeps two copies and overwrites the older one, and switching off in
+the middle of a save costs at most a turn. A game saved before there were slots
+becomes the first. New fields go at the end of a struct, and older saves then
+still open.
+
+A new game takes an empty slot; with none left, the title asks which to replace.
+
 ## Workers
 One action, Improve, whose result depends on the land: farm, mine, lumber camp
 or fishery. Also roads. Workers can run themselves. A spreading city paves over

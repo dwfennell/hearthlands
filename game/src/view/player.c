@@ -25,6 +25,8 @@ static void tell(Player *p, const char *format, ...)
     p->news_time = NEWS_SECONDS;
 }
 
+void player_tell(Player *p, const char *message) { tell(p, "%s", message); }
+
 static void select_unit(Player *p, const Game *g, int unit)
 {
     if (unit < 0) return;

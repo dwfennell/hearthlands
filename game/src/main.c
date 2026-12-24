@@ -16,6 +16,7 @@
 #define autoplay_world(g) ((void)0)
 #define autoplay_step(phase, ticks) ((void)0)
 #define autoplay_part(part) ((void)0)
+#define autoplay_save(ticks) ((void)(ticks))
 #endif
 
 #define STICK_THRESHOLD 35
@@ -29,6 +30,8 @@ static Player player;
 static Playback playback;
 static Motion motion;
 static TurnWork work;
+static Slots slots;
+static int slot;                    // where this game is saved
 
 // --- Input ---
 
@@ -126,7 +129,9 @@ static void start_world(void)
 static void title_screen(void)
 {
     Title title;
-    title_start(&title, save_read(&before), TICKS_READ() / 1000 % MAP_NUMBERS + 1);
+    SlotInfo saved[SLOTS];
+    for (int i = 0; i < SLOTS; i++) saved[i] = slots_info(&slots, i);
+    title_start(&title, saved, slots_newest(&slots), TICKS_READ() / 1000 % MAP_NUMBERS + 1);
     start_world();
     Camera cam = {MAP_SIZE / 2, MAP_SIZE / 2}, goal = cam;
     float visit = 0, rest = 0;
@@ -135,7 +140,11 @@ static void title_screen(void)
     while (1) {
         float dt = frame_time();
         TitleChoice choice = title_update(&title, next_input(), TICKS_READ() / 7, dt);
-        if (choice == TITLE_CONTINUE && save_read(&game)) return;
+#ifdef AUTOPLAY
+        if (choice != TITLE_WAITING || title.full) choice = TITLE_NEW, title.slot = 0;      // always a new game
+#endif
+        if (choice != TITLE_WAITING) slot = title.slot;
+        if (choice == TITLE_CONTINUE && slots_read(&slots, slot, &game)) return;
 #ifdef AUTOPLAY
         title.map = AUTO_MAP, title.difficulty = 0, title.world = AUTO_WORLD;
 #endif
@@ -206,6 +215,13 @@ static void look_at_trouble(float dt)
     }
 }
 
+static void save(void)
+{
+    uint32_t start = TICKS_READ();
+    if (!slots_write(&slots, slot, &game)) player_tell(&player, "No room to save. Your last save is kept.");
+    autoplay_save(TICKS_SINCE(start));
+}
+
 typedef enum { PLAYING, RIVALS_MOVE, CITIES_GROW } Stage;
 
 static void play(void)
@@ -213,7 +229,7 @@ static void play(void)
     Stage stage = PLAYING;
     player_start(&player, &game);
     motion_reset(&motion, &game);
-    save_write(&game);
+    save();
 
     while (!player.quit) {
         float dt = frame_time();
@@ -241,7 +257,7 @@ static void play(void)
             if (!playback_update(&playback, dt, in.b || in.hurry)) {
                 stage = PLAYING;
                 player_news(&player, &game);
-                save_write(&game);
+                save();
             } else if (playback.applied > built) sound_play(SOUND_BUILD);
         }
 
@@ -264,7 +280,7 @@ static void play(void)
         hud_draw(shown, &player, &game, cam, stage == PLAYING ? NULL : stage == CITIES_GROW ? "Your lands grow...  B:skip" : "Rivals move...  B:hurry");
         show_frame(frame);
     }
-    save_write(&game);
+    save();
 }
 
 int main(void)
@@ -277,7 +293,7 @@ int main(void)
     joypad_init();
     hud_init();
     map_view_init();
-    save_init();
+    slots_open(&slots, save_memory(), &before);
     sound_init();
     while (1) {
         title_screen();

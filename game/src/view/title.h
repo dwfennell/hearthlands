@@ -3,8 +3,10 @@
 #define TITLE_H
 
 #include "player.h"
+#include "slots.h"
 
 #define MAP_NUMBERS 99999
+#define TITLE_WIDTH 30              // letters that fit in a line
 
 typedef enum { TITLE_WAITING, TITLE_CONTINUE, TITLE_NEW } TitleChoice;
 typedef struct {
@@ -12,11 +14,13 @@ typedef struct {
     Stepper stepper;
     int rivals, difficulty, world;
     uint32_t map;
-    bool sure;                      // asking whether to replace the saved game
-    bool saved;                     // there is a game to carry on
+    SlotInfo saved[SLOTS];
+    int newest;                     // slot, or -1
+    int slot;                       // once chosen: the one to carry on, or for the new game
+    bool full;                      // asking which saved game to replace
 } Title;
 
-void title_start(Title *t, bool saved, uint32_t map);
+void title_start(Title *t, const SlotInfo saved[SLOTS], int newest, uint32_t map);
 TitleChoice title_update(Title *t, Input in, uint32_t random, float dt);
 
 #endif

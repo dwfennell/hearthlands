@@ -29,12 +29,7 @@ typedef struct {
 
 static const AutoStep AUTO_STEPS[] = {
     {14, "title", .shot = true},
-    {16, "choose-new", .dir = {0, 1}},
-    {16.3f, "stop"},
-    {16.5f, "new-game", .start = true},         // asks first if there is a saved game
-    {17, "sure", .dir = {0, 1}},
-    {17.3f, "stop"},
-    {17.5f, "replace", .a = true},
+    {16.5f, "new-game", .start = true},
     {18.5f, "start", .shot = true},
     {20.5f, "orders", .r = true},
     {21, "orders", .a = true},
@@ -104,6 +99,8 @@ static void autoplay_step(int phase, uint32_t ticks)
 {
     if (ticks > auto_longest[phase]) auto_longest[phase] = ticks;
 }
+
+static void autoplay_save(uint32_t ticks) { debugf("save: %ld us\n", (long)TICKS_TO_US(ticks)); }
 
 // Writes a finished frame as text. tools/shots.py turns the log into PNGs.
 static void autoplay_capture(const surface_t *frame)

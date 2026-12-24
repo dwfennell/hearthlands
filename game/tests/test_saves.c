@@ -1,0 +1,196 @@
+// Packing saved games, and the three slots they go in.
+#include "check.h"
+
+#include <stdlib.h>
+#include <string.h>
+#include "../src/rules/game.h"
+#include "../src/view/pack.h"
+#include "../src/view/save_format.h"
+#include "../src/view/slots.h"
+
+static uint8_t memory[SAVE_SPACE];
+static long power = -1;             // bytes that can still be written, or -1 for no limit
+static Slots slots;
+static Game g, copy, scratch;
+
+static void mem_read(void *to, uint32_t at, uint32_t bytes)
+{
+    CHECK(at + bytes <= sizeof memory);
+    memcpy(to, memory + at, bytes);
+}
+
+static void mem_write(const void *from, uint32_t at, uint32_t bytes)
+{
+    CHECK(at + bytes <= sizeof memory);
+    if (power >= 0 && bytes > power) bytes = power;
+    if (power >= 0) power -= bytes;
+    memcpy(memory + at, from, bytes);
+}
+
+static const SaveMemory MEMORY = {mem_read, mem_write};
+
+static void switch_on(void) { power = -1; slots_open(&slots, MEMORY, &scratch); }
+static void empty(void) { memset(memory, 0xA5, sizeof memory); switch_on(); }
+
+static void a_game(Game *to, int map, int turns, int world)
+{
+    game_setup_world(to, map, 4, 1, world);
+    to->players[0].human = 0;
+    for (int i = 0; i < turns && to->win_kind == WIN_NONE; i++) game_end_turn(to);
+}
+
+static void a_loaded_game_goes_on_the_same(void)
+{
+    for (int world = 0; world < WORLDS; world++) {
+        empty();
+        a_game(&g, 9, 60, world);
+        CHECK(slots_write(&slots, 1, &g));
+        switch_on();
+        memset(&copy, 0x5A, sizeof copy);
+        CHECK(slots_read(&slots, 1, &copy) && copy.turn == g.turn);
+        for (int i = 0; i < 20; i++) { game_end_turn(&g); game_end_turn(&copy); }
+        CHECK(g.turn > 60 && memcmp(&g, &copy, offsetof(Game, units)) == 0);
+        CHECK(memcmp(g.units, copy.units, g.unit_count * sizeof(Unit)) == 0);
+    }
+}
+
+static void slots_are_apart(void)
+{
+    empty();
+    CHECK(slots_newest(&slots) == -1 && !slots_info(&slots, 0).used && !slots_read(&slots, 0, &copy) && copy.turn == 0);
+    for (int s = 0; s < SLOTS; s++) { a_game(&g, 20 + s, 5 + s, s & 1); CHECK(slots_write(&slots, s, &g)); }
+    a_game(&g, 30, 12, 0);
+    CHECK(slots_write(&slots, 1, &g) && slots_write(&slots, 1, &g) && slots_write(&slots, 1, &g));
+    switch_on();
+    CHECK(slots_newest(&slots) == 1);
+    for (int s = 0; s < SLOTS; s++) {
+        SlotInfo info = slots_info(&slots, s);
+        CHECK(slots_read(&slots, s, &copy) && copy.seed == (s == 1 ? 30u : 20u + s));
+        CHECK(info.used && !info.ended && info.turn == copy.turn && info.world == copy.world && info.difficulty == 1 && info.rivals == 3);
+    }
+}
+
+// Whenever the power goes, the slot holds the new game or the one before it.
+static void a_save_cut_short_does_no_harm(void)
+{
+    static uint8_t start[SAVE_SPACE];
+    empty();
+    a_game(&g, 41, 9, 0);
+    CHECK(slots_write(&slots, 2, &g));
+    a_game(&g, 40, 30, 0);
+    CHECK(slots_write(&slots, 0, &g));
+    game_end_turn(&g);
+    CHECK(slots_write(&slots, 0, &g));
+    int turn = g.turn, olds = 0, news = 0;
+    memcpy(start, memory, sizeof start);
+    game_end_turn(&g);
+    for (int cut = 0; cut < 4000; cut += 7) {
+        memcpy(memory, start, sizeof start);
+        switch_on();
+        power = cut;
+        slots_write(&slots, 0, &g);
+        switch_on();
+        CHECK(slots_read(&slots, 0, &copy) && (copy.turn == turn || copy.turn == turn + 1));
+        copy.turn == turn ? olds++ : news++;
+        CHECK(slots_read(&slots, 2, &copy) && copy.seed == 41);
+    }
+    CHECK(olds > 100 && news > 10);
+}
+
+static void put_old_save(const Game *old)
+{
+    SaveHeader h = save_header(old);
+    memset(memory, 0, sizeof memory);
+    memcpy(memory, &h, sizeof h);
+    memcpy(memory + sizeof h, old, SAVE_BYTES);
+}
+
+static void a_game_from_before_slots_becomes_the_first(void)
+{
+    a_game(&g, 50, 40, 0);
+    put_old_save(&g);
+    switch_on();
+    CHECK(slots_newest(&slots) == 0 && slots_info(&slots, 0).turn == g.turn && !slots_info(&slots, 1).used && !slots_info(&slots, 2).used);
+    CHECK(slots_read(&slots, 0, &copy) && memcmp(&copy, &g, offsetof(Game, units)) == 0);
+    a_game(&copy, 51, 3, 0);
+    CHECK(slots_write(&slots, 0, &copy));
+    switch_on();
+    CHECK(slots_read(&slots, 0, &copy) && copy.seed == 51);     // the old one does not come back
+    int lost = 0;
+    for (int cut = 0; cut < 4000; cut += 7) {                   // nor is it lost if the power goes on the way
+        put_old_save(&g);
+        power = cut;
+        slots_open(&slots, MEMORY, &scratch);
+        switch_on();
+        lost += !slots_read(&slots, 0, &copy) || copy.turn != g.turn;
+    }
+    CHECK(lost == 0);
+}
+
+static void damaged_saves_are_refused(void)
+{
+    static uint8_t good[SAVE_SPACE];
+    empty();
+    a_game(&g, 60, 30, 0);
+    CHECK(slots_write(&slots, 0, &g));
+    memcpy(good, memory, sizeof good);
+    srand(1);
+    int wrong = 0, refused = 0;
+    for (int i = 0; i < 2000; i++) {
+        memcpy(memory, good, sizeof good);
+        memory[rand() % sizeof memory] ^= 1 << rand() % 8;
+        switch_on();
+        if (!slots_read(&slots, 0, &copy)) refused++;
+        else wrong += copy.turn != g.turn || memcmp(&copy, &g, offsetof(Game, units)) != 0;
+    }
+    CHECK(wrong == 0 && refused > 20);
+}
+
+static void a_game_that_does_not_fit_keeps_the_last_save(void)
+{
+    empty();
+    a_game(&g, 70, 10, 0);
+    CHECK(slots_write(&slots, 0, &g));
+    copy = g;
+    copy.unit_count = MAX_UNITS;
+    for (size_t i = 0; i < sizeof copy.tiles; i++) ((uint8_t *)copy.tiles)[i] = rand();
+    CHECK(!slots_write(&slots, 0, &copy));
+    switch_on();
+    CHECK(slots_read(&slots, 0, &copy) && copy.turn == g.turn);
+}
+
+// Whole games on both worlds must fit with plenty to spare.
+static void long_games_fit(void)
+{
+    for (int map = 1; map <= 6; map++) {
+        empty();
+        game_setup_world(&g, map * 37, 4, map % 3, map & 1);
+        g.players[0].human = 0;
+        while (g.win_kind == WIN_NONE && g.turn < 200) {
+            game_end_turn(&g);
+            if (g.turn % 10 == 0) CHECK(slots_write(&slots, 0, &g));
+        }
+        for (int i = 0; i < SLOTS * SLOT_COPIES; i++) CHECK_MSG(slots.copies[i].bytes < 4096, "%u bytes", (unsigned)slots.copies[i].bytes);
+    }
+}
+
+// A struct that has grown at its end still opens what was saved before.
+static void records_can_grow(void)
+{
+    uint8_t before[20][3], after[30][5], out[400];
+    for (int i = 0; i < 60; i++) before[i / 3][i % 3] = i * 7;
+    memset(after, 0, sizeof after);
+    size_t bytes = pack(&(PackPart){before, 3, 20, 4}, 1, out, sizeof out);
+    CHECK(bytes > 0 && unpack(&(PackPart){after, 5, 30, 4}, 1, out, bytes));
+    for (int i = 0; i < 30; i++) for (int k = 0; k < 5; k++) CHECK(after[i][k] == (i < 20 && k < 3 ? before[i][k] : 0));
+    CHECK(!unpack(&(PackPart){after, 5, 19, 4}, 1, out, bytes) && !unpack(&(PackPart){after, 2, 30, 4}, 1, out, bytes));
+    CHECK(pack(&(PackPart){before, 3, 20, 4}, 1, out, 20) == 0);
+}
+
+int main(void)
+{
+    RUN(records_can_grow); RUN(a_loaded_game_goes_on_the_same); RUN(slots_are_apart); RUN(a_save_cut_short_does_no_harm);
+    RUN(a_game_from_before_slots_becomes_the_first); RUN(damaged_saves_are_refused);
+    RUN(a_game_that_does_not_fit_keeps_the_last_save); RUN(long_games_fit);
+    return FINISH();
+}

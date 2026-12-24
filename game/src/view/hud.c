@@ -125,9 +125,10 @@ void hud_draw_title(const Title *t)
     box(x - 14, 46, 320 - x + 14, 68, RGB(PAL_INK));
     box(x - 12, 48, 320 - x + 12, 66, RGB(PAL_TEAM0_DK));
     text(x, 60, STYLE_GOLD, NAME);
-    box(78, y - 6, 242, y + t->menu.count * 13 + 4, RGB(PAL_INK));
-    box(80, y - 4, 240, y + t->menu.count * 13 + 2, RGB(PAL_FOG));
-    box(82, y + t->menu.at * 13 - 2, 238, y + t->menu.at * 13 + 10, RGB(PAL_FOREST_DK));
+    int left = 160 - TITLE_WIDTH * LETTER / 2, right = 320 - left;
+    box(left - 10, y - 6, right + 10, y + t->menu.count * 13 + 4, RGB(PAL_INK));
+    box(left - 8, y - 4, right + 8, y + t->menu.count * 13 + 2, RGB(PAL_FOG));
+    box(left - 6, y + t->menu.at * 13 - 2, right + 6, y + t->menu.at * 13 + 10, RGB(PAL_FOREST_DK));
     for (int i = 0; i < t->menu.count; i++)
-        text(90, y + i * 13 + 7, !t->menu.lines[i].on ? STYLE_FAINT : i == t->menu.at ? STYLE_GOLD : STYLE_PLAIN, t->menu.lines[i].text);
+        text(left, y + i * 13 + 7, !t->menu.lines[i].on ? STYLE_FAINT : i == t->menu.at ? STYLE_GOLD : STYLE_PLAIN, t->menu.lines[i].text);
 }

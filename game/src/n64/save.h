@@ -1,11 +1,9 @@
-// Keeps one game in the cartridge's save memory.
+// The cartridge's save memory. What goes where is in view/slots.h.
 #ifndef SAVE_H
 #define SAVE_H
 
-#include "../rules/types.h"
+#include "../view/slots.h"
 
-void save_init(void);
-void save_write(const Game *g);
-bool save_read(Game *g);            // false, with g cleared, if there is no good save
+SaveMemory save_memory(void);
 
 #endif

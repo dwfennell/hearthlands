@@ -70,18 +70,49 @@ static void only_visible_fights_show(void)
     CHECK(!motion_busy(&m, &g, (Camera){5, 5}));
 }
 
+static const SlotInfo NONE[SLOTS];
+static const SlotInfo TWO[SLOTS] = {{.used = 1, .turn = 7}, {0}, {.used = 1, .turn = 117, .world = WORLD_ISLANDS, .difficulty = 2, .rivals = 3}};
+static const SlotInfo FULL[SLOTS] = {{.used = 1, .turn = 7}, {.used = 1, .turn = 200, .ended = 1}, {.used = 1, .turn = 117}};
+static Title t;
+
+static int row_with(const char *text)
+{
+    for (int i = 0; i < t.menu.count; i++) if (strstr(t.menu.lines[i].text, text)) return i;
+    return -1;
+}
+
+static TitleChoice press(const char *text, Input in)
+{
+    CHECK_MSG(row_with(text) >= 0, "no line says %s", text);
+    t.menu.at = row_with(text);
+    return title_update(&t, in, 1234, 0.02f);
+}
+
 static void title_sets_up_a_game(void)
 {
-    Title t;
-    title_start(&t, true, 7);
-    CHECK(title_update(&t, (Input){.a = true}, 0, 0.1f) == TITLE_CONTINUE);
-    title_start(&t, false, 7);
-    CHECK(title_update(&t, (Input){.start = true}, 0, 0.1f) == TITLE_NEW && t.map == 7 && t.rivals == 3);
-    menu_move(&t.menu, 1);
-    CHECK(title_update(&t, (Input){.a = true}, 0, 0.1f) == TITLE_WAITING && t.rivals == 0);
-    menu_move(&t.menu, 3);
-    title_update(&t, (Input){.a = true}, 1234, 0.1f);
+    title_start(&t, NONE, -1, 7);
+    CHECK(title_update(&t, (Input){.start = true}, 0, 0.1f) == TITLE_NEW && t.slot == 0 && t.map == 7 && t.rivals == 3);
+    CHECK(press("Rivals", (Input){.a = true}) == TITLE_WAITING && t.rivals == 0);
+    press("Map", (Input){.a = true});
     CHECK(t.map == 1235);
+}
+
+static void title_lists_the_saved_games(void)
+{
+    title_start(&t, TWO, 2, 7);
+    CHECK(row_with("1: Turn 7, one land, Gentle") == 0 && row_with("3: Turn 117, islands, Hard") == 1 && row_with("2:") < 0);
+    CHECK(title_update(&t, (Input){.a = true}, 0, 0.1f) == TITLE_CONTINUE && t.slot == 2);      // starts on the newest
+    title_start(&t, TWO, 2, 7);
+    CHECK(press("1:", (Input){.start = true}) == TITLE_CONTINUE && t.slot == 0);
+    title_start(&t, FULL, 0, 7);
+    CHECK(row_with("2: Turn 200, one land, ended") == 1);
+    for (int i = 0; i < t.menu.count; i++) CHECK(strlen(t.menu.lines[i].text) <= TITLE_WIDTH);
+}
+
+static void a_new_game_takes_an_empty_slot(void)
+{
+    title_start(&t, TWO, 2, 7);
+    CHECK(press("New game", (Input){.a = true}) == TITLE_NEW && t.slot == 1);
 }
 
 // Before there was room for 480 units, there was room for 160, counted in a byte.
@@ -108,29 +139,24 @@ static void older_saves_still_open(void)
 
 static void a_saved_game_is_not_replaced_by_accident(void)
 {
-    Title t;
-    title_start(&t, true, 7);
-    menu_move(&t.menu, 1);
+    title_start(&t, FULL, 1, 7);
+    CHECK(press("New game", (Input){.start = true}) == TITLE_WAITING);
+    CHECK(row_with("Keep") == 0 && t.menu.at == 0 && row_with("New game") < 0);
+    for (int i = 0; i < t.menu.count; i++) CHECK(strlen(t.menu.lines[i].text) <= TITLE_WIDTH);
     CHECK(title_update(&t, (Input){.start = true}, 0, 0.1f) == TITLE_WAITING);
-    CHECK(title_update(&t, (Input){.b = true}, 0, 0.1f) == TITLE_WAITING);
-    CHECK(title_update(&t, (Input){.a = true}, 0, 0.1f) == TITLE_CONTINUE);     // back at the top
-    title_start(&t, true, 7);
-    menu_move(&t.menu, 1);
-    title_update(&t, (Input){.a = true}, 0, 0.1f);
-    menu_move(&t.menu, 1);
-    CHECK(title_update(&t, (Input){.a = true}, 0, 0.1f) == TITLE_NEW);
+    CHECK(title_update(&t, (Input){.a = true}, 0, 0.1f) == TITLE_WAITING && row_with("New game") >= 0 && t.menu.at == 1);
+    press("New game", (Input){.a = true});
+    CHECK(title_update(&t, (Input){.b = true}, 0, 0.1f) == TITLE_WAITING && row_with("New game") >= 0);
+    press("New game", (Input){.a = true});
+    CHECK(press("Replace 3: Turn 117", (Input){.a = true}) == TITLE_NEW && t.slot == 2);
 }
 
 static void the_world_can_be_islands(void)
 {
-    static Title t;
-    title_start(&t, false, 7);
+    title_start(&t, NONE, -1, 7);
     CHECK(t.world == WORLD_LAND);
-    int row = 0;
-    while (row < t.menu.count && !strstr(t.menu.lines[row].text, "World")) row++;
-    t.menu.at = row;
-    title_update(&t, (Input){.a = true}, 1, 0.02f);
-    CHECK(t.world == WORLD_ISLANDS && strstr(t.menu.lines[row].text, "Islands"));
+    press("World", (Input){.a = true});
+    CHECK(t.world == WORLD_ISLANDS && row_with("Islands") >= 0);
 }
 
 int main(void)
@@ -139,5 +165,6 @@ int main(void)
     RUN(older_saves_still_open); RUN(a_saved_game_is_not_replaced_by_accident);
     RUN(saves_are_checked); RUN(a_saved_game_goes_on_the_same); RUN(units_slide_and_jumps_snap);
     RUN(only_visible_fights_show); RUN(title_sets_up_a_game);
+    RUN(title_lists_the_saved_games); RUN(a_new_game_takes_an_empty_slot);
     return FINISH();
 }

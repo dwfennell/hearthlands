@@ -24,7 +24,7 @@ Needs [Ares](https://ares-emu.net) (`brew install --cask ares-emulator`).
 | Q | L | Menu: research, taxes, cities, rivals, help |
 | Return | Start | End the turn, at any time |
 
-The game saves itself in the cartridge's memory after every turn.
+The game saves itself after every turn. There is room for three games.
 
 ## Build it
 

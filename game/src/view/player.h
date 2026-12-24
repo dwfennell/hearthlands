@@ -48,6 +48,7 @@ bool player_update(Player *p, Game *g, Input in, float dt);         // true: end
 const char *player_hint(const Player *p, const Game *g);            // what the buttons do now
 void player_info(const Player *p, const Game *g, char *out, int size);     // what is under the cursor
 void player_news(Player *p, const Game *g);                         // after a turn: what happened
+void player_tell(Player *p, const char *message);                   // adds a line to the news
 const Menu *player_menu(const Player *p);                           // NULL if only the map is open
 
 #endif
