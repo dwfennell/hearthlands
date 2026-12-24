@@ -4,6 +4,7 @@
 #define PLAYER_H
 
 #include "controls.h"
+#include "land.h"
 #include "menu.h"
 
 #define NEWS_LINES 4
@@ -50,6 +51,8 @@ void player_start(Player *p, const Game *g);                        // first uni
 bool player_update(Player *p, Game *g, Input in, float dt);         // true: end the turn
 const char *player_hint(const Player *p, const Game *g);            // what the buttons do now
 void player_info(const Player *p, const Game *g, char *out, int size);     // what is under the cursor
+bool player_card(const Player *p, const Game *g, TileCard *out);         // the land under the cursor; false when hidden
+LandView player_land(const Player *p, const Game *g);               // which tiles to mark now
 void player_hear(Player *p, const Game *g, int player);              // notes the events that concern a player
 void player_news(Player *p, const Game *g);                         // before a turn: hears, then tells what happened
 void player_tell(Player *p, const char *message);                   // adds a line to the news

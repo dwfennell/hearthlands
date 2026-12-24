@@ -1,5 +1,6 @@
 #include "names.h"
 
+#include <stdio.h>
 #include "../rules/rules.h"
 
 const char *player_name(const Game *g, int player)
@@ -31,11 +32,24 @@ const char *city_name(const Game *g, int city)
     return NAMES[people ? LIST[(people - 1) % PEOPLES] : founder][name % 16];
 }
 
-const char *land_name(const Game *g, const Tile *t)
+const char *terrain_name(const Tile *t)
 {
     static const char *NAMES[] = {"Ocean", "Shore", "Grassland", "Plains", "Forest", "Hills", "Mountains"};
+    return NAMES[t->terrain];
+}
+
+const char *land_name(const Game *g, const Tile *t)
+{
     if (!(t->seen >> g->now & 1)) return "";
-    return t->river ? "River" : NAMES[t->terrain];
+    return t->river ? "River" : terrain_name(t);
+}
+
+void yield_words(char *out, int size, Yield y)
+{
+    const struct { int amount; const char *name; } PARTS[] = {{y.food, "food"}, {y.production, "production"}, {y.trade, "trade"}};
+    int n = 0;
+    out[0] = 0;
+    for (int i = 0; i < 3; i++) if (PARTS[i].amount && n < size) n += snprintf(out + n, size - n, "%s%d %s", n ? " " : "", PARTS[i].amount, PARTS[i].name);
 }
 
 const char *improve_name(const Tile *t)

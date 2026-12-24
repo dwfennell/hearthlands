@@ -1,10 +1,11 @@
-// Finding the way. A field holds how many moves each tile is from a goal.
+// Finding the way. A field holds how many half moves each tile is from a goal.
 #ifndef PATH_H
 #define PATH_H
 
 #include "types.h"
 
 #define PATH_FAR 0xFF
+#define PATH_MOVE 2                 // a field counts in halves, because a road step is half a move
 typedef uint8_t PathField[MAP_SIZE][MAP_SIZE];
 
 // Moves from every tile to the nearest goal, for this player's units. Goals
@@ -14,6 +15,7 @@ void path_sea(const Game *g, const Point *goals, int goal_count, int limit, Path
 // The same for one unit, and quicker: it stops once it knows that unit's way, so
 // the field is only good for walking that unit with path_next.
 void path_for(const Game *g, int unit, const Point *goals, int goal_count, int limit, PathField out);
+bool path_fast(const Game *g, int player, int x, int y);    // a road, or its own streets
 bool path_open(const Game *g, int player, int x, int y);    // may its units stand there?
 // The free tile beside a unit that is nearest the goal; false if none is nearer.
 bool path_next(const Game *g, int unit, PathField field, Point *step);

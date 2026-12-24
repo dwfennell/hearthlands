@@ -4,8 +4,11 @@
 
 #include "types.h"
 
+typedef struct { int8_t food, production, trade; } Yield;
 typedef enum { LIMIT_NONE, LIMIT_CONTENT, LIMIT_WATER } CityLimit;
 
+Yield tile_yield(const Tile *t);                // what a citizen working it brings in
+Yield improve_yield(const Tile *t);             // what improving it adds
 bool city_has(const City *c, BuildingType b);
 int  city_store_size(int population);           // food needed for the next growth
 int  city_content_limit(const City *c);         // people it can hold before unrest
@@ -17,7 +20,7 @@ void workers_city(Game *g, int city);
 void city_take_turn(Game *g, int city);         // eat, then grow or shrink
 void city_shrink(Game *g, int city, bool ruins);            // the newest tile steps down
 void city_shrink_at(Game *g, int city, Point at, bool ruins);
-void roads_update(Game *g);
+void change_add(Game *g, ChangeKind kind, Point at, int city);   // for showing the turn
 
 bool city_dock(const Game *g, int city, bool must_be_free, Point *out);     // a sea tile beside it
 int  item_cost(int item);

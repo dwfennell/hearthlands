@@ -11,6 +11,7 @@
 #include "../src/rules/map.h"
 #include "../src/rules/path.h"
 #include "../src/rules/players.h"
+#include "../src/rules/roads.h"
 #include "../src/rules/rules.h"
 #include "../src/rules/units.h"
 #include "check.h"

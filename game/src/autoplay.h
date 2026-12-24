@@ -25,6 +25,7 @@ typedef struct {
     bool mash;              // Start every frame until the next step, hurrying
     bool shot;              // write this frame to the log as a picture
     int robot;              // 1: a rival plays our side too; -1: stop that
+    bool worker;            // everyone but one worker is told to hold
 } AutoStep;
 
 // "make AUTOPLAY=1 PEOPLE=2" shows two people taking turns instead.
@@ -55,6 +56,56 @@ static const AutoStep AUTO_STEPS[] = {
     {40, "ready", .a = true},
     {43, "round-2", .shot = true},
     {45, "done"},
+};
+#elif defined(AUTO_TOUR)
+// "make AUTOPLAY=1 TOUR=1" shows the land, a worker's orders and the tree.
+static const AutoStep AUTO_STEPS[] = {
+    {15.5f, "begin", .start = true},
+    {17, "robot", .robot = 1},
+    {17.5f, "grow", .mash = true},
+    {25, "rest", .robot = -1},
+    {29, "close", .b = true},
+    {29.5f, "close", .b = true},
+    {30, "hold", .worker = true},
+    {30.5f, "next", .r = true},
+    {31.5f, "land-worker", .shot = true},
+    {33.5f, "orders", .a = true},
+    {34, "land-orders", .shot = true},
+    {36, "back", .b = true},
+    {36.5f, "let-go", .b = true},
+    {37, "menu", .l = true},
+    {37.5f, "tree", .a = true},
+    {38, "tree-start", .shot = true},
+    {40, "right", .dir = {1, 0}},
+    {40.1f, "stop"},
+    {40.6f, "right", .dir = {1, 0}},
+    {40.7f, "stop"},
+    {41, "tree-middle", .shot = true},
+    {43, "right", .dir = {1, 0}},
+    {43.1f, "stop"},
+    {43.6f, "right", .dir = {1, 0}},
+    {43.7f, "stop"},
+    {44.2f, "right", .dir = {1, 0}},
+    {44.3f, "stop"},
+    {44.8f, "tree-end", .shot = true},
+    {46.8f, "back", .b = true},
+    {47.3f, "cities", .l = true},
+    {47.8f, "down", .dir = {0, 1}},
+    {47.9f, "stop"},
+    {48.2f, "down", .dir = {0, 1}},
+    {48.3f, "stop"},
+    {48.6f, "cities", .a = true},
+    {49.1f, "city", .a = true},
+    {49.6f, "back", .b = true},
+    {50.4f, "land-city", .shot = true},
+    {52.4f, "off", .dir = {0, 1}},
+    {52.9f, "stop"},
+    {53.4f, "land-tile", .shot = true},
+    {55.4f, "menu", .l = true},
+    {55.9f, "tree", .a = true},
+    {56.4f, "learn", .a = true},
+    {57.4f, "learning", .shot = true},
+    {59.4f, "done"},
 };
 #else
 static const AutoStep AUTO_STEPS[] = {
@@ -103,6 +154,7 @@ static const AutoStep AUTO_STEPS[] = {
 
 static const char *auto_shot;            // the picture wanted, if any
 static int auto_robot;
+static bool auto_worker;
 
 static Input autoplay(void)
 {
@@ -114,6 +166,7 @@ static Input autoplay(void)
         now = AUTO_STEPS[step++];
         in = (Input){.a = now.a, .b = now.b, .r = now.r, .l = now.l, .z = now.z, .start = now.start};
         if (now.robot) auto_robot = now.robot;
+        auto_worker |= now.worker;
         debugf("auto: %s\n", now.label);
         if (now.shot) auto_shot = now.label;
     }
@@ -124,7 +177,18 @@ static Input autoplay(void)
     return in;
 }
 
-static void autoplay_world(Game *g) { if (auto_robot) g->players[0].human = auto_robot < 0; }
+static void autoplay_world(Game *g)
+{
+    if (auto_robot) g->players[0].human = auto_robot < 0;
+    bool found = false;
+    for (int i = 0; auto_worker && i < g->unit_count; i++) {
+        Unit *u = &g->units[i];
+        if (!u->active || u->owner) continue;
+        u->order = u->type == U_WORKER && !found ? ORDER_NONE : ORDER_FORTIFY;
+        found |= u->order == ORDER_NONE;
+    }
+    auto_worker = false;
+}
 
 // The longest single piece of work in each part of a turn.
 static uint32_t auto_longest[TURN_DONE + 1];

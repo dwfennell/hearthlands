@@ -7,15 +7,16 @@ the land against up to three rivals who have plans of their own.
 ![Turn 80: a teal army storms a red town while blue soldiers wait by the river](docs/demo/shots/hero.png)
 
 It is written in C with [libdragon](https://github.com/DragonMinded/libdragon) and
-runs as an ordinary N64 ROM. So far it has been played only in the Ares emulator,
-not on a real console.
+runs as an ordinary N64 ROM, tried in the Ares emulator and on a real console with a
+SummerCart64.
 
 ## The game
 
 - **Cities that spread by themselves.** Houses follow rivers and coasts, wrap
   around hills and grow denser as people move in.
 - **17 kinds of unit, 12 buildings, 21 technologies.** Workers add farms, mines,
-  lumber camps, fisheries and roads.
+  lumber camps and fisheries, and lay roads that let everyone go twice as far.
+- **A technology tree** that shows what each idea gives you and where it leads.
 - **Rivals worth playing against.** Six peoples with different temperaments scout,
   settle, gather armies, lay siege, make peace and land troops from the sea.
 - **One land or islands.** Galleys carry four units each; war galleys and frigates

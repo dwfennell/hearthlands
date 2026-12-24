@@ -9,6 +9,8 @@
 #include "../rules/combat.h"
 #include "../rules/map.h"
 #include "../rules/players.h"
+#include "../rules/roads.h"
+#include "tree.h"
 #include "../rules/rules.h"
 #include "../rules/units.h"
 
@@ -38,6 +40,15 @@ static void open_screen(Player *p, Screen screen)
 {
     p->screen = screen;
     p->menu.at = p->menu.top = 0;
+}
+
+// Starts at what is being studied, or the first that could be.
+static void open_research(Player *p, const Game *g)
+{
+    open_screen(p, SCREEN_RESEARCH);
+    int now = g->players[g->now].researching;
+    for (int t = 0; t < TECHS && now >= TECHS; t++) if (tech_available(g, g->now, t)) now = t;
+    p->menu.at = now < TECHS ? now : 0;
 }
 
 // --- Going around everyone before the turn ends ---
@@ -183,6 +194,11 @@ static void obey(Player *p, Game *g, int action)
     case DO_FOUND: { int city = unit_found(g, unit); if (city >= 0) { open_city(p, g, city); return; } break; }
     case DO_IMPROVE: unit_order(g, unit, ORDER_IMPROVE); break;
     case DO_ROAD: unit_order(g, unit, ORDER_ROAD); break;
+    case DO_ROUTE:
+        u->goal = g->cities[p->menu.road_to - 1].center;
+        unit_order(g, unit, ORDER_ROUTE);
+        unit_route(g, unit);
+        break;
     case DO_AUTO: unit_order(g, unit, ORDER_AUTO); if (u->type == U_WORKER) ai_worker(g, unit); else ai_scout(g, unit); break;       // boats look around too
     case DO_FORTIFY: unit_order(g, unit, ORDER_FORTIFY); break;
     case DO_HEAL: unit_order(g, unit, ORDER_SLEEP); break;
@@ -325,7 +341,8 @@ static void choose(Player *p, Game *g)
         p->screen = SCREEN_MAP;
         break;
     case SCREEN_RESEARCH:
-        if (value >= 0) g->players[g->now].researching = value;
+        if (value < 0) break;
+        g->players[g->now].researching = tree_start(g, g->now, value);
         p->learned[0] = 0;
         p->screen = SCREEN_MAP;
         break;
@@ -333,7 +350,7 @@ static void choose(Player *p, Game *g)
     case SCREEN_CITIES: if (value >= 0) open_city(p, g, value); break;
     case SCREEN_GAME:
         if (value == GAME_FOCUS) g->players[g->now].focus = (g->players[g->now].focus + 1) % 3;
-        if (value == GAME_RESEARCH) open_screen(p, SCREEN_RESEARCH);
+        if (value == GAME_RESEARCH) open_research(p, g);
         if (value == GAME_RIVALS) open_screen(p, SCREEN_RIVALS);
         if (value == GAME_CITIES) open_screen(p, SCREEN_CITIES);
         if (value == GAME_HELP) open_screen(p, SCREEN_HELP);
@@ -386,15 +403,17 @@ static void raise_matters(Player *p, Game *g)
             write_letter(p, o, title, "Will you end the war?");
             return;
         }
-    if (p->learned[0]) open_screen(p, SCREEN_RESEARCH);
+    if (p->learned[0]) open_research(p, g);
 }
 
 static bool update_screen(Player *p, Game *g, Input in, float dt)
 {
     // Sideways does nothing in a list, so diagonals still count as up or down.
-    Point step = stepper_update(&p->stepper, (Point){0, in.dir.y}, dt);
+    bool tree = p->screen == SCREEN_RESEARCH;
+    Point step = stepper_update(&p->stepper, (Point){tree ? in.dir.x : 0, in.dir.y}, dt);
     update_menu(p, g);
-    if (step.y && p->menu.at >= 0) menu_move(&p->menu, step.y);
+    if (tree && (step.x || step.y)) p->menu.at = tree_move(p->menu.at, step);
+    else if (step.y && p->menu.at >= 0) menu_move(&p->menu, step.y);
     if (p->screen == SCREEN_CITY) {
         City *c = &g->cities[p->city];
         if (in.r) city_buy(g, p->city);
@@ -426,6 +445,8 @@ static void press_a(Player *p, Game *g)
 {
     if (p->selected >= 0) {
         open_screen(p, SCREEN_ORDERS);
+        const Unit *u = &g->units[p->selected];
+        p->menu.road_to = u->type == U_WORKER && !unit_aboard(g, p->selected) ? road_partner(g, g->now, u->at) + 1 : 0;
         menu_orders(&p->menu, g, p->selected);
         while (p->menu.at < p->menu.count - 1 && !p->menu.lines[p->menu.at].on) p->menu.at++;     // the first that can be done
         return;
@@ -565,6 +586,17 @@ static bool can_step(const Game *g, int unit, int moves)
     return false;
 }
 
+// The land under a worker, and what could be done there.
+static const char *worker_hint(const Game *g, int unit)
+{
+    static char does[MENU_WIDTH + 2];
+    const Unit *u = &g->units[unit];
+    const Tile *t = &g->tiles[u->at.y][u->at.x];
+    if (!u->moves) return "";
+    if (land_needs_work(g, u->at)) { SAY(does, "A:build a %s  ", improve_name(t)); return does; }
+    return t->density || t->improved ? "Go to marked land  " : "Nobody works here  ";
+}
+
 static bool can_land_someone(const Game *g, int boat)
 {
     Point at = g->units[boat].at;
@@ -591,6 +623,7 @@ const char *player_hint(const Player *p, const Game *g)
         else if (can_land_someone(g, p->selected)) does = "Push at shore to land  ";
         else if (can_found) does = "A:orders, found city  ";
         else if (!u->moves) does = "";
+        else if (u->type == U_WORKER) does = worker_hint(g, p->selected);
         else does = settler ? "Can't settle here  " : "A:orders  ";
     } else {
         int unit = my_unit_at(g, p->focus.cursor);
@@ -605,7 +638,7 @@ const char *player_hint(const Player *p, const Game *g)
 
 void player_info(const Player *p, const Game *g, char *out, int size)
 {
-    static const char *DOING[] = {"", "  holding", "  building", "  road", "  automatic", "  resting", "  on the way"};
+    static const char *DOING[] = {"", "  holding", "  building", "  road", "  automatic", "  resting", "  on the way", "  road to a city"};
     Point at = p->focus.cursor;
     const Tile *t = &g->tiles[at.y][at.x];
     int unit = p->selected >= 0 && p->screen != SCREEN_GOTO ? p->selected : my_unit_at(g, at);
@@ -613,12 +646,38 @@ void player_info(const Player *p, const Game *g, char *out, int size)
     if (unit >= 0 && (p->selected >= 0 || !t->density)) {
         const Unit *u = &g->units[unit];
         if (u->owner != g->now) snprintf(out, size, "%s: %s  Health %d", player_name(g, u->owner), UNITS[u->type].name, HEALTH - u->damage);
+        else if (u->type == U_WORKER && p->selected >= 0) {
+            char gives[MENU_WIDTH + 2];
+            const Tile *here = &g->tiles[u->at.y][u->at.x];
+            yield_words(gives, sizeof gives, improve_yield(here));
+            if (here->density) snprintf(out, size, "%s  Moves %d  Can't build on houses", UNITS[u->type].name, u->moves);
+            else if (here->improved) snprintf(out, size, "%s  Moves %d", UNITS[u->type].name, u->moves);
+            else snprintf(out, size, "%s  Moves %d  A %s: +%s", UNITS[u->type].name, u->moves, improve_name(here), gives);
+        }
         else if (unit_is_civilian(u->type)) snprintf(out, size, "%s  Moves %d%s", UNITS[u->type].name, u->moves, DOING[u->order]);
         else if (unit_capacity(u->type)) snprintf(out, size, "%s  Health %d  Moves %d  %d aboard%s", UNITS[u->type].name, HEALTH - u->damage, u->moves, unit_cargo_count(g, unit), DOING[u->order]);
         else snprintf(out, size, "%s  Health %d  Moves %d%s", UNITS[u->type].name, HEALTH - u->damage, u->moves, DOING[u->order]);
     } else if ((t->seen >> g->now & 1) && t->density) {
         const City *c = &g->cities[t->city];
         if (c->owner != g->now) snprintf(out, size, "%s  (%s)", city_name(g, t->city), player_name(g, c->owner));
-        else snprintf(out, size, "%s: %s", city_name(g, t->city), c->item == ITEM_NONE ? "making nothing" : item_name(c->item));
-    } else snprintf(out, size, "%s%s", land_name(g, t), (t->seen >> g->now & 1) && t->improved ? ", improved" : "");
+        else {
+            int turns = c->item == ITEM_NONE || c->item == ITEM_WEALTH ? -1 : city_turns_to_make(g, t->city, c->item);
+            int n = snprintf(out, size, "%s %d: %s", city_name(g, t->city), c->population, c->item == ITEM_NONE ? "making nothing" : item_name(c->item));
+            if (turns > 0 && n < size) snprintf(out + n, size - n, ", %d turn%s", turns, turns == 1 ? "" : "s");
+        }
+    } else if (!(t->seen >> g->now & 1)) snprintf(out, size, "Unexplored");
+    else if (t->worked && t->city != NO_CITY) snprintf(out, size, "%s works this land", city_name(g, t->city));
+    else snprintf(out, size, "%s", map_buildable(g, at.x, at.y) ? "Nobody works this land" : "");
+}
+
+LandView player_land(const Player *p, const Game *g)
+{
+    if (p->selected >= 0) return (LandView){.mode = g->units[p->selected].type == U_WORKER ? LAND_WORK : LAND_PLAIN};
+    int city = p->screen == SCREEN_MAP ? my_city_at(g, p->focus.cursor) : -1;
+    return city >= 0 ? (LandView){.mode = LAND_CITY, .city = city} : (LandView){0};
+}
+
+bool player_card(const Player *p, const Game *g, TileCard *out)
+{
+    return (p->screen == SCREEN_MAP || p->screen == SCREEN_GOTO) && land_card(g, p->focus.cursor, out);
 }

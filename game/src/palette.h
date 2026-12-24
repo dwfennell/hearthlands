@@ -56,6 +56,10 @@
 #define PAL_SHADOW     0x4A5636
 #define PAL_INK        0x211D1A
 #define PAL_CURSOR     0xFFF3B0
+#define PAL_MARK       0xFFC83C
+#define PAL_FOOD       0xA9CF86
+#define PAL_PRODUCTION 0xDDA272
+#define PAL_TRADE      0xE6D28C
 #define PAL_BANNER     0xD8412F
 
 #endif

@@ -1,0 +1,36 @@
+#include "land.h"
+
+#include <ctype.h>
+#include <stdio.h>
+#include <string.h>
+#include "names.h"
+#include "../rules/combat.h"
+#include "../rules/map.h"
+#include "../rules/rules.h"
+
+bool land_needs_work(const Game *g, Point at)
+{
+    const Tile *t = &g->tiles[at.y][at.x];
+    return t->worked && !t->density && !t->improved && t->city != NO_CITY && g->cities[t->city].owner == g->now;
+}
+
+LandMark land_mark(const Game *g, LandView v, int x, int y)
+{
+    const Tile *t = &g->tiles[y][x];
+    if (v.mode == LAND_CITY) return t->worked && !t->density && t->city == v.city ? MARK_WORKED : MARK_NONE;
+    return v.mode == LAND_WORK && land_needs_work(g, (Point){x, y}) ? MARK_TO_DO : MARK_NONE;
+}
+
+bool land_card(const Game *g, Point at, TileCard *out)
+{
+    const Tile *t = &g->tiles[at.y][at.x];
+    memset(out, 0, sizeof *out);
+    if (!(t->seen >> g->now & 1)) return false;
+    snprintf(out->name, sizeof out->name, "%s%s", terrain_name(t), t->river ? ", river" : "");
+    const char *built = t->density ? "houses" : t->improved ? improve_name(t) : "";
+    snprintf(out->built, sizeof out->built, "%s%s%s", built, built[0] && t->road ? ", " : "", t->road ? "road" : "");
+    out->built[0] = toupper((unsigned char)out->built[0]);
+    if (!t->density && (map_buildable(g, at.x, at.y) || t->terrain == T_COAST)) out->gives = tile_yield(t);
+    if (!t->sea) out->cover = combat_cover(t) + (t->density ? HOUSES_PERCENT : 0);
+    return true;
+}

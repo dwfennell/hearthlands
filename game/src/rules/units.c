@@ -5,6 +5,7 @@
 #include "map.h"
 #include "path.h"
 #include "players.h"
+#include "roads.h"
 #include "rules.h"
 
 bool unit_is_civilian(int type) { return type == U_SETTLER || type == U_WORKER; }
@@ -94,6 +95,12 @@ int unit_step_cost(const Game *g, int unit, Point to)
     return unit_is_boat(g->units[unit].type) ? 0 : unit_move_cost(g, to);
 }
 
+bool unit_on_road(const Game *g, int unit, Point to)
+{
+    const Unit *u = &g->units[unit];
+    return path_fast(g, u->owner, u->at.x, u->at.y) && path_fast(g, u->owner, to.x, to.y);
+}
+
 void unit_reveal(Game *g, int player, Point around, int range)
 {
     for (int y = around.y - range; y <= around.y + range; y++)
@@ -180,10 +187,15 @@ bool unit_move(Game *g, int unit, int dx, int dy)
         next = unit_cargo(g, unit, i);
         g->units[i].at = to;
     }
+    // Along a road, every other step is free.
+    if (!afloat && !unit_is_boat(u->type) && unit_on_road(g, unit, to)) {
+        u->strode = !u->strode;
+        if (u->strode) cost = 0;
+    }
     u->at = to;
     u->moves = afloat ? 0 : u->moves - cost;
     u->acted = 1;
-    if (u->order != ORDER_AUTO && u->order != ORDER_GOTO) u->order = ORDER_NONE;
+    if (u->order != ORDER_AUTO && u->order != ORDER_GOTO && u->order != ORDER_ROUTE) u->order = ORDER_NONE;
     if (unit_aboard(g, unit)) u->order = ORDER_NONE, u->automatic = 0;
     unit_look(g, unit);
     return true;
@@ -283,14 +295,31 @@ void unit_order(Game *g, int unit, Order order)
     if (order == ORDER_IMPROVE || order == ORDER_ROAD) u->moves = 0;
 }
 
+// One stretch of a long road: on to the next bare tile, which is dug when the turn ends.
+void unit_route(Game *g, int unit)
+{
+    Unit *u = &g->units[unit];
+    Point next;
+    for (;;) {
+        const Tile *t = &g->tiles[u->at.y][u->at.x], *goal = &g->tiles[u->goal.y][u->goal.x];
+        bool there = t->density && goal->density && t->city == goal->city;
+        if (there || !road_step(g, u->owner, u->at, u->goal, &next)) { u->order = u->automatic ? ORDER_AUTO : ORDER_NONE; return; }
+        if (unit_can_road(g, unit)) { u->moves = 0; return; }
+        if (!unit_can_step(g, unit, next) || !unit_move(g, unit, next.x - u->at.x, next.y - u->at.y)) return;     // wait
+    }
+}
+
 static void dig(Game *g, Unit *u)
 {
     Tile *t = &g->tiles[u->at.y][u->at.x];
-    bool road = u->order == ORDER_ROAD;
-    Order after = u->automatic ? ORDER_AUTO : ORDER_NONE;
-    if (t->density) { u->order = after; return; }
+    bool road = u->order != ORDER_IMPROVE;
+    Order after = u->order == ORDER_ROUTE ? ORDER_ROUTE : u->automatic ? ORDER_AUTO : ORDER_NONE;
+    if (t->density || (road && t->road)) { u->order = after; return; }
     if (++t->work < (road ? ROAD_TURNS : IMPROVE_TURNS) - player_bonus(g, u->owner, BONUS_DIGGING)) return;
-    if (road) t->road = 1;
+    if (road) {
+        t->road = 1;
+        change_add(g, CHANGE_ROAD, u->at, t->city == NO_CITY ? 0 : t->city);
+    }
     else t->improved = 1;
     t->work = 0;
     u->order = after;
@@ -311,13 +340,13 @@ void units_refresh(Game *g)
     for (int i = 0; i < g->unit_count; i++) {
         Unit *u = &g->units[i];
         if (!u->active) continue;
-        if (u->order == ORDER_IMPROVE || u->order == ORDER_ROAD) dig(g, u);
+        if (u->order == ORDER_IMPROVE || u->order == ORDER_ROAD || u->order == ORDER_ROUTE) dig(g, u);
         if (!u->acted) {
             int heal = at_home(g, u) ? HEAL_CITY : HEAL_FIELD;
             u->damage = u->damage > heal ? u->damage - heal : 0;
         }
         if (!u->damage && u->order == ORDER_SLEEP) u->order = ORDER_NONE;
-        u->acted = 0;
+        u->acted = u->strode = 0;
         u->moves = UNITS[u->type].moves;
     }
 }

@@ -47,6 +47,22 @@ int tech_cost(const Game *g, int tech)
     return cost * (100 + cost * TECH_SLOPE / 100) / 100;
 }
 
+int tech_progress(const Game *g, int player)
+{
+    const Player_State *p = &g->players[player];
+    if (p->researching >= TECHS) return 0;
+    int done = p->science * 100 / tech_cost(g, p->researching);
+    return done < 0 ? 0 : done > 100 ? 100 : done;
+}
+
+int tech_turns(const Game *g, int player, int tech)
+{
+    const Player_State *p = &g->players[player];
+    int left = tech_cost(g, tech) - p->science;
+    if (left <= 0) return 1;
+    return p->science_rate > 0 ? (left + p->science_rate - 1) / p->science_rate : -1;
+}
+
 static void learn(Game *g, int player)
 {
     Player_State *p = &g->players[player];

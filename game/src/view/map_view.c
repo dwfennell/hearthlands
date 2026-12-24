@@ -3,6 +3,8 @@
 #include <libdragon.h>
 #include <math.h>
 #include <string.h>
+#include "../rules/city.h"
+#include "../palette.h"
 #include "../rules/map.h"
 #include "../rules/rules.h"
 #include "../rules/units.h"
@@ -20,6 +22,7 @@ enum {
     SPR_FIELD = SPR_TERRAIN + T_MOUNTAIN + 1,
     SPR_FOG,
     SPR_CURSOR, SPR_CURSOR_HOLDING,
+    SPR_MARK_WORKED, SPR_MARK_TO_DO,
     SPR_RIVER,                                      // 16, by connected sides
     SPR_ROAD = SPR_RIVER + PATH_PIECES,             // 16, by connected sides
     SPR_GROUND_END = SPR_ROAD + PATH_PIECES,
@@ -96,6 +99,8 @@ void map_view_init(void)
     sprites[SPR_FOG] = load("fog");
     sprites[SPR_CURSOR] = load("cursor");
     sprites[SPR_CURSOR_HOLDING] = load("cursor_holding");
+    sprites[SPR_MARK_WORKED] = load("mark_worked");
+    sprites[SPR_MARK_TO_DO] = load("mark_to_do");
     sprites[SPR_SCAFFOLD] = load("scaffold");
     sprites[SPR_FOREST] = load("obj_forest");
     sprites[SPR_HILLS] = load("obj_hills");
@@ -281,6 +286,37 @@ static void draw_arrow(const MapPicture *p)
     for (int i = 0; i < 5; i++) rdpq_fill_rectangle(x + 11 + i, y + i, x + 21 - i, y + 1 + i);
 }
 
+// Dots on marked land: green food, orange production, yellow trade. A city shows
+// what each tile brings in; a worker, what building there would add.
+static void draw_yields(const MapPicture *p, int row0, int row1, int col0, int col1, int origin_x, int origin_y)
+{
+    if (p->land.mode == LAND_PLAIN) return;
+    static const uint32_t COLORS[] = {PAL_FOOD, PAL_PRODUCTION, PAL_TRADE};
+    // A city marks many tiles, so its dots are small, each with only a shadow.
+    bool small = p->land.mode == LAND_CITY;
+    int size = small ? 2 : 3, step = 4;
+    rdpq_set_mode_fill(RGBA32(0, 0, 0, 255));
+    for (int ink = 1; ink >= 0; ink--) {
+        for (int kind = 0; kind < 3; kind++) {
+            uint32_t c = ink ? PAL_INK : COLORS[kind];
+            rdpq_set_fill_color(RGBA32(c >> 16 & 255, c >> 8 & 255, c & 255, 255));
+            for (int row = row0; row <= row1; row++)
+                EACH_COLUMN(row, x, y) {
+                    if (!map_inside(x, y) || !land_mark(p->game, p->land, x, y)) continue;
+                    const Tile *t = &p->game->tiles[y][x];
+                    Yield gives = p->land.mode == LAND_CITY ? tile_yield(t) : improve_yield(t);
+                    int amounts[] = {gives.food, gives.production, gives.trade}, all = amounts[0] + amounts[1] + amounts[2];
+                    int left = SCREEN_X + 16 - all * step / 2, top = SCREEN_Y + 7;
+                    for (int k = 0; k < kind; k++) left += amounts[k] * step;
+                    if (!amounts[kind] || left < 1 || left + amounts[kind] * step > 319 || top < 1 || top > 235) continue;
+                    if (ink && !small) { rdpq_fill_rectangle(left - 1, top - 1, left + amounts[kind] * step, top + 4); continue; }
+                    for (int i = 0, d = ink; i < amounts[kind]; i++)
+                        rdpq_fill_rectangle(left + i * step + d, top + d, left + i * step + d + size, top + d + size);
+                }
+        }
+    }
+}
+
 void map_view_draw(const MapPicture *p)
 {
     const Game *g = p->game;
@@ -317,6 +353,15 @@ void map_view_draw(const MapPicture *p)
         }
     flush();
 
+    if (p->land.mode != LAND_PLAIN) {
+        for (int row = row0; row <= row1; row++)
+            EACH_COLUMN(row, x, y) {
+                int mark = map_inside(x, y) ? land_mark(g, p->land, x, y) : MARK_NONE;
+                if (mark) add(mark == MARK_TO_DO ? SPR_MARK_TO_DO : SPR_MARK_WORKED, SCREEN_X, SCREEN_Y, false);
+            }
+        flush();
+    }
+
     // The cursor lies on the ground, so whatever is there stands on top of it.
     if (!p->hide_cursor) {
         int x, y;
@@ -346,6 +391,7 @@ void map_view_draw(const MapPicture *p)
         if (c->left > 0 && x > -TILE_W && x < 320 && y > -TILE_H && y < 256) add(SPR_CLASH, x, y - 18, false);
     }
     flush();
+    draw_yields(p, row0, row1, col0, col1, origin_x, origin_y);
     draw_health(p);
     draw_arrow(p);
 }

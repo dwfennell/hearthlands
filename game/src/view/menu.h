@@ -15,6 +15,7 @@ typedef struct {
     MenuLine lines[MENU_LINES];
     int count, at, top;
     uint8_t team;                   // whose color the panel has
+    uint8_t road_to;                // for workers' orders: 1 + the city to join, or 0
 } Menu;
 
 void menu_clear(Menu *m, const char *title);        // keeps the place in the list
@@ -24,7 +25,7 @@ int  menu_value(const Menu *m);                     // of the chosen line, or -1
 
 typedef enum {
     DO_FOUND, DO_IMPROVE, DO_ROAD, DO_AUTO, DO_FORTIFY, DO_SKIP, DO_HEAL, DO_GOTO, DO_UPGRADE, DO_DISBAND,
-    DO_WAKE, DO_ATTACK = 32,        // and up: 32 + the place around the unit, 5x5
+    DO_WAKE, DO_ROUTE, DO_ATTACK = 32,        // and up: 32 + the place around the unit, 5x5
     DO_CARGO = 100                  // and up: 100 + the unit aboard
 } UnitAction;
 typedef enum { GAME_RESEARCH, GAME_RIVALS, GAME_FOCUS, GAME_CITIES, GAME_HELP, GAME_TITLE } GameAction;

@@ -62,7 +62,7 @@ typedef struct {
     uint8_t automatic : 1, bought : 1;
 } City;
 
-typedef enum { ORDER_NONE, ORDER_FORTIFY, ORDER_IMPROVE, ORDER_ROAD, ORDER_AUTO, ORDER_SLEEP, ORDER_GOTO } Order;
+typedef enum { ORDER_NONE, ORDER_FORTIFY, ORDER_IMPROVE, ORDER_ROAD, ORDER_AUTO, ORDER_SLEEP, ORDER_GOTO, ORDER_ROUTE } Order;
 
 // A land unit on a sea tile is aboard the boat there.
 // All zeros after `active` is a healthy settler of the first player.
@@ -72,7 +72,8 @@ typedef struct {
     bool active;
     uint8_t type, owner, damage, order;
     uint8_t veteran : 1, acted : 1, automatic : 1;     // automatic: a worker or scout that runs itself
-    Point goal;                         // for ORDER_GOTO
+    uint8_t strode : 1;                 // the last road step was free, so the next one is not
+    Point goal;                         // for ORDER_GOTO and ORDER_ROUTE
 } Unit;
 
 typedef enum { ASHFOLK, TIDEWARDENS, OAKHOLDERS, STONEKIN, SUNFIELDERS, FROSTMERE, PEOPLES, ANYONE = 0xFF } People;

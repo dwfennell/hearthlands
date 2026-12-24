@@ -90,6 +90,18 @@ def cursor(color):
     return img
 
 
+def mark(color, width=2):
+    """A thin diamond outline, for land that is worked or wants work."""
+    img = Image.new("RGBA", (32, 16), CLEAR)
+    for py in range(1, 14):
+        half = 2 * (py + 1) - 3 if py < 8 else 2 * (15 - py) - 3
+        for i in range(width + (width > 1)):
+            for px in (16 - half + i, 15 + half - i):
+                if half > i:
+                    img.putpixel((px, py), PAL[color if i < width else "INK"])
+    return img
+
+
 class Obj:
     """A 32x32 sprite drawn from boxes and roofs placed on the tile."""
 
@@ -688,7 +700,8 @@ def main():
         "field": ground(field),
         "scaffold": scaffold(),
         "fog": ground(speckle("FOG", ["FOG_LT"], 7, 30)),
-        "cursor": cursor("CURSOR"), "cursor_holding": cursor("BANNER"), "ruins": ruins(),
+        "cursor": cursor("CURSOR"), "cursor_holding": cursor("BANNER"),
+        "mark_worked": mark("SAND", 1), "mark_to_do": mark("MARK"), "ruins": ruins(),
         "obj_forest": forest(), "obj_hills": hills(), "obj_mountain": mountain(),
         "farm": farm(), "mine": mine(), "lumber": lumber(), "fishery": fishery(), "clash": clash(),
     }

@@ -48,13 +48,16 @@ int combat_attack_strength(const Game *g, int unit, Point at)
     return UNITS[u->type].attack * bonus * health_percent(u->damage) / 100;
 }
 
+int combat_cover(const Tile *t)
+{
+    return t->terrain == T_FOREST || t->terrain == T_HILLS ? COVER_PERCENT : t->river ? RIVER_PERCENT : 0;
+}
+
 int combat_defense_strength(const Game *g, int attacker_type, Point at)
 {
     const Tile *t = &g->tiles[at.y][at.x];
     int soldier = unit_soldier_at(g, at), center = city_center_at(g, at);
-    int bonus = 100, base, damage;
-    if (t->terrain == T_FOREST || t->terrain == T_HILLS) bonus += COVER_PERCENT;
-    else if (t->river) bonus += RIVER_PERCENT;
+    int bonus = 100 + combat_cover(t), base, damage;
     if (center >= 0 && city_has(&g->cities[center], B_WALLS)) bonus += WALLS_PERCENT;
     if (soldier >= 0) {
         const Unit *u = &g->units[soldier];

@@ -5,7 +5,7 @@
 #include "players.h"
 #include "units.h"
 
-#define BUCKETS 4                   // more than the highest cost of one step
+#define BUCKETS 8                   // more than the highest cost of one step
 #define QUEUE (MAP_SIZE * MAP_SIZE)
 
 bool path_open(const Game *g, int player, int x, int y)
@@ -17,10 +17,17 @@ bool path_open(const Game *g, int player, int x, int y)
     return owner == player || at_war(g, player, owner);
 }
 
-// What it costs to enter each tile, or 0 where these units cannot go. There is a
+bool path_fast(const Game *g, int player, int x, int y)
+{
+    const Tile *t = &g->tiles[y][x];
+    return t->density ? g->cities[t->city].owner == player : t->road;
+}
+
+// What it costs to enter each tile in half moves, or 0 where these units cannot go. There is a
 // closed border all around, so the search never has to ask where the map ends.
 #define WIDE (MAP_SIZE + 2)
 #define AT(x, y) (((y) + 1) * WIDE + (x) + 1)
+#define FAST 8                      // added to that on roads and streets
 static uint8_t enter[WIDE * WIDE];
 
 static void look_up(const Game *g, int player, bool sea)
@@ -30,7 +37,8 @@ static void look_up(const Game *g, int player, bool sea)
     for (int y = 0; y < MAP_SIZE; y++)
         for (int x = 0; x < MAP_SIZE; x++) {
             const Tile *t = &g->tiles[y][x];
-            enter[AT(x, y)] = sea ? t->sea : t->density && !open[t->city] ? 0 : unit_move_cost(g, (Point){x, y});
+            int cost = sea ? t->sea : t->density && !open[t->city] ? 0 : unit_move_cost(g, (Point){x, y});
+            enter[AT(x, y)] = cost * PATH_MOVE + (cost && !sea && path_fast(g, player, x, y) ? FAST : 0);
         }
 }
 
@@ -38,10 +46,10 @@ static void look_up(const Game *g, int player, bool sea)
 static int goal_cost(const Game *g, bool sea, int n)
 {
     int cost = sea ? 1 : unit_move_cost(g, (Point){n % WIDE - 1, n / WIDE - 1});
-    return cost ? cost : 1;
+    return (cost ? cost : 1) * PATH_MOVE;
 }
 
-// Dial's algorithm: steps cost 1 or 2, so a ring of short lists replaces a heap.
+// Dial's algorithm: steps cost 1 to 4 halves, so a ring of short lists replaces a heap.
 // Stops once it knows the way from `until`, if that is not NULL.
 static void fill(const Game *g, int player, bool sea, const Point *goals, int goal_count, int limit, const Point *until, PathField out)
 {
@@ -56,6 +64,7 @@ static void fill(const Game *g, int player, bool sea, const Point *goals, int go
     // A tile can be listed twice if it got cheaper, so links live with entries.
     static uint16_t entry_tile[QUEUE * 3];
     static uint16_t entry_next[QUEUE * 3];
+    limit = limit * PATH_MOVE < PATH_FAR ? limit * PATH_MOVE : PATH_FAR - 1;
     int entries = 0, last = until ? AT(until->x, until->y) : -1;
     for (int i = 0; i < goal_count; i++) {
         int n = AT(goals[i].x, goals[i].y);
@@ -77,9 +86,10 @@ static void fill(const Game *g, int player, bool sea, const Point *goals, int go
             if (n == last) goto known;                  // everything nearer the goal is settled
             done[n] = true;
             // Walking toward the goal means entering this tile, so its cost counts.
-            int there = d + (enter[n] ? enter[n] : goal_cost(g, sea, n)), to = there % BUCKETS;
+            int full = d + (enter[n] ? enter[n] % FAST : goal_cost(g, sea, n)), fast = enter[n] & FAST;
             for (int i = 0; i < 8; i++) {
                 int next = n + AROUND[i];
+                int there = fast & enter[next] ? d + 1 : full, to = there % BUCKETS;
                 if (!enter[next] || moves[next] <= there) continue;
                 if (entries == QUEUE * 3) goto known;
                 moves[next] = there;

@@ -2,12 +2,14 @@
 #ifndef NAMES_H
 #define NAMES_H
 
-#include "../rules/types.h"
+#include "../rules/city.h"
 
 const char *player_name(const Game *g, int player);       // "You" for whoever is at the controller
 const char *people_name(const Game *g, int player);
 const char *city_name(const Game *g, int city);
+const char *terrain_name(const Tile *t);
 const char *land_name(const Game *g, const Tile *t);
+void yield_words(char *out, int size, Yield y);     // "2 food 1 trade"
 const char *improve_name(const Tile *t);        // what a worker would make there
 
 #endif

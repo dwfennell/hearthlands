@@ -11,6 +11,7 @@
 #include "map.h"
 #include "path.h"
 #include "players.h"
+#include "roads.h"
 #include "rules.h"
 #include "units.h"
 
@@ -24,7 +25,7 @@
 #ifndef EXHIBITION_ALARM
 #define EXHIBITION_ALARM 80        // how much more a rival wants to fight whoever builds it
 #endif
-#define UNIT_STEPS 6                // most actions for one unit in one turn
+#define UNIT_STEPS 8                // most actions for one unit in one turn
 #define NEAR 4                      // tiles that count as gathered
 #define NO_UNIT -1
 
@@ -33,7 +34,7 @@ Nature NATURE[PEOPLES] = {
     [STONEKIN] = {6, 4, 6}, [SUNFIELDERS] = {4, 6, 5}, [FROSTMERE] = {6, 8, 4},
 };
 
-typedef enum { AI_LOOK, AI_SITES, AI_PLAN, AI_ROUTE, AI_CITIES, AI_UNITS, AI_DONE } AiPhase;
+typedef enum { AI_LOOK, AI_SITES, AI_PLAN, AI_ROUTE, AI_CITIES, AI_ROADS, AI_UNITS, AI_DONE } AiPhase;
 
 // Rebuilt every turn, so none of it needs saving.
 static struct {
@@ -677,7 +678,8 @@ static bool wants_work(const Game *g, int player, int x, int y)
     return t->worked && !t->improved && g->cities[t->city].owner == player;
 }
 
-// Improves the nearest worked tile that needs it.
+// Lays the next piece of the road that roads_plan has picked, or improves the nearest
+// worked tile that needs it.
 static bool work(Game *g, int unit)
 {
     static PathField field;
@@ -685,23 +687,31 @@ static bool work(Game *g, int unit)
     Unit *u = &g->units[unit];
     if (u->order == ORDER_IMPROVE || u->order == ORDER_ROAD || !u->moves) return false;
     if (enemy_near(g, u->owner, u->at, 3)) return go_home(g, unit);
+    if (road_wanted(u->at.x, u->at.y) && unit_can_road(g, unit)) {
+        unit_order(g, unit, ORDER_ROAD);
+        return false;
+    }
     if (wants_work(g, u->owner, u->at.x, u->at.y) && unit_can_improve(g, unit)) {
         unit_order(g, unit, ORDER_IMPROVE);
         return false;
     }
-    int count = 0;
-    for (int y = 0; y < MAP_SIZE; y++)
-        for (int x = 0; x < MAP_SIZE; x++) {
-            Point at = {x, y};
-            if (wants_work(g, u->owner, x, y) && unit_civilian_at(g, at) < 0 && !enemy_near(g, u->owner, at, 2)) goals[count++] = at;
-        }
-    if (!count) return false;
-    path_for(g, unit, goals, count, 40, field);
-    return walk(g, unit, field);
+    for (int roads = 1; roads >= 0; roads--) {              // joining cities comes first
+        int count = 0;
+        for (int y = 0; y < MAP_SIZE; y++)
+            for (int x = 0; x < MAP_SIZE; x++) {
+                Point at = {x, y};
+                if ((roads ? road_wanted(x, y) : wants_work(g, u->owner, x, y)) && unit_civilian_at(g, at) < 0 && !enemy_near(g, u->owner, at, 2)) goals[count++] = at;
+            }
+        if (!count) continue;
+        path_for(g, unit, goals, count, 40, field);
+        if (walk(g, unit, field)) return true;
+    }
+    return false;
 }
 
 void ai_worker(Game *g, int unit)
 {
+    roads_plan(g, g->units[unit].owner);
     for (int i = 0; i < UNIT_STEPS && work(g, unit); i++) {}
 }
 
@@ -751,7 +761,7 @@ static bool near_far_site(const Game *g, Point p) { return region_at(p) == regio
 static bool on_far_land(const Game *g, Point p) { return region_at(p) == region_at(ai.far_site) && open_ground(g, p); }
 static bool near_target(const Game *g, Point p)
 {
-    return region_at(p) == region_at(g->cities[g->players[ai.player].target_city].center) && ai.route[p.y][p.x] <= LANDING_RANGE && open_ground(g, p);
+    return region_at(p) == region_at(g->cities[g->players[ai.player].target_city].center) && ai.route[p.y][p.x] <= LANDING_RANGE * PATH_MOVE && open_ground(g, p);
 }
 static bool on_target_land(const Game *g, Point p)
 {
@@ -814,7 +824,7 @@ static bool ride(Game *g, int unit)
     const Unit *u = &g->units[unit];
     if (!ai.boats) return false;
     if (walk(g, unit, ai.board)) return true;
-    return u->type != U_SETTLER && ai.gather[u->at.y][u->at.x] > 3 && walk(g, unit, ai.gather);
+    return u->type != U_SETTLER && ai.gather[u->at.y][u->at.x] > 3 * PATH_MOVE && walk(g, unit, ai.gather);
 }
 
 // Puts everyone ashore, each on the best tile it can reach. True if anyone is still aboard.
@@ -829,7 +839,7 @@ static bool unload(Game *g, int boat, bool settling)
             for (int x = u->at.x - 1; x <= u->at.x + 1; x++) {
                 Point at = {x, y};
                 if (!map_inside(x, y) || g->tiles[y][x].sea || !unit_can_step(g, i, at)) continue;
-                int score = settling ? ai.site[y][x] - ai.danger[y][x] : ai.overseas && ai.route[y][x] != PATH_FAR ? 100 - ai.route[y][x] : ai.home[region_at(at)];
+                int score = settling ? ai.site[y][x] - ai.danger[y][x] : ai.overseas && ai.route[y][x] != PATH_FAR ? 100 - ai.route[y][x] / PATH_MOVE : ai.home[region_at(at)];
                 if (score > best) { best = score; to = at; }
             }
         if (best > -1000) unit_move(g, i, to.x - u->at.x, to.y - u->at.y);
@@ -920,7 +930,7 @@ static bool settle(Game *g, int unit)
             bool taken = false;
             for (int i = 0; i < ai.taken_count; i++) taken |= far(ai.taken[i], (Point){x, y}) < SITE_SPACING;
             for (int i = 0; i < g->city_count && !taken; i++) taken = far(g->cities[i].center, (Point){x, y}) < SITE_SPACING;
-            int score = worth * 2 - field[y][x] * 3 - (worth < SITE_MIN ? 40 : 0);
+            int score = worth * 2 - field[y][x] * 3 / PATH_MOVE - (worth < SITE_MIN ? 40 : 0);
             if (taken || score <= best_score) continue;
             best_score = score;
             best = (Point){x, y};
@@ -1044,9 +1054,9 @@ static bool fight(Game *g, int unit)
     // At war with someone it cannot find: go and look.
     if (p->stance == STANCE_DEFEND && ai.threatened < 0 && p->target_city == NO_CITY) return explore(g, unit);
     if (p->stance == STANCE_ATTACK || p->stance == STANCE_DEFEND) {
-        bool gathering = !p->marching && !ai.overseas && ai.route[u->at.y][u->at.x] <= 3;
+        bool gathering = !p->marching && !ai.overseas && ai.route[u->at.y][u->at.x] <= 3 * PATH_MOVE;
         // Shooters stop at range rather than walking up to the walls.
-        bool in_place = (p->marching || ai.overseas) && UNITS[u->type].range > 1 && ai.route[u->at.y][u->at.x] <= 2;
+        bool in_place = (p->marching || ai.overseas) && UNITS[u->type].range > 1 && ai.route[u->at.y][u->at.x] <= 2 * PATH_MOVE;
         return !gathering && !in_place && walk(g, unit, ai.route);
     }
     if (!home) return go_home(g, unit);
@@ -1098,6 +1108,7 @@ bool ai_step(Game *g)
         if (ai.index >= g->city_count) { next_phase(); return true; }
         run_city(g, ai.index++);
         return true;
+    case AI_ROADS: roads_plan(g, ai.player); next_phase(); return true;
     case AI_UNITS:
         while (ai.index < g->unit_count && (!g->units[ai.index].active || g->units[ai.index].owner != ai.player)) ai.index++;
         if (ai.index >= g->unit_count) { next_phase(); return true; }

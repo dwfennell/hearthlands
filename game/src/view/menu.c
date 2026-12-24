@@ -6,6 +6,8 @@
 #include "../rules/city.h"
 #include "../rules/combat.h"
 #include "../rules/players.h"
+#include "land.h"
+#include "tree.h"
 #include "../rules/rules.h"
 #include "../rules/units.h"
 
@@ -65,6 +67,37 @@ static void add_attacks(Menu *m, const Game *g, int unit)
     }
 }
 
+static int dig_turns(const Game *g, int player, int turns)
+{
+    turns -= player_bonus(g, player, BONUS_DIGGING);
+    return turns > 1 ? turns : 1;
+}
+
+static void worker_orders(Menu *m, const Game *g, int unit)
+{
+    const Unit *u = &g->units[unit];
+    const Tile *here = &g->tiles[u->at.y][u->at.x];
+    char gives[MENU_WIDTH + 2];
+    yield_words(gives, sizeof gives, improve_yield(here));
+    if (here->density) SAY(m->info[0], "Can't build on houses. Go to marked land.");
+    else if (unit_can_improve(g, unit) && !land_needs_work(g, u->at)) SAY(m->info[0], "Nobody works this land yet.");
+    if (!here->density && !here->improved && !unit_aboard(g, unit)) {
+        int turns = dig_turns(g, u->owner, IMPROVE_TURNS);
+        menu_add(m, DO_IMPROVE, unit_can_improve(g, unit) && u->moves, "Build a %s  +%s  (%d turns)", improve_name(here), gives, turns);
+    }
+    if (m->road_to) menu_add(m, DO_ROUTE, u->moves, "Build a road to %s", city_name(g, m->road_to - 1));
+    if (!here->density && !here->road && !unit_aboard(g, unit)) menu_add(m, DO_ROAD, unit_can_road(g, unit) && u->moves, "Build a road here  (%d turn)", ROAD_TURNS);
+}
+
+static void describe_order(Menu *m)
+{
+    if (!m->count) return;
+    int at = m->at < 0 || m->at >= m->count ? 0 : m->at, value = m->lines[at].value;
+    if (value == DO_ROUTE) SAY(m->note, "Joined cities each have room for %d more.", CONTENT_LINK);
+    if (value == DO_ROAD) SAY(m->note, "Everyone goes twice as far along roads.");
+    if (value == DO_AUTO) SAY(m->note, "They join cities, then improve worked land.");
+}
+
 void menu_orders(Menu *m, const Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
@@ -80,10 +113,7 @@ void menu_orders(Menu *m, const Game *g, int unit)
         menu_add(m, DO_CARGO + i, g->units[i].moves, "Land %s%s", UNITS[g->units[i].type].name, g->units[i].moves ? "" : "  (next turn)");
     if (u->order != ORDER_NONE) menu_add(m, DO_WAKE, true, "Wake up");
     if (u->type == U_SETTLER) menu_add(m, DO_FOUND, unit_can_found(g, unit), "Found a city");
-    if (u->type == U_WORKER) {
-        menu_add(m, DO_IMPROVE, unit_can_improve(g, unit) && u->moves, "Build a %s  (%d turns)", improve_name(here), IMPROVE_TURNS);
-        menu_add(m, DO_ROAD, unit_can_road(g, unit) && u->moves, "Build a road  (%d turns)", ROAD_TURNS);
-    }
+    if (u->type == U_WORKER) worker_orders(m, g, unit);
     if ((u->type == U_WORKER || u->type == U_SCOUT || boat) && !unit_aboard(g, unit)) menu_add(m, DO_AUTO, true, u->type == U_WORKER ? "Work by themselves" : "Explore by itself");
     if (!unit_is_civilian(u->type)) {
         if (boat) menu_add(m, DO_FORTIFY, true, "Hold until called");
@@ -96,6 +126,7 @@ void menu_orders(Menu *m, const Game *g, int unit)
     if (unit_is_civilian(u->type)) menu_add(m, DO_FORTIFY, true, "Hold until called");
     menu_add(m, DO_SKIP, true, "Wait this turn");
     menu_add(m, DO_DISBAND, true, "Disband");
+    if (u->type == U_WORKER) describe_order(m);
     SAY(m->foot, "A:do it  B:back");
 }
 
@@ -106,7 +137,7 @@ static void describe(Menu *m, int item)
     if (ITEM_IS_UNIT(item)) {
         const UnitInfo *t = &UNITS[item - 1];
         if (item - 1 == U_SETTLER) SAY(m->note, "Founds a city. Takes %d people along.", SETTLER_PEOPLE);
-        else if (item - 1 == U_WORKER) SAY(m->note, "Builds farms, mines and roads.");
+        else if (item - 1 == U_WORKER) SAY(m->note, "Builds farms, mines, and roads between cities.");
         else if (unit_capacity(item - 1)) SAY(m->note, "Carries %d units over the sea.", unit_capacity(item - 1));
         else SAY(m->note, "Attack %d  Defense %d  Moves %d%s", t->attack, t->defense, t->moves, t->range > 1 ? "  Shoots" : "");
     } else if (ITEM_IS_BUILDING(item)) SAY(m->note, "%s", BUILDINGS[item - 32].help);
@@ -145,30 +176,17 @@ void menu_city(Menu *m, const Game *g, int city)
 
 // --- Learning ---
 
-static void unlocks(char *out, int size, int tech)
-{
-    int n = snprintf(out, size, "Allows:");
-    for (int i = 0; i < UNIT_TYPES; i++)
-        if (UNITS[i].tech == tech && n < size) n += snprintf(out + n, size - n, " %s", UNITS[i].name);
-    for (int i = 0; i < BUILDING_TYPES; i++)
-        if (BUILDINGS[i].tech == tech && n < size) n += snprintf(out + n, size - n, " %s", BUILDINGS[i].name);
-}
-
+// One line for each technology, in their own order. hud.c draws them as a tree.
 void menu_research(Menu *m, const Game *g, const char *news)
 {
-    const Player_State *p = &g->players[g->now];
-    menu_clear(m, "What should we learn?");
-    if (news && news[0]) SAY(m->info[0], "%s", news);
-    SAY(m->info[1], "Science %d a turn, %d saved", p->science_rate, p->science);
-    for (int t = 0; t < TECHS; t++) {
-        if (!tech_available(g, g->now, t)) continue;
-        int left = tech_cost(g, t) - p->science, rate = p->science_rate > 0 ? p->science_rate : 1;
-        menu_add(m, t, true, "%s%-14s %3d turns", t == p->researching ? ">" : " ", TECHNOLOGIES[t].name, left > 0 ? (left + rate - 1) / rate : 1);
-    }
+    menu_clear(m, news && news[0] ? news : "What should we learn?");
+    m->team = g->now;
+    for (int t = 0; t < TECHS; t++) menu_add(m, t, !tech_known(g, g->now, t), "%s", TECHNOLOGIES[t].name);
     menu_move(m, 0);
-    if (!m->count) SAY(m->info[0], "Nothing left to learn.");
-    else unlocks(m->note, sizeof m->note, m->lines[m->at].value);
-    SAY(m->foot, "A:choose  B:back");
+    int first = tree_start(g, g->now, m->at);
+    if (first < 0) SAY(m->foot, "B:back");
+    else if (first == m->at) SAY(m->foot, "A:learn this  B:back");
+    else SAY(m->foot, "A:start with %s  B:back", TECHNOLOGIES[first].name);
 }
 
 // --- Other players ---
@@ -233,7 +251,7 @@ void menu_help(Menu *m)
 {
     static const char *LINES[] = {
         "Found cities. They spread by themselves.", "Walk onto a galley to board it, and push", "the galley at a shore to land.",
-        "Win by holding half the land or all the", "capitals (*), by building the Great", "Exhibition, or on score at turn 200.", "",
+        "Win by holding half the land or all the", "capitals (*), by building the Great", "Exhibition, or on score at turn 200.", "Workers build on land your cities work.",
         "A:orders, city   B:let go   R:next unit", "Z:hold or wait   L:menu     START:end turn", "Enemies on your houses burn them down!"};
     menu_clear(m, "How to play");
     for (unsigned i = 0; i < sizeof LINES / sizeof LINES[0]; i++) menu_add(m, 0, false, "%s", LINES[i]);

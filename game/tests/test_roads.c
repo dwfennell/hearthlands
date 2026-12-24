@@ -1,0 +1,166 @@
+#include "world.h"
+
+static void road(int x0, int x1, int y) { for (int x = x0; x <= x1; x++) g.tiles[y][x].road = 1; }
+
+// How far east a unit gets in one turn.
+static int run_east(int unit)
+{
+    int from = g.units[unit].at.x;
+    for (int i = 0; i < 20 && unit_move(&g, unit, 1, 0); i++) {}
+    return g.units[unit].at.x - from;
+}
+
+static void roads_double_the_way(void)
+{
+    world();
+    int slow = put(U_WARRIOR, 0, 10, 10), quick = put(U_WARRIOR, 0, 10, 20), rider = put(U_HORSEMAN, 0, 10, 30);
+    road(10, 30, 20);
+    road(10, 30, 30);
+    CHECK(run_east(slow) == 2 && run_east(quick) == 4 && run_east(rider) == 8);
+    CHECK(!g.units[quick].moves);
+    units_refresh(&g);
+    CHECK(run_east(quick) == 4);                    // and again: nothing is carried over
+}
+
+static void one_road_tile_is_no_road(void)
+{
+    world();
+    int u = put(U_WARRIOR, 0, 10, 10);
+    road(11, 11, 10);
+    CHECK(run_east(u) == 2);
+    world();
+    u = put(U_WARRIOR, 0, 10, 10);
+    for (int x = 11; x < 20; x++) g.tiles[10][x].terrain = T_FOREST;
+    road(10, 14, 10);
+    CHECK(run_east(u) == 4);                        // even through a forest
+}
+
+static void streets_are_roads_for_their_owner(void)
+{
+    world();
+    settle_at(0, 20, 20);
+    for (int x = 21; x < 25; x++) g.tiles[20][x] = (Tile){.terrain = T_GRASS, .density = 1, .city = 0};
+    int mine = put(U_WARRIOR, 0, 20, 20);
+    CHECK(run_east(mine) == 4);
+    unit_remove(&g, mine);
+    int theirs = put(U_WARRIOR, 1, 21, 20);
+    CHECK(run_east(theirs) == 2);
+}
+
+static void a_won_fight_still_ends_the_turn(void)
+{
+    world();
+    road(10, 20, 10);
+    int a = put(U_CAVALRY, 0, 10, 10);
+    put(U_WORKER, 1, 30, 30);
+    put(U_WARRIOR, 1, 11, 10);
+    units_see(&g);
+    for (int i = 0; i < 9 && g.units[a].at.x == 10; i++) { g.units[a].moves = 4; g.units[a].damage = 0; combat_attack(&g, a, (Point){11, 10}); }
+    CHECK(g.units[a].at.x == 11 && !g.units[a].moves);
+}
+
+// Whoever follows the field takes the road around when that is quicker.
+static void the_way_uses_roads(void)
+{
+    world();
+    int u = put(U_WARRIOR, 0, 10, 10);
+    road(11, 29, 12);
+    static PathField field;
+    Point goal = {30, 10}, step;
+    path_for(&g, u, &goal, 1, 120, field);
+    int turns = 0, on_road = 0;
+    while (g.units[u].at.x != 30 && turns++ < 30) {
+        while (g.units[u].moves && path_next(&g, u, field, &step)) {
+            CHECK(unit_move(&g, u, step.x - g.units[u].at.x, step.y - g.units[u].at.y));
+            on_road += g.tiles[g.units[u].at.y][g.units[u].at.x].road;
+        }
+        units_refresh(&g);
+    }
+    CHECK_MSG(turns <= 7 && on_road > 10, "%d turns, %d on the road", turns, on_road);     // 10 straight across
+}
+
+static int count_roads(void)
+{
+    int n = 0;
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) n += g.tiles[y][x].road;
+    return n;
+}
+
+static void cities_lay_no_roads(void)
+{
+    world();
+    settle_at(0, 20, 20);
+    settle_at(0, 25, 20);
+    for (int i = 0; i < 5; i++) game_end_turn(&g);
+    CHECK(!count_roads() && !g.cities[0].links);
+}
+
+static void a_worker_joins_two_cities(void)
+{
+    world();
+    int a = settle_at(0, 20, 20), b = settle_at(0, 26, 20), w = put(U_WORKER, 0, 20, 20), turns = 0;
+    CHECK(road_partner(&g, 0, (Point){20, 20}) == b && road_partner(&g, 0, (Point){27, 20}) == a);
+    g.units[w].goal = g.cities[b].center;
+    unit_order(&g, w, ORDER_ROUTE);
+    unit_route(&g, w);
+    while (g.units[w].order == ORDER_ROUTE && turns++ < 20) game_end_turn(&g);
+    CHECK_MSG(turns <= 8 && g.cities[a].links == 1 && g.cities[b].links == 1, "%d turns, %d links", turns, g.cities[a].links);
+    CHECK(road_partner(&g, 0, (Point){20, 20}) < 0);
+}
+
+static void no_road_to_an_island(void)
+{
+    world();
+    for (int y = 0; y < MAP_SIZE; y++) g.tiles[y][22] = (Tile){.terrain = T_OCEAN, .sea = 1, .city = NO_CITY};
+    settle_at(0, 20, 20);
+    settle_at(0, 24, 20);
+    CHECK(road_partner(&g, 0, (Point){20, 20}) < 0);
+    int w = put(U_WORKER, 0, 20, 20);
+    unit_order(&g, w, ORDER_AUTO);
+    for (int i = 0; i < 10; i++) game_end_turn(&g);
+    CHECK(!count_roads());
+}
+
+static void a_road_across_enemies_is_given_up(void)
+{
+    world();
+    int a = settle_at(0, 20, 20), b = settle_at(0, 26, 20), w = put(U_WORKER, 0, 20, 20);
+    (void)a;
+    g.units[w].goal = g.cities[b].center;
+    unit_order(&g, w, ORDER_ROUTE);
+    for (int y = 0; y < MAP_SIZE; y++) g.tiles[y][23] = (Tile){.terrain = T_OCEAN, .sea = 1, .city = NO_CITY};
+    for (int i = 0; i < 6; i++) game_end_turn(&g);
+    CHECK(g.units[w].order == ORDER_NONE);
+}
+
+static void automatic_workers_build_roads(void)
+{
+    world();
+    settle_at(0, 20, 20);
+    settle_at(0, 26, 20);
+    int w = put(U_WORKER, 0, 20, 20);
+    unit_order(&g, w, ORDER_AUTO);
+    for (int i = 0; i < 40; i++) game_end_turn(&g);
+    CHECK_MSG(g.cities[0].links == 1, "%d roads", count_roads());
+}
+
+static void rivals_build_roads(void)
+{
+    int linked = 0, cities = 0;
+    for (int seed = 1; seed <= 6; seed++) {
+        game_setup(&g, seed, 4, 1);
+        g.players[0].human = 0;
+        while (g.turn < 100 && !g.win_kind) game_end_turn(&g);
+        for (int i = 0; i < g.city_count; i++) linked += g.cities[i].links > 0;
+        cities += g.city_count;
+    }
+    CHECK_MSG(linked * 2 > cities, "%d of %d cities joined", linked, cities);
+}
+
+int main(void)
+{
+    RUN(roads_double_the_way); RUN(one_road_tile_is_no_road); RUN(streets_are_roads_for_their_owner); RUN(a_won_fight_still_ends_the_turn);
+    RUN(the_way_uses_roads); RUN(cities_lay_no_roads); RUN(a_worker_joins_two_cities); RUN(no_road_to_an_island);
+    RUN(a_road_across_enemies_is_given_up); RUN(automatic_workers_build_roads); RUN(rivals_build_roads);
+    return FINISH();
+}

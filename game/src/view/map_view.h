@@ -2,6 +2,7 @@
 #ifndef MAP_VIEW_H
 #define MAP_VIEW_H
 
+#include "land.h"
 #include "motion.h"
 
 void map_view_init(void);
@@ -13,6 +14,7 @@ typedef struct {
     Point cursor;
     int selected;                   // unit, or -1; the cursor turns red under it
     bool hide_cursor;
+    LandView land;                  // which tiles to mark
 } MapPicture;
 
 void map_view_draw(const MapPicture *p);                        // the frame must already be attached

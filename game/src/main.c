@@ -318,7 +318,7 @@ static void play(void)
         else {
             map_view_draw(&(MapPicture){.game = shown, .motion = &motion, .anims = &anims, .cam = cam,
                                         .cursor = player->focus.cursor, .selected = stage == PLAYING ? player->selected : -1,
-                                        .hide_cursor = stage != PLAYING});
+                                        .hide_cursor = stage != PLAYING, .land = stage == PLAYING ? player_land(player, &game) : (LandView){0}});
             autoplay_part(PART_MAP);
             hud_draw(shown, player, &game, cam, stage == PLAYING ? NULL : stage == CITIES_GROW ? "Your lands grow...  B:skip" : "Rivals move...  B:hurry");
         }

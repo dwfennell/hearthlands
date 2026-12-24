@@ -9,6 +9,8 @@ void event_add(Game *g, Event e);
 bool tech_known(const Game *g, int player, int tech);       // true for NO_TECH
 bool tech_available(const Game *g, int player, int tech);
 int  tech_cost(const Game *g, int tech);
+int  tech_progress(const Game *g, int player);              // percent of what is being studied
+int  tech_turns(const Game *g, int player, int tech);       // until it is learned at this pace, or -1 if never
 void players_meet(Game *g, int a, int b);
 bool war_allowed(const Game *g, int a, int b);              // not during a truce
 int  player_capital(const Game *g, int player);         // the first city they founded, whoever holds it; or -1

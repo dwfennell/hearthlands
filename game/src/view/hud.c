@@ -4,6 +4,7 @@
 #include <string.h>
 #include "map_view.h"
 #include "names.h"
+#include "tree.h"
 #include "../rules/players.h"
 #include "../palette.h"
 #include "../rules/map.h"
@@ -15,15 +16,15 @@
 #define LINE 10
 #define RGB(pal) RGBA32((pal) >> 16 & 255, (pal) >> 8 & 255, (pal) & 255, 255)
 
-enum { STYLE_PLAIN, STYLE_FAINT, STYLE_GOLD };
+enum { STYLE_PLAIN, STYLE_FAINT, STYLE_GOLD, STYLE_FOOD, STYLE_PRODUCTION, STYLE_TRADE, STYLES };
 static const uint32_t TEAM[] = {PAL_TEAM0, PAL_TEAM1, PAL_TEAM2, PAL_TEAM3};
 static const uint32_t TEAM_DARK[] = {PAL_TEAM0_DK, PAL_TEAM1_DK, PAL_TEAM2_DK, PAL_TEAM3_DK};
 
 void hud_init(void)
 {
-    static const uint32_t COLORS[] = {PAL_SNOW, PAL_STONE_DK, PAL_CURSOR};
+    static const uint32_t COLORS[] = {PAL_SNOW, PAL_STONE_DK, PAL_CURSOR, PAL_FOOD, PAL_PRODUCTION, PAL_TRADE};
     rdpq_font_t *font = rdpq_font_load_builtin(FONT_BUILTIN_DEBUG_MONO);
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < STYLES; i++)
         rdpq_font_style(font, i, &(rdpq_fontstyle_t){.color = RGB(COLORS[i]), .outline_color = RGB(PAL_INK)});
     rdpq_text_register_font(FONT_ID, font);
 }
@@ -82,26 +83,121 @@ static void draw_menu(const Menu *m)
     text(x, y + 11, STYLE_FAINT, m->foot);
 }
 
+// --- The tree of technologies ---
+
+#define TREE_WIDE 90                // from one column to the next
+#define TREE_HIGH 17
+#define TREE_BOX 72
+#define TREE_LEFT 18
+#define TREE_RIGHT 302
+#define TREE_TOP 44
+
+static int tree_x(int tech, int scroll) { return TREE_LEFT + 6 + tree_place(tech).column * TREE_WIDE - scroll; }
+static int tree_y(int tech) { return TREE_TOP + tree_place(tech).row * TREE_HIGH; }
+
+static void tree_fill(int x0, int y0, int x1, int y1, uint32_t pal)
+{
+    if (x0 < TREE_LEFT) x0 = TREE_LEFT;
+    if (x1 > TREE_RIGHT) x1 = TREE_RIGHT;
+    if (x1 > x0) box(x0, y0, x1, y1, RGB(pal));
+}
+
+// Along the row of what is needed, then up or down just before the box it leads to.
+static void tree_line(int from, int to, int scroll, uint32_t pal)
+{
+    int x0 = tree_x(from, scroll) + TREE_BOX, y0 = tree_y(from) + 6, x1 = tree_x(to, scroll), y1 = tree_y(to) + 6;
+    int turn = x1 - 15 + tree_place(from).row * 2;              // lines from different rows keep apart
+    tree_fill(x0, y0, turn + 1, y0 + 1, pal);
+    tree_fill(turn, y0 < y1 ? y0 : y1, turn + 1, (y0 < y1 ? y1 : y0) + 1, pal);
+    tree_fill(turn, y1, x1, y1 + 1, pal);
+}
+
+static void draw_tree(const Menu *m, const Game *g)
+{
+    int at = m->at < 0 ? 0 : m->at, scroll = tree_place(at).column * TREE_WIDE - TREE_WIDE;
+    int most = 6 + TREE_COLUMNS * TREE_WIDE - (TREE_RIGHT - TREE_LEFT) - 6;
+    scroll = scroll < 0 ? 0 : scroll > most ? most : scroll;
+    box(TREE_LEFT - 2, 25, TREE_RIGHT + 2, 235, RGB(PAL_INK));
+    box(TREE_LEFT, 27, TREE_RIGHT, 233, RGB(PAL_FOG));
+    box(TREE_LEFT, 27, TREE_RIGHT, 40, RGB(TEAM_DARK[g->now]));
+    text(TREE_LEFT + 7, 37, STYLE_PLAIN, m->title);
+    for (int chosen = 0; chosen < 2; chosen++)                  // the lines of the chosen one on top
+        for (int t = 0; t < TECHS; t++)
+            for (int n = 0; n < 2; n++) {
+                int need = TECHNOLOGIES[t].needs[n];
+                if (need == NO_TECH || (t == at || need == at) != chosen) continue;
+                tree_line(need, t, scroll, chosen ? PAL_CURSOR : PAL_STONE_DK);
+            }
+    for (int t = 0; t < TECHS; t++) {
+        int x = tree_x(t, scroll), y = tree_y(t);
+        if (x + TREE_BOX <= TREE_LEFT || x >= TREE_RIGHT) continue;
+        bool known = tech_known(g, g->now, t), open = tech_available(g, g->now, t), now = g->players[g->now].researching == t;
+        if (t == at) tree_fill(x - 2, y - 2, x + TREE_BOX + 2, y + 15, PAL_CURSOR);
+        tree_fill(x, y, x + TREE_BOX, y + 13, now ? PAL_WOOD_DK : known ? PAL_FOREST_DK : open ? PAL_TEAM1_DK : PAL_INK);
+        // A name that would run over the edge is left out; the box still shows there is more.
+        if (x >= TREE_LEFT && x + TREE_BOX <= TREE_RIGHT + 3) text(x + 3, y + 9, now ? STYLE_GOLD : known || open ? STYLE_PLAIN : STYLE_FAINT, TECHNOLOGIES[t].name);
+    }
+    TreeText words;
+    tree_describe(&words, g, at);
+    int y = TREE_TOP + TREE_ROWS * TREE_HIGH;
+    box(TREE_LEFT, y, TREE_RIGHT, y + 1, RGB(PAL_STONE_DK));
+    for (int i = 0; i < TREE_LINES; i++) text(TREE_LEFT + 5, y + 12 + i * LINE, i ? STYLE_PLAIN : STYLE_GOLD, words.lines[i]);
+    text(TREE_LEFT + 5, 229, STYLE_FAINT, m->foot);
+}
+
+// The land under the cursor, in the corner above the bottom bar. The colors are
+// those of the dots on the map.
+static void draw_card(const TileCard *c, uint32_t edge)
+{
+    const struct { int amount; const char *name; } PARTS[] = {{c->gives.food, "food"}, {c->gives.production, "prod"}, {c->gives.trade, "trade"}};
+    char parts[3][12] = {"", "", ""}, cover[20] = "";
+    int yields = 0, letters = strlen(c->name), rows = 1;
+    for (int i = 0; i < 3; i++) if (PARTS[i].amount) yields += snprintf(parts[i], sizeof parts[i], "%d %s", PARTS[i].amount, PARTS[i].name) + 1;
+    if (c->cover) snprintf(cover, sizeof cover, "Defense +%d%%", c->cover);
+    if ((int)strlen(c->built) > letters) letters = strlen(c->built);
+    if (yields - 1 > letters) letters = yields - 1;
+    if ((int)strlen(cover) > letters) letters = strlen(cover);
+    rows += (c->built[0] != 0) + (yields > 0) + (cover[0] != 0);
+    int x = 320 - MARGIN - letters * LETTER, y = 203 - 4 - rows * LINE;
+    box(x - 6, y - 1, 320, y, RGB(edge));
+    box(x - 6, y, x - 5, 203, RGB(edge));
+    box(x - 5, y, 320, 203, RGB(PAL_FOG));
+    text(x, y += LINE, STYLE_GOLD, c->name);
+    if (c->built[0]) text(x, y += LINE, STYLE_PLAIN, c->built);
+    if (yields) {
+        y += LINE;
+        for (int i = 0, at = x; i < 3; i++) if (parts[i][0]) { text(at, y, STYLE_FOOD + i, parts[i]); at += ((int)strlen(parts[i]) + 1) * LETTER; }
+    }
+    if (cover[0]) text(x, y + LINE, STYLE_PLAIN, cover);
+}
+
 static void draw_top(const Game *g)
 {
     char words[MENU_WIDTH + 2];
     const Player_State *p = &g->players[g->now];
     box(0, 0, 320, 24, RGB(PAL_FOG));
+    box(0, 24, 320, 25, RGB(TEAM_DARK[g->now % MAX_PLAYERS]));
     snprintf(words, sizeof words, "Turn %d", g->turn);
-    text(MARGIN, 20, STYLE_PLAIN, words);
+    text(MARGIN, 19, STYLE_PLAIN, words);
     if (g->player_count < 1) return;
     snprintf(words, sizeof words, "Gold %d (%+d)", p->gold, p->gold_rate);
-    text(MARGIN + 66, 20, STYLE_GOLD, words);
-    if (p->researching < TECHS) snprintf(words, sizeof words, "%s", TECHNOLOGIES[p->researching].name);
-    else snprintf(words, sizeof words, "Land %d%%", p->land * 100 / (g->land ? g->land : 1));
-    text_right(20, STYLE_PLAIN, words);
+    text(MARGIN + 66, 19, STYLE_GOLD, words);
+    bool learning = p->researching < TECHS;
+    if (!research_words(g, words, sizeof words)) snprintf(words, sizeof words, "Land %d%%", p->land * 100 / (g->land ? g->land : 1));
+    else if (learning) {                                        // how far along it is
+        int width = (int)strlen(words) * LETTER, x = 320 - MARGIN - width;
+        box(x, 22, x + width, 23, RGB(PAL_STONE_DK));
+        box(x, 22, x + width * tech_progress(g, g->now) / 100, 23, RGB(PAL_CURSOR));
+    }
+    text_right(19, learning ? STYLE_PLAIN : STYLE_GOLD, words);
 }
 
 void hud_draw(const Game *shown, const Player *p, const Game *now, Camera cam, const char *busy)
 {
-    char words[MENU_WIDTH + 2];
+    char words[64];
     hud_draw_cities(shown, cam);
     draw_top(shown);
+    box(0, 203, 320, 204, RGB(TEAM_DARK[shown->now % MAX_PLAYERS]));
     box(0, 204, 320, 240, RGB(PAL_FOG));
     if (busy) text(MARGIN, 214, STYLE_PLAIN, busy);
     else {
@@ -110,7 +206,10 @@ void hud_draw(const Game *shown, const Player *p, const Game *now, Camera cam, c
         if (!player_menu(p)) text(MARGIN, 225, STYLE_GOLD, player_hint(p, now));
     }
     const Menu *menu = busy ? NULL : player_menu(p);
+    if (menu && p->screen == SCREEN_RESEARCH) { draw_tree(menu, now); return; }
     if (menu) { draw_menu(menu); return; }
+    TileCard card;
+    if (!busy && player_card(p, now, &card)) draw_card(&card, TEAM_DARK[now->now % MAX_PLAYERS]);
     for (int i = 0; i < p->news_count; i++) {
         int width = (int)strlen(p->news[i]) * LETTER;
         box(MARGIN - 4, 28 + i * 12, MARGIN + width + 4, 39 + i * 12, RGB(PAL_INK));

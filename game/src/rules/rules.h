@@ -43,11 +43,11 @@
 #define DENSITY_MAX 3
 #define ENCLOSED_SIDES 3            // sides built or unbuildable before a tile gets denser
 #define RUINS_TURNS 5
-#define ROAD_RANGE 6                // gap between two cities that a road will cross
+#define ROAD_RANGE 6                // gap between two cities that workers will offer to cross
 #define TOUCHING_TRADE 2            // for each city that touches this one
 
 // Food, production, trade.
-#define YIELD_CENTER {2, 3, 1}
+#define YIELD_CENTER {2, 3, 2}
 #define YIELD_RIVER {1, 0, 1}       // added to the terrain
 #define YIELD_TABLE { \
     [T_OCEAN] = {0, 0, 0}, [T_COAST] = {1, 0, 2}, [T_GRASS] = {2, 0, 0}, [T_PLAINS] = {1, 1, 0}, \
@@ -83,7 +83,7 @@
 #define WORKSHOP_PERCENT 50
 #define GRANARY_KEEPS 50            // percent of the food store kept after growing
 #define IMPROVE_TURNS 3
-#define ROAD_TURNS 2
+#define ROAD_TURNS 1
 
 // Money and learning, in percent of trade kept as gold by Focus_Kind.
 #define GOLD_SHARE {50, 80, 25}

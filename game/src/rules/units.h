@@ -19,6 +19,7 @@ bool units_room(const Game *g, int player);      // below the limit for one play
 int  unit_add(Game *g, int type, int player, Point at);     // its index, or -1 if there are too many
 int  unit_move_cost(const Game *g, Point to);               // 1, 2, or 0 if nobody can enter
 int  unit_step_cost(const Game *g, int unit, Point to);     // the same for this unit: boats, boarding
+bool unit_on_road(const Game *g, int unit, Point to);       // a step along a road or its own streets: half price
 bool unit_can_step(const Game *g, int unit, Point to);      // ignoring how many moves are left
 bool unit_move(Game *g, int unit, int dx, int dy);          // one step in 8 directions
 bool unit_can_found(const Game *g, int unit);
@@ -31,6 +32,7 @@ bool unit_can_improve(const Game *g, int unit);
 bool unit_can_road(const Game *g, int unit);
 void unit_order(Game *g, int unit, Order order);
 void unit_go(Game *g, int unit, Point goal);                // now, and on later turns until it arrives
+void unit_route(Game *g, int unit);                         // ORDER_ROUTE: lay road on the way to the goal
 bool unit_keep_going(Game *g, int unit);                    // false if it is stuck or has arrived
 void units_refresh(Game *g);                                // end of turn: digging, healing, moves
 int  unit_upgrade_cost(const Game *g, int unit);            // 0 if it cannot be upgraded now
