@@ -174,13 +174,14 @@ void menu_rivals(Menu *m, const Game *g)
     menu_clear(m, "Rivals");
     int mine = player_strength(g, 0) + 10;
     if (g->player_count > 1) SAY(m->info[0], "You hold %d%% of the land. %d%% wins.", g->players[0].land * 100 / (g->land ? g->land : 1), DOMINION_PERCENT);
+    if (g->player_count > 1) SAY(m->info[1], "You hold %d of %d capitals. All of them wins.", player_capitals(g, 0), g->player_count);
     for (int p = 1; p < g->player_count; p++) {
         const Player_State *o = &g->players[p];
         if (!o->alive) { menu_add(m, p, false, "%-12s destroyed", player_name(g, p)); continue; }
         if (o->relation[0] == UNMET) { menu_add(m, p, false, "Someone you have not met"); continue; }
         int ratio = (player_strength(g, p) + 10) * 100 / mine;
-        menu_add(m, p, true, "%-12s %-5s %2d%% land  %s", player_name(g, p), o->relation[0] == WAR ? "WAR" : "peace",
-                 o->land * 100 / (g->land ? g->land : 1), ratio > 130 ? "stronger" : ratio < 75 ? "weaker" : "equal");
+        menu_add(m, p, true, "%-12s %-5s %2d%% land  %-8s %.*s", player_name(g, p), o->relation[0] == WAR ? "WAR" : "peace",
+                 o->land * 100 / (g->land ? g->land : 1), ratio > 130 ? "stronger" : ratio < 75 ? "weaker" : "equal", player_capitals(g, p), "****");
     }
     if (g->player_count < 2) SAY(m->info[1], "You have the land to yourself.");
     menu_move(m, 0);
@@ -225,7 +226,7 @@ void menu_help(Menu *m)
 {
     static const char *LINES[] = {
         "Found cities. They spread by themselves:", "along rivers and coasts, around hills.", "",
-        "Win by holding half the land, building", "the Great Exhibition, or being the last", "one left. Or score best by turn 200.", "",
+        "Win by holding half the land or all the", "capitals (*), by building the Great", "Exhibition, or on score at turn 200.", "",
         "A:orders, city   B:let go   R:next unit", "Z:hold or wait   L:menu     START:end turn", "Enemies on your houses burn them down!"};
     menu_clear(m, "How to play");
     for (unsigned i = 0; i < sizeof LINES / sizeof LINES[0]; i++) menu_add(m, 0, false, "%s", LINES[i]);
@@ -235,7 +236,7 @@ void menu_help(Menu *m)
 
 void menu_ending(Menu *m, const Game *g)
 {
-    static const char *HOW[] = {"", "holds half the land", "is the last one standing", "built the Great Exhibition", "has the best score"};
+    static const char *HOW[] = {"", [WIN_DOMINION] = "holds half the land", [WIN_CONQUEST] = "holds every capital", [WIN_EXHIBITION] = "built the Great Exhibition", [WIN_SCORE] = "has the best score"};
     menu_clear(m, g->winner == 0 ? "You win!" : "The game is over");
     m->team = g->winner;
     SAY(m->info[0], "%s %s.", g->winner == 0 ? "Your people:" : player_name(g, g->winner), HOW[g->win_kind]);

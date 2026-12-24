@@ -14,7 +14,7 @@ there still holds, above all: **watching cities spread is the point**.
 
 ## Players
 Up to 4: one human, up to 3 rivals, all on one landmass. Each has two settlers,
-a warrior and a scout. Wins: Dominion, Conquest (last one standing), the Great
+a warrior and a scout. Wins: Dominion, Conquest (every capital), the Great
 Exhibition (a wonder after the last technology), or highest score at turn 200.
 
 ## Units
@@ -50,14 +50,18 @@ Boats, trading between players, hot-seat play.
 
 Numbers settled by playing rivals against each other, 100 to 200 games at a time:
 
-- Games end around turn 172: about 25% by Dominion, 60% by the Great
-  Exhibition, 15% on score. Outright conquest does not happen between rivals.
-- Every temperament wins 18 to 28% of its games (25% is fair).
-- A player as good as a rival wins about 60% on Gentle, 23% on Fair and 6% on Hard.
+- Games end around turn 170: about 32% by Dominion, 60% by the Great
+  Exhibition, 7% on score and 1 or 2% by Conquest.
+- Conquest means holding every capital, the first city each people founded.
+  As "last one standing" it never happened in any test. A simple player that
+  wants nothing else now manages it in 42, 15 and 4% of Gentle games against
+  one, two and three rivals.
+- The 160 units are shared equally among the players still alive.
+- Every temperament wins 21 to 30% of its games (25% is fair).
+- A player as good as a rival wins about 60% on Gentle, 23% on Fair and 3 to 6% on Hard.
 - No rival declares war on a person before turn 50, 30 or 15 (Gentle, Fair,
   Hard). A person who declares war first gets no such protection.
-- Each player may have an equal share of the 160 units, so nobody can use them
-  all up. With no gold and no soldiers left to let go, buildings are sold.
+- With no gold and no soldiers left to let go, buildings are sold.
 - The Great Exhibition costs 1500, cannot be bought, and is announced to
   everyone. Playing alone ends with it too, or with the score at turn 200.
 - A rival's turn is cut into pieces of at most 35 ms, about 7 ms a frame, so

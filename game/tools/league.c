@@ -56,7 +56,7 @@ int main(int argc, char **argv)
         wins[g.players[g.winner].nature]++;
         for (int p = 0; p < players; p++) played[g.players[p].nature]++;
     }
-    printf("%d games: dominion %d  conquest %d  exhibition %d  score %d   median end turn %d\n", games, ends[1], ends[2], ends[3], ends[4], middle(length, games));
+    printf("%d games: dominion %d  conquest %d  exhibition %d  score %d   median end turn %d\n", games, ends[WIN_DOMINION], ends[WIN_CONQUEST], ends[WIN_EXHIBITION], ends[WIN_SCORE], middle(length, games));
     for (int c = 0; c < 4; c++)
         printf("turn %3d: %d cities, %d people, %d techs each   leader holds %d%%\n", c * 50 + 50, middle(cities[c], count[c]), middle(people[c], count[c]), middle(tech[c], count[c]), middle(share[c], games));
     printf("large cities at turn 150: median %d tiles\n", middle(biggest, big));

@@ -182,6 +182,16 @@ static void no_player_can_use_up_all_the_units(void)
     CHECK(!units_room(&g, 1) && units_room(&g, 0) && city_can_make(&g, city, ITEM_UNIT(U_WARRIOR)));
 }
 
+static void the_dead_leave_room_for_more(void)
+{
+    world();
+    for (int p = 0; p < 2; p++) g.players[p].alive = 1;
+    while (unit_add(&g, U_WARRIOR, 0, (Point){5, 5}) >= 0) {}
+    CHECK(!units_room(&g, 0));
+    g.players[1].alive = 0;
+    CHECK(units_room(&g, 0));
+}
+
 static void debts_sell_buildings_when_no_soldiers_are_left(void)
 {
     world();
@@ -229,10 +239,34 @@ static void peace_sends_soldiers_home(void)
     CHECK(g.units[other].at.x == 10);
 }
 
+static void holding_every_capital_wins(void)
+{
+    world();
+    g.player_count = 3;
+    for (int p = 0; p < 3; p++) g.players[p].alive = 1;
+    int home = settle_at(0, 10, 10), other = settle_at(1, 30, 30), second = settle_at(1, 30, 10);
+    CHECK(player_capital(&g, 1) == other && player_capital(&g, 2) < 0);
+    g.cities[other].owner = 0;                      // still named and founded by the other people
+    CHECK(player_capital(&g, 1) == other && player_capitals(&g, 0) == 2);
+    players_check_win(&g);
+    CHECK(g.win_kind == WIN_NONE);                  // the third has not settled yet
+    int third = settle_at(2, 10, 30);
+    players_check_win(&g);
+    CHECK(g.win_kind == WIN_NONE);
+    g.cities[third].owner = 0;
+    g.cities[home].owner = 1;
+    players_check_win(&g);
+    CHECK(g.win_kind == WIN_NONE);                  // your own counts too
+    g.cities[home].owner = 0;
+    players_check_win(&g);
+    CHECK(g.win_kind == WIN_CONQUEST && g.winner == 0 && g.cities[second].owner == 1);
+}
+
 int main(void)
 {
+    RUN(holding_every_capital_wins);
     RUN(peace_sends_soldiers_home);
-    RUN(no_player_can_use_up_all_the_units); RUN(debts_sell_buildings_when_no_soldiers_are_left);
+    RUN(the_dead_leave_room_for_more); RUN(no_player_can_use_up_all_the_units); RUN(debts_sell_buildings_when_no_soldiers_are_left);
     RUN(walks_survive_a_costly_step); RUN(only_what_cities_do_is_left_to_show);
     RUN(city_makes_a_unit); RUN(settlers_take_people_along); RUN(needs_the_technology); RUN(buying_finishes_it);
     RUN(digging_improves_the_land); RUN(limits_pause_growth); RUN(trade_becomes_gold_and_science); RUN(every_technology_can_be_learned); RUN(playing_alone_still_has_an_end); RUN(broke_players_lose_soldiers);

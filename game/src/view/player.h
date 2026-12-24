@@ -7,7 +7,6 @@
 
 #define NEWS_LINES 4
 #define NEWS_SECONDS 3.5f
-#define HAND_OVER 0.35f         // seconds before the next unit takes over
 
 typedef struct {
     Point dir, pan;             // screen directions held
@@ -25,7 +24,6 @@ typedef struct {
     Stepper stepper;
     uint32_t passed_units[(MAX_UNITS + 31) / 32];       // visited this turn, as bits
     uint64_t passed_cities;
-    float rest;                 // time since the chosen unit ran out of moves
     int selected;               // unit, or -1
     bool too_far;               // the last step needed more moves than were left
     bool blocked_by_peace;

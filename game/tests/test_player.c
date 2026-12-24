@@ -192,12 +192,14 @@ static void hold_lasts_and_wait_does_not(void)
     press((Input){.a = true});
     p.menu.at = row;
     press((Input){.a = true});                              // hold the first
-    CHECK(p.selected == 1 && g.units[0].order != ORDER_NONE);
+    CHECK(p.selected == -1 && g.units[0].order != ORDER_NONE);
+    press((Input){.r = true});
+    CHECK(p.selected == 1);
     press((Input){.z = true});                              // the second waits
     game_end_turn(&g);
     player_news(&p, &g);
-    CHECK(p.selected == 1 && unit_next_waiting(&g, 1) == 1);
-    press((Input){.b = true});                              // go to the first: it obeys again
+    CHECK(p.selected == -1 && unit_next_waiting(&g, -1) == 1);
+                                // go to the first: it obeys again
     p.focus.cursor = g.units[0].at;
     press((Input){.a = true});
     press((Input){.dir = {1, 1}});
@@ -210,26 +212,25 @@ static void start_ends_early(void)
     CHECK(hint_has("R:next unit") && press((Input){.start = true}));
 }
 
-static void a_tired_unit_hands_over(void)
+static void only_r_moves_on(void)
 {
-    meadow();
+    meadow();                                               // out of moves
     g.units[0].type = U_SCOUT;
     g.units[0].moves = 1;
-    player_update(&p, &g, (Input){.dir = {-1, 0}}, 1);
-    for (int i = 0; i < 60; i++) player_update(&p, &g, (Input){.dir = {-1, 0}}, 1 / 60.0f);
-    CHECK(!g.units[0].moves && p.selected == 0);            // not while a direction is held
-    Point other = g.units[1].at;
+    press((Input){.dir = {-1, -1}});
     wait_a_moment();
-    CHECK(p.selected == 1 && g.units[1].at.x == other.x && g.units[1].at.y == other.y);
-}
-
-static void a_new_city_hands_over(void)
-{
-    meadow();
-    press((Input){.a = true});
-    press((Input){.a = true});
-    press((Input){.a = true});
-    CHECK(g.city_count == 1 && p.screen == SCREEN_MAP && p.selected == 1);
+    CHECK(!g.units[0].moves && p.selected == 0 && hint_has("R:next unit"));
+    meadow();                                               // after an order
+    press((Input){.z = true});
+    wait_a_moment();
+    CHECK(p.selected == -1 && cursor_at(20, 20) && hint_has("R:next unit"));
+    meadow();                                               // after a city's choice
+    for (int i = 0; i < 3; i++) press((Input){.a = true});
+    CHECK(g.city_count == 1 && p.screen == SCREEN_MAP && p.selected == -1 && cursor_at(20, 20));
+    game_end_turn(&g);                                      // at the start of a turn
+    player_news(&p, &g);
+    p.screen = SCREEN_MAP;
+    CHECK(p.selected == -1 && cursor_at(20, 20) && hint_has("R:next unit"));
 }
 
 // Two players at war, with a spearman of ours facing a warrior.
@@ -429,9 +430,27 @@ static void small_cities_cannot_pick_settlers(void)
     CHECK(m.lines[0].value == ITEM_UNIT(U_SETTLER) && !m.lines[0].on && strstr(m.lines[0].text, "4 people"));
 }
 
+static void capitals_are_told(void)
+{
+    standoff();
+    g.units[2] = (Unit){{10, 10}, 2, true};
+    g.units[3] = (Unit){{35, 35}, 2, true, .owner = 1};
+    g.unit_count = 4;
+    unit_found(&g, 2);
+    int theirs = unit_found(&g, 3);
+    static Menu m;
+    menu_rivals(&m, &g);
+    CHECK(strstr(m.info[1], "1 of 2 capitals"));
+    g.events[g.event_count++] = (Event){.kind = EVENT_CAPTURE, .who = 1, .other = 2, .what = theirs};
+    player_news(&p, &g);
+    bool told = false;
+    for (int i = 0; i < p.news_count; i++) told |= strstr(p.news[i], "capital") != NULL;
+    CHECK(told);
+}
+
 int main(void)
 {
-    RUN(r_visits_everyone); RUN(r_visits_idle_cities_too); RUN(start_ends_early); RUN(hold_lasts_and_wait_does_not); RUN(a_tired_unit_hands_over); RUN(a_new_city_hands_over);
+    RUN(r_visits_everyone); RUN(r_visits_idle_cities_too); RUN(start_ends_early); RUN(capitals_are_told); RUN(hold_lasts_and_wait_does_not); RUN(only_r_moves_on);
     RUN(a_seized_unit_is_let_go); RUN(refusing_peace_lasts_a_while); RUN(disbanding_asks_first);
     RUN(shots_and_meetings_are_told); RUN(the_defeated_still_see_the_ending); RUN(small_cities_cannot_pick_settlers);
     RUN(asks_before_attacking); RUN(start_does_nothing_in_a_menu); RUN(city_screen_sets_and_buys);

@@ -203,6 +203,22 @@ int player_cities(const Game *g, int player)
     return n;
 }
 
+int player_capital(const Game *g, int player)
+{
+    for (int i = 0; i < g->city_count; i++) if (g->cities[i].name / 16 == player) return i;     // names tell who founded it
+    return -1;
+}
+
+int player_capitals(const Game *g, int player)
+{
+    int n = 0;
+    for (int p = 0; p < g->player_count; p++) {
+        int capital = player_capital(g, p);
+        n += capital >= 0 && g->cities[capital].owner == player;
+    }
+    return n;
+}
+
 int player_strength(const Game *g, int player)
 {
     int total = 0;
@@ -263,6 +279,11 @@ void players_check_win(Game *g)
     for (int i = 0; i < g->city_count; i++)
         if (city_has(&g->cities[i], B_EXHIBITION)) win(g, g->cities[i].owner, WIN_EXHIBITION);
     if (alive == 1 && !alone) win(g, last, WIN_CONQUEST);
+    // Every capital, your own included. One not founded yet still counts.
+    int capitals = 0;
+    for (int p = 0; p < g->player_count; p++) capitals += g->players[p].alive || player_capital(g, p) >= 0;
+    for (int p = 0; p < g->player_count && !alone; p++)
+        if (g->players[p].alive && player_capitals(g, p) == capitals) win(g, p, WIN_CONQUEST);
     for (int p = 0; p < g->player_count && !alone; p++)
         if (g->players[p].alive && g->players[p].land * 100 >= g->land * DOMINION_PERCENT) win(g, p, WIN_DOMINION);
     if (g->turn >= LAST_TURN && best >= 0) win(g, best, WIN_SCORE);

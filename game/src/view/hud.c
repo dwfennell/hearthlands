@@ -4,6 +4,7 @@
 #include <string.h>
 #include "map_view.h"
 #include "names.h"
+#include "../rules/players.h"
 #include "../palette.h"
 #include "../rules/map.h"
 #include "../rules/rules.h"
@@ -47,7 +48,7 @@ void hud_draw_cities(const Game *g, Camera cam)
         if (!(g->tiles[c->center.y][c->center.x].seen & 1) || !motion_in_view(cam, c->center.x, c->center.y)) continue;
         if (g->tiles[c->center.y][c->center.x].density == 0) continue;
         char label[32];
-        int x, y, width = snprintf(label, sizeof label, "%s %d", city_name(g, i), c->population) * LETTER;
+        int x, y, width = snprintf(label, sizeof label, "%s%s %d", player_capital(g, c->name / 16) == i ? "*" : "", city_name(g, i), c->population) * LETTER;
         map_view_place(cam, c->center.x, c->center.y, &x, &y);
         x += 16 - width / 2;
         y += 15;

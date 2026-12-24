@@ -3,8 +3,8 @@
 A turn-based strategy game for the Nintendo 64. Found cities and watch them
 spread along rivers and coasts, then hold the land against up to three rivals.
 
-You win by holding half the land, by building the Great Exhibition, by being
-the last one left, or with the best score at turn 200.
+You win by holding half the land, by holding every capital, by building the
+Great Exhibition, or with the best score at turn 200.
 
 ## Play it on a Mac
 

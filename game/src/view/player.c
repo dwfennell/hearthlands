@@ -138,9 +138,8 @@ static void after_order(Player *p, const Game *g)
     if (p->selected < 0) return;
     const Unit *u = &g->units[p->selected];
     if (!u->active || !u->moves || u->order != ORDER_NONE) {
-        int next = next_unit(p, g);
-        p->selected = -1;
-        if (next >= 0) select_unit(p, g, next);
+        focus_move(&p->focus, u->at);
+        p->selected = -1;                       // R goes to the next one
     } else focus_move(&p->focus, u->at);
 }
 
@@ -283,7 +282,6 @@ static void choose(Player *p, Game *g)
         if (value < 0) break;
         city_set_item(g, p->city, value);
         p->screen = SCREEN_MAP;
-        select_unit(p, g, next_unit(p, g));
         break;
     case SCREEN_RESEARCH:
         if (value >= 0) g->players[0].researching = value;
@@ -407,18 +405,6 @@ static void greet(Player *p, const Game *g)
     }
 }
 
-// A moment after a unit's last step the next one takes over, unless a direction
-// is still held, which would send that one walking too.
-static void hand_over(Player *p, const Game *g, Input in, float dt)
-{
-    bool tired = p->selected >= 0 && !g->units[p->selected].moves && !unit_can_found(g, p->selected);
-    if (!tired || in.dir.x || in.dir.y) { p->rest = 0; return; }
-    p->rest += dt;
-    if (p->rest < HAND_OVER) return;
-    p->rest = 0;
-    select_unit(p, g, next_unit(p, g));
-}
-
 bool player_update(Player *p, Game *g, Input in, float dt)
 {
     if (p->news_time > 0 && (p->news_time -= dt) <= 0) p->news_count = 0;
@@ -428,7 +414,6 @@ bool player_update(Player *p, Game *g, Input in, float dt)
     focus_update(&p->focus, in.pan, dt);
     if (p->screen == SCREEN_GOTO) return update_goto(p, g, in, dt);
     if (p->screen != SCREEN_MAP) return update_screen(p, g, in, dt);
-    hand_over(p, g, in, dt);
 
     Point step = screen_to_map(stepper_update(&p->stepper, in.dir, dt));
     if (step.x || step.y) {
@@ -454,16 +439,15 @@ const Menu *player_menu(const Player *p)
 
 // --- News ---
 
+static bool is_capital(const Game *g, int city) { return player_capital(g, g->cities[city].name / 16) == city; }
+
 void player_news(Player *p, const Game *g)
 {
     p->news_count = 0;
     p->events_seen = g->event_count;
     memset(p->passed_units, 0, sizeof p->passed_units);
     p->passed_cities = 0;
-    if (p->selected < 0 || !g->units[p->selected].active || g->units[p->selected].owner != 0 || g->units[p->selected].order != ORDER_NONE) {
-        p->selected = -1;
-        select_unit(p, g, next_unit(p, g));
-    }
+    if (p->selected >= 0 && g->units[p->selected].order != ORDER_NONE) p->selected = -1;
     if (g->player_count < 1) return;
     uint8_t building = 0;
     for (int i = 0; i < g->city_count; i++) {
@@ -489,9 +473,13 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_SHOT && on_me && e->extra) tell(p, "%s shoot down your %s.", who, e->foe == NOBODY ? "militia" : UNITS[e->foe].name);
                 if (e->kind == EVENT_BROKE && mine && !e->extra) tell(p, "No gold: %s disbanded.", UNITS[e->what].name);
                 if (e->kind == EVENT_BROKE && mine && e->extra) tell(p, "No gold: %s sold in %s.", BUILDINGS[e->what].name, city_name(g, e->foe));
-                if (e->kind == EVENT_FULL && mine) tell(p, "%s waits: you have all the units allowed.", city_name(g, e->what));
+                if (e->kind == EVENT_FULL && mine) tell(p, "%s waits: too many units.", city_name(g, e->what));
                 if (e->kind == EVENT_TECH && mine) SAY(p->learned, "Learned: %s", TECHNOLOGIES[e->what].name);
             } else {
+                if (e->kind == EVENT_CAPTURE && !mine && known && is_capital(g, e->what)) {
+                    if (player_capitals(g, e->who) == g->player_count - 1 && g->player_count > 2) tell(p, "The %s need one more capital to win!", who);
+                    else if (!on_me) tell(p, "The %s take the capital %s.", who, city_name(g, e->what));
+                }
                 if (e->kind == EVENT_BUILT && mine) tell(p, "%s: %s ready", city_name(g, e->other), item_name(e->what));
                 if (e->kind == EVENT_DESTROYED && !mine && known) tell(p, "The %s are no more.", who);
                 if (e->kind == EVENT_WAR && !on_me && !mine && known) tell(p, "The %s attack the %s.", who, player_name(g, e->other));

@@ -11,6 +11,8 @@ bool tech_available(const Game *g, int player, int tech);
 int  tech_cost(const Game *g, int tech);
 void players_meet(Game *g, int a, int b);
 bool war_allowed(const Game *g, int a, int b);              // not during a truce
+int  player_capital(const Game *g, int player);         // the first city they founded, whoever holds it; or -1
+int  player_capitals(const Game *g, int player);        // how many capitals they hold
 void war_declare(Game *g, int a, int b);
 void peace_make(Game *g, int a, int b);
 int  income_percent(const Game *g, int player);             // less or more for rivals

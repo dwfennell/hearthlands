@@ -138,12 +138,20 @@ static bool building_exhibition(const Game *g, int player)
     return false;
 }
 
+#ifndef CAPITAL_PRIZE
+#define CAPITAL_PRIZE 14            // how much more a capital is worth attacking
+#endif
+
+static bool is_capital(const Game *g, int city) { return player_capital(g, g->cities[city].name / 16) == city; }
+
 // How close someone is to winning, 0 to 100. Rivals gang up on the leader.
 static int menace(const Game *g, int player)
 {
     int share = g->players[player].land * 100 / (g->land ? g->land : 1), m = 0;
     if (share > DOMINION_PERCENT * 2 / 3) m = (share - DOMINION_PERCENT * 2 / 3) * 5;
     if (building_exhibition(g, player)) m += 40;
+    int held = player_capitals(g, player);
+    if (held > 1) m += held * 100 / g->player_count - 25;
     return m > 100 ? 100 : m;
 }
 
@@ -156,16 +164,31 @@ static int race_to_stop(const Game *g, int other)
     return 0;
 }
 
+// With a second capital in hand, a rival wants them all.
+#ifndef AMBITION
+#define AMBITION 40
+#endif
+static int ambition(const Game *g, int player, int other)
+{
+    if (player_capitals(g, player) < 2) return 0;
+    for (int p = 0; p < g->player_count; p++) {
+        int capital = player_capital(g, p);
+        if (capital >= 0 && g->cities[capital].owner == other) return AMBITION;
+    }
+    return 0;
+}
+
 static int wish_for_war(const Game *g, int other)
 {
     int me = ai.player, mine_now = player_strength(g, me), theirs = player_strength(g, other) + 10;
     int gap = gap_between(g, me, other);
     static const uint8_t GRACE[] = GRACE_TURNS;
     if (g->players[other].human && g->turn < GRACE[g->difficulty % 3]) return 0;
-    if (gap > 18) return 0;
+    int greed = ambition(g, me, other);
+    if (gap > (greed ? 30 : 18)) return 0;
     int ratio = mine_now * 100 / theirs;
     if (ratio > 250) ratio = 250;
-    return NATURE[g->players[me].nature].war * 6 + (ai.sites ? 0 : 20) + (ratio - 100) / 3 - gap + g->turn / 5 + menace(g, other) + race_to_stop(g, other);
+    return NATURE[g->players[me].nature].war * 6 + (ai.sites ? 0 : 20) + (ratio - 100) / 3 - gap + g->turn / 5 + menace(g, other) + race_to_stop(g, other) + greed;
 }
 
 bool ai_accepts_peace(const Game *g, int player, int from)
@@ -174,7 +197,7 @@ bool ai_accepts_peace(const Game *g, int player, int from)
     if (!at_war(g, player, from) || p->since[from] < 8) return false;
     int ratio = player_strength(g, player) * 100 / (player_strength(g, from) + 10);
     int tired = p->since[from] * 2, eager = NATURE[p->nature].war * 6;
-    return tired + (100 - ratio) / 2 + 20 > eager + menace(g, from);
+    return tired + (100 - ratio) / 2 + 20 > eager + menace(g, from) + ambition(g, player, from);
 }
 
 static void talk(Game *g)
@@ -220,7 +243,7 @@ static int choose_target(const Game *g)
         for (int j = 0; j < g->city_count; j++)
             if (mine(g, j) && far(g->cities[j].center, c->center) < gap) gap = far(g->cities[j].center, c->center);
         int score = c->population + 10 - gap * 3 - center_defense(g, i) + (i == g->players[ai.player].target_city ? 12 : 0)
-                    + (exhibition_at(g, i) ? EXHIBITION_ALARM : 0);
+                    + (is_capital(g, i) ? CAPITAL_PRIZE : 0) + (exhibition_at(g, i) ? EXHIBITION_ALARM : 0);
         if (score > best_score) { best_score = score; best = i; }
     }
     return best;
@@ -297,7 +320,7 @@ static void assign_guards(const Game *g)
         for (int i = 0; i < g->city_count; i++) {
             Point c = g->cities[i].center;
             if (!mine(g, i)) continue;
-            if (round && ai.danger[c.y][c.x] <= center_defense(g, i)) continue;
+            if (round && ai.danger[c.y][c.x] <= center_defense(g, i) && !is_capital(g, i)) continue;      // two for a capital
             int best = NO_UNIT, best_score = -1000;
             for (int n = 0; n < g->unit_count; n++) {
                 const Unit *u = &g->units[n];
