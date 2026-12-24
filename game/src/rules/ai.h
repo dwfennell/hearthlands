@@ -5,11 +5,10 @@
 #include "types.h"
 
 typedef struct {
-    const char *people, *leader;
     uint8_t war, expand, science;           // 0 to 10
 } Nature;
-#define NATURES 6
-extern Nature NATURE[NATURES];              // not const, so the simulator can tune it
+// How each people thinks. What it is good at is in rules.h.
+extern Nature NATURE[PEOPLES];              // not const, so the simulator can tune it
 
 void ai_start(Game *g, int player);
 bool ai_step(Game *g);                      // one small piece of work; false when finished

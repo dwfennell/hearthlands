@@ -75,6 +75,7 @@ typedef struct {
     Point goal;                         // for ORDER_GOTO
 } Unit;
 
+typedef enum { ASHFOLK, TIDEWARDENS, OAKHOLDERS, STONEKIN, SUNFIELDERS, FROSTMERE, PEOPLES, ANYONE = 0xFF } People;
 typedef enum { UNMET, PEACE, WAR } Relation;
 typedef enum { FOCUS_BALANCED, FOCUS_GOLD, FOCUS_SCIENCE } Focus_Kind;
 typedef enum { STANCE_EXPAND, STANCE_BUILD, STANCE_PREPARE, STANCE_ATTACK, STANCE_DEFEND } Stance;
@@ -92,6 +93,7 @@ typedef struct {
     // What a rival is planning.
     uint8_t stance, target_city, marching;
     Point rally;
+    uint8_t people;                             // 1 + which one, or 0 in games from before they could be chosen
 } Player_State;
 
 typedef enum { CHANGE_BUILD, CHANGE_SHRINK, CHANGE_ROAD } ChangeKind;

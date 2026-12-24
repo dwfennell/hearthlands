@@ -121,10 +121,11 @@ void hud_draw(const Game *shown, const Player *p, const Game *now, Camera cam, c
 void hud_draw_title(const Title *t)
 {
     static const char *NAME = "H E A R T H L A N D S";
-    int x = 160 - (int)strlen(NAME) * LETTER / 2, y = 116;
+    int x = 160 - (int)strlen(NAME) * LETTER / 2, y = 222 - t->menu.count * 13;
     box(x - 14, 46, 320 - x + 14, 68, RGB(PAL_INK));
     box(x - 12, 48, 320 - x + 12, 66, RGB(PAL_TEAM0_DK));
     text(x, 60, STYLE_GOLD, NAME);
+    if (y > 116) y = 116;
     int left = 160 - TITLE_WIDTH * LETTER / 2, right = 320 - left;
     box(left - 10, y - 6, right + 10, y + t->menu.count * 13 + 4, RGB(PAL_INK));
     box(left - 8, y - 4, right + 8, y + t->menu.count * 13 + 2, RGB(PAL_FOG));

@@ -9,6 +9,7 @@
 const UnitInfo UNITS[] = UNIT_TABLE;
 const BuildingInfo BUILDINGS[] = BUILDING_TABLE;
 const TechInfo TECHNOLOGIES[] = TECH_TABLE;
+const PeopleInfo PEOPLE[PEOPLES] = PEOPLE_TABLE;
 
 bool at_war(const Game *g, int a, int b)
 {
@@ -116,6 +117,15 @@ void peace_make(Game *g, int a, int b)
     event_add(g, (Event){.kind = EVENT_PEACE, .who = a, .other = b});
 }
 
+// --- Peoples ---
+
+int player_bonus(const Game *g, int player, int bonus)
+{
+    int people = g->players[player].people;
+    if (!people || people > PEOPLES || PEOPLE[people - 1].bonus != bonus) return 0;
+    return PEOPLE[people - 1].amount;
+}
+
 // --- Money ---
 
 int income_percent(const Game *g, int player)
@@ -182,8 +192,8 @@ void player_take_turn(Game *g, int player)
                               (city_has(c, B_UNIVERSITY) ? UNIVERSITY_PERCENT : 0)) / 100;
     }
     int percent = income_percent(g, player);
-    p->gold_rate = gold / 100 * percent / 100 - upkeep(g, player);
-    p->science_rate = (science + 50) / 100 * percent / 100;
+    p->gold_rate = gold / 100 * (percent + player_bonus(g, player, BONUS_GOLD)) / 100 - upkeep(g, player);
+    p->science_rate = (science + 50) / 100 * (percent + player_bonus(g, player, BONUS_SCIENCE)) / 100;
     int total = p->gold + p->gold_rate;
     if (total < 0) { disband_one(g, player); total = 0; }
     p->gold = total > 9999 ? 9999 : total;

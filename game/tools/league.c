@@ -17,7 +17,7 @@ int main(int argc, char **argv)
     int games = argc > 1 ? atoi(argv[1]) : 200, first = argc > 2 ? atoi(argv[2]) : 1, players = argc > 3 ? atoi(argv[3]) : 4, world = argc > 4 ? atoi(argv[4]) : 0;
     static uint8_t land[MAP_SIZE][MAP_SIZE];
     long by_sea = 0, abroad = 0, met = 0, sunk = 0;
-    static int ends[5], wins[NATURES], played[NATURES], seat[MAX_PLAYERS], length[20000];
+    static int ends[5], wins[PEOPLES], played[PEOPLES], seat[MAX_PLAYERS], length[20000];
     static int cities[4][80000], people[4][80000], tech[4][80000], share[4][20000], count[4], biggest[80000];
     static long made[ITEM_COUNT], shots, fights, won, captures, wars, peaces, broke, dead, won_by[UNIT_TYPES], fought_by[UNIT_TYPES];
     int big = 0, tech_turn[TECHS] = {0}, tech_count[TECHS] = {0};
@@ -75,7 +75,7 @@ int main(int argc, char **argv)
         printf("turn %3d: %d cities, %d people, %d techs each   leader holds %d%%\n", c * 50 + 50, middle(cities[c], count[c]), middle(people[c], count[c]), middle(tech[c], count[c]), middle(share[c], games));
     printf("large cities at turn 150: median %d tiles\n", middle(biggest, big));
     printf("each game: %.1f wars  %.1f peaces  %.1f fights (%.0f%% won)  %.1f shots  %.1f captures  %.1f destroyed  %.1f broke\nwins:", (double)wars / games, (double)peaces / games, (double)fights / games, fights ? 100.0 * won / fights : 0, (double)shots / games, (double)captures / games, (double)dead / games, (double)broke / games);
-    for (int i = 0; i < NATURES; i++) printf("  %s %.0f%%", NATURE[i].people, played[i] ? 100.0 * wins[i] / played[i] : 0);
+    for (int i = 0; i < PEOPLES; i++) printf("  %s %.0f%%", PEOPLE[i].name, played[i] ? 100.0 * wins[i] / played[i] : 0);
     printf("\nseats:");
     for (int p = 0; p < players; p++) printf(" %d", seat[p]);
     printf("\nsea, each game: %.1f captures from the sea  %.1f cities founded abroad  %.1f pairs met  %.1f boats sunk", (double)by_sea / games, (double)abroad / games, (double)met / games, (double)sunk / games);

@@ -28,13 +28,9 @@
 #define NEAR 4                      // tiles that count as gathered
 #define NO_UNIT -1
 
-Nature NATURE[NATURES] = {
-    {"Ashfolk", "Maren", 8, 5, 3},
-    {"Tidewardens", "Oswin", 5, 8, 5},
-    {"Oakholders", "Brannoc", 5, 8, 3},
-    {"Stonekin", "Hild", 6, 4, 6},
-    {"Sunfielders", "Ysolde", 2, 6, 9},
-    {"Frostmere", "Torvald", 7, 6, 4},
+Nature NATURE[PEOPLES] = {
+    [ASHFOLK] = {8, 5, 3}, [TIDEWARDENS] = {5, 8, 5}, [OAKHOLDERS] = {5, 8, 3},
+    [STONEKIN] = {6, 4, 6}, [SUNFIELDERS] = {2, 6, 9}, [FROSTMERE] = {7, 6, 4},
 };
 
 typedef enum { AI_LOOK, AI_SITES, AI_PLAN, AI_ROUTE, AI_CITIES, AI_UNITS, AI_DONE } AiPhase;

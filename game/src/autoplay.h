@@ -29,7 +29,11 @@ typedef struct {
 
 static const AutoStep AUTO_STEPS[] = {
     {14, "title", .shot = true},
-    {16.5f, "new-game", .start = true},
+    {14.5f, "new-game", .start = true},
+    {15, "down", .dir = {0, 1}},
+    {15.1f, "stop"},
+    {16, "setup", .shot = true},
+    {17.5f, "begin", .start = true},
     {18.5f, "start", .shot = true},
     {20.5f, "orders", .r = true},
     {21, "orders", .a = true},

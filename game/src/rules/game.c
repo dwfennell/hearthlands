@@ -93,13 +93,35 @@ void game_setup(Game *g, uint32_t seed, int players, int difficulty) { game_setu
 
 void game_setup_world(Game *g, uint32_t seed, int players, int difficulty, World world)
 {
+    game_setup_with(g, &(GameSetup){seed, players, difficulty, world, {ANYONE, ANYONE, ANYONE, ANYONE}});
+}
+
+// Fills in whoever was not chosen, with nobody twice.
+static void pick_peoples(Game *g, const GameSetup *s, int next)
+{
+    int taken = 0;
+    for (int p = 0; p < s->players; p++) if (s->people[p] < PEOPLES) taken |= 1 << s->people[p];
+    for (int p = 0; p < s->players; p++) {
+        int people = s->people[p];
+        if (people >= PEOPLES) {
+            while (taken >> next & 1) next = (next + 1) % PEOPLES;
+            taken |= 1 << (people = next);
+        }
+        g->players[p].people = 1 + people;
+        g->players[p].nature = people;
+    }
+}
+
+void game_setup_with(Game *g, const GameSetup *s)
+{
+    int players = s->players;
     Point starts[MAX_PLAYERS];
     memset(g, 0, sizeof *g);
     g->player_count = players;
-    g->difficulty = difficulty;
-    g->world = world;
+    g->difficulty = s->difficulty;
+    g->world = s->world;
     g->winner = NOBODY;
-    map_generate(g, seed);
+    map_generate(g, s->seed);
     count_land(g);
     g->turn = 1;
     pick_starts(g, players, starts);
@@ -108,14 +130,14 @@ void game_setup_world(Game *g, uint32_t seed, int players, int difficulty, World
         int j = rng_next(&g->rng) % (i + 1);
         Point t = starts[i]; starts[i] = starts[j]; starts[j] = t;
     }
-    int nature = rng_next(&g->rng) % NATURES;
+    int first = rng_next(&g->rng) % PEOPLES;
     for (int p = 0; p < players; p++) {
-        g->players[p] = (Player_State){.alive = 1, .human = p == 0, .researching = NO_TECH, .target_city = NO_CITY,
-                                       .gold = START_GOLD, .nature = (nature + p) % NATURES};
+        g->players[p] = (Player_State){.alive = 1, .human = p == 0, .researching = NO_TECH, .target_city = NO_CITY, .gold = START_GOLD};
         add_player(g, p, starts[p]);
         unit_add(g, U_WARRIOR, p, nearby(g, starts[p]));
         unit_add(g, U_SCOUT, p, nearby(g, starts[p]));
     }
+    pick_peoples(g, s, first);
     units_see(g);
 }
 

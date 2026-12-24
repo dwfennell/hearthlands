@@ -474,7 +474,7 @@ bool city_can_make(const Game *g, int city, int item)
 
 int city_production(const Game *g, const City *c)
 {
-    int percent = income_percent(g, c->owner) + (city_has(c, B_WORKSHOP) ? WORKSHOP_PERCENT : 0);
+    int percent = income_percent(g, c->owner) + (city_has(c, B_WORKSHOP) ? WORKSHOP_PERCENT : 0) + player_bonus(g, c->owner, BONUS_PRODUCTION);
     int made = c->production * percent / 100;
     return made < 1 ? 1 : made;
 }

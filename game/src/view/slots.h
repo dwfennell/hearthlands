@@ -17,8 +17,8 @@ typedef struct {
     void (*write)(const void *from, uint32_t at, uint32_t bytes);
 } SaveMemory;
 
-// What the title says about a saved game.
-typedef struct { uint16_t turn; uint8_t used, ended, world, difficulty, rivals, unused; } SlotInfo;
+// What the title says about a saved game. people: as in Player_State.
+typedef struct { uint16_t turn; uint8_t used, ended, world, difficulty, rivals, people; } SlotInfo;
 
 typedef struct {
     uint32_t magic, version, order, bytes, sum;     // order: higher is newer, over all slots

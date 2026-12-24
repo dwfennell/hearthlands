@@ -16,6 +16,7 @@ int  player_capitals(const Game *g, int player);        // how many capitals the
 void war_declare(Game *g, int a, int b);
 void peace_make(Game *g, int a, int b);
 int  income_percent(const Game *g, int player);             // less or more for rivals
+int  player_bonus(const Game *g, int player, int bonus);     // how much of a Bonus its people have, or 0
 void player_take_turn(Game *g, int player);                 // gold, science, upkeep
 void players_count_land(Game *g);                           // also scores
 void players_check_alive(Game *g);

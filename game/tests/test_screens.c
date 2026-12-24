@@ -3,6 +3,7 @@
 
 #include <string.h>
 #include "../src/rules/game.h"
+#include "../src/rules/rules.h"
 #include "../src/view/motion.h"
 #include "../src/view/save_format.h"
 #include "../src/view/title.h"
@@ -85,16 +86,83 @@ static TitleChoice press(const char *text, Input in)
 {
     CHECK_MSG(row_with(text) >= 0, "no line says %s", text);
     t.menu.at = row_with(text);
-    return title_update(&t, in, 1234, 0.02f);
+    title_update(&t, (Input){0}, 0, 1);                             // lets go of the stick
+    return title_update(&t, in, 1234, 0.2f);
+}
+
+static int people_on(const char *line)
+{
+    int row = row_with(line);
+    for (int i = 0; row >= 0 && i < PEOPLES; i++) if (strstr(t.menu.lines[row].text, PEOPLE[i].name)) return i;
+    return ANYONE;
 }
 
 static void title_sets_up_a_game(void)
 {
-    title_start(&t, NONE, -1, 7);
-    CHECK(title_update(&t, (Input){.start = true}, 0, 0.1f) == TITLE_NEW && t.slot == 0 && t.map == 7 && t.rivals == 3);
-    CHECK(press("Rivals", (Input){.a = true}) == TITLE_WAITING && t.rivals == 0);
+    title_start(&t, TWO, 2, 7);
+    CHECK(row_with("Rivals") < 0);
+    CHECK(press("New game", (Input){.a = true}) == TITLE_WAITING && row_with("Start") == t.menu.at && row_with("1:") < 0);
+    press("Rivals", (Input){.dir = {-1, 0}});
+    CHECK(t.rivals == 2);
     press("Map", (Input){.a = true});
     CHECK(t.map == 1235);
+    press("Difficulty", (Input){.a = true});
+    CHECK(press("Start", (Input){.a = true}) == TITLE_NEW && t.slot == 1);
+    GameSetup s = title_game(&t);
+    CHECK(s.players == 3 && s.seed == 1235 && s.difficulty == 2 && s.world == WORLD_LAND && s.people[0] < PEOPLES && s.people[1] == ANYONE);
+}
+
+static void the_setup_can_be_left(void)
+{
+    title_start(&t, TWO, 2, 7);
+    press("New game", (Input){.a = true});
+    CHECK(title_update(&t, (Input){.b = true}, 0, 0.1f) == TITLE_WAITING && row_with("3: Turn 117") == t.menu.at);
+    title_start(&t, NONE, -1, 7);                                   // nothing saved: straight to the setup
+    CHECK(row_with("Start") == t.menu.at);
+    CHECK(title_update(&t, (Input){.b = true}, 0, 0.1f) == TITLE_WAITING && row_with("Start") >= 0);
+    press("Map", (Input){0});
+    CHECK(title_update(&t, (Input){.start = true}, 0, 0.1f) == TITLE_NEW && t.slot == 0 && t.map == 7);
+}
+
+static void peoples_can_be_chosen(void)
+{
+    title_start(&t, NONE, -1, 7);
+    int first = people_on("Your people");
+    CHECK(first < PEOPLES && t.menu.at == row_with("Start") && row_with(PEOPLE[first].good_at) >= 0);
+    press("Your people", (Input){.a = true});
+    int mine = people_on("Your people");
+    CHECK(mine == (first + 1) % PEOPLES && row_with(PEOPLE[mine].good_at) >= 0);
+    // Rivals are anyone until chosen, and nobody is chosen twice.
+    int seen = 0;
+    CHECK(people_on("Rival 1") == ANYONE);
+    for (int i = 0; i < PEOPLES; i++) {
+        seen |= people_on("Rival 1") == ANYONE ? 0 : 1 << people_on("Rival 1");
+        press("Rival 1", (Input){.a = true});
+        CHECK(people_on("Rival 1") != mine);
+    }
+    CHECK(seen == ((1 << PEOPLES) - 1 - (1 << mine)) && people_on("Rival 1") == ANYONE);
+    press("Rival 1", (Input){.a = true});
+    int rival = people_on("Rival 1");
+    CHECK(row_with(PEOPLE[rival].good_at) >= 0);                    // shows what the chosen line is good at
+    for (int i = 0; i < PEOPLES; i++) { press("Your people", (Input){.a = true}); CHECK(people_on("Your people") != rival && people_on("Your people") < PEOPLES); }
+    CHECK(title_game(&t).people[1] == rival && title_game(&t).people[2] == ANYONE);
+    CHECK(row_with("Rival 3") >= 0 && row_with("Rival 4") < 0);
+    press("Rivals", (Input){.a = true});
+    CHECK(t.rivals == 0 && row_with("Rival 1") < 0);
+    press("Rivals", (Input){.a = true});
+    CHECK(t.rivals == 1 && row_with("Rival 1") >= 0 && row_with("Rival 2") < 0);
+}
+
+// Every line fits the panel, and the panel fits the screen.
+static void the_title_fits(void)
+{
+    title_start(&t, NONE, -1, MAP_NUMBERS);
+    for (int i = 0; i < 300; i++) {
+        CHECK(t.menu.count <= MENU_ROWS + 1);
+        for (int k = 0; k < t.menu.count; k++) CHECK(strlen(t.menu.lines[k].text) <= TITLE_WIDTH);
+        title_update(&t, i % 7 ? (Input){.dir = {1, 0}} : (Input){.dir = {0, 1}}, i, 1);
+        title_update(&t, (Input){0}, i, 1);
+    }
 }
 
 static void title_lists_the_saved_games(void)
@@ -104,15 +172,10 @@ static void title_lists_the_saved_games(void)
     CHECK(title_update(&t, (Input){.a = true}, 0, 0.1f) == TITLE_CONTINUE && t.slot == 2);      // starts on the newest
     title_start(&t, TWO, 2, 7);
     CHECK(press("1:", (Input){.start = true}) == TITLE_CONTINUE && t.slot == 0);
-    title_start(&t, FULL, 0, 7);
-    CHECK(row_with("2: Turn 200, one land, ended") == 1);
+    SlotInfo named[SLOTS] = {{.used = 1, .turn = 200, .ended = 1, .people = 1 + TIDEWARDENS}, {.used = 1, .turn = 117, .people = 1 + TIDEWARDENS}, {.used = 1, .turn = 200, .ended = 1}};
+    title_start(&t, named, 0, 7);
+    CHECK(row_with("1: Tidewardens, turn 200, ended") == 0 && row_with("2: Tidewardens, turn 117, one land") == 1 && row_with("3: Turn 200, one land, ended") == 2);
     for (int i = 0; i < t.menu.count; i++) CHECK(strlen(t.menu.lines[i].text) <= TITLE_WIDTH);
-}
-
-static void a_new_game_takes_an_empty_slot(void)
-{
-    title_start(&t, TWO, 2, 7);
-    CHECK(press("New game", (Input){.a = true}) == TITLE_NEW && t.slot == 1);
 }
 
 // Before there was room for 480 units, there was room for 160, counted in a byte.
@@ -140,14 +203,16 @@ static void older_saves_still_open(void)
 static void a_saved_game_is_not_replaced_by_accident(void)
 {
     title_start(&t, FULL, 1, 7);
-    CHECK(press("New game", (Input){.start = true}) == TITLE_WAITING);
-    CHECK(row_with("Keep") == 0 && t.menu.at == 0 && row_with("New game") < 0);
+    press("New game", (Input){.start = true});
+    CHECK(title_update(&t, (Input){.start = true}, 0, 0.1f) == TITLE_WAITING);
+    CHECK(row_with("Keep") == 0 && t.menu.at == 0 && row_with("Start") < 0);
     for (int i = 0; i < t.menu.count; i++) CHECK(strlen(t.menu.lines[i].text) <= TITLE_WIDTH);
     CHECK(title_update(&t, (Input){.start = true}, 0, 0.1f) == TITLE_WAITING);
     CHECK(title_update(&t, (Input){.a = true}, 0, 0.1f) == TITLE_WAITING && row_with("New game") >= 0 && t.menu.at == 1);
     press("New game", (Input){.a = true});
-    CHECK(title_update(&t, (Input){.b = true}, 0, 0.1f) == TITLE_WAITING && row_with("New game") >= 0);
-    press("New game", (Input){.a = true});
+    press("Start", (Input){.a = true});
+    CHECK(title_update(&t, (Input){.b = true}, 0, 0.1f) == TITLE_WAITING && row_with("Start") >= 0);     // back to the setup
+    press("Start", (Input){.a = true});
     CHECK(press("Replace 3: Turn 117", (Input){.a = true}) == TITLE_NEW && t.slot == 2);
 }
 
@@ -165,6 +230,6 @@ int main(void)
     RUN(older_saves_still_open); RUN(a_saved_game_is_not_replaced_by_accident);
     RUN(saves_are_checked); RUN(a_saved_game_goes_on_the_same); RUN(units_slide_and_jumps_snap);
     RUN(only_visible_fights_show); RUN(title_sets_up_a_game);
-    RUN(title_lists_the_saved_games); RUN(a_new_game_takes_an_empty_slot);
+    RUN(title_lists_the_saved_games); RUN(the_setup_can_be_left); RUN(peoples_can_be_chosen); RUN(the_title_fits);
     return FINISH();
 }

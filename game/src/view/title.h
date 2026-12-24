@@ -1,26 +1,31 @@
-// The first screen: carry on, or set up a new game. No N64 calls here.
+// The first screens: carry on, or set up a new game. No N64 calls here.
 #ifndef TITLE_H
 #define TITLE_H
 
+#include "../rules/game.h"
 #include "player.h"
 #include "slots.h"
 
 #define MAP_NUMBERS 99999
-#define TITLE_WIDTH 30              // letters that fit in a line
+#define TITLE_WIDTH 35              // letters that fit in a line
 
 typedef enum { TITLE_WAITING, TITLE_CONTINUE, TITLE_NEW } TitleChoice;
+typedef enum { PAGE_GAMES, PAGE_SETUP, PAGE_REPLACE } TitlePage;
 typedef struct {
     Menu menu;
     Stepper stepper;
+    uint8_t page;                   // a TitlePage
     int rivals, difficulty, world;
+    uint8_t people[MAX_PLAYERS];    // a People for each, yours first; rivals can be ANYONE
     uint32_t map;
     SlotInfo saved[SLOTS];
     int newest;                     // slot, or -1
     int slot;                       // once chosen: the one to carry on, or for the new game
-    bool full;                      // asking which saved game to replace
 } Title;
 
 void title_start(Title *t, const SlotInfo saved[SLOTS], int newest, uint32_t map);
+void title_open(Title *t, TitlePage page);
 TitleChoice title_update(Title *t, Input in, uint32_t random, float dt);
+GameSetup title_game(const Title *t);       // what was set up
 
 #endif

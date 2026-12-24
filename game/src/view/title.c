@@ -1,51 +1,96 @@
 #include "title.h"
 
 #include <string.h>
+#include "../rules/rules.h"
 
-enum { LINE_NEW, LINE_RIVALS, LINE_DIFFICULTY, LINE_WORLD, LINE_MAP, LINE_KEEP, LINE_GAME = 10, LINE_REPLACE = 20 };    // the last two: plus the slot
+// The lines with a number after them come once for each slot or player.
+enum {
+    LINE_NEW, LINE_START, LINE_RIVALS, LINE_DIFFICULTY, LINE_WORLD, LINE_MAP, LINE_KEEP, LINE_ABOUT,
+    LINE_GAME = 10, LINE_REPLACE = 20, LINE_PEOPLE = 30
+};
 
 static const char *LEVELS[] = {"Gentle", "Fair", "Hard"};
 
-static const char *world_word(const SlotInfo *s) { return s->world == WORLD_ISLANDS ? "islands" : "one land"; }
+// Games from before peoples could be chosen say how hard they are instead.
+static void add_game(Menu *m, int slot, const SlotInfo *s, bool replace)
+{
+    const char *world = s->world == WORLD_ISLANDS ? "islands" : "one land", *people = s->people && s->people <= PEOPLES ? PEOPLE[s->people - 1].name : NULL;
+    if (replace && people) menu_add(m, LINE_REPLACE + slot, true, "Replace %d: %s, turn %d", slot + 1, people, s->turn);
+    else if (replace) menu_add(m, LINE_REPLACE + slot, true, "Replace %d: Turn %d, %s", slot + 1, s->turn, world);
+    else if (people) menu_add(m, LINE_GAME + slot, true, "%d: %s, turn %d, %s", slot + 1, people, s->turn, s->ended ? "ended" : world);
+    else menu_add(m, LINE_GAME + slot, true, "%d: Turn %d, %s, %s", slot + 1, s->turn, world, s->ended ? "ended" : LEVELS[s->difficulty % 3]);
+}
+
+static void write_setup(Title *t)
+{
+    Menu *m = &t->menu;
+    menu_add(m, LINE_START, true, "Start the game");
+    menu_add(m, LINE_PEOPLE, true, "Your people  < %s >", PEOPLE[t->people[0]].name);
+    if (t->rivals) menu_add(m, LINE_RIVALS, true, "Rivals       < %d >", t->rivals);
+    else menu_add(m, LINE_RIVALS, true, "Rivals       < none >");
+    for (int p = 1; p <= t->rivals; p++)
+        menu_add(m, LINE_PEOPLE + p, true, "  Rival %d    < %s >", p, t->people[p] == ANYONE ? "Anyone" : PEOPLE[t->people[p]].name);
+    menu_add(m, LINE_DIFFICULTY, t->rivals > 0, "Difficulty   < %s >", LEVELS[t->difficulty]);
+    menu_add(m, LINE_WORLD, true, "World        < %s >", t->world == WORLD_ISLANDS ? "Islands" : "One land");
+    menu_add(m, LINE_MAP, true, "Map          < %lu >", (unsigned long)t->map);
+    int line = m->lines[m->at].value, player = line > LINE_PEOPLE && line < LINE_PEOPLE + MAX_PLAYERS ? line - LINE_PEOPLE : 0;
+    if (t->people[player] == ANYONE) menu_add(m, LINE_ABOUT, false, "Whoever comes along");
+    else menu_add(m, LINE_ABOUT, false, "%s", PEOPLE[t->people[player]].good_at);
+}
 
 static void write_menu(Title *t)
 {
     Menu *m = &t->menu;
     menu_clear(m, "");
-    if (t->full) {
-        menu_add(m, LINE_KEEP, true, "Keep all my saved games");
-        for (int i = 0; i < SLOTS; i++)
-            menu_add(m, LINE_REPLACE + i, true, "Replace %d: Turn %d, %s", i + 1, t->saved[i].turn, world_word(&t->saved[i]));
-        menu_move(m, 0);
-        return;
-    }
+    if (t->page == PAGE_SETUP) write_setup(t);
+    if (t->page == PAGE_REPLACE) menu_add(m, LINE_KEEP, true, "Keep all my saved games");
     for (int i = 0; i < SLOTS; i++) {
-        const SlotInfo *s = &t->saved[i];
-        if (s->used) menu_add(m, LINE_GAME + i, true, "%d: Turn %d, %s, %s", i + 1, s->turn, world_word(s), s->ended ? "ended" : LEVELS[s->difficulty % 3]);
+        if (t->page == PAGE_REPLACE) add_game(m, i, &t->saved[i], true);
+        if (t->page == PAGE_GAMES && t->saved[i].used) add_game(m, i, &t->saved[i], false);
     }
-    menu_add(m, LINE_NEW, true, "New game");
-    if (t->rivals) menu_add(m, LINE_RIVALS, true, "Rivals      < %d >", t->rivals);
-    else menu_add(m, LINE_RIVALS, true, "Rivals      < none >");
-    menu_add(m, LINE_DIFFICULTY, t->rivals > 0, "Difficulty  < %s >", LEVELS[t->difficulty]);
-    menu_add(m, LINE_WORLD, true, "World       < %s >", t->world == WORLD_ISLANDS ? "Islands" : "One land");
-    menu_add(m, LINE_MAP, true, "Map         < %lu >", (unsigned long)t->map);
+    if (t->page == PAGE_GAMES) menu_add(m, LINE_NEW, true, "New game");
     menu_move(m, 0);
 }
 
-// The list of saved games and settings, starting on the game played last.
-static void open_list(Title *t)
+// With nothing saved there is no list to show. The list starts on the game played last.
+void title_open(Title *t, TitlePage page)
 {
-    t->full = false;
-    t->menu.at = 0;
+    t->page = page == PAGE_GAMES && t->newest < 0 ? PAGE_SETUP : page;
+    t->menu.at = t->menu.top = 0;
     write_menu(t);
-    for (int i = 0; i < t->menu.count; i++) if (t->newest >= 0 && t->menu.lines[i].value == LINE_GAME + t->newest) t->menu.at = i;
+    for (int i = 0; i < t->menu.count && t->page == PAGE_GAMES; i++) if (t->menu.lines[i].value == LINE_GAME + t->newest) t->menu.at = i;
 }
 
 void title_start(Title *t, const SlotInfo saved[SLOTS], int newest, uint32_t map)
 {
-    *t = (Title){.rivals = 3, .difficulty = 1, .map = map, .newest = newest};
+    *t = (Title){.rivals = 3, .difficulty = 1, .map = map, .newest = newest, .people = {map % PEOPLES, ANYONE, ANYONE, ANYONE}};
     memcpy(t->saved, saved, sizeof t->saved);
-    open_list(t);
+    title_open(t, PAGE_GAMES);
+}
+
+// Nobody plays the same people as someone else. Only rivals can be left open.
+static void change_people(Title *t, int player, int by)
+{
+    int choices = PEOPLES + (player > 0), at = t->people[player] == ANYONE ? PEOPLES : t->people[player];
+    for (bool taken = by != 0; taken;) {
+        at = (at + by + choices) % choices;
+        taken = false;
+        for (int p = 0; p <= t->rivals; p++) taken |= p != player && t->people[p] == at;
+    }
+    t->people[player] = at == PEOPLES ? ANYONE : at;
+}
+
+static void change_rivals(Title *t, int by)
+{
+    t->rivals = (t->rivals + by + MAX_PLAYERS) % MAX_PLAYERS;
+    for (int p = t->rivals + 1; p < MAX_PLAYERS; p++) t->people[p] = ANYONE;
+}
+
+static TitleChoice begin(Title *t)
+{
+    for (t->slot = 0; t->slot < SLOTS; t->slot++) if (!t->saved[t->slot].used) return TITLE_NEW;
+    title_open(t, PAGE_REPLACE);
+    return TITLE_WAITING;
 }
 
 TitleChoice title_update(Title *t, Input in, uint32_t random, float dt)
@@ -53,22 +98,33 @@ TitleChoice title_update(Title *t, Input in, uint32_t random, float dt)
     Point step = stepper_update(&t->stepper, in.dir, dt);
     if (step.y) menu_move(&t->menu, step.y);
     int line = menu_value(&t->menu), by = in.a ? 1 : step.x;
-    if (t->full) {
+    bool pressed = in.a || in.start;
+    if (t->page == PAGE_REPLACE) {
         if (in.a && line >= LINE_REPLACE) { t->slot = line - LINE_REPLACE; return TITLE_NEW; }
-        if (in.a || in.b) open_list(t);
+        if (in.a) title_open(t, PAGE_GAMES);
+        else if (in.b) title_open(t, PAGE_SETUP);
         return TITLE_WAITING;
     }
-    if ((in.a || in.start) && line >= LINE_GAME) { t->slot = line - LINE_GAME; return TITLE_CONTINUE; }
-    if (line == LINE_RIVALS) t->rivals = (t->rivals + by + MAX_PLAYERS) % MAX_PLAYERS;
+    if (t->page == PAGE_GAMES) {
+        if (pressed && line >= LINE_GAME) { t->slot = line - LINE_GAME; return TITLE_CONTINUE; }
+        if (pressed) title_open(t, PAGE_SETUP);
+        return TITLE_WAITING;
+    }
+    if (in.b) { title_open(t, PAGE_GAMES); return TITLE_WAITING; }
+    if (in.start || (in.a && line == LINE_START)) return begin(t);
+    if (line >= LINE_PEOPLE) change_people(t, line - LINE_PEOPLE, by);
+    if (line == LINE_RIVALS) change_rivals(t, by);
     if (line == LINE_DIFFICULTY) t->difficulty = (t->difficulty + by + 3) % 3;
     if (line == LINE_WORLD) t->world = (t->world + by + WORLDS) % WORLDS;
     if (line == LINE_MAP && in.a) t->map = random % MAP_NUMBERS + 1;
     else if (line == LINE_MAP) t->map = (t->map + by + MAP_NUMBERS - 1) % MAP_NUMBERS + 1;
-    if ((in.a && line == LINE_NEW) || in.start) {
-        for (t->slot = 0; t->slot < SLOTS; t->slot++) if (!t->saved[t->slot].used) return TITLE_NEW;
-        t->full = true;
-        t->menu.at = 0;
-    }
     write_menu(t);
     return TITLE_WAITING;
+}
+
+GameSetup title_game(const Title *t)
+{
+    GameSetup s = {t->map, t->rivals + 1, t->difficulty, t->world, {0}};
+    memcpy(s.people, t->people, sizeof s.people);
+    return s;
 }

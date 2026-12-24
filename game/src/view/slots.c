@@ -88,7 +88,7 @@ bool slots_write(Slots *s, int slot, const Game *g)
     if (!bytes) return false;
     SlotHeader h = {.magic = SLOT_MAGIC, .version = SLOT_VERSION, .order = 1, .bytes = bytes};
     h.info = (SlotInfo){.turn = g->turn, .used = true, .ended = g->win_kind != WIN_NONE, .world = g->world,
-                        .difficulty = g->difficulty, .rivals = g->player_count - 1};
+                        .difficulty = g->difficulty, .rivals = g->player_count - 1, .people = g->players[0].people};
     for (int i = 0; i < COUNT(s->copies); i++) if (s->copies[i].order >= h.order) h.order = s->copies[i].order + 1;
     h.sum = copy_sum(h);
     // The header goes last: until then the sum does not match, and the other copy counts.

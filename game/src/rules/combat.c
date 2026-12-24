@@ -43,7 +43,7 @@ static int health_percent(int damage) { return 100 - HURT_PERCENT * damage; }
 int combat_attack_strength(const Game *g, int unit, Point at)
 {
     const Unit *u = &g->units[unit];
-    int bonus = 100 + (u->veteran ? VETERAN_PERCENT : 0);
+    int bonus = 100 + (u->veteran ? VETERAN_PERCENT : 0) + player_bonus(g, u->owner, BONUS_ATTACK);
     if (is_siege(u->type) && city_center_at(g, at) >= 0) bonus += SIEGE_PERCENT;
     return UNITS[u->type].attack * bonus * health_percent(u->damage) / 100;
 }
@@ -63,6 +63,7 @@ int combat_defense_strength(const Game *g, int attacker_type, Point at)
         if (t->density && g->cities[t->city].owner == u->owner) bonus += HOUSES_PERCENT;
         if (u->order == ORDER_FORTIFY && !unit_is_boat(u->type)) bonus += FORTIFY_PERCENT;
         if (u->veteran) bonus += VETERAN_PERCENT;
+        bonus += player_bonus(g, u->owner, BONUS_DEFENSE);
         if ((u->type == U_SPEARMAN || u->type == U_PIKEMAN) && is_rider(attacker_type)) bonus += SPEAR_PERCENT;
     } else if (center >= 0) {
         base = MILITIA_BASE + g->cities[center].population / MILITIA_PEOPLE;

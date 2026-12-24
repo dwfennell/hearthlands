@@ -141,14 +141,16 @@ static void title_screen(void)
         float dt = frame_time();
         TitleChoice choice = title_update(&title, next_input(), TICKS_READ() / 7, dt);
 #ifdef AUTOPLAY
-        if (choice != TITLE_WAITING || title.full) choice = TITLE_NEW, title.slot = 0;      // always a new game
+        // Always a new game, in the first slot.
+        if (choice == TITLE_CONTINUE) title_open(&title, PAGE_SETUP), choice = TITLE_WAITING;
+        if (choice == TITLE_NEW || title.page == PAGE_REPLACE) choice = TITLE_NEW, title.slot = 0;
 #endif
         if (choice != TITLE_WAITING) slot = title.slot;
         if (choice == TITLE_CONTINUE && slots_read(&slots, slot, &game)) return;
 #ifdef AUTOPLAY
         title.map = AUTO_MAP, title.difficulty = 0, title.world = AUTO_WORLD;
 #endif
-        if (choice == TITLE_NEW) { game_setup_world(&game, title.map, title.rivals + 1, title.difficulty, title.world); return; }
+        if (choice == TITLE_NEW) { GameSetup setup = title_game(&title); game_setup_with(&game, &setup); return; }
 
         if (thinking) thinking = think(cam, false);
         else if ((rest += dt) > TITLE_TURN) {

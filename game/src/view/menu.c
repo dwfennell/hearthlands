@@ -191,8 +191,10 @@ void menu_rivals(Menu *m, const Game *g)
     if (g->player_count < 2) SAY(m->info[1], "You have the land to yourself.");
     menu_move(m, 0);
     int p = menu_value(m);
+    if (g->players[0].people) SAY(m->note, "You: %s.", PEOPLE[g->players[0].people - 1].good_at);
     if (p > 0) {
         m->team = p;
+        if (g->players[p].people) SAY(m->note, "%s: %s.", player_name(g, p), PEOPLE[g->players[p].people - 1].good_at);
         if (g->players[0].relation[p] == WAR) SAY(m->foot, "A:offer peace  B:back");
         else if (war_allowed(g, 0, p)) SAY(m->foot, "A:declare war  B:back");
         else SAY(m->foot, "Treaty: %d more turns  B:back", TRUCE_TURNS - g->players[0].since[p]);

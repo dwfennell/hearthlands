@@ -66,7 +66,7 @@ static void slots_are_apart(void)
     for (int s = 0; s < SLOTS; s++) {
         SlotInfo info = slots_info(&slots, s);
         CHECK(slots_read(&slots, s, &copy) && copy.seed == (s == 1 ? 30u : 20u + s));
-        CHECK(info.used && !info.ended && info.turn == copy.turn && info.world == copy.world && info.difficulty == 1 && info.rivals == 3);
+        CHECK(info.used && !info.ended && info.turn == copy.turn && info.world == copy.world && info.difficulty == 1 && info.rivals == 3 && info.people == copy.players[0].people && info.people);
     }
 }
 

@@ -1,16 +1,16 @@
 #include "names.h"
 
-#include "../rules/ai.h"
+#include "../rules/rules.h"
 
 const char *player_name(const Game *g, int player)
 {
     if (player >= MAX_PLAYERS) return "Nobody";
-    return player == 0 ? "You" : NATURE[g->players[player].nature % NATURES].people;
+    return player == 0 ? "You" : PEOPLE[g->players[player].nature % PEOPLES].name;
 }
 
 const char *city_name(const Game *g, int city)
 {
-    static const char *NAMES[MAX_PLAYERS][16] = {
+    static const char *NAMES[PEOPLES][16] = {
         {"Hearthome", "Millbrook", "Alderford", "Greenhollow", "Larkfield", "Stonebridge", "Appleby", "Westmere",
          "Thornwick", "Rushden", "Oldbarrow", "Fairwater", "Harrowgate", "Elmstead", "Brackley", "Saltmarsh"},
         {"Emberfell", "Karrow", "Vashti", "Orrin", "Dunmarch", "Skarholt", "Ravensend", "Tolmar",
@@ -18,9 +18,15 @@ const char *city_name(const Game *g, int city)
         {"Tidewatch", "Merrow", "Pelham", "Gullhaven", "Seaford", "Coralind", "Wavecrest", "Anchorage",
          "Brineholt", "Sandwick", "Lowtide", "Kelpton", "Shoreham", "Driftwood", "Mistport", "Eddystone"},
         {"Oakheart", "Fernhold", "Birchwood", "Mossley", "Deepglen", "Hazelton", "Rootwell", "Willowby",
-         "Briarcliff", "Leafmere", "Acorn Hill", "Timberton", "Foxglove", "Hollybush", "Bramble", "Underwood"}};
-    int name = g->cities[city].name;
-    return NAMES[name / 16 % MAX_PLAYERS][name % 16];
+         "Briarcliff", "Leafmere", "Acorn Hill", "Timberton", "Foxglove", "Hollybush", "Bramble", "Underwood"},
+        {"Highstone", "Grimsby", "Quarrydale", "Tor Hild", "Slatewick", "Boulder Bay", "Cragmoor", "Deepdelve",
+         "Granite Hall", "Pebbleton", "Hammerford", "Marblegate", "Rockwell", "Ledgemont", "Flintham", "Cairnford"},
+        {"Frosthaven", "Winterwell", "Icewater", "Snowden", "Hoarfield", "Northwatch", "Whitepine", "Coldbrook",
+         "Sleetmoor", "Glimmerfjord", "Torvik", "Silverfrost", "Longnight", "Polestar", "Eisenwald", "Drifthall"}};
+    // Before peoples could be chosen, each player had the list of their number.
+    static const uint8_t LIST[] = {[ASHFOLK] = 1, [TIDEWARDENS] = 2, [OAKHOLDERS] = 3, [STONEKIN] = 4, [SUNFIELDERS] = 0, [FROSTMERE] = 5};
+    int name = g->cities[city].name, founder = name / 16 % MAX_PLAYERS, people = g->players[founder].people;
+    return NAMES[people ? LIST[(people - 1) % PEOPLES] : founder][name % 16];
 }
 
 const char *land_name(const Tile *t)

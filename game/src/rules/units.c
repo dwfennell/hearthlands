@@ -289,7 +289,7 @@ static void dig(Game *g, Unit *u)
     bool road = u->order == ORDER_ROAD;
     Order after = u->automatic ? ORDER_AUTO : ORDER_NONE;
     if (t->density) { u->order = after; return; }
-    if (++t->work < (road ? ROAD_TURNS : IMPROVE_TURNS)) return;
+    if (++t->work < (road ? ROAD_TURNS : IMPROVE_TURNS) - player_bonus(g, u->owner, BONUS_DIGGING)) return;
     if (road) t->road = 1;
     else t->improved = 1;
     t->work = 0;

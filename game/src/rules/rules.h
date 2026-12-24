@@ -97,6 +97,19 @@
 #define FREE_UNITS 2                // for each city, before upkeep
 #define START_GOLD 30
 
+// What each people is good at, whoever plays them. The amount is a percentage,
+// except for digging, where it is turns saved.
+typedef enum { BONUS_NONE, BONUS_ATTACK, BONUS_GOLD, BONUS_DIGGING, BONUS_PRODUCTION, BONUS_SCIENCE, BONUS_DEFENSE } Bonus;
+typedef struct { const char *name; uint8_t bonus, amount; const char *good_at; } PeopleInfo;
+extern const PeopleInfo PEOPLE[PEOPLES];
+#define PEOPLE_TABLE { \
+    [ASHFOLK]     = {"Ashfolk", BONUS_ATTACK, 20, "Soldiers attack harder"}, \
+    [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 10, "Cities earn more gold"}, \
+    [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 15, "Cities learn faster"}, \
+    [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 15, "Cities make things faster"}, \
+    [SUNFIELDERS] = {"Sunfielders", BONUS_DIGGING, 1, "Workers finish a turn sooner"}, \
+    [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 25, "Soldiers defend harder"} }
+
 // Fighting.
 #define HEALTH 10
 #define WOUND 2                     // lost in each round
