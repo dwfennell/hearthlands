@@ -104,9 +104,9 @@ typedef struct { const char *name; uint8_t bonus, amount; const char *good_at; }
 extern const PeopleInfo PEOPLE[PEOPLES];
 #define PEOPLE_TABLE { \
     [ASHFOLK]     = {"Ashfolk", BONUS_ATTACK, 20, "Soldiers attack harder"}, \
-    [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 10, "Cities earn more gold"}, \
-    [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 15, "Cities learn faster"}, \
-    [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 15, "Cities make things faster"}, \
+    [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 7, "Cities earn more gold"}, \
+    [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 10, "Cities learn faster"}, \
+    [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 10, "Cities make things faster"}, \
     [SUNFIELDERS] = {"Sunfielders", BONUS_DIGGING, 1, "Workers finish a turn sooner"}, \
     [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 35, "Soldiers defend harder"} }
 

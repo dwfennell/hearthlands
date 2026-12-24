@@ -29,7 +29,7 @@
 #define NO_UNIT -1
 
 Nature NATURE[PEOPLES] = {
-    [ASHFOLK] = {8, 5, 3}, [TIDEWARDENS] = {5, 8, 5}, [OAKHOLDERS] = {5, 8, 3},
+    [ASHFOLK] = {7, 6, 8}, [TIDEWARDENS] = {5, 7, 5}, [OAKHOLDERS] = {5, 8, 3},
     [STONEKIN] = {6, 4, 6}, [SUNFIELDERS] = {4, 6, 5}, [FROSTMERE] = {6, 8, 4},
 };
 

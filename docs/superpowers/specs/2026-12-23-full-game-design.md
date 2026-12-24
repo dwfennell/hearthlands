@@ -111,21 +111,25 @@ console's 4 MB.
 ### Peoples and the setup screen (2026-12-24)
 
 Each people has a temperament (only used when a rival plays them) and one bonus
-(for anyone): Ashfolk attack +20%, Tidewardens gold +10%, Oakholders science +15%,
-Stonekin production +15%, Sunfielders dig a turn faster, Frostmere defense +35%.
-Wins over 1500 games on fresh maps, where 25% is fair (give or take 2):
+(for anyone): Ashfolk attack +20%, Tidewardens gold +7%, Oakholders science +10%,
+Stonekin production +10%, Sunfielders dig a turn faster, Frostmere defense +35%.
+Wins over 2400 games on fresh maps, where 25% is fair (give or take 2):
 
 | | Ashfolk | Tidewardens | Oakholders | Stonekin | Sunfielders | Frostmere |
 |---|---|---|---|---|---|---|
-| One land | 26% | 24% | 28% | 27% | 24% | 23% |
-| Islands | 17% | 31% | 30% | 28% | 21% | 23% |
+| One land | 25% | 25% | 23% | 28% | 23% | 27% |
+| Islands | 23% | 24% | 28% | 25% | 25% | 24% |
 
 Frostmere first won too little and Sunfielders too much among islands (30%, 17%).
 Sunfielder rivals now care less for science and are bolder; Frostmere rivals found
 more cities and fight a little less, and their defense bonus went from 25% to 35%.
 
-A stand-in player as good as a rival wins 56/26/6% on Gentle/Fair/Hard on one land,
-and 39/23/6% on islands. Games from before peoples play on without a bonus.
+Then Ashfolk (weak among islands) got rivals keen on science, and the gold, science
+and production bonuses came down from 10, 15 and 15%. Settings that looked best in
+600 games often did not hold up on fresh maps: confirm with 1000 or more.
+
+A stand-in player as good as a rival wins 57/22/4% on Gentle/Fair/Hard on one land,
+and 36/22/10% on islands. Games from before peoples play on without a bonus.
 
 ### Several players (2026-12-24)
 
