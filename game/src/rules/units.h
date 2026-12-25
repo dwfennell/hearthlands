@@ -6,7 +6,8 @@
 
 bool unit_is_civilian(int type);                            // settlers and workers
 bool unit_is_boat(int type);
-bool unit_is_soldier(int type);                             // fights on land; not scouts
+bool unit_is_soldier(int type);
+int  unit_needs(int type);                       // the Good that makes it cheaper, or GOOD_NONE                             // fights on land; not scouts
 int  unit_capacity(int type);                               // how many it can carry
 bool unit_aboard(const Game *g, int unit);                  // being carried
 int  unit_cargo(const Game *g, int boat, int after);        // the next unit it carries, or -1; start with -1

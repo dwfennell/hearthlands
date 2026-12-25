@@ -5,28 +5,11 @@
 #include "../src/rules/game.h"
 #include "../src/rules/rules.h"
 #include "../src/view/motion.h"
-#include "../src/view/save_format.h"
+#include "old_save.h"
 #include "../src/view/title.h"
 
 static Game g;
 static Motion m;
-
-static void saves_are_checked(void)
-{
-    static Game copy;
-    game_setup(&g, 5, 4, 1);
-    for (int i = 0; i < 20; i++) game_end_turn(&g);
-    SaveHeader h = save_header(&g);
-    memcpy(&copy, &g, SAVE_BYTES);
-    CHECK(save_matches(&h, &copy));
-    copy.players[1].gold ^= 1;
-    CHECK(!save_matches(&h, &copy));
-    copy.players[1].gold ^= 1;
-    h.version++;
-    CHECK(!save_matches(&h, &copy));
-    memset(&h, 0, sizeof h);
-    CHECK(!save_matches(&h, &copy));
-}
 
 // A loaded game must go on exactly as the original would have.
 static void a_saved_game_goes_on_the_same(void)
@@ -35,9 +18,9 @@ static void a_saved_game_goes_on_the_same(void)
     game_setup(&g, 9, 4, 1);
     for (int i = 0; i < 60; i++) game_end_turn(&g);
     memset(&copy, 0, sizeof copy);
-    memcpy(&copy, &g, SAVE_BYTES);
+    memcpy(&copy, &g, offsetof(Game, changes));
     for (int i = 0; i < 20; i++) { game_end_turn(&g); game_end_turn(&copy); }
-    CHECK(memcmp(&g, &copy, SAVE_BYTES) == 0);
+    CHECK(memcmp(&g, &copy, offsetof(Game, changes)) == 0);
 }
 
 static void units_slide_and_jumps_snap(void)
@@ -213,26 +196,23 @@ static void title_lists_the_saved_games(void)
     for (int i = 0; i < t.menu.count; i++) CHECK(strlen(t.menu.lines[i].text) <= TITLE_WIDTH);
 }
 
-// Before there was room for 480 units, there was room for 160, counted in a byte.
+// Two layouts from before there were slots.
 static void older_saves_still_open(void)
 {
-    static Game old;
+    static Game old, back;
     game_setup(&old, 9, 4, 1);
     for (int i = 0; i < 20; i++) game_end_turn(&old);
-    static Game g;
-    g = old;
-    int units = old.unit_count;
-    CHECK(units > 8);
-    g.unit_count = 0;                                       // as version 2 left it
-    g.world = units;
-    memset(&g.units[OLD_MAX_UNITS], 0x5A, (MAX_UNITS - OLD_MAX_UNITS) * sizeof(Unit));      // never written
-    SaveHeader h = {SAVE_MAGIC, 2, OLD_SAVE_BYTES, save_sum(&g, OLD_SAVE_BYTES)};
-    CHECK(save_open(&h, &g));
-    CHECK(g.unit_count == units && !memcmp(g.units, old.units, sizeof g.units) && g.turn == old.turn);
-    g.cities[0].population++;
-    CHECK(!save_open(&h, &g));                              // damaged
-    SaveHeader now = save_header(&old);
-    CHECK(save_open(&now, &old) && old.unit_count == units && old.world == WORLD_LAND);
+    CHECK(old.unit_count > 8);
+    memset(old.changes, 0, sizeof old - offsetof(Game, changes));
+    for (int p = 0; p < 4; p++) old.players[p].goods = 0;           // nobody had heard of those
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) old.tiles[y][x].good = 0;
+    for (int version = 2; version <= 3; version++) {
+        memset(&back, 0, sizeof back);
+        SaveHeader h = old_save(&old, version, (uint8_t *)&back), bad = h;
+        bad.sum++;
+        CHECK(!save_open(&bad, &back));                              // damaged
+        CHECK(save_open(&h, &back) && !memcmp(&back, &old, offsetof(Game, units)) && !memcmp(back.units, old.units, sizeof old.units));
+    }
 }
 
 static void a_saved_game_is_not_replaced_by_accident(void)
@@ -264,7 +244,7 @@ int main(void)
 {
     RUN(the_world_can_be_islands);
     RUN(older_saves_still_open); RUN(a_saved_game_is_not_replaced_by_accident);
-    RUN(saves_are_checked); RUN(a_saved_game_goes_on_the_same); RUN(units_slide_and_jumps_snap);
+    RUN(a_saved_game_goes_on_the_same); RUN(units_slide_and_jumps_snap);
     RUN(only_visible_fights_show); RUN(title_sets_up_a_game);
     RUN(title_lists_the_saved_games); RUN(the_setup_can_be_left); RUN(peoples_can_be_chosen); RUN(friends_can_join); RUN(the_title_fits);
     return FINISH();

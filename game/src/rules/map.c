@@ -364,6 +364,31 @@ void map_regions(const Game *g, bool walkable, uint8_t out[MAP_SIZE][MAP_SIZE])
     EACH_TILE(x, y) if (!out[y][x] && allows(g, x, y) && count < 255) spread(g, out, (Point){x, y}, ++count, allows, walkable);
 }
 
+static bool good_suits(int good, int terrain)
+{
+    return good == GOOD_IRON ? terrain == T_HILLS || terrain == T_FOREST : terrain == T_GRASS || terrain == T_PLAINS;
+}
+
+// Has its own random numbers, so that each map number still gives the land it always did.
+void map_place_goods(Game *g)
+{
+    uint32_t rng = g->seed ^ 0x600D5;
+    for (int good = GOOD_WHEAT; good < GOODS; good++)
+        for (int top = 0; top < MAP_SIZE; top += GOOD_CELL)
+            for (int left = 0; left < MAP_SIZE; left += GOOD_CELL) {
+                Point fit[GOOD_CELL * GOOD_CELL];
+                int count = 0;
+                bool any = rng_below(&rng, 100) < GOOD_PERCENT;
+                for (int y = top; y < top + GOOD_CELL && y < MAP_SIZE; y++)
+                    for (int x = left; x < left + GOOD_CELL && x < MAP_SIZE; x++)
+                        if (good_suits(good, g->tiles[y][x].terrain) && !g->tiles[y][x].good) fit[count++] = (Point){x, y};
+                int pick = rng_below(&rng, GOOD_CELL * GOOD_CELL);
+                if (!any || count < 3) continue;
+                Point at = fit[pick % count];
+                g->tiles[at.y][at.x].good = good;
+            }
+}
+
 void map_generate(Game *g, uint32_t seed)
 {
     static Field height;
@@ -377,4 +402,5 @@ void map_generate(Game *g, uint32_t seed)
         if (every_terrain_present(g) && make_rivers(g, height) && find_start(g, &start)) break;
     }
     map_mark_sea(g);
+    map_place_goods(g);
 }

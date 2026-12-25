@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <string.h>
 #include "pack.h"
+#include "../rules/map.h"
 #include "save_format.h"
 
 #define SLOT_MAGIC 0x48534C54
@@ -18,7 +19,7 @@ _Static_assert(sizeof(Player_State) <= PACK_RECORD && sizeof(City) <= PACK_RECOR
 // Where each copy goes. The first slot starts past the end of an old save, so
 // that one can be moved here without ever being the only half-written copy.
 static const uint8_t PLACE[SLOTS * SLOT_COPIES] = {5, 0, 1, 3, 2, 4};
-_Static_assert(5 * SLOT_BLOCK >= sizeof(SaveHeader) + SAVE_BYTES, "moving an old save would overwrite it");
+_Static_assert(5 * SLOT_BLOCK >= sizeof(SaveHeader) + OLD_SAVE_BYTES_3, "moving an old save would overwrite it");
 
 static uint8_t packed[ROOM] __attribute__((aligned(16)));
 
@@ -44,6 +45,13 @@ static void game_parts(Game *g, int cities, int units, PackPart parts[PARTS])
     parts[2] = (PackPart){g->tiles, sizeof(Tile), MAP_SIZE * MAP_SIZE, MAP_SIZE};
     parts[3] = (PackPart){g->cities, sizeof(City), cities, 0};
     parts[4] = (PackPart){g->units, sizeof(Unit), units, 0};
+}
+
+// Games saved before there was wheat, horses and iron have none, so they get some.
+static void add_goods(Game *g)
+{
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) if (g->tiles[y][x].good) return;
+    map_place_goods(g);
 }
 
 static bool load_copy(Slots *s, int copy)       // into `packed`
@@ -73,7 +81,7 @@ void slots_open(Slots *s, SaveMemory memory, Game *scratch)
     memory.read(&old, 0, sizeof old);
     if (old.magic != SAVE_MAGIC) return;
     memset(scratch, 0, sizeof *scratch);
-    memory.read(scratch, sizeof old, SAVE_BYTES);
+    memory.read(scratch, sizeof old, OLD_SAVE_BYTES_3);
     if (!save_open(&old, scratch) || !slots_write(s, 0, scratch)) return;
     memset(&old, 0, sizeof old);
     memory.write(&old, 0, sizeof old);
@@ -105,7 +113,9 @@ bool slots_read(Slots *s, int slot, Game *g)
         int copy = pick_copy(s, slot, i == 0);
         memset(g, 0, sizeof *g);
         game_parts(g, MAX_CITIES, MAX_UNITS, parts);
-        if (s->copies[copy].order && load_copy(s, copy) && unpack(parts, PARTS, packed, s->copies[copy].bytes)) return true;
+        if (!s->copies[copy].order || !load_copy(s, copy) || !unpack(parts, PARTS, packed, s->copies[copy].bytes)) continue;
+        add_goods(g);
+        return true;
     }
     memset(g, 0, sizeof *g);
     return false;

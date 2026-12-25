@@ -23,6 +23,7 @@ void player_take_turn(Game *g, int player);                 // gold, science, up
 void players_count_land(Game *g);                           // also scores
 void players_check_alive(Game *g);
 void players_check_win(Game *g);
+bool player_holds(const Game *g, int player, int good);     // as of the last turn's end
 int  player_cities(const Game *g, int player);
 int  player_strength(const Game *g, int player);            // of all its soldiers
 

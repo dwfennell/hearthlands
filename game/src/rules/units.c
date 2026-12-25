@@ -12,6 +12,11 @@ bool unit_is_civilian(int type) { return type == U_SETTLER || type == U_WORKER; 
 
 bool unit_is_boat(int type) { return type >= U_GALLEY; }
 bool unit_is_soldier(int type) { return type > U_SCOUT && !unit_is_boat(type); }
+int unit_needs(int type)
+{
+    if (type == U_HORSEMAN || type == U_KNIGHT || type == U_CAVALRY) return GOOD_HORSES;
+    return type >= U_SWORDSMAN && unit_is_soldier(type) ? GOOD_IRON : GOOD_NONE;
+}
 int unit_capacity(int type) { return type == U_GALLEY ? GALLEY_ROOM : 0; }
 
 bool unit_aboard(const Game *g, int unit)

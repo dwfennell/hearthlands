@@ -32,7 +32,7 @@ bool land_card(const Game *g, Point at, TileCard *out)
     const Tile *t = &g->tiles[at.y][at.x];
     memset(out, 0, sizeof *out);
     if (!(t->seen >> g->now & 1)) return false;
-    snprintf(out->name, sizeof out->name, "%s%s", terrain_name(t), t->river ? ", river" : "");
+    snprintf(out->name, sizeof out->name, "%s%s%s%s", terrain_name(t), t->river ? ", river" : "", t->good ? ", " : "", good_name(t->good));
     const char *built = t->density ? "houses" : t->castle ? "castle" : t->fort ? "fort" : t->improved ? improve_name(t) : "";
     snprintf(out->built, sizeof out->built, "%s%s%s", built, built[0] && t->road ? ", " : "", t->road ? "road" : "");
     out->built[0] = toupper((unsigned char)out->built[0]);

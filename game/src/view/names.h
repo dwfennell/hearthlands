@@ -10,6 +10,8 @@ const char *city_name(const Game *g, int city);
 const char *terrain_name(const Tile *t);
 const char *land_name(const Game *g, const Tile *t);
 void yield_words(char *out, int size, Yield y);     // "2 food 1 trade"
+const char *good_name(int good);
+const char *good_help(int good);        // what holding it does
 const char *improve_name(const Tile *t);        // what a worker would make there
 
 #endif

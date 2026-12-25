@@ -9,7 +9,7 @@ typedef struct { uint8_t mode, city; } LandView;        // city: for LAND_CITY
 typedef enum { MARK_NONE, MARK_WORKED, MARK_TO_DO } LandMark;
 
 typedef struct {
-    char name[24], built[24];       // "Forest, river", "Lumber camp, road"
+    char name[28], built[24];       // "Forest, river", "Lumber camp, road"
     Yield gives;
     uint8_t cover;                  // percent added to whoever defends there
 } TileCard;

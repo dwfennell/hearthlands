@@ -16,6 +16,7 @@
 
 typedef enum { T_OCEAN, T_COAST, T_GRASS, T_PLAINS, T_FOREST, T_HILLS, T_MOUNTAIN } Terrain;
 typedef enum { WORLD_LAND, WORLD_ISLANDS, WORLDS } World;
+typedef enum { GOOD_NONE, GOOD_WHEAT, GOOD_HORSES, GOOD_IRON, GOODS } Good;
 typedef struct { int8_t x, y; } Point;
 
 typedef enum {
@@ -52,6 +53,7 @@ typedef struct {
     uint8_t seen : 4, visible : 4;      // one bit for each player
     uint8_t city;           // owner of a built or worked tile, or NO_CITY
     uint16_t claimed;       // built: order it was built in; ruins: turn it fell; else 0
+    uint8_t good : 2;       // what can be found here, a Good
 } Tile;
 
 typedef struct {
@@ -101,6 +103,7 @@ typedef struct {
     Point rally;
     uint8_t people;                             // 1 + which one, or 0 in games from before they could be chosen
     uint8_t moved;                              // a person who has ended this turn
+    uint8_t goods;                              // those it holds, as bits; see player_holds
 } Player_State;
 
 typedef enum { CHANGE_BUILD, CHANGE_SHRINK, CHANGE_ROAD, CHANGE_FARM } ChangeKind;

@@ -282,7 +282,7 @@ static void city_screen_sets_and_buys(void)
     press((Input){.a = true});
     CHECK(p.screen == SCREEN_CITY);
     press((Input){.r = true});
-    CHECK(g.players[0].gold < 500 && g.cities[0].build_store == item_cost(ITEM_UNIT(U_WORKER)));
+    CHECK(g.players[0].gold < 500 && g.cities[0].build_store == city_item_cost(&g, 0, ITEM_UNIT(U_WORKER)));
     press((Input){.z = true});
     CHECK(g.cities[0].automatic);
 }

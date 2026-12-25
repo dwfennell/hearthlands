@@ -5,7 +5,7 @@
 #include <string.h>
 #include "../src/rules/game.h"
 #include "../src/view/pack.h"
-#include "../src/view/save_format.h"
+#include "old_save.h"
 #include "../src/view/slots.h"
 
 static uint8_t memory[SAVE_SPACE];
@@ -99,19 +99,23 @@ static void a_save_cut_short_does_no_harm(void)
 
 static void put_old_save(const Game *old)
 {
-    SaveHeader h = save_header(old);
     memset(memory, 0, sizeof memory);
+    SaveHeader h = old_save(old, 3, memory + sizeof h);
     memcpy(memory, &h, sizeof h);
-    memcpy(memory + sizeof h, old, SAVE_BYTES);
 }
 
 static void a_game_from_before_slots_becomes_the_first(void)
 {
     a_game(&g, 50, 40, 0);
+    for (int p = 0; p < 4; p++) g.players[p].goods = 0;
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].good = 0;
     put_old_save(&g);
     switch_on();
     CHECK(slots_newest(&slots) == 0 && slots_info(&slots, 0).turn == g.turn && !slots_info(&slots, 1).used && !slots_info(&slots, 2).used);
-    CHECK(slots_read(&slots, 0, &copy) && memcmp(&copy, &g, offsetof(Game, units)) == 0);
+    CHECK(slots_read(&slots, 0, &copy));
+    int found = 0;                                              // wheat and the rest came later, so they are added now
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) { found += copy.tiles[y][x].good != 0; copy.tiles[y][x].good = 0; }
+    CHECK(found > 10 && memcmp(&copy, &g, offsetof(Game, units)) == 0);
     a_game(&copy, 51, 3, 0);
     CHECK(slots_write(&slots, 0, &copy));
     switch_on();

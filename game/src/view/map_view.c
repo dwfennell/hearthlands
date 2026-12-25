@@ -18,8 +18,8 @@
 #define PATH_PIECES 16
 #define MAX_ROWS 40                                 // on screen
 #define MAX_CELLS (MAX_ROWS * 13)
-// The most there can be: ground, shore or river, road, fog, mark and object on every tile, and every unit.
-#define MAX_DRAWS (MAX_CELLS * 6 + MAX_UNITS + 48)
+// The most there can be: ground, shore or river, road, fog, mark, good and object on every tile, and every unit.
+#define MAX_DRAWS (MAX_CELLS * 7 + MAX_UNITS + 48)
 #define VARIANTS 4
 
 enum {
@@ -36,7 +36,8 @@ enum {
     SPR_SCAFFOLD = SPR_GROUND_END, SPR_RUINS, SPR_FARM, SPR_FISHERY, SPR_FORT, SPR_CASTLE,
     SPR_FOREST, SPR_HILLS = SPR_FOREST + VARIANTS, SPR_MOUNTAIN = SPR_HILLS + VARIANTS,
     SPR_MINE = SPR_MOUNTAIN + 3, SPR_LUMBER = SPR_MINE + 2,
-    SPR_BUILDING = SPR_LUMBER + 2,                  // 4 players x 3 densities x 4 variants
+    SPR_GOOD = SPR_LUMBER + 2,                      // wheat, horses, iron: in front of what is built there
+    SPR_BUILDING = SPR_GOOD + 3,                 // 4 players x 3 densities x 4 variants
     SPR_UNIT = SPR_BUILDING + MAX_PLAYERS * 12,     // each type x 4 players, in front of buildings
     SPR_SMOKE = SPR_UNIT + UNIT_TYPES * MAX_PLAYERS,        // 4 steps
     SPR_CLASH = SPR_SMOKE + 4,
@@ -136,7 +137,7 @@ void map_view_init(void)
         {SPR_OCEAN, 0, 4, "ocean"}, {SPR_GRASS, 0, 2, "grass"}, {SPR_PLAINS, 0, 2, "plains"}, {SPR_FIELD, 0, 2, "field"},
         {SPR_SHORE, 1, 16, "shore"}, {SPR_RIVER, 0, 16, "river"}, {SPR_ROAD, 0, 16, "road"}, {SPR_FOG_EDGE, 1, 16, "fog_edge"},
         {SPR_FOREST, 0, 4, "obj_forest"}, {SPR_HILLS, 0, 4, "obj_hills"}, {SPR_MOUNTAIN, 0, 3, "obj_mountain"},
-        {SPR_MINE, 0, 2, "mine"}, {SPR_LUMBER, 0, 2, "lumber"}, {SPR_SMOKE, 0, 4, "smoke"}};
+        {SPR_MINE, 0, 2, "mine"}, {SPR_LUMBER, 0, 2, "lumber"}, {SPR_GOOD, 0, 3, "good"}, {SPR_SMOKE, 0, 4, "smoke"}};
     for (unsigned i = 0; i < sizeof ONE / sizeof *ONE; i++) prepare(ONE[i].sprite, load(ONE[i].name), 0);
     for (unsigned i = 0; i < sizeof SET / sizeof *SET; i++) load_set(SET[i].sprite, SET[i].name, SET[i].from, SET[i].to);
     for (int i = 0; i < 12; i++) {
@@ -408,7 +409,7 @@ void map_view_draw(const MapPicture *p)
     static int16_t objects[MAX_ROWS + 1];           // where each row's start
     static struct { int16_t x, y; } chimneys[24];
     int waves = (int)(p->motion->time * 1.6f), chimney_count = 0;
-    static int16_t noted[MAX_CELLS];
+    static int16_t noted[MAX_CELLS * 2];
     int noted_count = 0;
     draw_count = 0;
     for (int row = row0; row <= row1; row++) {
@@ -435,6 +436,7 @@ void map_view_draw(const MapPicture *p)
             if (hidden) add(SPR_FOG_EDGE + hidden, sx, sy, false);
             int spr = object_sprite(g, t, x, y, p->anims);
             if (spr >= 0) noted[noted_count++] = note(spr, sx, sy - (OBJECT_H - TILE_H), dim);
+            if (t->good && !t->density) noted[noted_count++] = note(SPR_GOOD + t->good - 1, sx, sy - (OBJECT_H - TILE_H), dim);
             if (t->density == DENSITY_MAX && !dim && variant(x, y) == 1 && chimney_count < 24) {
                 chimneys[chimney_count].x = sx;
                 chimneys[chimney_count++].y = sy;

@@ -52,6 +52,19 @@ void yield_words(char *out, int size, Yield y)
     for (int i = 0; i < 3; i++) if (PARTS[i].amount && n < size) n += snprintf(out + n, size - n, "%s%d %s", n ? " " : "", PARTS[i].amount, PARTS[i].name);
 }
 
+const char *good_name(int good)
+{
+    static const char *NAMES[GOODS] = {"", "wheat", "horses", "iron"};
+    return NAMES[good];
+}
+
+const char *good_help(int good)
+{
+    static const char *HELP[GOODS] = {"", "Wheat: +2 food for the city that works it", "Horses: all your riders are 30% cheaper", "Iron: swordsmen and later are 30% cheaper"};
+    _Static_assert(GOODS_SAVE == 30, "say the right number");
+    return HELP[good];
+}
+
 const char *improve_name(const Tile *t)
 {
     static const char *NAMES[] = {"", "fishery", "farm", "farm", "lumber camp", "mine", ""};

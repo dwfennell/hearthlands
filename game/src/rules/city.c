@@ -18,7 +18,7 @@ static int at_most(int v) { return v >= MAP_SIZE ? MAP_SIZE - 1 : v; }
 
 static const Point SIDES[4] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 static const Yield TERRAIN_YIELD[] = YIELD_TABLE, CENTER_YIELD = YIELD_CENTER, RIVER_YIELD = YIELD_RIVER;
-static const Yield IMPROVED_YIELD[] = IMPROVE_TABLE;
+static const Yield IMPROVED_YIELD[] = IMPROVE_TABLE, GOOD_YIELD[] = GOOD_TABLE;
 // Set while workers are being handed out: how to walk the tiles each city may work.
 static int16_t first_tile[MAX_CITIES], next_tile[MAP_SIZE * MAP_SIZE];
 static uint8_t touching[MAX_CITIES];
@@ -45,6 +45,11 @@ Yield tile_yield(const Tile *t)
         y.food += IMPROVED_YIELD[t->terrain].food;
         y.production += IMPROVED_YIELD[t->terrain].production;
         y.trade += IMPROVED_YIELD[t->terrain].trade;
+    }
+    if (t->good) {
+        y.food += GOOD_YIELD[t->good].food;
+        y.production += GOOD_YIELD[t->good].production;
+        y.trade += GOOD_YIELD[t->good].trade;
     }
     if (t->road) y.trade += ROAD_TRADE;
     return y;
@@ -464,9 +469,12 @@ int city_turns_to_grow(const City *c)
 
 // --- Making things ---
 
-int item_cost(int item)
+int city_item_cost(const Game *g, int city, int item)
 {
-    if (ITEM_IS_UNIT(item)) return UNITS[item - 1].cost;
+    if (ITEM_IS_UNIT(item)) {
+        int cost = UNITS[item - 1].cost, good = unit_needs(item - 1);
+        return good && player_holds(g, g->cities[city].owner, good) ? cost * (100 - GOODS_SAVE) / 100 : cost;
+    }
     return ITEM_IS_BUILDING(item) ? BUILDINGS[item - 32].cost : 0;
 }
 
@@ -520,7 +528,7 @@ int city_production(const Game *g, const City *c)
 int city_turns_to_make(const Game *g, int city, int item)
 {
     const City *c = &g->cities[city];
-    int missing = item_cost(item) - c->build_store, made = city_production(g, c);
+    int missing = city_item_cost(g, city, item) - c->build_store, made = city_production(g, c);
     return missing <= 0 ? 1 : (missing + made - 1) / made;
 }
 
@@ -532,7 +540,7 @@ void city_set_item(Game *g, int city, int item)
 int city_buy_cost(const Game *g, int city)
 {
     const City *c = &g->cities[city];
-    int missing = item_cost(c->item) - c->build_store;
+    int missing = city_item_cost(g, city, c->item) - c->build_store;
     if (c->item == ITEM_NONE || c->item == ITEM_WEALTH || c->item == ITEM_BUILDING(B_EXHIBITION) || missing <= 0) return 0;
     return BUY_FEE + missing * BUY_GOLD;
 }
@@ -543,7 +551,7 @@ bool city_buy(Game *g, int city)
     int cost = city_buy_cost(g, city);
     if (!cost || g->players[c->owner].gold < cost) return false;
     g->players[c->owner].gold -= cost;
-    c->build_store = item_cost(c->item);
+    c->build_store = city_item_cost(g, city, c->item);
     return true;
 }
 
@@ -568,12 +576,12 @@ void city_produce(Game *g, int city)
 {
     City *c = &g->cities[city];
     if (c->damage) c->damage = c->damage > 2 ? c->damage - 2 : 0;
-    int cost = item_cost(c->item);
+    int cost = city_item_cost(g, city, c->item);
     if (c->item != ITEM_NONE && !city_can_make(g, city, c->item)) {
         // Something better has replaced it: carry on with that.
         int better = ITEM_IS_UNIT(c->item) ? ITEM_UNIT(UNITS[c->item - 1].becomes) : ITEM_NONE;
         c->item = better != ITEM_NONE && city_can_make(g, city, better) ? better : ITEM_NONE;
-        cost = item_cost(c->item);
+        cost = city_item_cost(g, city, c->item);
     }
     if (c->item == ITEM_WEALTH) {
         Player_State *p = &g->players[c->owner];

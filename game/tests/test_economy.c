@@ -316,7 +316,7 @@ static void a_search_in_pieces_finds_the_same_ways(void)
         Point goal = g.cities[city].center;
         int steps = 1;
         path_field(&g, 1, &goal, 1, 120, whole);
-        for (path_begin(&g, 1, false, &goal, 1, 120); !path_continue(100, pieces); steps++) {}
+        for (path_begin(&g, 1, false, &goal, 1, 120); !path_continue(40, pieces); steps++) {}
         CHECK(!memcmp(whole, pieces, sizeof whole));
         most = steps > most ? steps : most;
     }

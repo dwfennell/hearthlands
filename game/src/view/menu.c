@@ -222,6 +222,10 @@ void menu_rivals(Menu *m, const Game *g)
 void menu_cities(Menu *m, const Game *g)
 {
     menu_clear(m, "Your cities");
+    int n = 0;
+    for (int good = GOOD_NONE + 1; good < GOODS; good++)
+        if (player_holds(g, g->now, good)) n += snprintf(m->info[0] + n, sizeof m->info[0] - n, "%s%s", n ? ", " : "You have ", good_name(good));
+    if (n) snprintf(m->info[0] + n, sizeof m->info[0] - n, ".");
     for (int i = 0; i < g->city_count; i++) {
         const City *c = &g->cities[i];
         if (c->owner != g->now) continue;

@@ -785,6 +785,34 @@ UNIT_SPRITES = {
 }
 
 
+def good(kind):
+    """What a tile has to offer, small and to the right, so that farms and mines still show."""
+    o = Obj()
+    if kind == 0:                                   # sheaves of wheat
+        for x, y in ((20, 24), (25, 23), (22, 27)):
+            o.draw.line([(x, y), (x, y - 5)], fill=PAL["FIELD_DK"])
+            o.draw.line([(x - 1, y - 6), (x - 1, y - 3)], fill=PAL["MARK"])
+            o.draw.line([(x + 1, y - 6), (x + 1, y - 3)], fill=PAL["FIELD"])
+            o.draw.point([(x, y - 7), (x, y - 5)], fill=PAL["MARK"])
+            o.draw.point([(x - 1, y - 1), (x, y - 1), (x + 1, y - 1)], fill=PAL["WOOD_DK"])
+    elif kind == 1:                                 # a horse at grass, and another behind it
+        for x, y, coat, shade in ((23, 22, "HORSE_DK", "WOOD_DK"), (17, 26, "HORSE", "HORSE_DK")):
+            o.draw.rectangle([x, y - 5, x + 5, y - 3], fill=PAL[coat])
+            o.draw.line([(x, y - 3), (x + 5, y - 3)], fill=PAL[shade])
+            for leg in (0, 1, 4, 5):
+                o.draw.line([(x + leg, y - 2), (x + leg, y)], fill=PAL[shade if leg in (1, 4) else coat])
+            o.draw.line([(x + 6, y - 7), (x + 6, y - 5)], fill=PAL[coat])
+            o.draw.line([(x + 7, y - 7), (x + 8, y - 6)], fill=PAL[coat])
+            o.draw.point([(x + 5, y - 7), (x + 5, y - 6), (x - 1, y - 4), (x - 1, y - 3)], fill=PAL["INK"])
+    else:                                           # lumps of ore with bright faces
+        for x, y, r in ((22, 22, 2), (18, 26, 3), (25, 26, 2)):
+            o.draw.polygon([(x - r, y), (x - r + 1, y - r - 1), (x + 1, y - r - 1), (x + r + 1, y)], fill=PAL["STEEL_DK"])
+            o.draw.line([(x - r + 1, y - r), (x, y - r - 1)], fill=PAL["STEEL"])
+            o.draw.point([(x - 1, y - 1), (x + 1, y - r)], fill=PAL["ROOF"])
+            o.draw.line([(x - r, y + 1), (x + r + 1, y + 1)], fill=PAL["INK"])
+    return o.img
+
+
 def ruins():
     o, rng = Obj(), random.Random(8)
     o.pave("SAND_DK", 0.08)
@@ -883,6 +911,7 @@ def main():
         sprites[f"huts{i}"], sprites[f"houses{i}"] = team_roofs(huts(i)), team_roofs(houses(i))
         sprites[f"dense{i}"] = team_roofs(dense(i))
     for i in range(3):
+        sprites[f"good{i}"] = good(i)
         sprites[f"obj_mountain{i}"] = mountain(i)
     for name, make in UNIT_SPRITES.items():
         sprites[name] = make(0)

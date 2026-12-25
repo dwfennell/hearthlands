@@ -257,14 +257,22 @@ int player_strength(const Game *g, int player)
     return total / HEALTH;
 }
 
+bool player_holds(const Game *g, int player, int good) { return g->players[player].goods >> good & 1; }
+
 void players_count_land(Game *g)
 {
     int people[MAX_PLAYERS] = {0};
-    for (int i = 0; i < g->player_count; i++) g->players[i].land = 0;
+    for (int i = 0; i < g->player_count; i++) g->players[i].land = g->players[i].goods = 0;
     for (int y = 0; y < MAP_SIZE; y++)
         for (int x = 0; x < MAP_SIZE; x++) {
             int city = g->tiles[y][x].city;
-            if (city != NO_CITY) g->players[g->cities[city].owner].land++;
+            if (city != NO_CITY) {
+                g->players[g->cities[city].owner].land++;
+                g->players[g->cities[city].owner].goods |= 1 << g->tiles[y][x].good;
+            } else if (g->tiles[y][x].fort && g->tiles[y][x].good) {
+                int soldier = unit_soldier_at(g, (Point){x, y});
+                if (soldier >= 0) g->players[g->units[soldier].owner].goods |= 1 << g->tiles[y][x].good;
+            }
         }
     for (int i = 0; i < g->city_count; i++) people[g->cities[i].owner] += g->cities[i].population;
     for (int i = 0; i < g->player_count; i++)

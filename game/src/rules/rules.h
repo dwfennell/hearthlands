@@ -70,6 +70,15 @@
     [T_FOREST] = {0, 1, 0}, [T_HILLS] = {0, 2, 0} }
 #define ROAD_TRADE 1                // for a worked tile with a road
 
+// Found here and there on the map. A city that works the tile holds what is there, and
+// so does a soldier in a fort on it.
+#define GOOD_TABLE { [GOOD_WHEAT] = {2, 0, 0}, [GOOD_HORSES] = {0, 1, 0}, [GOOD_IRON] = {0, 1, 0} }
+#ifndef GOODS_SAVE
+#define GOODS_SAVE 30               // percent off riders with horses, off other soldiers with iron
+#endif
+#define GOOD_CELL 9                 // one of each at most in every square of this many tiles
+#define GOOD_PERCENT 60             // how many of those squares have it
+
 // Where cities like to spread. Each neighbor already in the city adds 1.
 #define SCORE_TABLE { [T_COAST] = 2, [T_GRASS] = 2, [T_PLAINS] = 2, [T_FOREST] = 0, [T_HILLS] = -1 }
 #define SCORE_RIVER 3

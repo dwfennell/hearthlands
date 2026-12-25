@@ -704,6 +704,7 @@ void player_info(const Player *p, const Game *g, char *out, int size)
             if (turns > 0 && n < size) snprintf(out + n, size - n, ", %d turn%s", turns, turns == 1 ? "" : "s");
         }
     } else if (!(t->seen >> g->now & 1)) snprintf(out, size, "Unexplored");
+    else if (t->good) snprintf(out, size, "%s", good_help(t->good));
     else if (t->worked && t->city != NO_CITY) snprintf(out, size, "%s works this land", city_name(g, t->city));
     else snprintf(out, size, "%s", map_buildable(g, at.x, at.y) ? "Nobody works this land" : "");
 }

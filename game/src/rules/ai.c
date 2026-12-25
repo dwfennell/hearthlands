@@ -134,7 +134,7 @@ static int site_worth(const Game *g, int x, int y)
             if (!map_inside(x + u, y + v)) continue;
             const Tile *t = &g->tiles[y + v][x + u];
             if (t->city != NO_CITY) continue;
-            total += WORTH[t->terrain] + (t->river ? 1 : 0);
+            total += WORTH[t->terrain] + (t->river ? 1 : 0) + (t->good ? 4 : 0);
         }
     total = total * 2 / 3 + (g->tiles[y][x].river ? 5 : 0);
     return total > 127 ? 127 : total;
@@ -495,7 +495,7 @@ static int best_soldier(const Game *g, int city, bool attack, bool siege)
         bool shoots = t->range > 1;
         if (siege != shoots) continue;
         int power = attack ? t->attack * 3 + t->defense + (t->moves > 2 ? 3 : 0) : t->defense * 3 + t->attack;
-        int score = power * 100 / (t->cost + 20);
+        int score = power * 100 / (city_item_cost(g, city, ITEM_UNIT(u)) + 20);
         score = score * (40 + power) / 40;          // strong beats many
         if (score > best_score) { best_score = score; best = ITEM_UNIT(u); }
     }
@@ -748,7 +748,7 @@ static void plan_forts(const Game *g)
                 const Tile *t = &g->tiles[y][x];
                 if (t->density || city_middle(&g->cities[i], x, y)) continue;
                 if (t->city != NO_CITY && !mine(g, t->city)) continue;
-                int score = t->fort ? 100 : combat_cover(t) / 10 + (t->road ? 2 : 0) - (t->worked ? 2 : 0) - (t->improved ? 4 : 0) - far(at, foe) - far(at, c);
+                int score = t->fort ? 100 : combat_cover(t) / 10 + (t->road ? 2 : 0) - (t->worked ? 2 : 0) - (t->improved ? 4 : 0) + (t->good && !t->worked ? 4 : 0) - far(at, foe) - far(at, c);
                 if (score > best_score) best_score = score, best = at;
             }
         const Tile *t = &g->tiles[best.y][best.x];

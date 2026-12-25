@@ -31,7 +31,7 @@ void city_shrink_at(Game *g, int city, Point at, bool ruins);
 void change_add(Game *g, ChangeKind kind, Point at, int city);   // for showing the turn
 
 bool city_dock(const Game *g, int city, bool must_be_free, Point *out);     // a sea tile beside it
-int  item_cost(int item);
+int  city_item_cost(const Game *g, int city, int item);     // less with the right goods
 const char *item_name(int item);
 bool city_can_make(const Game *g, int city, int item);
 int  city_production(const Game *g, const City *c);         // each turn, with bonuses
