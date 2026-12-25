@@ -17,6 +17,7 @@ typedef struct {
     void *data;
     int size, count;                // bytes in a record; records (when unpacking: how many there is room for)
     int row;                        // records in a row of a map, or 0
+    int skip;                       // records of room between one row and the next
 } PackPart;
 
 size_t pack(const PackPart *parts, int n, uint8_t *out, size_t room);      // bytes used, or 0 if it does not fit

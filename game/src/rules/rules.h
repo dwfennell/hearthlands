@@ -200,11 +200,13 @@ extern const PeopleInfo PEOPLE[PEOPLES];
 
 // Winning.
 #define LAST_TURN 200
-#ifndef DOMINION_PERCENT
-#define DOMINION_PERCENT 40
+// Percent of the land that wins, by world: the usual size, and large. It is harder to hold
+// much of a land that is wide, or that lies across the sea.
+#ifndef DOMINION_TABLE
+#define DOMINION_TABLE {[WORLD_LAND] = {40, 32}, [WORLD_ISLANDS] = {30, 24}}
 #endif
 #ifndef EXHIBITION_COST
-#define EXHIBITION_COST 1500
+#define EXHIBITION_COST 2100
 #endif
 
 #ifndef GALLEY_DEFENSE

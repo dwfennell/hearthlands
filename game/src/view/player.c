@@ -96,7 +96,7 @@ void player_start(Player *p, const Game *g)
         if (g->turn <= 1 && next_unit(p, g) >= 0) { tell(p, "You lead 2 settlers, warriors and a scout."); p->news_time = 10; }
         return;
     }
-    focus_set(&p->focus, (Point){MAP_SIZE / 2, MAP_SIZE / 2});
+    focus_set(&p->focus, (Point){map_size / 2, map_size / 2});
     for (int i = g->city_count - 1; i >= 0; i--) if (g->cities[i].owner == g->now) focus_set(&p->focus, g->cities[i].center);
 }
 

@@ -6,7 +6,7 @@
 #include "units.h"
 
 #define BUCKETS 8                   // more than the highest cost of one step
-#define QUEUE (MAP_SIZE * MAP_SIZE)
+#define QUEUE (MAP_MAX * MAP_MAX)
 
 bool path_open(const Game *g, int player, int x, int y)
 {
@@ -24,8 +24,8 @@ bool path_fast(const Game *g, int player, int x, int y)
 }
 
 // What it costs to enter each tile in half moves, or 0 where these units cannot go. There is a
-// closed border all around, so the search never has to ask where the map ends.
-#define WIDE (MAP_SIZE + 2)
+// closed border all around (past a smaller map everything is ocean that is not sea), so the search never has to ask where the map ends.
+#define WIDE (MAP_MAX + 2)
 #define AT(x, y) (((y) + 1) * WIDE + (x) + 1)
 #define FAST 8                      // added to that on roads and streets
 #define UNKNOWN 0xFF                // not asked yet: most searches end long before they see the whole map
@@ -134,7 +134,7 @@ static bool carry_on(int tiles)
     return done;
 }
 
-static void read_out(PathField out) { for (int y = 0; y < MAP_SIZE; y++) memcpy(out[y], &moves[AT(0, y)], MAP_SIZE); }
+static void read_out(PathField out) { for (int y = 0; y < map_size; y++) memcpy(out[y], &moves[AT(0, y)], MAP_MAX); }
 
 static void fill(const Game *g, int player, bool sea, const Point *goals, int goal_count, int limit, const Point *until, PathField out)
 {

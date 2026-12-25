@@ -86,7 +86,7 @@ static void check_sums(void)
 static int connected(int city)
 {
     static Point list[MAP_SIZE * MAP_SIZE];
-    bool seen[MAP_SIZE][MAP_SIZE] = {{0}};
+    bool seen[MAP_MAX][MAP_MAX] = {{0}};
     static const int D[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     Point c = g.cities[city].center;
     int n = 0;

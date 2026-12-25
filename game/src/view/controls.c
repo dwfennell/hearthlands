@@ -47,7 +47,7 @@ Point screen_to_map(Point dir)
     return (Point){x, y};
 }
 
-static float clamp(float v) { return fmaxf(0, fminf(MAP_SIZE - 1, v)); }
+static float clamp(float v) { return fmaxf(0, fminf(map_size - 1, v)); }
 
 void focus_set(Focus *f, Point at)
 {

@@ -21,7 +21,7 @@ static void goods_lie_on_land_that_suits_them(void)
 
 static void maps_stay_the_same_shape(void)
 {
-    static Tile first[MAP_SIZE][MAP_SIZE];
+    static Tile first[MAP_MAX][MAP_MAX];
     map_generate(&g, 74);
     memcpy(first, g.tiles, sizeof first);
     uint32_t rng = g.rng;

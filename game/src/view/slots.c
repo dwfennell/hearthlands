@@ -12,7 +12,7 @@
 #define COUNT(list) (int)(sizeof (list) / sizeof *(list))
 
 _Static_assert(SLOTS * SLOT_COPIES * SLOT_BLOCK <= SAVE_SPACE, "the slots do not fit in the save memory");
-_Static_assert(sizeof(SlotHeader) % 16 == 0, "copies must start on even addresses");
+_Static_assert(sizeof(SlotHeader) == 32 && sizeof(SlotHeader) % 16 == 0, "copies must start on even addresses");
 _Static_assert(sizeof(Player_State) <= PACK_RECORD && sizeof(City) <= PACK_RECORD && sizeof(Tile) <= PACK_RECORD
                && sizeof(Unit) <= PACK_RECORD && offsetof(Game, players) <= PACK_RECORD, "a record is too big to pack");
 
@@ -38,11 +38,11 @@ static uint32_t copy_sum(SlotHeader h)
 }
 
 // Everything worth keeping. Cities and units past the last one are left out.
-static void game_parts(Game *g, int cities, int units, PackPart parts[PARTS])
+static void game_parts(Game *g, int across, int cities, int units, PackPart parts[PARTS])
 {
     parts[0] = (PackPart){g, offsetof(Game, players), 1, 0};
     parts[1] = (PackPart){g->players, sizeof(Player_State), SEATS, 0};
-    parts[2] = (PackPart){g->tiles, sizeof(Tile), MAP_SIZE * MAP_SIZE, MAP_SIZE};
+    parts[2] = (PackPart){g->tiles, sizeof(Tile), across * across, across, MAP_MAX - across};
     parts[3] = (PackPart){g->cities, sizeof(City), cities, 0};
     parts[4] = (PackPart){g->units, sizeof(Unit), units, 0};
 }
@@ -50,7 +50,7 @@ static void game_parts(Game *g, int cities, int units, PackPart parts[PARTS])
 // Games saved before there was wheat, horses and iron have none, so they get some.
 static void add_goods(Game *g)
 {
-    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) if (g->tiles[y][x].good) return;
+    for (int y = 0; y < map_size; y++) for (int x = 0; x < map_size; x++) if (g->tiles[y][x].good) return;
     map_place_goods(g);
 }
 
@@ -91,12 +91,12 @@ bool slots_write(Slots *s, int slot, const Game *g)
 {
     PackPart parts[PARTS];
     int copy = pick_copy(s, slot, false);
-    game_parts((Game *)g, g->city_count, g->unit_count, parts);     // packing leaves the game as it is
+    game_parts((Game *)g, map_across(g), g->city_count, g->unit_count, parts);     // packing leaves the game as it is
     size_t bytes = pack(parts, PARTS, packed, sizeof packed);
     if (!bytes) return false;
     SlotHeader h = {.magic = SLOT_MAGIC, .version = SLOT_VERSION, .order = 1, .bytes = bytes};
     h.info = (SlotInfo){.turn = g->turn, .used = true, .ended = g->win_kind != WIN_NONE, .world = g->world,
-                        .difficulty = g->difficulty, .rivals = g->player_count - 1, .people = g->players[0].people};
+                        .difficulty = g->difficulty, .rivals = g->player_count - 1, .people = g->players[0].people, .size = g->size};
     for (int i = 0; i < COUNT(s->copies); i++) if (s->copies[i].order >= h.order) h.order = s->copies[i].order + 1;
     h.sum = copy_sum(h);
     // The header goes last: until then the sum does not match, and the other copy counts.
@@ -112,8 +112,12 @@ bool slots_read(Slots *s, int slot, Game *g)
         PackPart parts[PARTS];
         int copy = pick_copy(s, slot, i == 0);
         memset(g, 0, sizeof *g);
-        game_parts(g, MAX_CITIES, MAX_UNITS, parts);
-        if (!s->copies[copy].order || !load_copy(s, copy) || !unpack(parts, PARTS, packed, s->copies[copy].bytes)) continue;
+        if (!s->copies[copy].order || !load_copy(s, copy)) continue;
+        int across = s->copies[copy].info.size ? s->copies[copy].info.size : MAP_SIZE;
+        if (across > MAP_MAX) continue;
+        game_parts(g, across, MAX_CITIES, MAX_UNITS, parts);
+        if ( !unpack(parts, PARTS, packed, s->copies[copy].bytes)) continue;
+        map_use(g);
         add_goods(g);
         return true;
     }

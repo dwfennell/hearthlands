@@ -112,8 +112,8 @@ static void bench_world(const char *name, int map, int world, int turns)
         uint32_t start = TICKS_READ();
         motion_update(&motion, &game, 1 / 60.0f);
         bench_ready = TICKS_READ();
-        float way = i / 180.0f * MAP_SIZE;
-        bench_frame(&pan, start, player, (Camera){way, MAP_SIZE / 2}, NULL);
+        float way = i / 180.0f * map_size;
+        bench_frame(&pan, start, player, (Camera){way, map_size / 2}, NULL);
     }
     bench_say("scrolling", &pan);
     uint32_t begun = TICKS_READ();

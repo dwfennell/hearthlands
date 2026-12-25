@@ -3,15 +3,20 @@
 #include "map.h"
 #include "rules.h"
 
-#define TILES (MAP_SIZE * MAP_SIZE)
+#define TILES (MAP_MAX * MAP_MAX)
+#define USUAL(square) ((square) * (MAP_SIZE * MAP_SIZE) / (map_size * map_size))      // a squared distance, as if the map were the usual size
 #define TOP 1023                    // highest value in a Field
 #define FAR 0xFFFF
 #define ATTEMPTS 100                // the tests need far fewer
 
-typedef uint16_t Field[MAP_SIZE][MAP_SIZE];
-typedef bool Mask[MAP_SIZE][MAP_SIZE];
+typedef uint16_t Field[MAP_MAX][MAP_MAX];
+typedef bool Mask[MAP_MAX][MAP_MAX];
 
-#define EACH_TILE(x, y) for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++)
+#define EACH_TILE(x, y) for (int y = 0; y < map_size; y++) for (int x = 0; x < map_size; x++)
+
+int map_size = MAP_SIZE;
+
+void map_use(const Game *g) { map_size = map_across(g); }
 
 static const Point SIDES[4] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
 
@@ -34,10 +39,10 @@ static bool is_ocean(const Game *g, int x, int y)
 // Smooth random noise from 0 to TOP: three layers, each finer and weaker.
 static void make_noise(Field out, uint32_t *rng)
 {
-    static uint16_t grid[MAP_SIZE / 4 + 2][MAP_SIZE / 4 + 2];
+    static uint16_t grid[MAP_MAX / 4 + 2][MAP_MAX / 4 + 2];
     memset(out, 0, sizeof(Field));
     for (int step = 16, weight = 4; step >= 4; step /= 2, weight /= 2) {
-        int cells = MAP_SIZE / step + 2;
+        int cells = map_size / step + 2;
         for (int v = 0; v < cells; v++) for (int u = 0; u < cells; u++) grid[v][u] = rng_below(rng, TOP + 1);
         EACH_TILE(x, y) {
             int u = x / step, v = y / step;
@@ -88,12 +93,12 @@ static bool make_islands(Game *g, Field height)
     static Mask mask;
     static Point list[TILES];
     uint32_t *rng = &g->rng;
-    int mid = MAP_SIZE / 2, turn = rng_between(rng, -3, 3);
+    int mid = map_size / 2, turn = rng_between(rng, -3, 3);
     Point center[ISLANDS];
     static const Point CORNER[] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
     for (int i = 0; i < 4; i++)                     // a square, leaning one way or the other
-        center[i] = (Point){mid + CORNER[i].x * 12 - CORNER[i].y * turn + rng_between(rng, -1, 1),
-                            mid + CORNER[i].y * 12 + CORNER[i].x * turn + rng_between(rng, -1, 1)};
+        center[i] = (Point){mid + CORNER[i].x * map_size / 4 - CORNER[i].y * turn + rng_between(rng, -1, 1),
+                            mid + CORNER[i].y * map_size / 4 + CORNER[i].x * turn + rng_between(rng, -1, 1)};
     center[4] = (Point){mid, mid};
 
     make_noise(height, rng);
@@ -108,14 +113,14 @@ static bool make_islands(Game *g, Field height)
         int between = 0;
         while ((between + 1) * (between + 1) <= near) between++;
         bool channel = next - near < CHANNEL_WIDTH * (between + 1);
-        int h = height[y][x] / 2 + TOP / 2 - near * 3;
+        int h = height[y][x] / 2 + TOP / 2 - USUAL(near) * 3;
         height[y][x] = channel || h < 1 ? 0 : h;
         mask[y][x] = true;
     }
     int sea = cutoff(height, mask, ISLAND_LAND_PERCENT);
     if (sea < 1) sea = 1;
     EACH_TILE(x, y) {
-        bool edge = x < 2 || y < 2 || x >= MAP_SIZE - 2 || y >= MAP_SIZE - 2;
+        bool edge = x < 2 || y < 2 || x >= map_size - 2 || y >= map_size - 2;
         g->tiles[y][x].terrain = !edge && height[y][x] >= sea ? T_GRASS : T_OCEAN;
     }
     memset(mask, 0, sizeof mask);
@@ -135,10 +140,10 @@ static bool make_land(Game *g, Field height)
     static Mask mask;
     static Point list[TILES];
     uint32_t *rng = &g->rng;
-    int islands = rng_between(rng, 1, g->player_count > 1 ? 1 : 2), mid = MAP_SIZE / 2;
+    int islands = rng_between(rng, 1, g->player_count > 1 ? 1 : 2), mid = map_size / 2;
     Point center[2] = {{rng_between(rng, mid - 3, mid + 3), rng_between(rng, mid - 3, mid + 3)}};
     if (islands == 2) {
-        int along = rng_between(rng, 10, 12), across = rng_between(rng, -7, 7);
+        int along = rng_between(rng, 10, 12) * map_size / MAP_SIZE, across = rng_between(rng, -7, 7);
         Point off = rng_below(rng, 2) ? (Point){along, across} : (Point){across, along};
         center[0] = (Point){mid - off.x, mid - off.y};
         center[1] = (Point){mid + off.x, mid + off.y};
@@ -151,13 +156,13 @@ static bool make_land(Game *g, Field height)
             int dx = x - center[i].x, dy = y - center[i].y, d = dx * dx + dy * dy;
             if (d < nearest) nearest = d;
         }
-        int h = height[y][x] / 2 + TOP / 2 - nearest * islands * 3 / 4;
+        int h = height[y][x] / 2 + TOP / 2 - USUAL(nearest) * islands * 3 / 4;
         height[y][x] = h < 0 ? 0 : h;
         mask[y][x] = true;
     }
     int sea = cutoff(height, mask, LAND_PERCENT);
     EACH_TILE(x, y) {
-        bool edge = x < 2 || y < 2 || x >= MAP_SIZE - 2 || y >= MAP_SIZE - 2;
+        bool edge = x < 2 || y < 2 || x >= map_size - 2 || y >= map_size - 2;
         g->tiles[y][x].terrain = !edge && height[y][x] >= sea ? T_GRASS : T_OCEAN;
     }
 
@@ -170,7 +175,7 @@ static bool make_land(Game *g, Field height)
             while (n > 0) { n--; g->tiles[list[n].y][list[n].x].terrain = T_OCEAN; }
         land += n;
     }
-    int percent = land * 100 / TILES;
+    int percent = land * 100 / (map_size * map_size);
     return big >= 1 && big <= 2 && percent >= 36 && percent <= 59;
 }
 
@@ -208,7 +213,7 @@ static void make_terrain(Game *g, Field height)
 // Follows `down` from a source to the sea or another river. Returns the length,
 // or 0 if the river would cross a mountain, or run beside water
 // it should have joined.
-static int trace_river(Game *g, uint8_t down[MAP_SIZE][MAP_SIZE], Point p, Point path[TILES], bool *joined)
+static int trace_river(Game *g, uint8_t down[MAP_MAX][MAP_MAX], Point p, Point path[TILES], bool *joined)
 {
     static Mask mine;
     int n = 0;
@@ -240,7 +245,7 @@ static bool make_rivers(Game *g, Field height)
 {
     int shortest = g->world == WORLD_ISLANDS ? ISLAND_RIVER_MIN : RIVER_MIN_LENGTH;
     static Field effort, cost;
-    static uint8_t down[MAP_SIZE][MAP_SIZE];
+    static uint8_t down[MAP_MAX][MAP_MAX];
     static Point sources[TILES], path[TILES];
     int source_count = 0;
     EACH_TILE(x, y) {
@@ -253,8 +258,8 @@ static bool make_rivers(Game *g, Field height)
     for (bool changed = true; changed;) {
         changed = false;
         for (int pass = 0; pass < 2; pass++)
-            for (int i = 0; i < TILES; i++) {
-                int at = pass ? TILES - 1 - i : i, x = at % MAP_SIZE, y = at / MAP_SIZE;
+            for (int i = 0, tiles = map_size * map_size; i < tiles; i++) {
+                int at = pass ? tiles - 1 - i : i, x = at % map_size, y = at / map_size;
                 if (is_ocean(g, x, y)) continue;
                 for (int d = 0; d < 4; d++) {
                     int c = cost[y + SIDES[d].y][x + SIDES[d].x];
@@ -267,7 +272,7 @@ static bool make_rivers(Game *g, Field height)
     }
 
     int rivers = 0, reached_sea = 0;
-    while (source_count > 0 && rivers < RIVERS_WANTED) {
+    while (source_count > 0 && rivers < RIVERS_WANTED * map_size * map_size / (MAP_SIZE * MAP_SIZE)) {
         int pick = rng_below(&g->rng, source_count);
         bool joined;
         int n = trace_river(g, down, sources[pick], path, &joined);
@@ -315,7 +320,7 @@ static bool find_start(const Game *g, Point *start)
 
 Point map_start(const Game *g)
 {
-    Point start = {MAP_SIZE / 2, MAP_SIZE / 2};
+    Point start = {map_size / 2, map_size / 2};
     find_start(g, &start);
     return start;
 }
@@ -324,12 +329,12 @@ static bool every_terrain_present(const Game *g)
 {
     int count[T_MOUNTAIN + 1] = {0};
     EACH_TILE(x, y) count[g->tiles[y][x].terrain]++;
-    for (int t = 0; t <= T_MOUNTAIN; t++) if (count[t] * 100 < TILES) return false;
+    for (int t = 0; t <= T_MOUNTAIN; t++) if (count[t] * 100 < map_size * map_size) return false;
     return true;
 }
 
 // Numbers everything joined to a tile, among the tiles `allows` lets through.
-static void spread(const Game *g, uint8_t out[MAP_SIZE][MAP_SIZE], Point from, int number, bool (*allows)(const Game *, int, int), bool corners)
+static void spread(const Game *g, uint8_t out[MAP_MAX][MAP_MAX], Point from, int number, bool (*allows)(const Game *, int, int), bool corners)
 {
     static Point list[TILES];
     int n = 0;
@@ -350,17 +355,17 @@ static bool is_land(const Game *g, int x, int y) { return !is_ocean(g, x, y); }
 // The sea is whatever joins the edge of the map. The rest are lakes.
 void map_mark_sea(Game *g)
 {
-    static uint8_t found[MAP_SIZE][MAP_SIZE];
+    static uint8_t found[MAP_MAX][MAP_MAX];
     memset(found, 0, sizeof found);
     if (is_ocean(g, 0, 0)) spread(g, found, (Point){0, 0}, 1, is_ocean, true);
     EACH_TILE(x, y) g->tiles[y][x].sea = found[y][x];
 }
 
-void map_regions(const Game *g, bool walkable, uint8_t out[MAP_SIZE][MAP_SIZE])
+void map_regions(const Game *g, bool walkable, uint8_t out[MAP_MAX][MAP_MAX])
 {
     int count = 0;
     bool (*allows)(const Game *, int, int) = walkable ? map_buildable : is_land;
-    memset(out, 0, MAP_SIZE * MAP_SIZE);
+    memset(out, 0, MAP_MAX * MAP_MAX);
     EACH_TILE(x, y) if (!out[y][x] && allows(g, x, y) && count < 255) spread(g, out, (Point){x, y}, ++count, allows, walkable);
 }
 
@@ -374,13 +379,13 @@ void map_place_goods(Game *g)
 {
     uint32_t rng = g->seed ^ 0x600D5;
     for (int good = GOOD_WHEAT; good < GOODS; good++)
-        for (int top = 0; top < MAP_SIZE; top += GOOD_CELL)
-            for (int left = 0; left < MAP_SIZE; left += GOOD_CELL) {
+        for (int top = 0; top < map_size; top += GOOD_CELL)
+            for (int left = 0; left < map_size; left += GOOD_CELL) {
                 Point fit[GOOD_CELL * GOOD_CELL];
                 int count = 0;
                 bool any = rng_below(&rng, 100) < GOOD_PERCENT;
-                for (int y = top; y < top + GOOD_CELL && y < MAP_SIZE; y++)
-                    for (int x = left; x < left + GOOD_CELL && x < MAP_SIZE; x++)
+                for (int y = top; y < top + GOOD_CELL && y < map_size; y++)
+                    for (int x = left; x < left + GOOD_CELL && x < map_size; x++)
                         if (good_suits(good, g->tiles[y][x].terrain) && !g->tiles[y][x].good) fit[count++] = (Point){x, y};
                 int pick = rng_below(&rng, GOOD_CELL * GOOD_CELL);
                 if (!any || count < 3) continue;
@@ -392,6 +397,7 @@ void map_place_goods(Game *g)
 void map_generate(Game *g, uint32_t seed)
 {
     static Field height;
+    map_use(g);
     g->seed = g->rng = seed;
     for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
         memset(g->tiles, 0, sizeof g->tiles);

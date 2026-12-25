@@ -212,7 +212,7 @@ void menu_rivals(Menu *m, const Game *g)
 {
     menu_clear(m, "Rivals");
     int mine = player_strength(g, g->now) + 10;
-    if (g->player_count > 1) SAY(m->info[0], "You hold %d%% of the land. %d%% wins.", g->players[g->now].land * 100 / (g->land ? g->land : 1), DOMINION_PERCENT);
+    if (g->player_count > 1) SAY(m->info[0], "You hold %d%% of the land. %d%% wins.", g->players[g->now].land * 100 / (g->land ? g->land : 1), players_dominion(g));
     if (g->player_count > 1) SAY(m->info[1], "You hold %d of %d capitals. All of them wins.", player_capitals(g, g->now), g->player_count);
     for (int p = 0; p < g->player_count; p++) {
         const Player_State *o = &g->players[p];

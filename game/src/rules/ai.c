@@ -45,8 +45,8 @@ typedef enum { AI_LOOK, AI_SITES, AI_PLAN, AI_ROUTE, AI_CITIES, AI_ROADS, AI_FOR
 static struct {
     uint8_t player, phase;
     int index, steps;
-    int16_t danger[MAP_SIZE][MAP_SIZE];     // enemy attack strength that could land here
-    int8_t site[MAP_SIZE][MAP_SIZE];        // worth as a city, or -1
+    int16_t danger[MAP_MAX][MAP_MAX];     // enemy attack strength that could land here
+    int8_t site[MAP_MAX][MAP_MAX];        // worth as a city, or -1
     int best_site, sites;
     PathField route;                        // to the target city, or to the rally point
     uint8_t post[MAX_UNITS];                // the city this unit guards, or NO_CITY
@@ -55,7 +55,7 @@ static struct {
     int taken_count;
     int threatened;                         // the city most in danger, or -1
     // The sea.
-    uint8_t region[MAP_SIZE][MAP_SIZE];     // which piece of land, or 0
+    uint8_t region[MAP_MAX][MAP_MAX];     // which piece of land, or 0
     bool home[256];                         // regions with a city of its own
     uint8_t region_sites[256];              // good city sites in each
     Point far_site;                         // the best one that needs a boat
@@ -149,8 +149,8 @@ static void weigh_sites(const Game *g, int row)
         memset(ai.region_sites, 0, sizeof ai.region_sites);
     }
     int capital = player_capital(g, ai.player);
-    for (int y = row; y < row + SITE_ROWS && y < MAP_SIZE; y++)
-        for (int x = 0; x < MAP_SIZE; x++) {
+    for (int y = row; y < row + SITE_ROWS && y < map_size; y++)
+        for (int x = 0; x < map_size; x++) {
             int worth = ai.site[y][x] = site_worth(g, x, y);
             if (worth < SITE_MIN) continue;
             int region = ai.region[y][x];
@@ -178,7 +178,7 @@ static void seek(const Game *g, bool sea, const Point *goals, int count, int lim
 // The least distance between two players' cities, among those `a` knows about.
 static int gap_between(const Game *g, int a, int b)
 {
-    int best = MAP_SIZE;
+    int best = map_size;
     for (int i = 0; i < g->city_count; i++)
         for (int j = 0; j < g->city_count; j++) {
             if (g->cities[i].owner != a || g->cities[j].owner != b || !knows(g, a, g->cities[j].center)) continue;
@@ -205,7 +205,8 @@ static bool is_capital(const Game *g, int city) { return player_capital(g, g->ci
 static int menace(const Game *g, int player)
 {
     int share = g->players[player].land * 100 / (g->land ? g->land : 1), m = 0;
-    if (share > DOMINION_PERCENT * 2 / 3) m = (share - DOMINION_PERCENT * 2 / 3) * 5;
+    int near = players_dominion(g) * 2 / 3;
+    if (share > near) m = (share - near) * 5;
     if (building_exhibition(g, player)) m += 40;
     int held = player_capitals(g, player);
     if (held > 1) m += held * 100 / g->player_count - 25;
@@ -349,7 +350,7 @@ static int choose_target(const Game *g)
         if (!at_war(g, ai.player, c->owner) || !knows(g, ai.player, c->center)) continue;
         bool by_sea = !ai.home[region_at(c->center)];
         if (by_sea && !sail) continue;
-        int gap = MAP_SIZE;
+        int gap = map_size;
         for (int j = 0; j < g->city_count; j++)
             if (mine(g, j) && far(g->cities[j].center, c->center) < gap) gap = far(g->cities[j].center, c->center);
         if (by_sea) gap = gap / 2 + 6;
@@ -394,7 +395,7 @@ static void plan(Game *g)
     }
     ai.overseas = target != NO_CITY && !ai.home[region_at(g->cities[target].center)];
     if (target != NO_CITY) {
-        int nearest = MAP_SIZE;
+        int nearest = map_size;
         for (int j = 0; j < g->city_count; j++) {
             Point c = g->cities[j].center, dock;
             int d = far(c, g->cities[target].center);
@@ -819,7 +820,7 @@ static bool wants_work(const Game *g, int player, int x, int y)
 static bool work(Game *g, int unit)
 {
     static PathField field;
-    static Point goals[MAP_SIZE * MAP_SIZE];
+    static Point goals[MAP_MAX * MAP_MAX];
     Unit *u = &g->units[unit];
     if (u->order == ORDER_IMPROVE || u->order == ORDER_ROAD || u->order == ORDER_FORT || !u->moves) return false;
     if (enemy_near(g, u->owner, u->at, 3)) return go_home(g, unit);
@@ -838,8 +839,8 @@ static bool work(Game *g, int unit)
     enum { ROADS, LAND, FORTS };
     for (int job = ROADS; job <= FORTS; job++) {            // joining cities comes first
         int count = 0;
-        for (int y = 0; y < MAP_SIZE; y++)
-            for (int x = 0; x < MAP_SIZE; x++) {
+        for (int y = 0; y < map_size; y++)
+            for (int x = 0; x < map_size; x++) {
                 Point at = {x, y};
                 if ((job == ROADS ? road_wanted(x, y) : job == LAND ? wants_work(g, u->owner, x, y) : fort_wanted(at)) && unit_civilian_at(g, at) < 0 && !enemy_near(g, u->owner, at, 2)) goals[count++] = at;
             }
@@ -883,11 +884,11 @@ static bool sails(const Unit *u) { return u->order == ORDER_GOTO; }     // a riv
 // Sea tiles beside land that `fits`.
 static int waters_off(const Game *g, bool (*fits)(const Game *, Point), Point *out)
 {
-    static bool good[MAP_SIZE][MAP_SIZE];           // sea beside land that fits
+    static bool good[MAP_MAX][MAP_MAX];           // sea beside land that fits
     int count = 0;
     memset(good, 0, sizeof good);
-    for (int y = 0; y < MAP_SIZE; y++)
-        for (int x = 0; x < MAP_SIZE; x++) {
+    for (int y = 0; y < map_size; y++)
+        for (int x = 0; x < map_size; x++) {
             if (!ai.region[y][x]) continue;
             bool shore = false;
             for (int v = y - 1; v <= y + 1; v++)
@@ -896,8 +897,8 @@ static int waters_off(const Game *g, bool (*fits)(const Game *, Point), Point *o
             for (int v = y - 1; v <= y + 1; v++)
                 for (int u = x - 1; u <= x + 1; u++) if (map_inside(u, v)) good[v][u] = true;
         }
-    for (int y = 1; y < MAP_SIZE - 1; y++)
-        for (int x = 1; x < MAP_SIZE - 1; x++) if (good[y][x] && g->tiles[y][x].sea) out[count++] = (Point){x, y};
+    for (int y = 1; y < map_size - 1; y++)
+        for (int x = 1; x < map_size - 1; x++) if (good[y][x] && g->tiles[y][x].sea) out[count++] = (Point){x, y};
     return count;
 }
 
@@ -932,7 +933,7 @@ static bool lone_passenger(const Game *g, Point p)
 // The fields for boats and passengers, one in each step.
 static void plan_sea(const Game *g, int part)
 {
-    static Point goals[MAP_SIZE * MAP_SIZE];
+    static Point goals[MAP_MAX * MAP_MAX];
     const Player_State *p = &g->players[ai.player];
     bool war = p->stance == STANCE_ATTACK && ai.overseas;
     int count = 0;
@@ -998,10 +999,10 @@ static bool unload(Game *g, int boat, bool settling)
 static bool explore_sea(Game *g, int unit)
 {
     static PathField field;
-    static Point goals[MAP_SIZE * MAP_SIZE];
+    static Point goals[MAP_MAX * MAP_MAX];
     int count = 0, player = g->units[unit].owner;
-    for (int y = 1; y < MAP_SIZE - 1; y++)
-        for (int x = 1; x < MAP_SIZE - 1; x++) {
+    for (int y = 1; y < map_size - 1; y++)
+        for (int x = 1; x < map_size - 1; x++) {
             if (!g->tiles[y][x].sea || !knows(g, player, (Point){x, y})) continue;
             bool edge = false;
             for (int v = -2; v <= 2; v += 2) for (int u = -2; u <= 2; u += 2)
@@ -1035,7 +1036,7 @@ static bool run_galley(Game *g, int unit)
         if (war && !settling && !p->marching) return false;
         u->order = ORDER_GOTO;
     }
-    uint8_t (*way)[MAP_SIZE] = settling ? ai.shore : war ? ai.landing : ai.dock;
+    uint8_t (*way)[MAP_MAX] = settling ? ai.shore : war ? ai.landing : ai.dock;
     if (way[u->at.y][u->at.x] && walk(g, unit, way)) return u->moves;
     if (way[u->at.y][u->at.x] <= 1 && !unload(g, unit, settling)) u->order = ORDER_NONE;
     return false;
@@ -1072,8 +1073,8 @@ static bool settle(Game *g, int unit)
     path_field(g, ai.player, &u->at, 1, 40, field);
     int best_score = -1000;
     Point best = u->at;
-    for (int y = 0; y < MAP_SIZE; y++)
-        for (int x = 0; x < MAP_SIZE; x++) {
+    for (int y = 0; y < map_size; y++)
+        for (int x = 0; x < map_size; x++) {
             int worth = ai.site[y][x];
             if (worth < 0 || field[y][x] == PATH_FAR || ai.danger[y][x]) continue;
             int score = worth * 2 - field[y][x] * 3 / PATH_MOVE - (worth < SITE_MIN ? 40 : 0);
@@ -1145,11 +1146,11 @@ static bool go_find(Game *g, int unit, bool camps, int range)
 static bool explore(Game *g, int unit)
 {
     static PathField field;
-    static Point goals[MAP_SIZE * MAP_SIZE];
+    static Point goals[MAP_MAX * MAP_MAX];
     if (!unit_is_boat(g->units[unit].type) && go_find(g, unit, false, 8)) return true;
     int count = 0;
-    for (int y = 1; y < MAP_SIZE - 1; y++)
-        for (int x = 1; x < MAP_SIZE - 1; x++) {
+    for (int y = 1; y < map_size - 1; y++)
+        for (int x = 1; x < map_size - 1; x++) {
             Point at = {x, y};
             if (!knows(g, ai.player, at) || !path_open(g, ai.player, x, y)) continue;
             bool edge = false;
@@ -1253,7 +1254,7 @@ static bool do_great_things(Game *g, int unit)
 {
     const Tile *t = &g->tiles[g->units[unit].at.y][g->units[unit].at.x];
     int item = t->density ? g->cities[t->city].item : ITEM_NONE;
-    if ((ITEM_IS_WONDER(item) || item == ITEM_BUILDING(B_EXHIBITION)) && great_can(g, unit, GREAT_BUILD)) great_use(g, unit, GREAT_BUILD);
+    if (ITEM_IS_WONDER(item) && great_can(g, unit, GREAT_BUILD)) great_use(g, unit, GREAT_BUILD);
     else if (great_can(g, unit, GREAT_STUDY)) great_use(g, unit, GREAT_STUDY);
     else if (great_can(g, unit, GREAT_TRADE)) great_use(g, unit, GREAT_TRADE);
     else return go_home(g, unit);
@@ -1293,7 +1294,7 @@ bool ai_step(Game *g)
     case AI_SITES:
         weigh_sites(g, ai.index);
         ai.index += SITE_ROWS;
-        if (ai.index >= MAP_SIZE) next_phase();
+        if (ai.index >= map_size) next_phase();
         return true;
     case AI_PLAN: plan(g); next_phase(); return true;
     case AI_ROUTE:

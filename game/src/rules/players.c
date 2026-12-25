@@ -1,5 +1,6 @@
 #include <stdlib.h>
 #include "players.h"
+#include "map.h"
 
 #include <string.h>
 #include "city.h"
@@ -11,6 +12,12 @@ const BuildingInfo BUILDINGS[] = BUILDING_TABLE;
 const BuildingInfo WONDERS_OF_THE_WORLD[] = WONDER_TABLE;
 const TechInfo TECHNOLOGIES[] = TECH_TABLE;
 const PeopleInfo PEOPLE[PEOPLES] = PEOPLE_TABLE;
+
+int players_dominion(const Game *g)
+{
+    static const uint8_t PERCENT[WORLDS][2] = DOMINION_TABLE;
+    return PERCENT[g->world % WORLDS][g->size > MAP_SIZE];
+}
 
 bool at_war(const Game *g, int a, int b)
 {
@@ -114,8 +121,8 @@ static void send_home(Game *g)
         int owner = g->cities[here->city].owner, best = 1000;
         Point out = u->at;
         if (owner == u->owner || at_war(g, owner, u->owner)) continue;
-        for (int y = 0; y < MAP_SIZE; y++)
-            for (int x = 0; x < MAP_SIZE; x++) {
+        for (int y = 0; y < map_size; y++)
+            for (int x = 0; x < map_size; x++) {
                 Point to = {x, y};
                 int dx = abs(x - u->at.x), dy = abs(y - u->at.y), d = dx > dy ? dx : dy;
                 if (d >= best || g->tiles[y][x].density || !unit_move_cost(g, to) || unit_at(g, to) >= 0) continue;
@@ -294,8 +301,8 @@ void players_count_land(Game *g)
 {
     int people[MAX_PLAYERS] = {0};
     for (int i = 0; i < g->player_count; i++) g->players[i].land = g->players[i].goods = 0;
-    for (int y = 0; y < MAP_SIZE; y++)
-        for (int x = 0; x < MAP_SIZE; x++) {
+    for (int y = 0; y < map_size; y++)
+        for (int x = 0; x < map_size; x++) {
             int city = g->tiles[y][x].city;
             if (city != NO_CITY) {
                 g->players[g->cities[city].owner].land++;
@@ -352,6 +359,6 @@ void players_check_win(Game *g)
     for (int p = 0; p < g->player_count && !alone; p++)
         if (g->players[p].alive && player_capitals(g, p) == capitals) win(g, p, WIN_CONQUEST);
     for (int p = 0; p < g->player_count && !alone; p++)
-        if (g->players[p].alive && g->players[p].land * 100 >= g->land * DOMINION_PERCENT) win(g, p, WIN_DOMINION);
+        if (g->players[p].alive && g->players[p].land * 100 >= g->land * players_dominion(g)) win(g, p, WIN_DOMINION);
     if (g->turn >= LAST_TURN && best >= 0) win(g, best, WIN_SCORE);
 }

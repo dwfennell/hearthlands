@@ -214,14 +214,14 @@ static int path_mask(const Game *g, int x, int y, bool (*joins)(const Tile *))
 }
 
 // The land never changes shape, so where the water meets it is worked out once.
-static uint8_t shores[MAP_SIZE][MAP_SIZE];
+static uint8_t shores[MAP_MAX][MAP_MAX];
 
 static bool is_land(const Tile *t) { return t->terrain != T_OCEAN; }
 
 void map_view_new_map(const Game *g)
 {
-    for (int y = 0; y < MAP_SIZE; y++)
-        for (int x = 0; x < MAP_SIZE; x++) shores[y][x] = is_land(&g->tiles[y][x]) ? 0 : path_mask(g, x, y, is_land);
+    for (int y = 0; y < map_size; y++)
+        for (int x = 0; x < map_size; x++) shores[y][x] = is_land(&g->tiles[y][x]) ? 0 : path_mask(g, x, y, is_land);
 }
 
 // So that neighbors rarely look the same.
@@ -286,7 +286,7 @@ static int standing_count;
 // The units in the picture. Two on one tile stand side by side.
 static void find_units(const MapPicture *p, int row0, int row1)
 {
-    static uint8_t crowd[MAP_SIZE][MAP_SIZE];
+    static uint8_t crowd[MAP_MAX][MAP_MAX];
     const Game *g = p->game;
     memset(crowd, 0, sizeof crowd);
     memset(in_row, 0, sizeof in_row);
@@ -424,16 +424,16 @@ void map_view_draw(const MapPicture *p)
     draw_count = 0;
     for (int row = row0; row <= row1; row++) {
         objects[row - row0] = noted_count;
-        if (row < 0 || row > 2 * (MAP_SIZE - 1)) continue;
+        if (row < 0 || row > 2 * (map_size - 1)) continue;
         int from = col0, to = col1;                 // only what is on the map
         if (from < -row) from = -row;
-        if (from < row - 2 * (MAP_SIZE - 1)) from = row - 2 * (MAP_SIZE - 1);
+        if (from < row - 2 * (map_size - 1)) from = row - 2 * (map_size - 1);
         if (to > row) to = row;
-        if (to > 2 * (MAP_SIZE - 1) - row) to = 2 * (MAP_SIZE - 1) - row;
+        if (to > 2 * (map_size - 1) - row) to = 2 * (map_size - 1) - row;
         from += (row ^ from) & 1;
         const Tile *t = &g->tiles[(row - from) / 2][(row + from) / 2];
         int sy = SCREEN_Y;
-        for (int col = from; col <= to; col += 2, t += 1 - MAP_SIZE) {
+        for (int col = from; col <= to; col += 2, t += 1 - MAP_MAX) {
             if (!(t->seen & eye)) continue;
             int x = (row + col) >> 1, y = (row - col) >> 1, sx = SCREEN_X;
             bool dim = !(t->visible & eye);
@@ -441,8 +441,8 @@ void map_view_draw(const MapPicture *p)
             if (shores[y][x]) add(SPR_SHORE + shores[y][x], sx, sy, dim);
             if (t->river) add(SPR_RIVER + path_mask(g, x, y, river_joins), sx, sy, dim);
             if (t->road && !t->density) add(SPR_ROAD + path_mask(g, x, y, road_joins), sx, sy, dim);
-            int hidden = (x == MAP_SIZE - 1 || !(t[1].seen & eye)) | (x == 0 || !(t[-1].seen & eye)) << 1 |
-                         (y == MAP_SIZE - 1 || !(t[MAP_SIZE].seen & eye)) << 2 | (y == 0 || !(t[-MAP_SIZE].seen & eye)) << 3;
+            int hidden = (x == map_size - 1 || !(t[1].seen & eye)) | (x == 0 || !(t[-1].seen & eye)) << 1 |
+                         (y == map_size - 1 || !(t[MAP_MAX].seen & eye)) << 2 | (y == 0 || !(t[-MAP_MAX].seen & eye)) << 3;
             if (hidden) add(SPR_FOG_EDGE + hidden, sx, sy, false);
             int spr = object_sprite(g, t, x, y, p->anims);
             if (spr >= 0) noted[noted_count++] = note(spr, sx, sy - (OBJECT_H - TILE_H), dim);

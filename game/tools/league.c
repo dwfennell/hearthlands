@@ -16,7 +16,7 @@ int main(int argc, char **argv)
 {
     static Game g;
     int games = argc > 1 ? atoi(argv[1]) : 200, first = argc > 2 ? atoi(argv[2]) : 1, players = argc > 3 ? atoi(argv[3]) : 4, world = argc > 4 ? atoi(argv[4]) : 0;
-    static uint8_t land[MAP_SIZE][MAP_SIZE];
+    static uint8_t land[MAP_MAX][MAP_MAX];
     long by_sea = 0, abroad = 0, met = 0, sunk = 0;
     static int ends[5], wins[PEOPLES], played[PEOPLES], seat[MAX_PLAYERS], length[20000];
     static int cities[4][80000], people[4][80000], tech[4][80000], share[4][20000], count[4], biggest[80000];
@@ -26,7 +26,8 @@ int main(int argc, char **argv)
     static int forts[20000], castles[20000];
     int big = 0, tech_turn[TECHS] = {0}, tech_count[TECHS] = {0};
     for (int n = 0; n < games; n++) {
-        game_setup_world(&g, first + n, players, 1, world);
+        // world: 0 one land, 1 islands; and 2 more for the large ones
+        game_setup_with(&g, &(GameSetup){first + n, players, 1, world % 2, {ANYONE, ANYONE, ANYONE, ANYONE}, 1, world > 1 ? MAP_LARGE : 0});
         map_regions(&g, true, land);
         g.players[0].human = 0;
         while (!g.win_kind) {
@@ -69,7 +70,7 @@ int main(int argc, char **argv)
             abroad += land[a.y][a.x] != land[b.y][b.x];
         }
         for (int a = 0; a < players; a++) for (int b = 0; b < a; b++) met += g.players[a].relation[b] != UNMET;
-        for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) camps += g.tiles[y][x].camp, huts += g.tiles[y][x].hut, forts[n] += g.tiles[y][x].fort, castles[n] += g.tiles[y][x].castle;
+        for (int y = 0; y < map_size; y++) for (int x = 0; x < map_size; x++) camps += g.tiles[y][x].camp, huts += g.tiles[y][x].hut, forts[n] += g.tiles[y][x].fort, castles[n] += g.tiles[y][x].castle;
         for (int w = 0; w < WONDERS; w++) if (wonder_holder(&g, w) != NOBODY) stood[w]++, theirs[w] += wonder_holder(&g, w) == g.winner;
         for (int p = 0; p < players; p++) greats += g.players[p].greats;
         ends[g.win_kind]++;

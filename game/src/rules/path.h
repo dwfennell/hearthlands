@@ -6,7 +6,7 @@
 
 #define PATH_FAR 0xFF
 #define PATH_MOVE 2                 // a field counts in halves, because a road step is half a move
-typedef uint8_t PathField[MAP_SIZE][MAP_SIZE];
+typedef uint8_t PathField[MAP_MAX][MAP_MAX];
 
 // Moves from every tile to the nearest goal, for this player's units. Goals
 // themselves may be anywhere. Stops at `limit` moves.

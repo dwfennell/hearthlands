@@ -31,7 +31,7 @@ bool great_can(const Game *g, int unit, GreatUse use)
     if (!u->active || u->type != U_GREAT || !t->density || g->cities[t->city].owner != u->owner) return false;
     int item = g->cities[t->city].item;
     if (use == GREAT_STUDY) return g->players[u->owner].researching < TECHS;
-    return use == GREAT_TRADE || (item != ITEM_NONE && item != ITEM_WEALTH);
+    return use == GREAT_TRADE || (item != ITEM_NONE && item != ITEM_WEALTH && item != ITEM_BUILDING(B_EXHIBITION));       // nobody wins in one stroke
 }
 
 void great_use(Game *g, int unit, GreatUse use)

@@ -72,15 +72,17 @@ static bool code_bit(Coder *c, uint16_t *chance, bool bit)
     return bit;
 }
 
-static void code_records(Coder *c, uint8_t *data, int size, int stride, int count, int row)
+static void code_records(Coder *c, uint8_t *data, int size, int stride, int count, int row, int skip)
 {
     static const uint8_t NOTHING[PACK_RECORD];
     for (int k = 0; k < size; k++) {
         uint16_t *all = (uint16_t *)&chances[k];
         for (size_t i = 0; i < sizeof chances[k] / sizeof *all; i++) all[i] = EVEN;
     }
-    for (int i = 0; i < count && !c->failed; i++, data += stride) {
-        const uint8_t *before = i ? data - stride : NOTHING, *above = row && i >= row ? data - row * stride : NOTHING;
+    const uint8_t *before = NOTHING;
+    for (int i = 0; i < count && !c->failed; i++, before = data, data += stride) {
+        if (row && i && i % row == 0) data += skip * stride;
+        const uint8_t *above = row && i >= row ? data - (row + skip) * stride : NOTHING;
         bool same = true;
         for (int k = 0; k < size; k++) {
             uint8_t byte = data[k];
@@ -102,7 +104,7 @@ size_t pack(const PackPart *parts, int n, uint8_t *out, size_t room)
         put(&c, parts[i].count >> 8), put(&c, parts[i].count);
     }
     // Writing stores each byte back as it was.
-    for (int i = 0; i < n; i++) code_records(&c, parts[i].data, parts[i].size, parts[i].size, parts[i].count, parts[i].row);
+    for (int i = 0; i < n; i++) code_records(&c, parts[i].data, parts[i].size, parts[i].size, parts[i].count, parts[i].row, parts[i].skip);
     for (int i = 0; i < TAIL; i++) shift_low(&c);
     return c.failed ? 0 : c.at;
 }
@@ -116,7 +118,7 @@ bool unpack(const PackPart *parts, int n, const uint8_t *in, size_t bytes)
     for (int i = 0; i < n; i++, sizes += PART_HEADER) {
         int size = sizes[0] << 8 | sizes[1], count = sizes[2] << 8 | sizes[3];
         if (size > parts[i].size || count > parts[i].count) return false;
-        code_records(&c, parts[i].data, size, parts[i].size, count, parts[i].row);
+        code_records(&c, parts[i].data, size, parts[i].size, count, parts[i].row, parts[i].skip);
     }
     return !c.failed;
 }

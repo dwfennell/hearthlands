@@ -128,8 +128,8 @@ static bool think(Camera cam, bool watch)
 
 static void reveal(Game *g)
 {
-    for (int y = 0; y < MAP_SIZE; y++)
-        for (int x = 0; x < MAP_SIZE; x++) g->tiles[y][x].seen |= 1, g->tiles[y][x].visible |= 1;
+    for (int y = 0; y < map_size; y++)
+        for (int x = 0; x < map_size; x++) g->tiles[y][x].seen |= 1, g->tiles[y][x].visible |= 1;
 }
 
 static void start_world(void)
@@ -149,7 +149,7 @@ static void title_screen(void)
     for (int i = 0; i < SLOTS; i++) saved[i] = slots_info(&slots, i);
     title_start(&title, saved, slots_newest(&slots), TICKS_READ() / 1000 % MAP_NUMBERS + 1);
     start_world();
-    Camera cam = {MAP_SIZE / 2, MAP_SIZE / 2}, goal = cam;
+    Camera cam = {map_size / 2, map_size / 2}, goal = cam;
     float visit = 0, rest = 0;
     int city = 0;
     bool thinking = true;

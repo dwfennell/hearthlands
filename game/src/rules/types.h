@@ -5,7 +5,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define MAP_SIZE 48
+#define MAP_SIZE 48                 // the usual size
+#define MAP_LARGE 64                // more than this, and long games no longer fit in the save memory
+#define MAP_MAX MAP_LARGE           // rows are this far apart in memory, whatever the size
 #define MAX_PLAYERS 4
 #define WILD MAX_PLAYERS             // whom raiders belong to, see wild.h
 #define SEATS (MAX_PLAYERS + 1)
@@ -143,8 +145,9 @@ typedef struct {
     uint8_t winner, win_kind, change_count, event_count;
     uint16_t unit_count;
     uint8_t wonders[WONDERS_ROOM];      // 1 + the city that has it, or 0
+    uint8_t size;                       // tiles across, or 0 for the usual
     Player_State players[SEATS];
-    Tile tiles[MAP_SIZE][MAP_SIZE];     // [y][x]
+    Tile tiles[MAP_MAX][MAP_MAX];       // [y][x], as far as map_size
     City cities[MAX_CITIES];
     Unit units[MAX_UNITS];
     // Not saved.

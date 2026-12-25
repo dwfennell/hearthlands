@@ -47,7 +47,7 @@ static void add_player(Game *g, int player, Point start)
 static void count_land(Game *g)
 {
     g->land = 0;
-    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g->land += map_buildable(g, x, y);
+    for (int y = 0; y < map_size; y++) for (int x = 0; x < map_size; x++) g->land += map_buildable(g, x, y);
 }
 
 void game_new(Game *g, uint32_t seed)
@@ -65,19 +65,19 @@ void game_new(Game *g, uint32_t seed)
 // Among islands, each on one of its own.
 static void pick_starts(const Game *g, int count, Point *starts)
 {
-    static uint8_t land[MAP_SIZE][MAP_SIZE];
+    static uint8_t land[MAP_MAX][MAP_MAX];
     bool islands = g->world == WORLD_ISLANDS;
     int size[256] = {0};
     if (islands) {
         map_regions(g, false, land);
-        for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) size[land[y][x]]++;
+        for (int y = 0; y < map_size; y++) for (int x = 0; x < map_size; x++) size[land[y][x]]++;
     } else starts[0] = map_start(g);
     for (int n = islands ? 0 : 1; n < count; n++) {
         int best = -1;
         starts[n] = n ? starts[0] : map_start(g);
-        for (int y = 0; y < MAP_SIZE; y++)
-            for (int x = 0; x < MAP_SIZE; x++) {
-                int site = map_site_score(g, x, y), nearest = MAP_SIZE;
+        for (int y = 0; y < map_size; y++)
+            for (int x = 0; x < map_size; x++) {
+                int site = map_site_score(g, x, y), nearest = map_size;
                 if (site < 0) continue;
                 bool taken = islands && size[land[y][x]] < ISLAND_HOME_MIN;
                 for (int i = 0; i < n && islands; i++) taken |= land[starts[i].y][starts[i].x] == land[y][x];
@@ -86,7 +86,7 @@ static void pick_starts(const Game *g, int count, Point *starts)
                     int dx = abs(x - starts[i].x), dy = abs(y - starts[i].y), d = dx > dy ? dx : dy;
                     if (d < nearest) nearest = d;
                 }
-                int score = (nearest > 20 ? 20 : nearest) * 12 + site;
+                int score = (nearest > map_size * 5 / 12 ? map_size * 5 / 12 : nearest) * 12 + site;
                 if (score > best) { best = score; starts[n] = (Point){x, y}; }
             }
     }
@@ -123,6 +123,7 @@ void game_setup_with(Game *g, const GameSetup *s)
     g->player_count = players;
     g->difficulty = s->difficulty;
     g->world = s->world;
+    g->size = s->size;
     g->winner = NOBODY;
     map_generate(g, s->seed);
     count_land(g);
@@ -147,8 +148,8 @@ void game_setup_with(Game *g, const GameSetup *s)
 
 static void clear_old_ruins(Game *g)
 {
-    for (int y = 0; y < MAP_SIZE; y++)
-        for (int x = 0; x < MAP_SIZE; x++) {
+    for (int y = 0; y < map_size; y++)
+        for (int x = 0; x < map_size; x++) {
             Tile *t = &g->tiles[y][x];
             if (t->ruins && g->turn + 1 - t->claimed >= RUINS_TURNS) t->ruins = t->claimed = 0;
         }

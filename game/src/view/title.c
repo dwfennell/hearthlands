@@ -6,10 +6,11 @@
 // The lines with a number after them come once for each slot or player.
 enum {
     LINE_NEW, LINE_START, LINE_HUMANS, LINE_RIVALS, LINE_DIFFICULTY, LINE_WORLD, LINE_MAP, LINE_KEEP, LINE_ABOUT,
-    LINE_GAME = 10, LINE_REPLACE = 20, LINE_PEOPLE = 30
+    LINE_GAME = 12, LINE_REPLACE = 20, LINE_PEOPLE = 30
 };
 
 static const char *LEVELS[] = {"Gentle", "Fair", "Hard"};
+static const char *WORLD_NAMES[WORLDS][2] = {[WORLD_LAND] = {"One land", "Large land"}, [WORLD_ISLANDS] = {"Islands", "Large islands"}};
 
 // Games from before peoples could be chosen say how hard they are instead.
 static void add_game(Menu *m, int slot, const SlotInfo *s, bool replace)
@@ -35,7 +36,7 @@ static void write_setup(Title *t)
         else menu_add(m, LINE_PEOPLE + p, true, "  Player %d   < %s >", p + 1, people);
     }
     menu_add(m, LINE_DIFFICULTY, t->rivals > 0, "Difficulty   < %s >", LEVELS[t->difficulty]);
-    menu_add(m, LINE_WORLD, true, "World        < %s >", t->world == WORLD_ISLANDS ? "Islands" : "One land");
+    menu_add(m, LINE_WORLD, true, "World        < %s >", WORLD_NAMES[t->world][t->size != 0]);
     menu_add(m, LINE_MAP, true, "Map          < %lu >", (unsigned long)t->map);
     int line = m->lines[m->at].value, player = line > LINE_PEOPLE && line < LINE_PEOPLE + MAX_PLAYERS ? line - LINE_PEOPLE : 0;
     if (t->people[player] == ANYONE) menu_add(m, LINE_ABOUT, false, "Whoever comes along");
@@ -133,7 +134,11 @@ TitleChoice title_update(Title *t, Input in, uint32_t random, float dt)
     if (line == LINE_HUMANS) change_humans(t, by);
     if (line == LINE_RIVALS) change_rivals(t, by);
     if (line == LINE_DIFFICULTY) t->difficulty = (t->difficulty + by + 3) % 3;
-    if (line == LINE_WORLD) t->world = (t->world + by + WORLDS) % WORLDS;
+    if (line == LINE_WORLD) {                       // each world, usual and then large
+        int choice = (t->world * 2 + (t->size != 0) + by + WORLDS * 2) % (WORLDS * 2);
+        t->world = choice / 2;
+        t->size = choice % 2 ? MAP_LARGE : 0;
+    }
     if (line == LINE_MAP && in.a) t->map = random % MAP_NUMBERS + 1;
     else if (line == LINE_MAP) t->map = (t->map + by + MAP_NUMBERS - 1) % MAP_NUMBERS + 1;
     write_menu(t);
@@ -142,7 +147,7 @@ TitleChoice title_update(Title *t, Input in, uint32_t random, float dt)
 
 GameSetup title_game(const Title *t)
 {
-    GameSetup s = {.seed = t->map, .players = t->humans + t->rivals, .difficulty = t->difficulty, .world = t->world, .humans = t->humans};
+    GameSetup s = {.seed = t->map, .players = t->humans + t->rivals, .difficulty = t->difficulty, .world = t->world, .humans = t->humans, .size = t->size};
     memcpy(s.people, t->people, sizeof s.people);
     return s;
 }

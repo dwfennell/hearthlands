@@ -5,7 +5,7 @@
 
 _Static_assert(OLD_PLAYER <= sizeof(Player_State) && OLD_TILE <= sizeof(Tile) && OLD_CITY <= sizeof(City) && OLD_UNIT <= sizeof(Unit)
                && OLD_PREFIX <= offsetof(Game, players) && OLD_PLAYERS <= sizeof ((Game *)0)->players / sizeof(Player_State)
-               && OLD_MAP <= MAP_SIZE && OLD_CITIES <= MAX_CITIES && OLD_UNITS_3 <= MAX_UNITS, "records only ever grow");
+               && OLD_MAP <= MAP_MAX && OLD_CITIES <= MAX_CITIES && OLD_UNITS_3 <= MAX_UNITS, "records only ever grow");
 
 uint32_t save_sum(const void *data, size_t bytes)
 {
@@ -34,13 +34,14 @@ bool save_open(const SaveHeader *h, Game *g)
     if (h->magic != SAVE_MAGIC || (h->version != 2 && h->version != 3) || h->bytes != bytes || h->sum != save_sum(g, bytes)) return false;
     end = widen(g, g->units, end, OLD_UNIT, sizeof(Unit), units, MAX_UNITS);
     end = widen(g, g->cities, end, OLD_CITY, sizeof(City), OLD_CITIES, MAX_CITIES);
-    for (int y = MAP_SIZE - 1; y >= 0; y--) end = widen(g, g->tiles[y], end, OLD_TILE, sizeof(Tile), y < OLD_MAP ? OLD_MAP : 0, MAP_SIZE);
+    for (int y = MAP_MAX - 1; y >= 0; y--) end = widen(g, g->tiles[y], end, OLD_TILE, sizeof(Tile), y < OLD_MAP ? OLD_MAP : 0, MAP_MAX);
     end = widen(g, g->players, end, OLD_PLAYER, sizeof(Player_State), OLD_PLAYERS, sizeof g->players / sizeof *g->players);
     widen(g, g, end, OLD_PREFIX, offsetof(Game, players), 1, 1);
     if (h->version == 2) {
         g->unit_count = g->world;
         g->world = WORLD_LAND;
     }
+    map_use(g);
     map_mark_sea(g);                                // which they did not say
     return true;
 }

@@ -1,4 +1,5 @@
 #include "roads.h"
+#include "map.h"
 
 #include <string.h>
 #include "path.h"
@@ -8,12 +9,12 @@
 #define FAR_AWAY 0xFFFF
 
 static const Point SIDES[4] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-static uint16_t cost[MAP_SIZE][MAP_SIZE];       // from the goal of the last search
-static uint8_t back[MAP_SIZE][MAP_SIZE];        // the side that leads back to it
-static bool wanted[MAP_SIZE][MAP_SIZE];
+static uint16_t cost[MAP_MAX][MAP_MAX];       // from the goal of the last search
+static uint8_t back[MAP_MAX][MAP_MAX];        // the side that leads back to it
+static bool wanted[MAP_MAX][MAP_MAX];
 
 static int at_least(int v) { return v < 0 ? 0 : v; }
-static int at_most(int v) { return v >= MAP_SIZE ? MAP_SIZE - 1 : v; }
+static int at_most(int v) { return v >= map_size ? map_size - 1 : v; }
 static int smaller(int a, int b) { return a < b ? a : b; }
 static int larger(int a, int b) { return a > b ? a : b; }
 
@@ -27,8 +28,8 @@ static int far(Point a, Point b)
 // a player, by any land where that player could lay a road.
 static void find_groups(const Game *g, int player, uint8_t group[MAX_CITIES])
 {
-    static Point list[MAP_SIZE * MAP_SIZE];
-    static bool seen[MAP_SIZE][MAP_SIZE];
+    static Point list[MAP_MAX * MAP_MAX];
+    static bool seen[MAP_MAX][MAP_MAX];
     memset(seen, 0, sizeof seen);
     memset(group, NO_GROUP, MAX_CITIES);
     for (int city = 0; city < g->city_count; city++) {
@@ -43,7 +44,7 @@ static void find_groups(const Game *g, int player, uint8_t group[MAX_CITIES])
             for (int v = -1; v <= 1; v++)
                 for (int u = -1; u <= 1; u++) {
                     int x = list[i].x + u, y = list[i].y + v;
-                    if (x < 0 || y < 0 || x >= MAP_SIZE || y >= MAP_SIZE || seen[y][x]) continue;
+                    if (x < 0 || y < 0 || x >= map_size || y >= map_size || seen[y][x]) continue;
                     if (player == NOBODY ? !(g->tiles[y][x].road || g->tiles[y][x].density) : (u && v) || !path_open(g, player, x, y)) continue;
                     seen[y][x] = true;
                     list[n++] = (Point){x, y};
@@ -105,7 +106,7 @@ static int road_effort(const Tile *t)
 // Works out the easiest road from `goal` to everywhere near the two points.
 static void search(const Game *g, int player, Point goal, Point other)
 {
-    static uint8_t effort[MAP_SIZE][MAP_SIZE];      // or 0 where no road can go
+    static uint8_t effort[MAP_MAX][MAP_MAX];      // or 0 where no road can go
     int x0 = at_least(smaller(goal.x, other.x) - ROAD_RANGE), x1 = at_most(larger(goal.x, other.x) + ROAD_RANGE);
     int y0 = at_least(smaller(goal.y, other.y) - ROAD_RANGE), y1 = at_most(larger(goal.y, other.y) + ROAD_RANGE);
     int width = x1 - x0 + 1, height = y1 - y0 + 1;

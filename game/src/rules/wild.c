@@ -16,7 +16,7 @@ static int far(Point a, Point b)
 
 static int nearest(Point at, const Point *list, int count)
 {
-    int best = MAP_SIZE;
+    int best = map_size;
     for (int i = 0; i < count; i++) if (far(at, list[i]) < best) best = far(at, list[i]);
     return best;
 }
@@ -41,7 +41,7 @@ static void scatter(Game *g, uint32_t *rng, bool camps, int wanted, int apart, c
     static Point put[64];
     int placed = 0;
     for (int tries = 0; tries < 4000 && placed < wanted && placed < 64; tries++) {
-        Point at = {rng_next(rng) % MAP_SIZE, rng_next(rng) % MAP_SIZE};
+        Point at = {rng_next(rng) % map_size, rng_next(rng) % map_size};
         Tile *t = &g->tiles[at.y][at.x];
         if (!map_buildable(g, at.x, at.y) || t->good || t->hut || t->camp || t->river || unit_at(g, at) >= 0) continue;
         if (nearest(at, starts, count) < away || nearest(at, put, placed) < apart) continue;
@@ -102,8 +102,8 @@ static void send_raiders(Game *g)
     static const uint8_t QUIET[3] = RAID_QUIET;
     int count = 0, camp = 0;
     for (int i = 0; i < g->unit_count; i++) count += g->units[i].active && g->units[i].owner == WILD;
-    for (int y = 0; y < MAP_SIZE; y++)
-        for (int x = 0; x < MAP_SIZE; x++) {
+    for (int y = 0; y < map_size; y++)
+        for (int x = 0; x < map_size; x++) {
             if (!g->tiles[y][x].camp) continue;
             Point at = {x, y};
             if ((g->turn + camp++ * 5) % RAID_TURNS) continue;          // they take turns

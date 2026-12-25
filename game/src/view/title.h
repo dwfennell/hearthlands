@@ -15,7 +15,7 @@ typedef struct {
     Menu menu;
     Stepper stepper;
     uint8_t page;                   // a TitlePage
-    int humans, rivals, difficulty, world;
+    int humans, rivals, difficulty, world, size;       // size: 0 for the usual, or MAP_LARGE
     uint8_t people[MAX_PLAYERS];    // a People for each, humans first; rivals can be ANYONE
     uint32_t map;
     SlotInfo saved[SLOTS];

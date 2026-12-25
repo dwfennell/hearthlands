@@ -140,9 +140,9 @@ void unit_look(Game *g, int unit)
 
 void units_see(Game *g)
 {
-    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g->tiles[y][x].visible = 0;
-    for (int y = 0; y < MAP_SIZE; y++)
-        for (int x = 0; x < MAP_SIZE; x++)
+    for (int y = 0; y < map_size; y++) for (int x = 0; x < map_size; x++) g->tiles[y][x].visible = 0;
+    for (int y = 0; y < map_size; y++)
+        for (int x = 0; x < map_size; x++)
             if (g->tiles[y][x].density) unit_reveal(g, g->cities[g->tiles[y][x].city].owner, (Point){x, y}, SIGHT);
     for (int i = 0; i < g->unit_count; i++)
         if (g->units[i].active) unit_reveal(g, g->units[i].owner, g->units[i].at, sight(g->units[i].type));

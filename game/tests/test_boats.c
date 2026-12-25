@@ -119,7 +119,7 @@ static void boats_go_a_long_way(void)
 
 static void every_island_world_is_fair(void)
 {
-    static uint8_t land[MAP_SIZE][MAP_SIZE];
+    static uint8_t land[MAP_MAX][MAP_MAX];
     for (int seed = 1; seed <= 150; seed++)
         for (int players = 2; players <= 4; players += 2) {
             game_setup_world(&g, seed, players, 1, WORLD_ISLANDS);
@@ -142,7 +142,7 @@ static void every_island_world_is_fair(void)
 static void rivals_cross_the_sea(void)
 {
     int met = 0, abroad = 0, captures = 0, landings = 0;
-    static uint8_t land[MAP_SIZE][MAP_SIZE];
+    static uint8_t land[MAP_MAX][MAP_MAX];
     for (int seed = 1; seed <= 8; seed++) {
         game_setup_world(&g, seed, 4, 1, WORLD_ISLANDS);
         g.players[0].human = 0;

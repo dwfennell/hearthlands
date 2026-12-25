@@ -10,7 +10,7 @@ static Game maps[SEEDS + 1];    // generated once; index is the seed
 static bool ocean(const Game *g, int x, int y) { return !map_inside(x, y) || g->tiles[y][x].terrain == T_OCEAN; }
 
 // Size of the 4-way connected area of tiles matching `want`, marking them seen.
-static int area(const Game *g, bool seen[MAP_SIZE][MAP_SIZE], bool river, int x, int y, bool *at_sea)
+static int area(const Game *g, bool seen[MAP_MAX][MAP_MAX], bool river, int x, int y, bool *at_sea)
 {
     static Point stack[MAP_SIZE * MAP_SIZE * 4];
     int top = 0, n = 0;
@@ -61,7 +61,7 @@ static void land_share(void)
 static void one_or_two_landmasses(void)
 {
     for (int s = 1; s <= SEEDS; s++) {
-        bool seen[MAP_SIZE][MAP_SIZE] = {{0}};
+        bool seen[MAP_MAX][MAP_MAX] = {{0}};
         int big = 0, tiny = 0;
         EACH_TILE(x, y) {
             int n = area(&maps[s], seen, false, x, y, NULL);
@@ -96,7 +96,7 @@ static void coast_touches_ocean(void)
 static void rivers_reach_the_sea(void)
 {
     for (int s = 1; s <= SEEDS; s++) {
-        bool seen[MAP_SIZE][MAP_SIZE] = {{0}};
+        bool seen[MAP_MAX][MAP_MAX] = {{0}};
         int rivers = 0;
         EACH_TILE(x, y) {
             bool at_sea = false;

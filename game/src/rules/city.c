@@ -11,16 +11,16 @@
 #define EACH_NEAR(c, more, x, y) \
     for (int y = at_least((c)->low.y - (more)); y <= at_most((c)->high.y + (more)); y++) \
         for (int x = at_least((c)->low.x - (more)); x <= at_most((c)->high.x + (more)); x++)
-#define EACH_TILE(x, y) for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++)
+#define EACH_TILE(x, y) for (int y = 0; y < map_size; y++) for (int x = 0; x < map_size; x++)
 
 static int at_least(int v) { return v < 0 ? 0 : v; }
-static int at_most(int v) { return v >= MAP_SIZE ? MAP_SIZE - 1 : v; }
+static int at_most(int v) { return v >= map_size ? map_size - 1 : v; }
 
 static const Point SIDES[4] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 static const Yield TERRAIN_YIELD[] = YIELD_TABLE, CENTER_YIELD = YIELD_CENTER, RIVER_YIELD = YIELD_RIVER;
 static const Yield IMPROVED_YIELD[] = IMPROVE_TABLE, GOOD_YIELD[] = GOOD_TABLE;
 // Set while workers are being handed out: how to walk the tiles each city may work.
-static int16_t first_tile[MAX_CITIES], next_tile[MAP_SIZE * MAP_SIZE];
+static int16_t first_tile[MAX_CITIES], next_tile[MAP_MAX * MAP_MAX];
 static uint8_t touching[MAX_CITIES];
 static bool helped[MAX_CITIES];
 
@@ -84,10 +84,10 @@ void change_add(Game *g, ChangeKind kind, Point at, int city)
 #define MIDDLE_LAST 10000           // among equals, land that will soon be houses
 
 // For every open tile a citizen could work: the nearest city, older first.
-static void find_owners(const Game *g, uint8_t owner[MAP_SIZE][MAP_SIZE])
+static void find_owners(const Game *g, uint8_t owner[MAP_MAX][MAP_MAX])
 {
-    static uint8_t distance[MAP_SIZE][MAP_SIZE];
-    memset(owner, NO_CITY, MAP_SIZE * MAP_SIZE);
+    static uint8_t distance[MAP_MAX][MAP_MAX];
+    memset(owner, NO_CITY, MAP_MAX * MAP_MAX);
     memset(distance, 0xFF, sizeof distance);
     EACH_TILE(x, y) {
         if (!g->tiles[y][x].density) continue;
@@ -124,11 +124,11 @@ static void find_touching(const Game *g)
 void workers_city(Game *g, int city)
 {
     typedef struct { Point at; Yield yield; int16_t distance; } Choice;
-    static Choice choices[MAP_SIZE * MAP_SIZE];
+    static Choice choices[MAP_MAX * MAP_MAX];
     City *c = &g->cities[city];
     int count = 0;
     for (int n = first_tile[city]; n >= 0; n = next_tile[n]) {
-        int x = n % MAP_SIZE, y = n / MAP_SIZE;
+        int x = n % MAP_MAX, y = n / MAP_MAX;
         // Nobody farms under an enemy's nose.
         int soldier = g->player_count > 1 ? unit_soldier_at(g, (Point){x, y}) : -1;
         if (soldier >= 0 && at_war(g, c->owner, g->units[soldier].owner)) continue;
@@ -181,7 +181,7 @@ void city_helpers(const Game *g, bool out[MAX_CITIES])
 
 void workers_prepare(Game *g)
 {
-    static uint8_t owner[MAP_SIZE][MAP_SIZE];
+    static uint8_t owner[MAP_MAX][MAP_MAX];
     EACH_TILE(x, y) {
         Tile *t = &g->tiles[y][x];
         if (t->density) continue;
@@ -192,8 +192,8 @@ void workers_prepare(Game *g)
     find_touching(g);
     city_helpers(g, helped);
     memset(first_tile, 0xFF, sizeof first_tile);
-    for (int n = MAP_SIZE * MAP_SIZE - 1; n >= 0; n--) {
-        int city = owner[n / MAP_SIZE][n % MAP_SIZE];
+    for (int n = map_size * MAP_MAX - 1; n >= 0; n--) {
+        int city = owner[n / MAP_MAX][n % MAP_MAX];
         if (city == NO_CITY) continue;
         next_tile[n] = first_tile[city];
         first_tile[city] = n;

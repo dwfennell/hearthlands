@@ -4,6 +4,7 @@
 
 #include "types.h"
 
+int  players_dominion(const Game *g);                       // percent of the land that wins
 bool at_war(const Game *g, int a, int b);
 void event_add(Game *g, Event e);
 bool tech_known(const Game *g, int player, int tech);       // true for NO_TECH
