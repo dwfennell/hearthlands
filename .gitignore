@@ -2,12 +2,7 @@
 /tools/
 .DS_Store
 .superpowers/
-game/build/
-game/build-auto/
-game/build-auto-islands/
+game/build*/
 game/*.ram
-game/build-auto-people/
-game/build-auto-tour/
-game/build-auto-bench/
 
 .qa-demos/

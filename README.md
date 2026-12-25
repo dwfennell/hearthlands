@@ -4,7 +4,7 @@ A turn-based strategy game for the **Nintendo 64**, in the spirit of the first t
 Civilizations. Found cities, watch them spread along rivers and coasts, and hold
 the land against up to three rivals who have plans of their own.
 
-![Turn 102: red horsemen reach the purple capital, past fields, a river and mountains](docs/demo/shots/hero.png)
+![Turn 90: a red army marches through Oakheart, between towns, forest and mountains](docs/demo/shots/hero.png)
 
 It is written in C with [libdragon](https://github.com/DragonMinded/libdragon) and
 runs as an ordinary N64 ROM, tried in the Ares emulator and on a real console with a
@@ -16,10 +16,15 @@ SummerCart64.
   around hills and grow denser as people move in.
 - **17 kinds of unit, 12 buildings, 21 technologies.** Workers add farms, mines,
   lumber camps and fisheries, and lay roads that let everyone go twice as far.
+- **Forts and castles** to hold a pass or a border, built by workers.
+- **Wheat, horses and iron** worth settling for: more food, or cheaper soldiers.
+- **Six wonders** that only one city in the world can have, and **great people**, born where
+  there is culture, who each do one great thing: study, build or trade.
+- **Villages with gifts, and raider camps** that send trouble until someone clears them.
 - **A technology tree** that shows what each idea gives you and where it leads.
 - **Rivals worth playing against.** Six peoples with different temperaments scout,
   settle, gather armies, lay siege, make peace and land troops from the sea.
-- **One land or islands.** Galleys carry four units each; war galleys and frigates
+- **One land or islands, usual or large.** Galleys carry four units each; war galleys and frigates
   hunt them. Every map number makes a different world.
 - **Up to four players on one console.** Take turns with one controller or one each,
   against each other and any rivals that fit in the four seats. The map stays hidden
@@ -34,15 +39,16 @@ There are four ways to win:
 
 | Victory | How |
 |---|---|
-| Dominion | Hold 40% of all the land |
+| Dominion | Hold enough of all the land: 40%, or 32% on a large one, 30% among islands, 24% among large islands |
 | Conquest | Hold every people's first city, your own included |
 | Great Exhibition | Learn Industry and build it, while everyone comes to stop you |
 | Score | Have the best one at turn 200 |
 
 | | |
 |---|---|
-| ![Red cities grown together between forest and hills](docs/demo/shots/rise.png) | ![A red army stretches to a purple town under attack](docs/demo/shots/war.png) |
-| ![An island with surf along its shore](docs/demo/shots/sea.png) | ![The city screen, with units and buildings to make](docs/demo/shots/city.png) |
+| ![Red cities grown together around a forest](docs/demo/shots/rise.png) | ![Red and teal soldiers fight beside purple Alderford](docs/demo/shots/war.png) |
+| ![An island full of fields and houses, with surf along its shore](docs/demo/shots/sea.png) | ![The city screen, with units and buildings to make](docs/demo/shots/city.png) |
+| ![A great person in a long robe stands in Icewater, under a yellow arrow](docs/demo/shots/great.png) | ![A stone fort guards the fields between red and blue towns](docs/demo/shots/fort.png) |
 | ![The title screen, with gold letters and a cartridge sticker](docs/demo/shots/title.png) | ![The setup screen: players, rivals, peoples, difficulty, world and map](docs/demo/shots/setup.png) |
 
 ## Play it
@@ -91,6 +97,9 @@ plays the same three worlds every time and writes its timings to the log:
 
     ./n64 make -C game AUTOPLAY=1 BENCH=1
     ./play game-auto-bench
+
+`SIGHTS=1` instead of `BENCH=1` makes one that plays itself and stops to photograph a
+village, a camp, a raider, a great person, a wonder and a fort.
 
 ## Find your way around
 
