@@ -37,7 +37,7 @@ void menu_rivals(Menu *m, const Game *g);
 void menu_wonders(Menu *m, const Game *g);       // who has each, or what it needs
 void menu_cities(Menu *m, const Game *g);
 void menu_game(Menu *m, const Game *g);
-void menu_help(Menu *m);
+void menu_help(Menu *m, const Game *g);
 void menu_ending(Menu *m, const Game *g);
 Point action_target(const Game *g, int unit, int action);   // for DO_ATTACK and up
 

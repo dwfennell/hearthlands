@@ -4,7 +4,12 @@
 #define AUTOPLAY_H
 
 #include <libdragon.h>
+#include "rules/city.h"
 #include "rules/game.h"
+#include "rules/map.h"
+#include "rules/units.h"
+#include "rules/wild.h"
+#include "rules/players.h"
 #include "view/player.h"
 #include "view/timing.h"
 
@@ -14,11 +19,24 @@
 #define AUTO_MAP 3
 #else
 #define AUTO_WORLD WORLD_LAND
+#ifdef AUTO_SIGHTS
+#define AUTO_MAP 35             // a map with all there is to see
+#else
 #define AUTO_MAP 74             // a map where our side does well, for pictures
 #endif
+#endif
+
+// "LARGE=1" plays on a large map.
+#ifdef AUTO_LARGE
+#define AUTO_SIZE MAP_LARGE
+#else
+#define AUTO_SIZE 0
+#endif
+
+typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_FORT, SIGHT_WONDER, SIGHT_GREAT, SIGHT_HOME } Sight;
 
 typedef struct {
-    float at;               // seconds since power-on
+    float at;               // seconds since power-on, or with SIGHTS since the last step
     const char *label;
     Point dir, pan;         // held until the next step
     bool a, b, r, l, z, start;
@@ -26,6 +44,8 @@ typedef struct {
     bool shot;              // write this frame to the log as a picture
     int robot;              // 1: a rival plays our side too; -1: stop that
     bool worker;            // everyone but one worker is told to hold
+    int turn;               // with SIGHTS: do not go on before this turn
+    uint8_t find;           // a Sight to look at
 } AutoStep;
 
 // "make AUTOPLAY=1 PEOPLE=2" shows two people taking turns instead.
@@ -57,6 +77,27 @@ static const AutoStep AUTO_STEPS[] = {
     {40, "ready", .a = true},
     {43, "round-2", .shot = true},
     {45, "done"},
+};
+#elif defined(AUTO_SIGHTS)
+// "make AUTOPLAY=1 SIGHTS=1" plays on and stops to look at things.
+#define REST(t, name) {0.2f, name, .turn = t, .robot = -1}, {0.8f, "close", .b = true}, {0.3f, "close", .b = true}, {0.3f, "close", .b = true}
+#define LOOK(what, name) {0.3f, "look", .find = what}, {1.2f, name, .shot = true}, {1.5f, "looked"}
+#define DOWN {0.2f, "down", .dir = {0, 1}}, {0.08f, "stop"}
+#define PLAY {0.3f, "play", .robot = 1, .mash = true}
+static const AutoStep AUTO_STEPS[] = {
+    {12, "title", .shot = true},
+    {3, "setup", .shot = true},
+    {2, "begin", .start = true},
+    {1.5f, "robot", .robot = 1, .mash = true},
+    REST(3, "early"), LOOK(SIGHT_VILLAGE, "village"), PLAY,
+    REST(9, "camps"), LOOK(SIGHT_CAMP, "camp"), PLAY,
+    REST(56, "raids"), LOOK(SIGHT_RAIDER, "raider"), LOOK(SIGHT_GOOD, "good"), PLAY,
+    REST(96, "born"), LOOK(SIGHT_GREAT, "great"), {0.3f, "orders", .a = true}, {0.6f, "great-orders", .shot = true}, {1, "back", .b = true}, PLAY,
+    REST(101, "late"), LOOK(SIGHT_WONDER, "wonder"),
+    {0.5f, "menu", .l = true}, {0.6f, "game-menu", .shot = true}, {1, "still"},
+    DOWN, DOWN, DOWN, DOWN, {0.4f, "wonders", .a = true}, {0.6f, "wonder-list", .shot = true},
+    {1.2f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true}, PLAY,
+    REST(128, "castles"), LOOK(SIGHT_FORT, "fort"), {0.5f, "done"},
 };
 #elif defined(AUTO_TOUR)
 // "make AUTOPLAY=1 TOUR=1" shows the land, a worker's orders and the tree.
@@ -162,6 +203,7 @@ static const AutoStep AUTO_STEPS[] = {
 static const char *auto_shot;            // the picture wanted, if any
 static int auto_robot;
 static bool auto_worker;
+static int auto_find, auto_turn;
 
 static Input autoplay(void)
 {
@@ -169,8 +211,15 @@ static Input autoplay(void)
     static AutoStep now;
     const unsigned count = sizeof AUTO_STEPS / sizeof AUTO_STEPS[0];
     Input in = {0};
+#ifdef AUTO_SIGHTS
+    static uint64_t last;
+    if (step < count && TICKS_TO_MS(get_ticks() - last) >= AUTO_STEPS[step].at * 1000 && auto_turn >= AUTO_STEPS[step].turn) {
+        last = get_ticks();
+#else
     if (step < count && TICKS_TO_MS(get_ticks()) >= AUTO_STEPS[step].at * 1000) {
+#endif
         now = AUTO_STEPS[step++];
+        auto_find = now.find;
         in = (Input){.a = now.a, .b = now.b, .r = now.r, .l = now.l, .z = now.z, .start = now.start};
         if (now.robot) auto_robot = now.robot;
         auto_worker |= now.worker;
@@ -184,8 +233,46 @@ static Input autoplay(void)
     return in;
 }
 
-static void autoplay_world(Game *g)
+static bool auto_is(const Game *g, int what, Point at)
 {
+    const Tile *t = &g->tiles[at.y][at.x];
+    int unit = unit_at(g, at);
+    if (!(t->seen & 1)) return false;
+    switch (what) {
+    case SIGHT_VILLAGE: return t->hut;
+    case SIGHT_CAMP: return t->camp;
+    case SIGHT_RAIDER: return unit >= 0 && (t->visible & 1) && g->units[unit].owner == WILD && !t->camp;
+    case SIGHT_GOOD: return t->good && t->worked && !t->density;
+    case SIGHT_FORT: return (t->castle || t->fort) && (t->visible & 1);
+    case SIGHT_WONDER: for (int w = 0; w < WONDERS; w++) { Point spot; if (wonder_spot(g, w, &spot) && spot.x == at.x && spot.y == at.y) return true; } return false;
+    case SIGHT_GREAT: for (int i = 0; i < g->unit_count; i++) if (g->units[i].active && !g->units[i].owner && g->units[i].type == U_GREAT && g->units[i].at.x == at.x && g->units[i].at.y == at.y) return true; return false;
+    default: return t->density && g->cities[t->city].owner == 0;
+    }
+}
+
+// Puts the cursor on whatever was asked for that is nearest the first city.
+static void autoplay_look(const Game *g, Player *p)
+{
+    Point home = p->focus.cursor, best = home;
+    for (int i = g->city_count - 1; i >= 0; i--) if (!g->cities[i].owner) home = g->cities[i].center;
+    int nearest = 9999;
+    for (int y = 0; y < map_size; y++)
+        for (int x = 0; x < map_size; x++) {
+            int d = (x - home.x) * (x - home.x) + (y - home.y) * (y - home.y);
+            if (d < nearest && auto_is(g, auto_find, (Point){x, y})) nearest = d, best = (Point){x, y};
+        }
+    debugf("sight %d: %s at %d,%d\n", auto_find, nearest == 9999 ? "none" : "found", best.x, best.y);
+    p->selected = -1;
+    if (nearest < 9999) focus_set(&p->focus, best);
+    for (int i = 0; auto_find == SIGHT_GREAT && i < g->unit_count; i++)
+        if (g->units[i].active && !g->units[i].owner && g->units[i].type == U_GREAT) { p->selected = i; focus_set(&p->focus, g->units[i].at); }
+    auto_find = 0;
+}
+
+static void autoplay_world(Game *g, Player *p)
+{
+    auto_turn = g->turn;
+    if (auto_find) autoplay_look(g, p);
     if (auto_robot) g->players[0].human = auto_robot < 0;
     bool found = false;
     for (int i = 0; auto_worker && i < g->unit_count; i++) {

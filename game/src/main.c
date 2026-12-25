@@ -3,6 +3,7 @@
 
 #include "n64/save.h"
 #include "n64/sound.h"
+#include "rules/map.h"
 #include "rules/game.h"
 #include "view/hud.h"
 #include "view/map_view.h"
@@ -13,7 +14,7 @@
 #ifdef AUTOPLAY
 #include "autoplay.h"
 #else
-#define autoplay_world(g) ((void)0)
+#define autoplay_world(g, p) ((void)0)
 #define autoplay_step(phase, ticks) ((void)0)
 #define autoplay_part(part) ((void)0)
 #define autoplay_save(ticks) ((void)(ticks))
@@ -166,7 +167,7 @@ static void title_screen(void)
         if (choice != TITLE_WAITING) slot = title.slot;
         if (choice == TITLE_CONTINUE && slots_read(&slots, slot, &game)) return;
 #ifdef AUTOPLAY
-        title.map = AUTO_MAP, title.difficulty = 0, title.world = AUTO_WORLD;
+        title.map = AUTO_MAP, title.difficulty = 0, title.world = AUTO_WORLD, title.size = AUTO_SIZE, title.people[0] = ANYONE;
 #endif
         if (choice == TITLE_NEW) { GameSetup setup = title_game(&title); game_setup_with(&game, &setup); return; }
 
@@ -257,9 +258,9 @@ static void play(void)
     while (1) {
         float dt = frame_time();
         Input in = next_input(stage == PASSING ? game.now : -1);
-        autoplay_world(&game);
-        autoplay_part(-1);
         Player *player = &seats.people[game.now];
+        autoplay_world(&game, player);
+        autoplay_part(-1);
         bool shared = game_people(&game) > 1, show = false;
         if (stage == PLAYING) {
             Point cursor = player->focus.cursor;

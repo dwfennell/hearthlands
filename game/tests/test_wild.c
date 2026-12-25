@@ -156,6 +156,28 @@ static bool said(const Player *p, const char *words)
     return false;
 }
 
+static void raiders_in_town_are_named(void)
+{
+    static Player p;
+    char line[MENU_WIDTH + 2];
+    world();
+    int c = settle_at(0, 20, 20);
+    crowd(c, 6);
+    Point house = {-1, -1};
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) if (tile(x, y)->density && (x != 20 || y != 20)) house = (Point){x, y};
+    CHECK(house.x >= 0);
+    put(U_WARRIOR, WILD, house.x, house.y);
+    units_see(&g);
+    player_start(&p, &g);
+    p.selected = -1;
+    p.focus.cursor = house;
+    player_info(&p, &g, line, sizeof line);
+    CHECK_MSG(strstr(line, "Raiders: Warriors"), "%s", line);
+    p.focus.cursor = (Point){20, 20};
+    player_info(&p, &g, line, sizeof line);
+    CHECK_MSG(strstr(line, city_name(&g, c)), "%s", line);
+}
+
 static void the_screens_tell(void)
 {
     static Player p;
@@ -193,6 +215,6 @@ int main(void)
     RUN(camps_and_villages_are_out_of_the_way); RUN(everyone_is_their_enemy); RUN(camps_send_raiders_once_the_peace_is_over);
     RUN(clearing_a_camp_pays); RUN(raiders_come_and_burn_but_never_keep_a_city); RUN(a_village_gives_something_once);
     RUN(raiders_get_no_gifts_and_no_workers); RUN(houses_go_around_them); RUN(rivals_find_villages_and_clear_camps);
-    RUN(nobody_meets_or_beats_the_game_as_a_raider); RUN(the_screens_tell);
+    RUN(nobody_meets_or_beats_the_game_as_a_raider); RUN(raiders_in_town_are_named); RUN(the_screens_tell);
     return FINISH();
 }

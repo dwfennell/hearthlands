@@ -492,6 +492,12 @@ void map_view_draw(const MapPicture *p)
         }
         flush();
     }
+    // Whoever waits for orders must not be lost behind a tower.
+    for (int i = 0; i < standing_count && p->selected >= 0; i++) {
+        const Unit *u = &g->units[p->selected];
+        if (standing[i].unit == p->selected) add(SPR_UNIT + u->type * SEATS + u->owner, standing[i].x, standing[i].y, false);
+    }
+    flush();
     for (int i = 0; i < chimney_count; i++)
         add(SPR_SMOKE + ((int)(p->motion->time * 4) + i) % 4, chimneys[i].x, chimneys[i].y - 28, false);
     flush();

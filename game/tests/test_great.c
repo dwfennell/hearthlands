@@ -132,6 +132,10 @@ static void the_screens_tell(void)
     CHECK(!m.lines[0].on && strstr(m.info[0], "cities"));
     menu_wonders(&m, &g);
     CHECK_MSG(strstr(m.info[0], "great person") && strlen(m.info[0]) <= MENU_WIDTH, "%s", m.info[0]);
+    g.players[0].renown = 1194, g.players[0].greats = 11;      // the panel cuts longer lines
+    menu_wonders(&m, &g);
+    CHECK_MSG(strlen(m.info[0]) <= 43, "%s", m.info[0]);
+    g.players[0].renown = g.players[0].greats = 0;
     g.units[u].at = (Point){20, 20};
     player_start(&p, &g);
     p.selected = u;

@@ -109,9 +109,35 @@ static void it_is_chosen_before_the_game(void)
     }
 }
 
+static void help_tells_what_wins_here(void)
+{
+    static Menu m;
+    char words[24];
+    for (int kind = 0; kind < 4; kind++) {
+        begin(&g, 3, kind % 2, kind > 1 ? MAP_LARGE : 0);
+        menu_help(&m, &g);
+        snprintf(words, sizeof words, "Win with %d%%", players_dominion(&g));
+        bool said = false, raiders = false;
+        for (int i = 0; i < m.count; i++) said |= strstr(m.lines[i].text, words) != NULL, raiders |= strstr(m.lines[i].text, "aider") != NULL;
+        CHECK_MSG(said && raiders && m.count <= MENU_ROWS, "%s, %d lines", words, m.count);
+    }
+}
+
+static void the_game_menu_says_so(void)
+{
+    static Menu m;
+    begin(&g, 3, WORLD_ISLANDS, MAP_LARGE);
+    menu_game(&m, &g);
+    CHECK_MSG(strstr(m.info[0], "Large islands"), "%s", m.info[0]);
+    begin(&g, 99999, WORLD_LAND, MAP_LARGE);
+    g.turn = 199;
+    menu_game(&m, &g);
+    CHECK_MSG(strstr(m.info[0], "Large land") && strlen(m.info[0]) <= MENU_WIDTH, "%s", m.info[0]);
+}
+
 int main(void)
 {
     RUN(large_maps_are_as_good); RUN(a_usual_map_stays_inside_its_size); RUN(saves_bring_their_size_back);
-    RUN(ways_lead_all_across); RUN(rivals_fill_a_large_land); RUN(it_is_chosen_before_the_game);
+    RUN(ways_lead_all_across); RUN(rivals_fill_a_large_land); RUN(it_is_chosen_before_the_game); RUN(the_game_menu_says_so); RUN(help_tells_what_wins_here);
     return FINISH();
 }

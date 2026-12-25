@@ -972,12 +972,13 @@ def village():
 
 
 def camp():
-    """Dark tents behind stakes, with a skull on a pole."""
+    """Pale tents of hide behind stakes, with a skull on a pole and a fire. Pale, to show against trees."""
     o = Obj()
     o.pave("HILL_DK", 0.12)
     for x, y in ((11, 21), (21, 23)):
-        o.draw.polygon([(x - 6, y), (x, y - 10), (x + 6, y)], fill=PAL["TEAM4"])
-        o.draw.polygon([(x, y - 10), (x + 6, y), (x + 2, y)], fill=PAL["TEAM4_DK"])
+        o.draw.polygon([(x - 6, y), (x, y - 10), (x + 6, y)], fill=PAL["WALL"])
+        o.draw.polygon([(x, y - 10), (x + 6, y), (x + 2, y)], fill=PAL["WALL_DK"])
+        o.draw.line([(x - 4, y - 3), (x, y - 5)], fill=PAL["WOOD"])
         o.draw.polygon([(x - 2, y), (x, y - 5), (x + 1, y)], fill=PAL["INK"])
         o.draw.line([(x, y - 11), (x, y - 12)], fill=PAL["WOOD"])
     for x, y in ((5, 24), (8, 26), (11, 27), (20, 28), (23, 27), (26, 25)):
@@ -986,6 +987,8 @@ def camp():
     o.draw.line([(16, 27), (16, 12)], fill=PAL["WOOD_DK"])
     o.draw.rectangle([15, 9, 17, 11], fill=PAL["SNOW"])
     o.draw.point([(15, 10), (17, 10)], fill=PAL["INK"])
+    o.draw.line([(15, 26), (17, 26)], fill=PAL["WOOD_DK"])
+    o.draw.point([(15, 25), (16, 25), (17, 25), (16, 24)], fill=PAL["MARK"])
     return o.img
 
 

@@ -128,7 +128,7 @@ extern const PeopleInfo PEOPLE[PEOPLES];
     [ASHFOLK]     = {"Ashfolk", BONUS_ATTACK, 20, "Soldiers attack harder"}, \
     [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 9, "Cities earn more gold"}, \
     [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 4, "Cities learn faster"}, \
-    [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 10, "Cities make things faster"}, \
+    [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 4, "Cities make things faster"}, \
     [SUNFIELDERS] = {"Sunfielders", BONUS_DIGGING, 1, "Workers finish a turn sooner"}, \
     [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 40, "Soldiers defend harder"} }
 

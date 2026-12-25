@@ -239,7 +239,7 @@ void menu_rivals(Menu *m, const Game *g)
 void menu_wonders(Menu *m, const Game *g)
 {
     menu_clear(m, "Wonders of the world");
-    SAY(m->info[0], "Next great person: %d of %d renown, +%d a turn", g->players[g->now].renown, great_needed(g, g->now), great_renown(g, g->now));
+    SAY(m->info[0], "Next great person: %d of %d (+%d a turn)", g->players[g->now].renown, great_needed(g, g->now), great_renown(g, g->now));
     for (int w = 0; w < WONDERS; w++) {
         const BuildingInfo *b = &WONDERS_OF_THE_WORLD[w];
         int who = wonder_holder(g, w);
@@ -273,7 +273,7 @@ void menu_game(Menu *m, const Game *g)
     static const char *FOCUS[] = {"balanced", "gold", "science"};
     const Player_State *p = &g->players[g->now];
     menu_clear(m, "Hearthlands");
-    SAY(m->info[0], "Turn %d of %d   Map %lu%s", g->turn, LAST_TURN, (unsigned long)g->seed, g->world == WORLD_ISLANDS ? "  Islands" : "");
+    SAY(m->info[0], "Turn %d of %d   Map %lu%s", g->turn, LAST_TURN, (unsigned long)g->seed, g->size > MAP_SIZE ? g->world == WORLD_ISLANDS ? "  Large islands" : "  Large land" : g->world == WORLD_ISLANDS ? "  Islands" : "");
     SAY(m->info[1], "Gold %d (%+d)   Science %d a turn", p->gold, p->gold_rate, p->science_rate);
     if (p->researching < TECHS) menu_add(m, GAME_RESEARCH, true, "Learning: %s", TECHNOLOGIES[p->researching].name);
     else menu_add(m, GAME_RESEARCH, true, "Learning: nothing yet");
@@ -286,14 +286,14 @@ void menu_game(Menu *m, const Game *g)
     SAY(m->foot, "A:choose  B:back");
 }
 
-void menu_help(Menu *m)
+void menu_help(Menu *m, const Game *g)
 {
     static const char *LINES[] = {
-        "Cities build when they have spare food:", "Wide on new land, or Up on their houses.", "C moves the marker for the next houses.", "People work land, or make things in town.",
-        "Walk onto a galley; push it ashore to land.", "Win with 40% of the land, all capitals (*),", "the Great Exhibition, or score, turn 200.",
+        "Cities build when they have spare food:", "Wide on new land, or Up on their houses.", "C moves the marker for the next houses.", "Walk onto a galley; push it ashore to land.",
+        "Visit villages for gifts. Clear raider camps.", "Win with %d%% of the land, all capitals (*),", "the Great Exhibition, or score, turn 200.",
         "A:orders, city   B:let go   R:next unit", "Z:hold or wait   L:menu     START:end turn", "Enemies on your houses burn them down!"};
     menu_clear(m, "How to play");
-    for (unsigned i = 0; i < sizeof LINES / sizeof LINES[0]; i++) menu_add(m, 0, false, "%s", LINES[i]);
+    for (unsigned i = 0; i < sizeof LINES / sizeof LINES[0]; i++) menu_add(m, 0, false, LINES[i], players_dominion(g));
     m->at = -1;
     SAY(m->foot, "B:back");
 }

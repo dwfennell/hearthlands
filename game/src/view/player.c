@@ -299,7 +299,7 @@ static void update_menu(Player *p, Game *g)
     case SCREEN_RIVALS: menu_rivals(m, g); break;
     case SCREEN_CITIES: menu_cities(m, g); break;
     case SCREEN_WONDERS: menu_wonders(m, g); break;
-    case SCREEN_HELP: menu_help(m); break;
+    case SCREEN_HELP: menu_help(m, g); break;
     case SCREEN_ENDING: menu_ending(m, g); break;
     case SCREEN_ATTACK: {
         int soldier = unit_soldier_at(g, p->target), odds = combat_odds(g, p->selected, p->target);
@@ -708,7 +708,8 @@ void player_info(const Player *p, const Game *g, char *out, int size)
     const Tile *t = &g->tiles[at.y][at.x];
     int unit = p->selected >= 0 && p->screen != SCREEN_GOTO ? p->selected : my_unit_at(g, at);
     if (unit < 0 && (t->visible >> g->now & 1)) unit = unit_at(g, at);
-    if (unit >= 0 && (p->selected >= 0 || !t->density)) {
+    bool intruder = unit >= 0 && t->density && g->units[unit].owner != g->cities[t->city].owner;
+    if (unit >= 0 && (p->selected >= 0 || !t->density || intruder)) {
         const Unit *u = &g->units[unit];
         if (u->owner != g->now) snprintf(out, size, "%s: %s  Health %d", player_name(g, u->owner), UNITS[u->type].name, HEALTH - u->damage);
         else if (u->type == U_WORKER && p->selected >= 0) {
