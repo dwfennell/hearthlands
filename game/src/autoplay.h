@@ -31,6 +31,7 @@ typedef struct {
 // "make AUTOPLAY=1 PEOPLE=2" shows two people taking turns instead.
 #ifdef AUTO_PEOPLE
 static const AutoStep AUTO_STEPS[] = {
+    {12, "title", .shot = true},
     {15, "down", .dir = {0, 1}},
     {15.1f, "stop"},
     {15.5f, "two", .a = true},
@@ -60,6 +61,7 @@ static const AutoStep AUTO_STEPS[] = {
 #elif defined(AUTO_TOUR)
 // "make AUTOPLAY=1 TOUR=1" shows the land, a worker's orders and the tree.
 static const AutoStep AUTO_STEPS[] = {
+    {12, "title", .shot = true},
     {15.5f, "begin", .start = true},
     {17, "robot", .robot = 1},
     {17.5f, "grow", .mash = true},
@@ -110,6 +112,7 @@ static const AutoStep AUTO_STEPS[] = {
 };
 #else
 static const AutoStep AUTO_STEPS[] = {
+    {12, "title", .shot = true},
     {15, "down", .dir = {0, 1}},
     {15.1f, "stop"},
     {16, "setup", .shot = true},

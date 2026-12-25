@@ -117,9 +117,11 @@ static void the_setup_can_be_left(void)
     title_start(&t, TWO, 2, 7);
     press("New game", (Input){.a = true});
     CHECK(title_update(&t, (Input){.b = true}, 0, 0.1f) == TITLE_WAITING && row_with("3: Turn 117") == t.menu.at);
-    title_start(&t, NONE, -1, 7);                                   // nothing saved: straight to the setup
-    CHECK(row_with("Start") == t.menu.at);
-    CHECK(title_update(&t, (Input){.b = true}, 0, 0.1f) == TITLE_WAITING && row_with("Start") >= 0);
+    title_start(&t, NONE, -1, 7);                                   // nothing saved: the title, with one thing to do
+    CHECK(t.page == PAGE_GAMES && t.menu.count == 1 && row_with("New game") == t.menu.at);
+    CHECK(title_update(&t, (Input){.start = true}, 0, 0.1f) == TITLE_WAITING && row_with("Start") == t.menu.at);
+    CHECK(title_update(&t, (Input){.b = true}, 0, 0.1f) == TITLE_WAITING && t.page == PAGE_GAMES);
+    title_open(&t, PAGE_SETUP);
     press("Map", (Input){0});
     CHECK(title_update(&t, (Input){.start = true}, 0, 0.1f) == TITLE_NEW && t.slot == 0 && t.map == 7);
 }
@@ -127,6 +129,7 @@ static void the_setup_can_be_left(void)
 static void peoples_can_be_chosen(void)
 {
     title_start(&t, NONE, -1, 7);
+    title_open(&t, PAGE_SETUP);
     int first = people_on("Your people");
     CHECK(first < PEOPLES && t.menu.at == row_with("Start") && row_with(PEOPLE[first].good_at) >= 0);
     press("Your people", (Input){.a = true});
@@ -157,6 +160,7 @@ static void peoples_can_be_chosen(void)
 static void friends_can_join(void)
 {
     title_start(&t, NONE, -1, 7);
+    title_open(&t, PAGE_SETUP);
     CHECK(title_game(&t).humans == 1 && title_game(&t).players == 4);
     press("Rival 1", (Input){.a = true});
     press("Players", (Input){.a = true});
@@ -186,6 +190,7 @@ static void friends_can_join(void)
 static void the_title_fits(void)
 {
     title_start(&t, NONE, -1, MAP_NUMBERS);
+    title_open(&t, PAGE_SETUP);
     for (int i = 0; i < 300; i++) {
         CHECK(t.menu.count <= MENU_ROWS + 1);
         for (int k = 0; k < t.menu.count; k++) CHECK(strlen(t.menu.lines[k].text) <= TITLE_WIDTH);
@@ -249,6 +254,7 @@ static void a_saved_game_is_not_replaced_by_accident(void)
 static void the_world_can_be_islands(void)
 {
     title_start(&t, NONE, -1, 7);
+    title_open(&t, PAGE_SETUP);
     CHECK(t.world == WORLD_LAND);
     press("World", (Input){.a = true});
     CHECK(t.world == WORLD_ISLANDS && row_with("Islands") >= 0);

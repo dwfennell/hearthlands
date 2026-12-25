@@ -25,6 +25,11 @@ $(N64_MKDFS_ROOT)/%.sprite: assets/%.png
 	@mkdir -p $(dir $@)
 	$(N64_MKSPRITE) --format CI4 -o $(dir $@) $<
 
+# Pictures that need more than 16 colors.
+$(N64_MKDFS_ROOT)/%.ci8.sprite: assets/%.ci8.png
+	@mkdir -p $(dir $@)
+	$(N64_MKSPRITE) --format CI8 -o $(dir $@) $<
+
 $(N64_MKDFS_ROOT)/%.wav64: assets/%.wav
 	@mkdir -p $(dir $@)
 	$(N64_AUDIOCONV) -o $(dir $@) $<

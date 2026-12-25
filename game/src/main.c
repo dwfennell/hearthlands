@@ -143,9 +143,6 @@ static void title_screen(void)
     SlotInfo saved[SLOTS];
     for (int i = 0; i < SLOTS; i++) saved[i] = slots_info(&slots, i);
     title_start(&title, saved, slots_newest(&slots), TICKS_READ() / 1000 % MAP_NUMBERS + 1);
-#ifdef AUTOPLAY
-    title_open(&title, PAGE_SETUP);
-#endif
     start_world();
     Camera cam = {MAP_SIZE / 2, MAP_SIZE / 2}, goal = cam;
     float visit = 0, rest = 0;
@@ -153,6 +150,9 @@ static void title_screen(void)
     bool thinking = true;
     while (1) {
         float dt = frame_time();
+#ifdef AUTOPLAY
+        if (title.page == PAGE_GAMES && TICKS_READ() > TICKS_FROM_MS(13000)) title_open(&title, PAGE_SETUP);     // after its picture
+#endif
         TitleChoice choice = title_update(&title, next_input(0), TICKS_READ() / 7, dt);
 #ifdef AUTOPLAY
         // Always a new game, in the first slot.

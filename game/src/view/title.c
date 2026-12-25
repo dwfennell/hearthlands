@@ -56,13 +56,13 @@ static void write_menu(Title *t)
     menu_move(m, 0);
 }
 
-// With nothing saved there is no list to show. The list starts on the game played last.
+// The list starts on the game played last.
 void title_open(Title *t, TitlePage page)
 {
-    t->page = page == PAGE_GAMES && t->newest < 0 ? PAGE_SETUP : page;
+    t->page = page;
     t->menu.at = t->menu.top = 0;
     write_menu(t);
-    for (int i = 0; i < t->menu.count && t->page == PAGE_GAMES; i++) if (t->menu.lines[i].value == LINE_GAME + t->newest) t->menu.at = i;
+    for (int i = 0; i < t->menu.count && t->page == PAGE_GAMES && t->newest >= 0; i++) if (t->menu.lines[i].value == LINE_GAME + t->newest) t->menu.at = i;
 }
 
 void title_start(Title *t, const SlotInfo saved[SLOTS], int newest, uint32_t map)

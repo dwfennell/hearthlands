@@ -43,6 +43,7 @@ There are four ways to win:
 |---|---|
 | ![A red city beside its forest and river, with a blue town across the hills](docs/demo/shots/rise.png) | ![Purple and blue armies attack three red cities at once](docs/demo/shots/war.png) |
 | ![Galleys crowd the shore among islands](docs/demo/shots/sea.png) | ![The city screen, with units and buildings to make](docs/demo/shots/city.png) |
+| ![The title screen, with gold letters and a cartridge sticker](docs/demo/shots/title.png) | ![The setup screen: players, rivals, peoples, difficulty, world and map](docs/demo/shots/setup.png) |
 
 ## Play it
 

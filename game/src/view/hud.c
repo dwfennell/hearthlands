@@ -20,6 +20,8 @@ enum { STYLE_PLAIN, STYLE_FAINT, STYLE_GOLD, STYLE_FOOD, STYLE_PRODUCTION, STYLE
 static const uint32_t TEAM[] = {PAL_TEAM0, PAL_TEAM1, PAL_TEAM2, PAL_TEAM3};
 static const uint32_t TEAM_DARK[] = {PAL_TEAM0_DK, PAL_TEAM1_DK, PAL_TEAM2_DK, PAL_TEAM3_DK};
 
+static sprite_t *title_logo, *title_letters, *title_corner, *title_side, *title_sticker;
+
 void hud_init(void)
 {
     static const uint32_t COLORS[] = {PAL_SNOW, PAL_STONE_DK, PAL_CURSOR, PAL_FOOD, PAL_PRODUCTION, PAL_TRADE};
@@ -27,6 +29,11 @@ void hud_init(void)
     for (int i = 0; i < STYLES; i++)
         rdpq_font_style(font, i, &(rdpq_fontstyle_t){.color = RGB(COLORS[i]), .outline_color = RGB(PAL_INK)});
     rdpq_text_register_font(FONT_ID, font);
+    title_logo = sprite_load("rom:/title_logo.ci4.sprite");
+    title_letters = sprite_load("rom:/title_letters.ci4.sprite");
+    title_corner = sprite_load("rom:/title_corner.ci4.sprite");
+    title_side = sprite_load("rom:/title_side.ci4.sprite");
+    title_sticker = sprite_load("rom:/title_sticker.ci8.sprite");
 }
 
 static void box(int x0, int y0, int x1, int y1, color_t color)
@@ -235,18 +242,45 @@ void hud_draw_pass(const Game *g, bool working, bool own_controller)
     text(160 - (int)strlen(what) * LETTER / 2, 142, STYLE_GOLD, what);
 }
 
+// --- The title. art/make_title.py draws its pictures. ---
+
+#define TITLE_LETTER 7
+#define TITLE_LINE 13
+#define TITLE_MIDDLE 154            // the border takes some room on the right
+
+static void picture(sprite_t *s, int x, int y)
+{
+    rdpq_set_mode_standard();
+    rdpq_mode_alphacompare(1);
+    rdpq_sprite_blit(s, x, y, NULL);
+}
+
+static void title_text(int x, int y, uint32_t color, const char *words)
+{
+    rdpq_set_prim_color(RGB(color));
+    for (; *words; words++, x += TITLE_LETTER) {
+        int at = *words - ' ';
+        if (at > 0 && at < 96) rdpq_sprite_blit(title_letters, x, y, &(rdpq_blitparms_t){.s0 = at % 16 * 8, .t0 = at / 16 * 12, .width = 8, .height = 12});
+    }
+}
+
 void hud_draw_title(const Title *t)
 {
-    static const char *NAME = "H E A R T H L A N D S";
-    int x = 160 - (int)strlen(NAME) * LETTER / 2, y = 222 - t->menu.count * 13;
-    box(x - 14, 46, 320 - x + 14, 68, RGB(PAL_INK));
-    box(x - 12, 48, 320 - x + 12, 66, RGB(PAL_TEAM0_DK));
-    text(x, 60, STYLE_GOLD, NAME);
-    if (y > 116) y = 116;
-    int left = 160 - TITLE_WIDTH * LETTER / 2, right = 320 - left;
-    box(left - 10, y - 6, right + 10, y + t->menu.count * 13 + 4, RGB(PAL_INK));
-    box(left - 8, y - 4, right + 8, y + t->menu.count * 13 + 2, RGB(PAL_FOG));
-    box(left - 6, y + t->menu.at * 13 - 2, right + 6, y + t->menu.at * 13 + 10, RGB(PAL_FOREST_DK));
+    bool setup = t->page == PAGE_SETUP;             // a long list, with no room for the sticker
+    int y = 222 - t->menu.count * TITLE_LINE;
+    if (setup && y > 116) y = 116;
+    int left = TITLE_MIDDLE - TITLE_WIDTH * TITLE_LETTER / 2, right = left + TITLE_WIDTH * TITLE_LETTER, bottom = y + t->menu.count * TITLE_LINE;
+    picture(title_corner, 320 - title_corner->width, 0);
+    picture(title_side, 320 - title_side->width, title_corner->height);
+    picture(title_logo, TITLE_MIDDLE - 14 - title_logo->width / 2, 18);
+    if (!setup) picture(title_sticker, TITLE_MIDDLE - 14 - title_sticker->width / 2, 54);
+    box(left - 10, y - 6, right + 10, bottom + 4, RGB(PAL_INK));
+    box(left - 9, y - 5, right + 9, bottom + 3, RGB(PAL_MARK));
+    box(left - 8, y - 4, right + 8, bottom + 2, RGB(PAL_FOG));
+    box(left - 6, y + t->menu.at * TITLE_LINE - 2, right + 6, y + t->menu.at * TITLE_LINE + 10, RGB(PAL_TEAM0_DK));
+    rdpq_set_mode_standard();
+    rdpq_mode_combiner(RDPQ_COMBINER_TEX_FLAT);
+    rdpq_mode_alphacompare(1);
     for (int i = 0; i < t->menu.count; i++)
-        text(left, y + i * 13 + 7, !t->menu.lines[i].on ? STYLE_FAINT : i == t->menu.at ? STYLE_GOLD : STYLE_PLAIN, t->menu.lines[i].text);
+        title_text(left, y + i * TITLE_LINE, !t->menu.lines[i].on ? PAL_STONE : i == t->menu.at ? PAL_CURSOR : PAL_SNOW, t->menu.lines[i].text);
 }
