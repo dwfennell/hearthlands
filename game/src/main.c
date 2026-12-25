@@ -305,7 +305,7 @@ static void play(void)
         if (stage == CITIES_GROW) playback_anims(&playback, &anims);
         bool cities_working = stage == RIVALS_MOVE && work.phase > TURN_RIVALS;
         const Game *shown = stage == CITIES_GROW ? playback_game(&playback) : cities_working ? &before : &game;
-        Camera cam = stage == CITIES_GROW ? playback_camera(&playback) : player->focus.cam;
+        Camera cam = stage == CITIES_GROW ? playback_camera(&playback) : player_camera(player);
         bool hidden = stage == PASSING || (stage == RIVALS_MOVE && shared);
         if (!hidden) event_sounds(shown);
         motion_update(&motion, shown, dt);
@@ -318,7 +318,8 @@ static void play(void)
         else {
             map_view_draw(&(MapPicture){.game = shown, .motion = &motion, .anims = &anims, .cam = cam,
                                         .cursor = player->focus.cursor, .selected = stage == PLAYING ? player->selected : -1,
-                                        .hide_cursor = stage != PLAYING, .land = stage == PLAYING ? player_land(player, &game) : (LandView){0}});
+                                        .hide_cursor = stage != PLAYING || player->screen == SCREEN_CITY,
+                                        .planning = stage == PLAYING && player->screen == SCREEN_CITY ? player->city + 1 : 0, .land = stage == PLAYING ? player_land(player, &game) : (LandView){0}});
             autoplay_part(PART_MAP);
             hud_draw(shown, player, &game, cam, stage == PLAYING ? NULL : stage == CITIES_GROW ? "Your lands grow...  B:skip" : "Rivals move...  B:hurry");
         }

@@ -15,6 +15,7 @@ typedef struct {
     int selected;                   // unit, or -1; the cursor turns red under it
     bool hide_cursor;
     LandView land;                  // which tiles to mark
+    int planning;                   // 1 + the city whose marker to show, or 0
 } MapPicture;
 
 void map_view_draw(const MapPicture *p);                        // the frame must already be attached

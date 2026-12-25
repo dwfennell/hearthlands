@@ -23,7 +23,8 @@ typedef enum {
 
 typedef struct {
     Focus focus;
-    Stepper stepper;
+    float aside;                // 0 to 1: how far the map has moved over for the city screen
+    Stepper stepper, marker;    // marker: for the C-buttons on the city screen
     uint32_t passed_units[(MAX_UNITS + 31) / 32];       // visited this turn, as bits
     uint64_t passed_cities;
     int selected;               // unit, or -1
@@ -53,6 +54,7 @@ const char *player_hint(const Player *p, const Game *g);            // what the 
 void player_info(const Player *p, const Game *g, char *out, int size);     // what is under the cursor
 bool player_card(const Player *p, const Game *g, TileCard *out);         // the land under the cursor; false when hidden
 LandView player_land(const Player *p, const Game *g);               // which tiles to mark now
+Camera player_camera(const Player *p);                              // where the map looks
 void player_hear(Player *p, const Game *g, int player);              // notes the events that concern a player
 void player_news(Player *p, const Game *g);                         // before a turn: hears, then tells what happened
 void player_tell(Player *p, const char *message);                   // adds a line to the news

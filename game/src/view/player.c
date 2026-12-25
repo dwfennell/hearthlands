@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include <string.h>
 #include "player.h"
 
@@ -15,6 +16,10 @@
 #include "../rules/units.h"
 
 #define SAY(where, ...) snprintf(where, sizeof where, __VA_ARGS__)
+
+#define ASIDE_TIME 0.2f
+#define ASIDE_X 3.25f               // in tiles: 76 pixels to the left and 14 up
+#define ASIDE_Y -1.5f
 
 static void tell(Player *p, const char *format, ...) __attribute__((format(printf, 2, 3)));
 static void tell(Player *p, const char *format, ...)
@@ -406,9 +411,26 @@ static void raise_matters(Player *p, Game *g)
     if (p->learned[0]) open_research(p, g);
 }
 
+// Moves a city's marker to the nearest place it can build that way on the screen.
+static void hop_marker(Game *g, int city, Point way)
+{
+    const City *c = &g->cities[city];
+    Point from = city_spot(c), best = from;
+    int least = 1 << 20;
+    for (int y = c->low.y - 1; y <= c->high.y + 1; y++)
+        for (int x = c->low.x - 1; x <= c->high.x + 1; x++) {
+            int right = (x - from.x) - (y - from.y), down = (x - from.x) + (y - from.y);
+            int along = right * way.x + down * way.y, aside = abs(right * way.y - down * way.x);
+            if (along <= 0 || aside > along * 2 || along + aside * 2 >= least || !city_can_build_at(g, city, (Point){x, y})) continue;
+            least = along + aside * 2;
+            best = (Point){x, y};
+        }
+    if (best.x != from.x || best.y != from.y) city_steer(g, city, best);
+}
+
 static bool update_screen(Player *p, Game *g, Input in, float dt)
 {
-    // Sideways picks a city's direction, and does nothing in other lists; diagonals still count as up or down.
+    // Sideways picks wide or up for a city, and does nothing in other lists; diagonals still count as up or down.
     bool tree = p->screen == SCREEN_RESEARCH, city = p->screen == SCREEN_CITY && !in.dir.y;
     Point step = stepper_update(&p->stepper, (Point){tree || city ? in.dir.x : 0, in.dir.y}, dt);
     update_menu(p, g);
@@ -416,7 +438,9 @@ static bool update_screen(Player *p, Game *g, Input in, float dt)
     else if (step.y && p->menu.at >= 0) menu_move(&p->menu, step.y);
     if (p->screen == SCREEN_CITY) {
         City *c = &g->cities[p->city];
-        if (step.x) { c->direction = (c->direction + DIRECTIONS + step.x) % DIRECTIONS; city_assign_workers(g); }
+        if (step.x) city_set_tall(g, p->city, step.x > 0);
+        Point hop = stepper_update(&p->marker, in.pan, dt);
+        if (hop.x || hop.y) hop_marker(g, p->city, hop);
         if (in.r) city_buy(g, p->city);
         if (in.z) { c->automatic = !c->automatic; if (c->automatic && c->item == ITEM_NONE) city_set_item(g, p->city, ai_pick_item(g, p->city, false)); }
     }
@@ -468,13 +492,22 @@ static void greet(Player *p, const Game *g)
     }
 }
 
+// The city screen has its list on the right, so the city goes to the left of it.
+Camera player_camera(const Player *p)
+{
+    return (Camera){p->focus.cam.x + ASIDE_X * p->aside, p->focus.cam.y + ASIDE_Y * p->aside};
+}
+
 bool player_update(Player *p, Game *g, Input in, float dt)
 {
     if (p->news_time > 0 && (p->news_time -= dt) <= 0) p->news_count = 0;
     if (p->selected >= 0 && (!g->units[p->selected].active || g->units[p->selected].owner != g->now)) p->selected = -1;
     greet(p, g);
     raise_matters(p, g);
-    focus_update(&p->focus, in.pan, dt);
+    bool city = p->screen == SCREEN_CITY;           // there the C-buttons move the marker
+    focus_update(&p->focus, city ? (Point){0} : in.pan, dt);
+    p->aside += ((city ? 1 : -1) * dt) / ASIDE_TIME;
+    p->aside = p->aside < 0 ? 0 : p->aside > 1 ? 1 : p->aside;
     if (p->screen == SCREEN_GOTO) return update_goto(p, g, in, dt);
     if (p->screen != SCREEN_MAP) return update_screen(p, g, in, dt);
 
@@ -677,7 +710,7 @@ void player_info(const Player *p, const Game *g, char *out, int size)
 LandView player_land(const Player *p, const Game *g)
 {
     if (p->selected >= 0) return (LandView){.mode = g->units[p->selected].type == U_WORKER ? LAND_WORK : LAND_PLAIN};
-    int city = p->screen == SCREEN_MAP ? my_city_at(g, p->focus.cursor) : -1;
+    int city = p->screen == SCREEN_CITY ? p->city : p->screen == SCREEN_MAP ? my_city_at(g, p->focus.cursor) : -1;
     return city >= 0 ? (LandView){.mode = LAND_CITY, .city = city} : (LandView){0};
 }
 

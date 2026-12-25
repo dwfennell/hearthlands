@@ -1,0 +1,20 @@
+// The words and numbers on the city screen, beside its list of things to make.
+#ifndef CITY_CARD_H
+#define CITY_CARD_H
+
+#include "../rules/types.h"
+
+#define CITY_LIST_WIDTH 21          // letters in a line of the list
+#define CITY_LINE 48                // letters across the screen
+
+typedef struct {
+    char name[24], people[CITY_LINE + 2], growth[CITY_LINE + 2], buttons[CITY_LINE + 2];
+    int food, production, trade;
+    int grown;                      // percent of the food for the next houses
+    bool stuck;                     // it cannot grow, and `growth` says why
+} CityCard;
+
+void city_card(const Game *g, int city, CityCard *out);
+int  wrap_words(const char *words, int width);          // how many letters go in the first line
+
+#endif

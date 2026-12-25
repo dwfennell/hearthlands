@@ -24,9 +24,9 @@ SummerCart64.
 - **Up to four players on one console.** Take turns with one controller or one each,
   against each other and any rivals that fit in the four seats. The map stays hidden
   between turns, and everyone gets the news they missed.
-- **A direction for every city.** Grow spreads out and feeds people, Build makes more, Trade
-  brings gold and science. Change it whenever you like. Covered farms move further out, and
-  people without land work in town.
+- **Up or wide.** Each city either spreads over new land or builds taller on what it has.
+  A marker shows where the next houses go, and you can move it. People work the land around
+  them, or make things in town when there is none left. Covered farms move further out.
 - **Six peoples, each good at something**, from harder attacks to faster learning.
 - **Three save slots**, saved after every turn.
 
@@ -34,7 +34,7 @@ There are four ways to win:
 
 | Victory | How |
 |---|---|
-| Dominion | Hold 35% of all the land |
+| Dominion | Hold 40% of all the land |
 | Conquest | Hold every people's first city, your own included |
 | Great Exhibition | Learn Industry and build it, while everyone comes to stop you |
 | Score | Have the best one at turn 200 |
@@ -61,6 +61,8 @@ On other systems, open `game/game.z64` in Ares.
 | A | Space | Select; open a unit's orders or a city |
 | B | X | Let go or go back; hold to hurry the rivals |
 | R | R | Next unit that needs you, then the next idle city; in a city, buy |
+| C-buttons, in a city | W A S D | Move the marker for the next houses |
+| Left and right, in a city | Arrows | Build wide or up |
 | Z | Z | Soldiers hold and dig in, others wait this turn; in a city, let it choose for itself |
 | L | Q | Menu: research, taxes, cities, rivals, help |
 | Start | Return | End the turn, at any time |

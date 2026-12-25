@@ -270,20 +270,31 @@ static void draw_health(const MapPicture *p)
     }
 }
 
-// The cursor on the ground is easily covered, so an arrow hovers above what it is on.
-static void draw_arrow(const MapPicture *p)
+static void draw_pointer(int x, int y, uint32_t color)
 {
-    const Tile *t = tile_at(p->game, p->cursor.x, p->cursor.y);
-    int x, y;
-    if (p->hide_cursor || (p->selected < 0 && !t->density && unit_at(p->game, p->cursor) < 0)) return;
-    map_view_place(p->cam, p->cursor.x, p->cursor.y, &x, &y);
-    for (int i = 0; i < standing_count; i++) if (standing[i].unit == p->selected) x = standing[i].x;
-    y += (fmodf(p->motion->time, 0.8f) < 0.4f ? -25 : -23);
     if (x < 0 || x > 320 - TILE_W || y < 0 || y > 230) return;
     rdpq_set_fill_color(RGBA32(33, 29, 26, 255));
     for (int i = 0; i < 6; i++) rdpq_fill_rectangle(x + 10 + i, y - 1 + i, x + 22 - i, y + 1 + i);
-    rdpq_set_fill_color(p->selected >= 0 ? RGBA32(240, 90, 60, 255) : RGBA32(255, 243, 176, 255));
+    rdpq_set_fill_color(RGBA32(color >> 16 & 255, color >> 8 & 255, color & 255, 255));
     for (int i = 0; i < 5; i++) rdpq_fill_rectangle(x + 11 + i, y + i, x + 21 - i, y + 1 + i);
+}
+
+// The cursor on the ground is easily covered, so an arrow hovers above what it is on.
+static void draw_arrow(const MapPicture *p)
+{
+    int x, y, bob = fmodf(p->motion->time, 0.8f) < 0.4f ? -25 : -23;
+    if (p->planning) {
+        Point spot = city_spot(&p->game->cities[p->planning - 1]);
+        if (!city_can_build_at(p->game, p->planning - 1, spot)) return;
+        map_view_place(p->cam, spot.x, spot.y, &x, &y);
+        draw_pointer(x, y + bob + (tile_at(p->game, spot.x, spot.y)->density ? 0 : 12), PAL_MARK);
+        return;
+    }
+    const Tile *t = tile_at(p->game, p->cursor.x, p->cursor.y);
+    if (p->hide_cursor || (p->selected < 0 && !t->density && unit_at(p->game, p->cursor) < 0)) return;
+    map_view_place(p->cam, p->cursor.x, p->cursor.y, &x, &y);
+    for (int i = 0; i < standing_count; i++) if (standing[i].unit == p->selected) x = standing[i].x;
+    draw_pointer(x, y + bob, p->selected >= 0 ? 0xF05A3C : PAL_CURSOR);
 }
 
 // Dots on marked land: green food, orange production, yellow trade. A city shows
@@ -359,6 +370,14 @@ void map_view_draw(const MapPicture *p)
                 int mark = map_inside(x, y) ? land_mark(g, p->land, x, y) : MARK_NONE;
                 if (mark) add(mark == MARK_TO_DO ? SPR_MARK_TO_DO : SPR_MARK_WORKED, SCREEN_X, SCREEN_Y, false);
             }
+        flush();
+    }
+
+    if (p->planning) {
+        Point spot = city_spot(&g->cities[p->planning - 1]);
+        int x, y;
+        map_view_place(p->cam, spot.x, spot.y, &x, &y);
+        if (city_can_build_at(g, p->planning - 1, spot)) add(SPR_MARK_TO_DO, x, y, false);
         flush();
     }
 

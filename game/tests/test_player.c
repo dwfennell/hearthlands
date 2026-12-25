@@ -427,7 +427,7 @@ static void small_cities_cannot_pick_settlers(void)
     int city = unit_found(&g, 0);
     static Menu m;
     menu_city(&m, &g, city);
-    CHECK(m.lines[0].value == ITEM_UNIT(U_SETTLER) && !m.lines[0].on && strstr(m.lines[0].text, "4 people"));
+    CHECK(m.lines[0].value == ITEM_UNIT(U_SETTLER) && !m.lines[0].on && strstr(m.note, "4 people"));
 }
 
 // Sea from x = 21, with a galley waiting beside the first settlers.

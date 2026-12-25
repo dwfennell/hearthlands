@@ -2,6 +2,7 @@
 
 #include <libdragon.h>
 #include <string.h>
+#include "city_card.h"
 #include "map_view.h"
 #include "names.h"
 #include "tree.h"
@@ -199,9 +200,76 @@ static void draw_top(const Game *g)
     text_right(19, learning ? STYLE_PLAIN : STYLE_GOLD, words);
 }
 
+// --- The city screen: its land on the left, what to make on the right ---
+
+#define LIST_X 168
+#define LAND_END 177                // the land and the list above, numbers below
+
+static void draw_tab(int x, bool on, const char *words)
+{
+    if (on) box(x, 28, x + 62, 40, RGB(PAL_MARK));
+    if (on) box(x + 1, 29, x + 61, 39, RGB(PAL_TEAM0_DK));
+    text(x + 31 - (int)strlen(words) * LETTER / 2, 37, on ? STYLE_GOLD : STYLE_FAINT, words);
+}
+
+static void draw_city(const Menu *m, const Game *g, int city)
+{
+    const City *c = &g->cities[city];
+    const Player_State *p = &g->players[g->now];
+    uint32_t dark = TEAM_DARK[m->team % MAX_PLAYERS];
+    char words[CITY_LINE + 2];
+    CityCard card;
+    city_card(g, city, &card);
+
+    box(0, 0, 320, 24, RGB(dark));
+    box(0, 24, 320, 25, RGB(TEAM[m->team % MAX_PLAYERS]));
+    text(MARGIN, 19, STYLE_PLAIN, card.name);
+    snprintf(words, sizeof words, "Turn %d  Gold %d (%+d)", g->turn, p->gold, p->gold_rate);
+    text_right(19, STYLE_GOLD, words);
+
+    box(LIST_X, 25, LIST_X + 1, LAND_END, RGB(dark));
+    box(LIST_X + 1, 25, 320, LAND_END, RGB(PAL_FOG));
+    text(LIST_X + 4, 37, STYLE_GOLD, "<");
+    draw_tab(LIST_X + 11, !c->tall, "Wide");
+    draw_tab(LIST_X + 74, c->tall, "Up");
+    text(LIST_X + 138, 37, STYLE_GOLD, ">");
+    int x = LIST_X + 6, y = 53;
+    text(x + LETTER, 51, STYLE_FAINT, "To make       turns");
+    box(LIST_X + 3, y + (m->at - m->top) * LINE, 317 - 13, y + (m->at - m->top + 1) * LINE, RGB(PAL_FOREST_DK));
+    for (int i = m->top; i < m->count && i < m->top + MENU_ROWS; i++)
+        text(x, y + (i - m->top) * LINE + 8, !m->lines[i].on ? STYLE_FAINT : i == m->at ? STYLE_GOLD : STYLE_PLAIN, m->lines[i].text);
+    if (m->top > 0) text(308, y + 8, STYLE_FAINT, "^");
+    if (m->top + MENU_ROWS < m->count) text(308, y + (MENU_ROWS - 1) * LINE + 8, STYLE_FAINT, "v");
+    y = 154;
+    const char *rest = m->note;
+    for (int row = 0; row < 2 && *rest; row++) {
+        int n = wrap_words(rest, CITY_LIST_WIDTH);
+        snprintf(words, sizeof words, "%.*s", n, rest);
+        text(x, y += LINE, STYLE_FAINT, words);
+        rest += n + (rest[n] == ' ');
+    }
+
+    box(0, LAND_END, 320, LAND_END + 1, RGB(dark));
+    box(0, LAND_END + 1, 320, 240, RGB(PAL_FOG));
+    snprintf(words, sizeof words, "Food %+d", card.food);
+    text(MARGIN, 188, STYLE_FOOD, words);
+    snprintf(words, sizeof words, "Production %d", card.production);
+    text(MARGIN + 66, 188, STYLE_PRODUCTION, words);
+    snprintf(words, sizeof words, "Trade %d", card.trade);
+    text(MARGIN + 168, 188, STYLE_TRADE, words);
+    text(MARGIN, 199, STYLE_PLAIN, card.people);
+    text(MARGIN, 210, card.stuck ? STYLE_PRODUCTION : STYLE_PLAIN, card.growth);
+    text_right(210, STYLE_GOLD, "C:where");
+    int width = (int)strlen(card.growth) * LETTER;
+    box(MARGIN, 212, MARGIN + width, 213, RGB(PAL_STONE_DK));
+    box(MARGIN, 212, MARGIN + width * card.grown / 100, 213, RGB(PAL_FOOD));
+    text(MARGIN, 224, STYLE_GOLD, card.buttons);
+}
+
 void hud_draw(const Game *shown, const Player *p, const Game *now, Camera cam, const char *busy)
 {
     char words[64];
+    if (!busy && p->screen == SCREEN_CITY && player_menu(p)) { draw_city(player_menu(p), now, p->city); return; }
     hud_draw_cities(shown, cam);
     draw_top(shown);
     box(0, 203, 320, 204, RGB(TEAM_DARK[shown->now % MAX_PLAYERS]));

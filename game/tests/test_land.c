@@ -1,4 +1,6 @@
 // What the map and the panels say about land, workers, roads and technology.
+#include <math.h>
+#include "../src/view/city_card.h"
 #include "world.h"
 #include "../src/view/land.h"
 #include "../src/view/names.h"
@@ -71,6 +73,7 @@ static int cramped(Terrain under)
     g.tiles[20][20].terrain = T_GRASS;
     int c = settle_at(0, 20, 20);
     g.tiles[20][21] = (Tile){.terrain = under, .city = NO_CITY, .improved = 1};
+    g.cities[c].spot_x = g.cities[c].spot_y = 0;                // it plans again, with the new land
     return c;
 }
 
@@ -146,80 +149,202 @@ static void people_without_land_work_in_town(void)
     g.cities[c].population = 4;                     // one tile to work, so three stay in town
     city_assign_workers(&g);
     CHECK(city_crafts(&g, c) == 3);
-    CHECK(g.cities[c].production == production + 3 && g.cities[c].trade == trade);
+    CHECK(g.cities[c].production == production + 3 && g.cities[c].trade == trade + 3);
     CHECK(g.cities[c].food == food - 3);
-    p.selected = -1;
-    menu_city(&p.menu, &g, c);
-    CHECK(strstr(p.menu.info[0], "Crafts 3"));
+    CityCard card;
+    city_card(&g, c, &card);
+    CHECK(strstr(card.people, "1 on the land, 3 in town"));
 }
 
-// --- The direction of a city ---
+// --- Up or wide, and the marker ---
 
-static int tiles_at(int people, Direction d)
+static int city_of(int people, bool tall)
 {
     world();
     int c = settle_at(0, 20, 20);
-    g.cities[c].direction = d;
+    city_set_tall(&g, c, tall);
     crowd(c, people);
-    return g.cities[c].tiles;
+    return c;
 }
 
-static void compact_cities_take_less_land(void)
+static void tall_cities_take_less_land(void)
 {
-    int grow = tiles_at(18, GROW), build = tiles_at(18, BUILD), trade = tiles_at(18, TRADE);
-    CHECK_MSG(build <= grow - 3 && trade <= grow - 3, "%d, %d, %d", grow, build, trade);
+    int wide = g.cities[city_of(18, false)].tiles, farmers = 18 - city_crafts(&g, 0);
+    int tall = g.cities[city_of(18, true)].tiles;
+    CHECK_MSG(wide >= 12 && tall <= 9, "%d and %d tiles", wide, tall);
+    CHECK_MSG(18 - city_crafts(&g, 0) <= farmers, "%d and %d farmers", farmers, 18 - city_crafts(&g, 0));
 }
 
-static City mixed_land(Direction d)
+static void it_grows_where_the_marker_is(void)
 {
-    world();
-    int c = settle_at(0, 20, 20);
-    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) if ((x + y) % 2) g.tiles[y][x].terrain = T_FOREST;
-    for (int y = 0; y < MAP_SIZE; y += 3) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].river = 1;
-    g.cities[c].direction = d;
-    crowd(c, 14);
-    return g.cities[c];
+    for (int k = 0; k < 40; k++) {
+        int c = city_of(1 + k % 14, k & 1);
+        Point spot = city_spot(&g.cities[c]);
+        CHECK(city_can_build_at(&g, c, spot));
+        int before = g.tiles[spot.y][spot.x].density;
+        crowd(c, g.cities[c].population + 1);
+        CHECK(g.tiles[spot.y][spot.x].density == before + 1);
+        CHECK(city_can_build_at(&g, c, city_spot(&g.cities[c])));
+    }
 }
 
-static void each_direction_is_best_at_something(void)
+static void the_marker_can_be_moved(void)
 {
-    City grow = mixed_land(GROW), build = mixed_land(BUILD), trade = mixed_land(TRADE);
-    CHECK_MSG(grow.food > build.food && grow.food > trade.food, "food %d %d %d", grow.food, build.food, trade.food);
-    CHECK_MSG(build.production > grow.production && build.production > trade.production, "production %d %d %d", grow.production, build.production, trade.production);
-    CHECK_MSG(trade.trade > grow.trade && trade.trade > build.trade, "trade %d %d %d", grow.trade, build.trade, trade.trade);
-    CHECK(build.food >= 0 && trade.food >= 0);
+    int c = city_of(6, false);
+    Point out = {-1, -1}, up = out;
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) {
+        if (!city_can_build_at(&g, c, (Point){x, y})) continue;
+        if (g.tiles[y][x].density) up = (Point){x, y}; else out = (Point){x, y};
+    }
+    CHECK(out.x >= 0 && up.x >= 0);
+    city_steer(&g, c, up);
+    crowd(c, 7);
+    CHECK(g.tiles[up.y][up.x].density == 2 && !g.cities[c].steered);
+    city_steer(&g, c, (Point){40, 40});                         // too far away: ignored
+    CHECK(!g.cities[c].steered && city_spot(&g.cities[c]).x != 40);
 }
 
-static void sideways_picks_the_direction(void)
+static void someone_in_the_way_does_not_move_the_marker(void)
+{
+    int c = city_of(4, false);
+    Point out = {-1, -1};
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++)
+        if (city_can_build_at(&g, c, (Point){x, y}) && !g.tiles[y][x].density) out = (Point){x, y};
+    city_steer(&g, c, out);
+    int w = put(U_WORKER, 0, out.x, out.y);
+    crowd(c, 5);                                                // it grows somewhere else meanwhile
+    CHECK(!g.tiles[out.y][out.x].density && g.cities[c].steered && city_spot(&g.cities[c]).x == out.x && city_spot(&g.cities[c]).y == out.y);
+    g.units[w].active = false;
+    crowd(c, 6);
+    CHECK(g.tiles[out.y][out.x].density == 1);
+}
+
+static void the_choice_moves_the_marker(void)
+{
+    int c = city_of(9, false);
+    city_set_tall(&g, c, true);
+    int ups = 0;
+    for (int i = 0; i < 6; i++) {
+        Point spot = city_spot(&g.cities[c]);
+        ups += g.tiles[spot.y][spot.x].density > 0;
+        crowd(c, g.cities[c].population + 1);
+    }
+    CHECK_MSG(ups >= 4, "%d of 6 up", ups);
+}
+
+static void sideways_picks_up_or_wide(void)
 {
     int w = town();
     g.units[w].active = false;
     p.selected = -1;
     press((Input){.a = true});
-    CHECK(p.screen == SCREEN_CITY && g.cities[0].direction == GROW && strstr(p.menu.title, "< Grow"));
+    CHECK(p.screen == SCREEN_CITY && !g.cities[0].tall);
     press((Input){.dir = {1, 0}});
-    CHECK(g.cities[0].direction == BUILD && strstr(p.menu.title, "< Build"));
-    press((Input){.dir = {1, 0}});
-    CHECK(g.cities[0].direction == TRADE && strstr(p.menu.title, "< Trade"));
-    press((Input){.dir = {1, 0}});
-    CHECK(g.cities[0].direction == GROW);
+    CHECK(g.cities[0].tall);
     press((Input){.dir = {-1, 0}});
-    CHECK(g.cities[0].direction == TRADE);
+    CHECK(!g.cities[0].tall);
     int at = p.menu.at;
-    press((Input){.dir = {1, 1}});                  // a sloppy push down is still just down
-    CHECK(g.cities[0].direction == TRADE && p.menu.at != at);
+    press((Input){.dir = {1, 1}});                              // a sloppy push down is still just down
+    CHECK(!g.cities[0].tall && p.menu.at != at);
 }
 
-static void rivals_pick_directions(void)
+static void the_c_buttons_move_the_marker(void)
 {
-    int seen[DIRECTIONS] = {0};
+    int w = town();
+    g.units[w].active = false;
+    crowd(0, 6);
+    p.selected = -1;
+    press((Input){.a = true});
+    int moved = 0;
+    static const Point WAYS[] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    for (int i = 0; i < 12; i++) {
+        Point before = city_spot(&g.cities[0]);
+        press((Input){.pan = WAYS[i % 4]});
+        Point now = city_spot(&g.cities[0]);
+        CHECK(city_can_build_at(&g, 0, now));
+        int right = (now.x - now.y) - (before.x - before.y), down = (now.x + now.y) - (before.x + before.y);
+        if (!right && !down) continue;
+        moved++;
+        CHECK(right * WAYS[i % 4].x + down * WAYS[i % 4].y > 0);
+    }
+    CHECK_MSG(moved >= 6 && g.cities[0].steered, "%d", moved);
+    CHECK(p.screen == SCREEN_CITY);
+}
+
+static void the_city_screen_says_what_comes_next(void)
+{
+    CityCard card;
+    int c = city_of(6, false);
+    g.cities[c].food = 3;
+    bool up = false, out = false;
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) {
+        if (!city_can_build_at(&g, c, (Point){x, y})) continue;
+        city_steer(&g, c, (Point){x, y});
+        city_card(&g, c, &card);
+        CHECK(!card.stuck && strstr(card.growth, g.tiles[y][x].density ? "Taller houses in" : "New houses in"));
+        if (g.tiles[y][x].density) up = true; else out = true;
+    }
+    CHECK(up && out);
+    g.cities[c].food = -1;
+    city_card(&g, c, &card);
+    CHECK(card.stuck && strstr(card.growth, "Starving"));
+}
+
+static void the_city_screen_fits(void)
+{
+    static Menu m;
+    CityCard card;
+    game_setup_world(&g, 41, 4, 1, WORLD_LAND);
+    g.players[0].human = 0;
+    while (g.turn < 150 && !g.win_kind) {
+        game_end_turn(&g);
+        for (int c = 0; c < g.city_count; c++) {
+            menu_city(&m, &g, c);
+            city_card(&g, c, &card);
+            for (int i = 0; i < m.count; i++) {
+                CHECK_MSG(strlen(m.lines[i].text) <= CITY_LIST_WIDTH, "%s", m.lines[i].text);
+                m.at = i;
+                menu_city(&m, &g, c);
+                int n = wrap_words(m.note, CITY_LIST_WIDTH);            // two lines at most
+                CHECK_MSG(strlen(m.note + n) <= CITY_LIST_WIDTH + 1, "%s", m.note);
+            }
+            CHECK_MSG(strlen(card.people) <= CITY_LINE && strlen(card.growth) <= 38 && strlen(card.buttons) <= CITY_LINE, "%s|%s", card.people, card.buttons);
+            CHECK(card.grown >= 0 && card.grown <= 100);
+        }
+    }
+}
+
+static void long_words_wrap(void)
+{
+    CHECK(wrap_words("short", 10) == 5 && wrap_words("two words here", 10) == 9 && wrap_words("unbreakable", 5) == 5);
+}
+
+static void the_camera_makes_room_for_the_list(void)
+{
+    int w = town();
+    g.units[w].active = false;
+    p.selected = -1;
+    Camera before = player_camera(&p);
+    press((Input){.a = true});
+    for (int i = 0; i < 60; i++) player_update(&p, &g, (Input){0}, 1 / 60.0f);
+    Camera open = player_camera(&p);
+    CHECK((open.x - open.y) - (before.x - before.y) > 4);       // looks to the right, so the city is on the left
+    press((Input){.b = true});
+    for (int i = 0; i < 60; i++) player_update(&p, &g, (Input){0}, 1 / 60.0f);
+    Camera closed = player_camera(&p);
+    CHECK(fabsf(closed.x - before.x) < 0.1f && fabsf(closed.y - before.y) < 0.1f);
+}
+
+static void rivals_go_up_and_wide(void)
+{
+    int tall = 0, all = 0;
     for (int seed = 0; seed < 4; seed++) {
         game_setup_world(&g, 300 + seed, 4, 1, WORLD_LAND);
         g.players[0].human = 0;
         while (g.turn < 90 && !g.win_kind) game_end_turn(&g);
-        for (int i = 0; i < g.city_count; i++) seen[g.cities[i].direction]++;
+        for (int i = 0; i < g.city_count; i++) tall += g.cities[i].tall, all++;
     }
-    CHECK_MSG(seen[GROW] && seen[BUILD] && seen[TRADE], "%d %d %d", seen[GROW], seen[BUILD], seen[TRADE]);
+    CHECK_MSG(tall && tall < all, "%d of %d", tall, all);
 }
 
 // --- Something to do for workers ---
@@ -284,21 +409,6 @@ static void idle_workers_go_and_help(void)
     for (int i = 0; i < 5; i++) game_end_turn(&g);
     const Tile *s = &g.tiles[g.units[one].at.y][g.units[one].at.x], *t = &g.tiles[g.units[two].at.y][g.units[two].at.x];
     CHECK(s->density && t->density && s->city != t->city);
-}
-
-static int tiles_with(int people)
-{
-    world();
-    int c = settle_at(0, 20, 20);
-    crowd(c, people);
-    return g.cities[c].tiles;
-}
-
-static void big_cities_grow_up_not_out(void)
-{
-    int village = tiles_with(12), town = tiles_with(24), city = tiles_with(36);
-    CHECK_MSG(village >= 7, "%d", village);
-    CHECK_MSG(city - town <= 5 && city - town <= town - village, "%d then %d", town - village, city - town);
 }
 
 static void nobody_is_sent_to_farm_the_middle(void)
@@ -523,9 +633,10 @@ int main(void)
     RUN(a_city_shows_the_land_it_works); RUN(a_worker_shows_where_to_build);
     RUN(a_covered_farm_moves); RUN(it_looks_for_fertile_land); RUN(it_keeps_to_land_that_suits_it);
     RUN(it_leaves_the_middle_and_other_farms_alone); RUN(with_nowhere_to_go_it_is_lost); RUN(people_without_land_work_in_town);
-    RUN(big_cities_grow_up_not_out);
-    RUN(compact_cities_take_less_land); RUN(each_direction_is_best_at_something); RUN(sideways_picks_the_direction);
-    RUN(rivals_pick_directions); RUN(after_the_farms_come_roads);
+    RUN(tall_cities_take_less_land); RUN(it_grows_where_the_marker_is); RUN(the_marker_can_be_moved);
+    RUN(someone_in_the_way_does_not_move_the_marker); RUN(the_choice_moves_the_marker); RUN(sideways_picks_up_or_wide);
+    RUN(the_c_buttons_move_the_marker); RUN(rivals_go_up_and_wide);
+    RUN(the_city_screen_says_what_comes_next); RUN(the_city_screen_fits); RUN(long_words_wrap); RUN(the_camera_makes_room_for_the_list); RUN(after_the_farms_come_roads);
     RUN(workers_in_town_help); RUN(the_menu_offers_to_help); RUN(idle_workers_go_and_help);
     RUN(nobody_is_sent_to_farm_the_middle); RUN(a_worker_among_houses_is_told_why);
     RUN(a_worker_on_worked_land_can_build); RUN(a_worker_offers_a_road_to_the_next_town); RUN(the_card_describes_the_land);

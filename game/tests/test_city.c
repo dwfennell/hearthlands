@@ -36,6 +36,7 @@ static void build(int city, int x, int y, int density)
 {
     Tile *t = &g.tiles[y][x];
     if (!t->density) { g.cities[city].tiles++; t->claimed = ++g.claims; }
+    g.cities[city].spot_x = g.cities[city].spot_y = 0;          // it plans again
     g.cities[city].population += density - t->density;
     t->density = density;
     t->city = city;

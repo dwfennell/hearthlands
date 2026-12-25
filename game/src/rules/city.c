@@ -116,13 +116,6 @@ static void find_touching(const Game *g)
     for (int i = 0; i < g->city_count; i++) touching[i] = __builtin_popcountll(beside[i]);
 }
 
-static const DirectionInfo DIRECTION[] = DIRECTION_TABLE;
-
-static int land_worth(const DirectionInfo *aim, Yield y)
-{
-    return y.food + y.production * (1 + aim->extra_production) + y.trade * (1 + aim->extra_trade);
-}
-
 void workers_city(Game *g, int city)
 {
     typedef struct { Point at; Yield yield; int16_t distance; } Choice;
@@ -140,20 +133,18 @@ void workers_city(Game *g, int city)
 
     int food = CENTER_YIELD.food - c->population, production = CENTER_YIELD.production + (helped[city] ? HELP_PRODUCTION : 0);
     int trade = CENTER_YIELD.trade + TOUCHING_TRADE * touching[city];
-    const DirectionInfo *aim = &DIRECTION[c->direction % DIRECTIONS];
-    int crafts = 0, craft_worth = land_worth(aim, (Yield){0, aim->craft_production, aim->craft_trade});
+    int crafts = 0;
     for (int citizen = 0; citizen < c->population; citizen++) {
         int best = -1, best_score = -1;
-        bool hungry = food < aim->surplus;
+        bool hungry = food < SURPLUS_WANTED;
         for (int i = 0; i < count; i++) {
             Yield y = choices[i].yield;
-            int score = hungry ? y.food * 16 + y.food + y.production + y.trade : land_worth(aim, y) * 16 + y.food;
+            int all = y.food + y.production + y.trade, score = hungry ? y.food * 16 + all : all * 16 + y.food;
             if (score < best_score || (score == best_score && choices[i].distance >= choices[best].distance)) continue;
             best = i;
             best_score = score;
         }
-        // A city that grows sends everyone to the land it has; the others want it to be worth their while.
-        if (best < 0 || (aim->compact && !hungry && land_worth(aim, choices[best].yield) < craft_worth)) { crafts = c->population - citizen; break; }
+        if (best < 0) { crafts = c->population - citizen; break; }
         Tile *t = &g->tiles[choices[best].at.y][choices[best].at.x];
         t->worked = 1;
         t->city = city;
@@ -162,11 +153,12 @@ void workers_city(Game *g, int city)
         trade += choices[best].yield.trade;
         choices[best] = choices[--count];
     }
-    production += crafts * aim->craft_production;
-    trade += crafts * aim->craft_trade;
+    production += crafts * CRAFT_PRODUCTION;
+    trade += crafts * CRAFT_TRADE;
     c->food = food;
     c->production = production;
     c->trade = trade;
+    city_plan(g, city);
 }
 
 void city_helpers(const Game *g, bool out[MAX_CITIES])
@@ -305,38 +297,102 @@ static bool pick_claim(Game *g, int city, Point *out)
     return best > -100;
 }
 
-// The oldest tile that is closed in enough to build upward. A tile turns dense
-// only among houses, so a city thins out toward its edge.
+// How many sides of a house are built as tall, or can never be built.
+static int closed_sides(const Game *g, int x, int y)
+{
+    int closed = 0;
+    for (int d = 0; d < 4; d++) {
+        int u = x + SIDES[d].x, v = y + SIDES[d].y;
+        closed += !map_buildable(g, u, v) || g->tiles[v][u].density >= g->tiles[y][x].density;
+    }
+    return closed;
+}
+
+// The oldest tile that is closed in enough to build upward.
 static bool pick_denser(const Game *g, int city, int sides, Point *out)
 {
     int oldest = -1;
     EACH_NEAR(&g->cities[city], 0, x, y) {
         const Tile *t = &g->tiles[y][x];
-        if (!in_city(g, city, x, y) || t->density >= DENSITY_MAX) continue;
-        int closed = 0;
-        for (int d = 0; d < 4; d++) {
-            int u = x + SIDES[d].x, v = y + SIDES[d].y;
-            closed += !map_buildable(g, u, v) || g->tiles[v][u].density >= t->density;
-        }
-        if (closed < sides || (oldest >= 0 && t->claimed > oldest)) continue;
+        if (!in_city(g, city, x, y) || t->density >= DENSITY_MAX || closed_sides(g, x, y) < sides) continue;
+        if (oldest >= 0 && t->claimed > oldest) continue;
         oldest = t->claimed;
         *out = (Point){x, y};
     }
     return oldest >= 0;
 }
 
+static bool pick_spot(Game *g, int city, Point *out)
+{
+    const City *c = &g->cities[city];
+    bool up_first = c->tall ? c->growths % TALL_OUT != TALL_OUT - 1 : c->growths % WIDE_UP == WIDE_UP - 1;
+    int sides = c->tall ? UP_SIDES : WIDE_SIDES;
+    return up_first ? pick_denser(g, city, sides, out) || pick_claim(g, city, out)
+                    : pick_claim(g, city, out) || pick_denser(g, city, UP_SIDES, out);
+}
+
+// --- The marker ---
+
+static const Point NOWHERE = {-1, -1};
+
+Point city_spot(const City *c) { return (Point){c->spot_x, c->spot_y}; }
+
+bool city_can_build_at(const Game *g, int city, Point at)
+{
+    if (!map_buildable(g, at.x, at.y)) return false;
+    const Tile *t = &g->tiles[at.y][at.x];
+    if (t->density) return t->city == city && t->density < DENSITY_MAX && closed_sides(g, at.x, at.y) >= UP_SIDES;
+    for (int d = 0; d < 4; d++) if (in_city(g, city, at.x + SIDES[d].x, at.y + SIDES[d].y)) return true;
+    return false;
+}
+
+static void move_marker(City *c, Point at, bool steered)
+{
+    c->spot_x = at.x;
+    c->spot_y = at.y;
+    c->steered = steered;
+}
+
+void city_plan(Game *g, int city)
+{
+    City *c = &g->cities[city];
+    Point at = NOWHERE;                             // if the city is full
+    if (city_can_build_at(g, city, city_spot(c))) return;
+    pick_spot(g, city, &at);
+    move_marker(c, at, false);
+}
+
+void city_steer(Game *g, int city, Point at)
+{
+    if (city_can_build_at(g, city, at)) move_marker(&g->cities[city], at, true);
+}
+
+void city_set_tall(Game *g, int city, bool tall)
+{
+    City *c = &g->cities[city];
+    if (c->tall == tall) return;
+    c->tall = tall;
+    move_marker(c, NOWHERE, false);
+    city_plan(g, city);
+}
+
 static bool grow(Game *g, int city)
 {
-    Point at;
-    // The bigger the city, the more it builds up instead of out.
-    int tiles = g->cities[city].tiles, growths = g->cities[city].growths;
-    bool compact = DIRECTION[g->cities[city].direction % DIRECTIONS].compact;
-    int tall = compact ? COMPACT_TILES : TALL_TILES, sides = ENCLOSED_SIDES - compact;
-    bool up_first = tiles >= tall ? growths % 6 != 0 : tiles >= TOWN_TILES ? growths % 2 : growths % 3 == 2;
-    bool found = up_first ? pick_denser(g, city, sides, &at) || pick_claim(g, city, &at)
-                          : pick_claim(g, city, &at) || pick_denser(g, city, sides, &at);
-    if (found) build_up(g, city, at);
-    return found;
+    City *c = &g->cities[city];
+    city_plan(g, city);
+    Point at = city_spot(c), other;
+    bool open = city_can_build_at(g, city, at), waits = open && !g->tiles[at.y][at.x].density && in_the_way(g, c->owner, at);
+    if (!open) return false;
+    if (waits && pick_spot(g, city, &other)) {      // someone stands there: build elsewhere for now
+        build_up(g, city, other);
+        if (!c->steered) move_marker(c, NOWHERE, false);
+    } else if (waits) return false;
+    else {
+        build_up(g, city, at);
+        move_marker(c, NOWHERE, false);
+    }
+    city_plan(g, city);
+    return true;
 }
 
 void city_shrink_at(Game *g, int city, Point at, bool ruins)

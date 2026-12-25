@@ -25,8 +25,8 @@
 #ifndef EXHIBITION_ALARM
 #define EXHIBITION_ALARM 80        // how much more a rival wants to fight whoever builds it
 #endif
-#ifndef GROWN_UP
-#define GROWN_UP 26                 // people in a city before it is told to do more than grow
+#ifndef WIDE_ENOUGH
+#define WIDE_ENOUGH 14              // tiles before a rival's city is told to build up
 #endif
 #define UNIT_STEPS 8                // most actions for one unit in one turn
 #define NEAR 4                      // tiles that count as gathered
@@ -34,7 +34,7 @@
 
 Nature NATURE[PEOPLES] = {
     [ASHFOLK] = {7, 6, 8}, [TIDEWARDENS] = {5, 7, 5}, [OAKHOLDERS] = {5, 8, 3},
-    [STONEKIN] = {6, 4, 6}, [SUNFIELDERS] = {4, 5, 6}, [FROSTMERE] = {6, 8, 5},
+    [STONEKIN] = {6, 4, 6}, [SUNFIELDERS] = {6, 4, 5}, [FROSTMERE] = {6, 8, 5},
 };
 
 typedef enum { AI_LOOK, AI_SITES, AI_PLAN, AI_ROUTE, AI_CITIES, AI_ROADS, AI_UNITS, AI_DONE } AiPhase;
@@ -520,15 +520,11 @@ static bool can_afford(const Game *g, int player)
     return p->gold_rate - making > 0 || p->gold > 60 + (making - p->gold_rate) * 10;
 }
 
-// Young cities grow. Later ones make soldiers in bad times, and otherwise suit their people.
-static Direction pick_direction(const Game *g, int city)
+// Take land first, then build up on it. The hungry stay wide, for their farms.
+static bool wants_tall(const Game *g, int city)
 {
     const City *c = &g->cities[city];
-    const Player_State *p = &g->players[c->owner];
-    if (c->population < GROWN_UP) return GROW;
-    if (p->gold < 25 && p->gold_rate < 0) return TRADE;
-    if (p->stance == STANCE_DEFEND || p->stance == STANCE_PREPARE || c->item == ITEM_BUILDING(B_EXHIBITION)) return BUILD;
-    return (city + NATURE[p->nature].science) % 2 ? TRADE : BUILD;
+    return c->tiles >= WIDE_ENOUGH && (c->tall ? c->food > 0 : c->food > 2);
 }
 
 static int building_worth(const Game *g, int city, int b)
@@ -1141,7 +1137,7 @@ bool ai_step(Game *g)
     case AI_CITIES:
         while (ai.index < g->city_count && !mine(g, ai.index)) ai.index++;
         if (ai.index >= g->city_count) { next_phase(); return true; }
-        g->cities[ai.index].direction = pick_direction(g, ai.index);
+        city_set_tall(g, ai.index, wants_tall(g, ai.index));
         run_city(g, ai.index++);
         return true;
     case AI_ROADS: roads_plan(g, ai.player); next_phase(); return true;

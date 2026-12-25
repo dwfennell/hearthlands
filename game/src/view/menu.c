@@ -140,7 +140,7 @@ static void describe(Menu *m, int item)
     if (ITEM_IS_UNIT(item)) {
         const UnitInfo *t = &UNITS[item - 1];
         if (item - 1 == U_SETTLER) SAY(m->note, "Founds a city. Takes %d people along.", SETTLER_PEOPLE);
-        else if (item - 1 == U_WORKER) SAY(m->note, "Builds farms, mines, and roads between cities.");
+        else if (item - 1 == U_WORKER) SAY(m->note, "Builds farms, mines and roads.");
         else if (unit_capacity(item - 1)) SAY(m->note, "Carries %d units over the sea.", unit_capacity(item - 1));
         else SAY(m->note, "Attack %d  Defense %d  Moves %d%s", t->attack, t->defense, t->moves, t->range > 1 ? "  Shoots" : "");
     } else if (ITEM_IS_BUILDING(item)) SAY(m->note, "%s", BUILDINGS[item - 32].help);
@@ -150,35 +150,21 @@ static void describe(Menu *m, int item)
 void menu_city(Menu *m, const Game *g, int city)
 {
     const City *c = &g->cities[city];
-    const Player_State *p = &g->players[c->owner];
-    static const char *AIMS[] = {[GROW] = "Grow: spread out", [BUILD] = "Build: make more", [TRADE] = "Trade: gold, science"};
-    menu_clear(m, "");
-    SAY(m->title, "%-13s < %s >", city_name(g, city), AIMS[c->direction % DIRECTIONS]);
+    menu_clear(m, city_name(g, city));
     m->team = c->owner;
-    CityLimit limit = city_limit(c);
-    int turns = city_turns_to_grow(c), room = city_content_limit(c);
-    char growth[24];
-    if (limit == LIMIT_WATER) SAY(growth, "Needs an aqueduct");
-    else if (limit == LIMIT_CONTENT) SAY(growth, "Unrest: no growth");
-    else if (turns > 0) SAY(growth, "Grows in %d", turns);
-    else SAY(growth, "%s", turns == 0 ? "Full" : c->food < 0 ? "Starving" : "Not growing");
-    int crafts = city_crafts(g, city);
-    if (crafts) SAY(m->info[0], "People %d of %d  Crafts %d  %s", c->population, room, crafts, growth);
-    else SAY(m->info[0], "People %d of %d   %s", c->population, room, growth);
-    SAY(m->info[1], "Food %+d  Making %d  Trade %d   Gold %d", c->food, city_production(g, c), c->trade, p->gold);
     for (int item = 1; item < ITEM_COUNT; item++) {
         if (!city_can_make(g, city, item)) continue;
         const char *mark = item == c->item ? ">" : " ";
-        if (item == ITEM_WEALTH) menu_add(m, item, true, "%s%-18s", mark, item_name(item));
+        if (item == ITEM_WEALTH) menu_add(m, item, true, "%s%s", mark, item_name(item));
         else if (item == ITEM_UNIT(U_SETTLER) && c->population < SETTLER_CITY_MIN)
-            menu_add(m, item, false, "%s%-18s needs %d people", mark, item_name(item), SETTLER_CITY_MIN);
-        else menu_add(m, item, true, "%s%-18s %3d turns", mark, item_name(item), city_turns_to_make(g, city, item));
+            menu_add(m, item, false, "%s%-16s  --", mark, item_name(item));
+        else menu_add(m, item, true, "%s%-16s %3d", mark, item_name(item), city_turns_to_make(g, city, item));
     }
     menu_move(m, 0);
-    if (m->count) describe(m, m->lines[m->at].value);
-    int buy = city_buy_cost(g, city);
-    if (buy) SAY(m->foot, "A:make  R:buy (%d gold)  Z:auto %s", buy, c->automatic ? "on" : "off");
-    else SAY(m->foot, "A:make  Z:auto %s  B:back", c->automatic ? "on" : "off");
+    if (!m->count) return;
+    int chosen = m->lines[m->at].value;
+    if (chosen == ITEM_UNIT(U_SETTLER) && !m->lines[m->at].on) SAY(m->note, "Needs a city of %d people.", SETTLER_CITY_MIN);
+    else describe(m, chosen);
 }
 
 // --- Learning ---
@@ -257,8 +243,8 @@ void menu_game(Menu *m, const Game *g)
 void menu_help(Menu *m)
 {
     static const char *LINES[] = {
-        "Found cities. They spread by themselves.", "Walk onto a galley to board it, and push", "the galley at a shore to land.",
-        "Win by holding 35% of the land or all the", "capitals (*), by building the Great", "Exhibition, or on score at turn 200.", "Workers build on land your cities work.",
+        "Cities build when they have spare food:", "Wide on new land, or Up on their houses.", "C moves the marker for the next houses.", "People work land, or make things in town.",
+        "Walk onto a galley; push it ashore to land.", "Win with 40% of the land, all capitals (*),", "the Great Exhibition, or score, turn 200.",
         "A:orders, city   B:let go   R:next unit", "Z:hold or wait   L:menu     START:end turn", "Enemies on your houses burn them down!"};
     menu_clear(m, "How to play");
     for (unsigned i = 0; i < sizeof LINES / sizeof LINES[0]; i++) menu_add(m, 0, false, "%s", LINES[i]);

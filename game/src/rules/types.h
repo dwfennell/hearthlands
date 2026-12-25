@@ -54,15 +54,16 @@ typedef struct {
 
 typedef struct {
     Point center, low, high;            // low and high box in the built tiles
-    uint16_t population, food_store, growths, tiles;
+    uint16_t population, food_store;
+    // Counts share what were two-byte fields with the marker, so that older saves still open.
+    uint8_t spot_x, growths, spot_y, tiles;     // spot: where it builds next, see city_spot
     int16_t food, production, trade;    // per turn, after feeding citizens
     int16_t build_store;
     uint16_t buildings;                 // one bit for each BuildingType
     uint8_t owner, item, damage, links, name;
-    uint8_t automatic : 1, bought : 1, direction : 2;
+    uint8_t automatic : 1, bought : 1;
+    uint8_t tall : 1, steered : 1;      // tall: builds up, not out; steered: its owner moved the marker
 } City;
-
-typedef enum { GROW, BUILD, TRADE, DIRECTIONS } Direction;      // what a city is for; its owner decides
 
 typedef enum { ORDER_NONE, ORDER_FORTIFY, ORDER_IMPROVE, ORDER_ROAD, ORDER_AUTO, ORDER_SLEEP, ORDER_GOTO, ORDER_ROUTE } Order;
 

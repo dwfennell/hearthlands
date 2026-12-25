@@ -35,33 +35,25 @@
 
 // Cities.
 #define FIELD_RANGE 2               // citizens work this far from any city tile
-// What each direction asks for. Surplus: food first until this much is left over.
-// Then land is worth all it gives, and `extra` for what the city is after. People
-// with no land worth working make things in town.
-typedef struct { int8_t surplus; int8_t extra_production, extra_trade; int8_t craft_production, craft_trade; bool compact; } DirectionInfo;
-#define DIRECTION_TABLE { \
-    [GROW]  = {3, 0, 0, 1, 0, false}, \
-    [BUILD] = {2, 2, 0, CRAFT_BUILD, 0, true}, \
-    [TRADE] = {2, 0, 2, 0, CRAFT_TRADE, true} }
-#define HELP_PRODUCTION 2           // from workers who stay in town, one team for each city
-#ifndef CRAFT_BUILD
-#define CRAFT_BUILD 3
+#define SURPLUS_WANTED 3            // food first until this much is left over; then land is worth all it gives
+// What people with no land to work make in town.
+#ifndef CRAFT_PRODUCTION
+#define CRAFT_PRODUCTION 1
 #endif
 #ifndef CRAFT_TRADE
-#define CRAFT_TRADE 3
+#define CRAFT_TRADE 1
 #endif
+#define HELP_PRODUCTION 2           // from workers who stay in town, one team for each city
 #define STORE_BASE 6                // food needed to grow: base + a share of population
 #ifndef STORE_PERCENT
 #define STORE_PERCENT 180           // that share, in percent
 #endif
 #define DENSITY_MAX 3
-#define COMPACT_TILES 4             // a city told to stay compact mostly builds up from here
-#define TOWN_TILES 9                // from this size, every other house goes up
-#ifndef TALL_TILES
-#define TALL_TILES 20               // from this one, five in six
-#endif
+#define WIDE_UP 3                   // a wide city builds up once in this many times
+#define TALL_OUT 6                  // a tall one builds out once in this many
 #define FERTILE_PULL 3              // how far a covered farm goes for better land
-#define ENCLOSED_SIDES 3            // sides built or unbuildable before a tile gets denser
+#define UP_SIDES 2                  // sides as tall (or water, or a mountain) before a house can go up
+#define WIDE_SIDES 3                // a wide city waits for this many, so it thins out toward its edge
 #define RUINS_TURNS 5
 #define ROAD_RANGE 6                // gap between two cities that workers will offer to cross
 #define TOUCHING_TRADE 2            // for each city that touches this one
@@ -102,7 +94,7 @@ typedef struct { int8_t surplus; int8_t extra_production, extra_trade; int8_t cr
 #define WEALTH_PERCENT 50            // of production, as gold
 #define WORKSHOP_PERCENT 50
 #define GRANARY_KEEPS 50            // percent of the food store kept after growing
-#define IMPROVE_TURNS 3
+#define IMPROVE_TURNS 4
 #define ROAD_TURNS 1
 
 // Money and learning, in percent of trade kept as gold by Focus_Kind.
@@ -124,7 +116,7 @@ typedef struct { const char *name; uint8_t bonus, amount; const char *good_at; }
 extern const PeopleInfo PEOPLE[PEOPLES];
 #define PEOPLE_TABLE { \
     [ASHFOLK]     = {"Ashfolk", BONUS_ATTACK, 20, "Soldiers attack harder"}, \
-    [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 7, "Cities earn more gold"}, \
+    [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 9, "Cities earn more gold"}, \
     [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 4, "Cities learn faster"}, \
     [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 10, "Cities make things faster"}, \
     [SUNFIELDERS] = {"Sunfielders", BONUS_DIGGING, 1, "Workers finish a turn sooner"}, \
@@ -171,7 +163,7 @@ extern const PeopleInfo PEOPLE[PEOPLES];
 // Winning.
 #define LAST_TURN 200
 #ifndef DOMINION_PERCENT
-#define DOMINION_PERCENT 35
+#define DOMINION_PERCENT 40
 #endif
 #ifndef EXHIBITION_COST
 #define EXHIBITION_COST 1500
@@ -222,7 +214,7 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
 
 // The real cost is cost x (100 + cost x slope / 100) / 100: later ideas take much longer.
 #ifndef TECH_SLOPE
-#define TECH_SLOPE 240
+#define TECH_SLOPE 220
 #endif
 typedef struct { uint16_t cost; uint8_t needs[2]; const char *name; } TechInfo;
 #define TECH_TABLE { \
