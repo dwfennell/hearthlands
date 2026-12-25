@@ -33,7 +33,7 @@ enum {
     SPR_CURSOR = SPR_FOG_EDGE + PATH_PIECES, SPR_CURSOR_HOLDING,
     SPR_MARK_WORKED, SPR_MARK_TO_DO,
     SPR_GROUND_END,
-    SPR_SCAFFOLD = SPR_GROUND_END, SPR_RUINS, SPR_FARM, SPR_FISHERY,
+    SPR_SCAFFOLD = SPR_GROUND_END, SPR_RUINS, SPR_FARM, SPR_FISHERY, SPR_FORT, SPR_CASTLE,
     SPR_FOREST, SPR_HILLS = SPR_FOREST + VARIANTS, SPR_MOUNTAIN = SPR_HILLS + VARIANTS,
     SPR_MINE = SPR_MOUNTAIN + 3, SPR_LUMBER = SPR_MINE + 2,
     SPR_BUILDING = SPR_LUMBER + 2,                  // 4 players x 3 densities x 4 variants
@@ -131,7 +131,7 @@ void map_view_init(void)
     static const struct { uint8_t sprite; const char *name; } ONE[] = {
         {SPR_COAST, "coast"}, {SPR_FOREST_FLOOR, "forest"}, {SPR_HILL_FLOOR, "hills"}, {SPR_MOUNTAIN_FLOOR, "mountain"},
         {SPR_CURSOR, "cursor"}, {SPR_CURSOR_HOLDING, "cursor_holding"}, {SPR_MARK_WORKED, "mark_worked"}, {SPR_MARK_TO_DO, "mark_to_do"},
-        {SPR_SCAFFOLD, "scaffold"}, {SPR_RUINS, "ruins"}, {SPR_FARM, "farm"}, {SPR_FISHERY, "fishery"}, {SPR_CLASH, "clash"}};
+        {SPR_SCAFFOLD, "scaffold"}, {SPR_RUINS, "ruins"}, {SPR_FARM, "farm"}, {SPR_FISHERY, "fishery"}, {SPR_FORT, "fort"}, {SPR_CASTLE, "castle"}, {SPR_CLASH, "clash"}};
     static const struct { uint8_t sprite, from, to; const char *name; } SET[] = {
         {SPR_OCEAN, 0, 4, "ocean"}, {SPR_GRASS, 0, 2, "grass"}, {SPR_PLAINS, 0, 2, "plains"}, {SPR_FIELD, 0, 2, "field"},
         {SPR_SHORE, 1, 16, "shore"}, {SPR_RIVER, 0, 16, "river"}, {SPR_ROAD, 0, 16, "road"}, {SPR_FOG_EDGE, 1, 16, "fog_edge"},
@@ -242,6 +242,7 @@ static inline int object_sprite(const Game *g, const Tile *t, int x, int y, cons
         if (a->at.x == x && a->at.y == y && a->progress < 0.5f) return SPR_SCAFFOLD;
     }
     if (t->density) return SPR_BUILDING + g->cities[t->city].owner * 12 + (t->density - 1) * 4 + variant(x, y);
+    if (t->fort) return t->castle ? SPR_CASTLE : SPR_FORT;
     if (t->ruins) return SPR_RUINS;
     if (t->improved) {
         static const uint8_t WORKS[] = {[T_COAST] = SPR_FISHERY, [T_GRASS] = SPR_FARM, [T_PLAINS] = SPR_FARM,

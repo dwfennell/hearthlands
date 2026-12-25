@@ -96,6 +96,7 @@
 #define GRANARY_KEEPS 50            // percent of the food store kept after growing
 #define IMPROVE_TURNS 4
 #define ROAD_TURNS 1
+#define FORT_TURNS 5                // for a castle too, on bare land or in place of a fort
 
 // Money and learning, in percent of trade kept as gold by Focus_Kind.
 #define GOLD_SHARE {50, 80, 25}
@@ -134,10 +135,18 @@ extern const PeopleInfo PEOPLE[PEOPLES];
 #ifndef WALLS_PERCENT
 #define WALLS_PERCENT 75            // at the center, on top
 #endif
+#ifndef FORT_PERCENT
+#define FORT_PERCENT 50             // for whoever holds it, on top of the terrain
+#endif
+#ifndef CASTLE_PERCENT
+#define CASTLE_PERCENT 75
+#endif
+#define FORT_TECH K_MASONRY
+#define CASTLE_TECH K_FEUDALISM
 #define FORTIFY_PERCENT 40
 #define VETERAN_PERCENT 25
 #define SPEAR_PERCENT 60            // spearmen and pikemen against riders
-#define SIEGE_PERCENT 60            // catapults and cannons against a city center
+#define SIEGE_PERCENT 60            // catapults and cannons against a city center or a fort
 #ifndef MILITIA_BASE
 #define MILITIA_BASE 3              // strength of a city with no soldiers
 #endif

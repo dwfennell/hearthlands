@@ -24,7 +24,7 @@ void menu_move(Menu *m, int by);
 int  menu_value(const Menu *m);                     // of the chosen line, or -1 if it is empty or off
 
 typedef enum {
-    DO_FOUND, DO_IMPROVE, DO_ROAD, DO_AUTO, DO_FORTIFY, DO_SKIP, DO_HEAL, DO_GOTO, DO_UPGRADE, DO_DISBAND,
+    DO_FOUND, DO_IMPROVE, DO_ROAD, DO_AUTO, DO_FORTIFY, DO_SKIP, DO_HEAL, DO_GOTO, DO_UPGRADE, DO_DISBAND, DO_FORT,
     DO_WAKE, DO_ROUTE, DO_HELP, DO_ATTACK = 32,        // and up: 32 + the place around the unit, 5x5
     DO_CARGO = 100                  // and up: 100 + the unit aboard
 } UnitAction;

@@ -796,6 +796,56 @@ def ruins():
     return o.img
 
 
+def ramparts(o, a, b, h, top):
+    """A square of walls with a tower on each corner and a gate in front."""
+    r = 0.13
+    def corner(u, v):
+        o.tower(u - r, v - r, u + r, v + r, h + 4, STONE, top)
+        x, y = o.at(u + r, v + r, h + 4)
+        o.draw.point([(x, y - 1), (x - 2, y - 2), (x + 2, y - 2)], fill=PAL["STONE_DK"])
+    corner(a, a)
+    o.walls(a, a, b, a + 0.04, h, *STONE)
+    o.walls(a, a, a + 0.04, b, h, *STONE)
+    yield
+    corner(b, a)
+    corner(a, b)
+    o.walls(a, b - 0.06, b, b, h, *STONE)
+    o.walls(b - 0.06, a, b, b, h, *STONE)
+    for k in range(1, 6):                           # battlements
+        t = a + (b - a) * k / 6
+        for u, v in ((t, b), (b, t)):
+            x, y = o.at(u, v, h + 1)
+            o.draw.point([(x, y)], fill=PAL["SNOW" if v == b else "STONE"])
+    x, y = o.at((a + b) / 2, b, 0)
+    o.draw.rectangle([x - 1, y - 3, x + 1, y], fill=PAL["INK"])
+    corner(b, b)
+
+
+def fort():
+    o = Obj()
+    o.pave("SAND_DK", 0.04)
+    walls = ramparts(o, 0.16, 0.84, 5, "STONE")
+    next(walls)
+    o.house(0.36, 0.34, 0.62, 0.6, 4, 4, WOOD, THATCH)
+    next(walls, None)
+    return o.img
+
+
+def castle():
+    o = Obj()
+    o.pave("STONE_DK", 0.02)
+    walls = ramparts(o, 0.14, 0.86, 7, "SNOW")
+    next(walls)
+    o.tower(0.28, 0.28, 0.62, 0.62, 18, STONE, "SNOW")
+    for u, v, h in ((0.45, 0.62, 13), (0.62, 0.45, 13)):
+        o.dot("INK", u, v, h)
+    for u, v in ((0.28, 0.62), (0.45, 0.62), (0.62, 0.62), (0.62, 0.45), (0.62, 0.28)):
+        x, y = o.at(u, v, 19)
+        o.draw.point([(x, y), (x, y - 1)], fill=PAL["STONE"])
+    next(walls, None)
+    return o.img
+
+
 def team_roofs(img):
     """Roofs in the first player's color. The game swaps in the others' (see map_view.c)."""
     swap = {PAL["ROOF"]: PAL["TEAM0"], PAL["ROOF_DK"]: PAL["TEAM0_DK"]}
@@ -817,7 +867,7 @@ def main():
         "field0": ground(field(True)), "field1": ground(field(False)),
         "scaffold": scaffold(),
         "cursor": cursor("CURSOR"), "cursor_holding": cursor("BANNER"),
-        "mark_worked": mark("SAND", 1), "mark_to_do": mark("MARK"), "ruins": ruins(),
+        "mark_worked": mark("SAND", 1), "mark_to_do": mark("MARK"), "ruins": ruins(), "fort": fort(), "castle": castle(),
         "farm": farm(), "mine0": mine(0), "mine1": mine(1), "lumber0": lumber(0), "lumber1": lumber(1), "fishery": fishery(), "clash": clash(),
     }
     for mask in range(16):

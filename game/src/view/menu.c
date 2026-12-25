@@ -82,7 +82,7 @@ static void worker_orders(Menu *m, const Game *g, int unit)
     if (here->density) SAY(m->info[0], "Can't build on houses. Go to marked land.");
     else if (land_for_houses(g, u->at)) SAY(m->info[0], "Houses will go here. Farm further out.");
     else if (unit_can_improve(g, unit) && !land_needs_work(g, u->at)) SAY(m->info[0], "Nobody works this land yet.");
-    if (!here->density && !here->improved && !unit_aboard(g, unit)) {
+    if (!here->density && !here->improved && !here->fort && !unit_aboard(g, unit)) {
         int turns = dig_turns(g, u->owner, IMPROVE_TURNS);
         menu_add(m, DO_IMPROVE, unit_can_improve(g, unit) && u->moves, "Build a %s  +%s  (%d turns)", improve_name(here), gives, turns);
     }
@@ -97,6 +97,7 @@ static void describe_order(Menu *m)
     int at = m->at < 0 || m->at >= m->count ? 0 : m->at, value = m->lines[at].value;
     if (value == DO_ROUTE) SAY(m->note, "Joined cities each have room for %d more.", CONTENT_LINK);
     if (value == DO_ROAD) SAY(m->note, "Everyone goes twice as far along roads.");
+    if (value == DO_FORT) SAY(m->note, "It helps whoever stands in it, so guard it.");
     if (value == DO_HELP) SAY(m->note, "One team of workers can help in each city.");
     if (value == DO_AUTO) SAY(m->note, "They lay roads, improve land, or help in town.");
 }
@@ -118,6 +119,12 @@ void menu_orders(Menu *m, const Game *g, int unit)
     if (u->type == U_SETTLER) menu_add(m, DO_FOUND, unit_can_found(g, unit), "Found a city");
     if (u->type == U_WORKER) worker_orders(m, g, unit);
     if ((u->type == U_WORKER || u->type == U_SCOUT || boat) && !unit_aboard(g, unit)) menu_add(m, DO_AUTO, true, u->type == U_WORKER ? "Work by themselves" : "Explore by itself");
+    if (u->type == U_WORKER && unit_can_fort(g, unit)) {            // below, so that nobody loses a farm by pressing A
+        bool castle = tech_known(g, u->owner, CASTLE_TECH);
+        menu_add(m, DO_FORT, u->moves, "Build a %s  +%d%% defense  (%d turns)%s", castle ? "castle" : "fort", castle ? CASTLE_PERCENT : FORT_PERCENT,
+                 dig_turns(g, u->owner, FORT_TURNS), here->improved ? "*" : "");
+        if (here->improved) SAY(m->info[0], "* in place of the %s", improve_name(here));
+    }
     if (!unit_is_civilian(u->type)) {
         if (boat) menu_add(m, DO_FORTIFY, true, "Hold until called");
         else menu_add(m, DO_FORTIFY, true, "Hold and dig in  (+%d%% defense)", FORTIFY_PERCENT);

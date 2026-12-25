@@ -198,6 +198,7 @@ static void obey(Player *p, Game *g, int action)
     switch ((UnitAction)action) {
     case DO_FOUND: { int city = unit_found(g, unit); if (city >= 0) { open_city(p, g, city); return; } break; }
     case DO_IMPROVE: unit_order(g, unit, ORDER_IMPROVE); break;
+    case DO_FORT: unit_order(g, unit, ORDER_FORT); break;
     case DO_ROAD: unit_order(g, unit, ORDER_ROAD); break;
     case DO_ROUTE:
         u->goal = g->cities[p->menu.road_to - 1].center;
@@ -628,9 +629,9 @@ static const char *worker_hint(const Game *g, int unit)
     const Unit *u = &g->units[unit];
     const Tile *t = &g->tiles[u->at.y][u->at.x];
     if (!u->moves) return "";
-    if (land_needs_work(g, u->at)) { SAY(does, "A:build a %s  ", t->improved ? "road" : improve_name(t)); return does; }
+    if (land_needs_work(g, u->at)) { SAY(does, "A:build a %s  ", t->improved || t->fort ? "road" : improve_name(t)); return does; }
     if (!t->density && land_for_houses(g, u->at)) return "Houses will go here  ";
-    return t->density || t->improved ? "Go to marked land  " : "Nobody works here  ";
+    return t->density || t->improved || t->fort ? "Go to marked land  " : "Nobody works here  ";
 }
 
 static bool can_land_someone(const Game *g, int boat)
@@ -674,7 +675,7 @@ const char *player_hint(const Player *p, const Game *g)
 
 void player_info(const Player *p, const Game *g, char *out, int size)
 {
-    static const char *DOING[] = {"", "  holding", "  building", "  road", "  automatic", "  resting", "  on the way", "  road to a city"};
+    static const char *DOING[] = {"", "  holding", "  building", "  road", "  automatic", "  resting", "  on the way", "  road to a city", "  building"};
     Point at = p->focus.cursor;
     const Tile *t = &g->tiles[at.y][at.x];
     int unit = p->selected >= 0 && p->screen != SCREEN_GOTO ? p->selected : my_unit_at(g, at);
@@ -688,8 +689,8 @@ void player_info(const Player *p, const Game *g, char *out, int size)
             yield_words(gives, sizeof gives, land_work_gives(here));
             if (here->density && u->order == ORDER_FORTIFY) snprintf(out, size, "%s  helping in town", UNITS[u->type].name);
             else if (here->density) snprintf(out, size, "%s  Moves %d  Can't build on houses", UNITS[u->type].name, u->moves);
-            else if (here->improved && here->road) snprintf(out, size, "%s  Moves %d", UNITS[u->type].name, u->moves);
-            else snprintf(out, size, "%s  Moves %d  A %s: +%s", UNITS[u->type].name, u->moves, here->improved ? "road" : improve_name(here), gives);
+            else if ((here->improved || here->fort) && here->road) snprintf(out, size, "%s  Moves %d", UNITS[u->type].name, u->moves);
+            else snprintf(out, size, "%s  Moves %d  A %s: +%s", UNITS[u->type].name, u->moves, here->improved || here->fort ? "road" : improve_name(here), gives);
         }
         else if (unit_is_civilian(u->type)) snprintf(out, size, "%s  Moves %d%s", UNITS[u->type].name, u->moves, DOING[u->order]);
         else if (unit_capacity(u->type)) snprintf(out, size, "%s  Health %d  Moves %d  %d aboard%s", UNITS[u->type].name, HEALTH - u->damage, u->moves, unit_cargo_count(g, unit), DOING[u->order]);

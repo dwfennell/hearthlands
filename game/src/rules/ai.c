@@ -37,7 +37,7 @@ Nature NATURE[PEOPLES] = {
     [STONEKIN] = {6, 4, 6}, [SUNFIELDERS] = {6, 4, 5}, [FROSTMERE] = {6, 8, 5},
 };
 
-typedef enum { AI_LOOK, AI_SITES, AI_PLAN, AI_ROUTE, AI_CITIES, AI_ROADS, AI_UNITS, AI_DONE } AiPhase;
+typedef enum { AI_LOOK, AI_SITES, AI_PLAN, AI_ROUTE, AI_CITIES, AI_ROADS, AI_FORTS, AI_UNITS, AI_DONE } AiPhase;
 
 // Rebuilt every turn, so none of it needs saving.
 static struct {
@@ -61,6 +61,8 @@ static struct {
     int eyed;                               // whom it would like to attack, or -1
     bool overseas, sea_foes;                // the target needs boats; enemy boats in sight
     int boats;
+    Point forts[MAX_CITIES];                // where workers should build one, or a castle
+    int fort_count;
     PathField *seeking;                     // the field being worked out, a piece at a time
     PathField gather, board, dock, pickup, landing, shore;      // see plan_sea
 } ai;
@@ -710,11 +712,77 @@ static bool help_out(Game *g, int unit)
     return walk(g, unit, field);
 }
 
+// --- Forts ---
+
+#ifndef FORT_REACH
+#define FORT_REACH 12               // a city with strangers this near gets one
+#endif
+#define FORT_LAND 4                 // and it stands no further away than this
+
+// A fort beside one of its own cities.
+static bool own_fort(const Game *g, Point p)
+{
+    if (!g->tiles[p.y][p.x].fort) return false;
+    for (int i = 0; i < g->city_count; i++) if (mine(g, i) && far(g->cities[i].center, p) <= FORT_LAND) return true;
+    return false;
+}
+
+// One for each city that has a neighbor, on good ground on the way there.
+static void plan_forts(const Game *g)
+{
+    ai.fort_count = 0;
+    if (!tech_known(g, ai.player, FORT_TECH)) return;
+    for (int i = 0; i < g->city_count; i++) {
+        if (!mine(g, i)) continue;
+        Point c = g->cities[i].center, foe = c, best = c;
+        int nearest = FORT_REACH + 1, best_score = -1000;
+        for (int j = 0; j < g->city_count; j++) {
+            Point o = g->cities[j].center;
+            if (!mine(g, j) && knows(g, ai.player, o) && region_at(o) == region_at(c) && far(o, c) < nearest) nearest = far(o, c), foe = o;
+        }
+        if (nearest > FORT_REACH) continue;
+        for (int y = c.y - FORT_LAND; y <= c.y + FORT_LAND; y++)
+            for (int x = c.x - FORT_LAND; x <= c.x + FORT_LAND; x++) {
+                Point at = {x, y};
+                if (!map_buildable(g, x, y) || far(at, foe) >= nearest || far(at, c) < 2) continue;
+                const Tile *t = &g->tiles[y][x];
+                if (t->density || city_middle(&g->cities[i], x, y)) continue;
+                if (t->city != NO_CITY && !mine(g, t->city)) continue;
+                int score = t->fort ? 100 : combat_cover(t) / 10 + (t->road ? 2 : 0) - (t->worked ? 2 : 0) - (t->improved ? 4 : 0) - far(at, foe) - far(at, c);
+                if (score > best_score) best_score = score, best = at;
+            }
+        const Tile *t = &g->tiles[best.y][best.x];
+        if (best_score > -1000 && !t->castle && (!t->fort || tech_known(g, ai.player, CASTLE_TECH))) ai.forts[ai.fort_count++] = best;
+    }
+}
+
+static bool fort_wanted(Point at)
+{
+    for (int i = 0; i < ai.fort_count; i++) if (ai.forts[i].x == at.x && ai.forts[i].y == at.y) return true;
+    return false;
+}
+
+// Goes to the nearest fort that nobody holds.
+static bool man_fort(Game *g, int unit)
+{
+    static PathField field;
+    Point goals[MAX_CITIES], from = g->units[unit].at;
+    int count = 0;
+    for (int y = from.y - 8; y <= from.y + 8; y++)
+        for (int x = from.x - 8; x <= from.x + 8; x++) {
+            Point at = {x, y};
+            if (map_inside(x, y) && count < MAX_CITIES && own_fort(g, at) && unit_soldier_at(g, at) < 0) goals[count++] = at;
+        }
+    if (!count) return false;
+    path_for(g, unit, goals, count, 24, field);
+    return walk(g, unit, field);
+}
+
 // A farm or a mine first, then a road to it, which brings trade.
 static bool wants_work(const Game *g, int player, int x, int y)
 {
     const Tile *t = &g->tiles[y][x];
-    return t->worked && !(t->improved && t->road) && g->cities[t->city].owner == player && !city_middle(&g->cities[t->city], x, y);
+    return t->worked && !((t->improved || t->fort) && t->road) && g->cities[t->city].owner == player && !city_middle(&g->cities[t->city], x, y);
 }
 
 // Lays the next piece of the road that roads_plan has picked, or improves the nearest
@@ -724,7 +792,7 @@ static bool work(Game *g, int unit)
     static PathField field;
     static Point goals[MAP_SIZE * MAP_SIZE];
     Unit *u = &g->units[unit];
-    if (u->order == ORDER_IMPROVE || u->order == ORDER_ROAD || !u->moves) return false;
+    if (u->order == ORDER_IMPROVE || u->order == ORDER_ROAD || u->order == ORDER_FORT || !u->moves) return false;
     if (enemy_near(g, u->owner, u->at, 3)) return go_home(g, unit);
     if (road_wanted(u->at.x, u->at.y) && unit_can_road(g, unit)) {
         unit_order(g, unit, ORDER_ROAD);
@@ -734,12 +802,17 @@ static bool work(Game *g, int unit)
         unit_order(g, unit, unit_can_improve(g, unit) ? ORDER_IMPROVE : ORDER_ROAD);
         return false;
     }
-    for (int roads = 1; roads >= 0; roads--) {              // joining cities comes first
+    if (fort_wanted(u->at) && unit_can_fort(g, unit)) {
+        unit_order(g, unit, ORDER_FORT);
+        return false;
+    }
+    enum { ROADS, LAND, FORTS };
+    for (int job = ROADS; job <= FORTS; job++) {            // joining cities comes first
         int count = 0;
         for (int y = 0; y < MAP_SIZE; y++)
             for (int x = 0; x < MAP_SIZE; x++) {
                 Point at = {x, y};
-                if ((roads ? road_wanted(x, y) : wants_work(g, u->owner, x, y)) && unit_civilian_at(g, at) < 0 && !enemy_near(g, u->owner, at, 2)) goals[count++] = at;
+                if ((job == ROADS ? road_wanted(x, y) : job == LAND ? wants_work(g, u->owner, x, y) : fort_wanted(at)) && unit_civilian_at(g, at) < 0 && !enemy_near(g, u->owner, at, 2)) goals[count++] = at;
             }
         if (!count) continue;
         path_for(g, unit, goals, count, 40, field);
@@ -751,6 +824,7 @@ static bool work(Game *g, int unit)
 void ai_worker(Game *g, int unit)
 {
     roads_plan(g, g->units[unit].owner);
+    ai.fort_count = 0;                              // people choose their own places for those
     for (int i = 0; i < UNIT_STEPS && work(g, unit); i++) {}
 }
 
@@ -1095,7 +1169,7 @@ static bool fight(Game *g, int unit)
     if (cost && p->gold >= cost + 30) { unit_upgrade(g, unit); return false; }
 
     const Tile *t = &g->tiles[u->at.y][u->at.x];
-    bool home = t->density && mine(g, t->city);
+    bool in_fort = own_fort(g, u->at), home = in_fort || (t->density && mine(g, t->city));
     if (u->damage >= 5 && !home) return go_home(g, unit);
     if (u->damage >= 3 && home && !p->marching) return false;
 
@@ -1119,6 +1193,7 @@ static bool fight(Game *g, int unit)
         bool in_place = (p->marching || ai.overseas) && UNITS[u->type].range > 1 && ai.route[u->at.y][u->at.x] <= 2 * PATH_MOVE;
         return !gathering && !in_place && walk(g, unit, ai.route);
     }
+    if (!in_fort && man_fort(g, unit)) return true;
     if (!home) return go_home(g, unit);
     unit_order(g, unit, ORDER_FORTIFY);
     return false;
@@ -1176,6 +1251,7 @@ bool ai_step(Game *g)
         run_city(g, ai.index++);
         return true;
     case AI_ROADS: roads_plan(g, ai.player); next_phase(); return true;
+    case AI_FORTS: plan_forts(g); next_phase(); return true;
     case AI_UNITS:
         while (ai.index < g->unit_count && (!g->units[ai.index].active || g->units[ai.index].owner != ai.player)) ai.index++;
         if (ai.index >= g->unit_count) { next_phase(); return true; }

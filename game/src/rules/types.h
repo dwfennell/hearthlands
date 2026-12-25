@@ -46,7 +46,9 @@ typedef enum {
 
 typedef struct {
     uint8_t terrain : 3, river : 1, road : 1, improved : 1, ruins : 1, worked : 1;
-    uint8_t density : 2, work : 4, sea : 1;     // work: turns of digging done here; sea: boats can go here
+    // Work: turns of digging done here. Sea: boats can go here. A castle is also a fort.
+    // The castle has a bit that `work` never needed, so that older saves still open.
+    uint8_t density : 2, castle : 1, work : 3, sea : 1, fort : 1;
     uint8_t seen : 4, visible : 4;      // one bit for each player
     uint8_t city;           // owner of a built or worked tile, or NO_CITY
     uint16_t claimed;       // built: order it was built in; ruins: turn it fell; else 0
@@ -65,7 +67,7 @@ typedef struct {
     uint8_t tall : 1, steered : 1;      // tall: builds up, not out; steered: its owner moved the marker
 } City;
 
-typedef enum { ORDER_NONE, ORDER_FORTIFY, ORDER_IMPROVE, ORDER_ROAD, ORDER_AUTO, ORDER_SLEEP, ORDER_GOTO, ORDER_ROUTE } Order;
+typedef enum { ORDER_NONE, ORDER_FORTIFY, ORDER_IMPROVE, ORDER_ROAD, ORDER_AUTO, ORDER_SLEEP, ORDER_GOTO, ORDER_ROUTE, ORDER_FORT } Order;
 
 // A land unit on a sea tile is aboard the boat there.
 // All zeros after `active` is a healthy settler of the first player.

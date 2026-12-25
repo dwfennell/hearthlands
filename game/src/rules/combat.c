@@ -44,13 +44,14 @@ int combat_attack_strength(const Game *g, int unit, Point at)
 {
     const Unit *u = &g->units[unit];
     int bonus = 100 + (u->veteran ? VETERAN_PERCENT : 0) + player_bonus(g, u->owner, BONUS_ATTACK);
-    if (is_siege(u->type) && city_center_at(g, at) >= 0) bonus += SIEGE_PERCENT;
+    if (is_siege(u->type) && (city_center_at(g, at) >= 0 || g->tiles[at.y][at.x].fort)) bonus += SIEGE_PERCENT;
     return UNITS[u->type].attack * bonus * health_percent(u->damage) / 100;
 }
 
 int combat_cover(const Tile *t)
 {
-    return t->terrain == T_FOREST || t->terrain == T_HILLS ? COVER_PERCENT : t->river ? RIVER_PERCENT : 0;
+    int walls = t->castle ? CASTLE_PERCENT : t->fort ? FORT_PERCENT : 0;
+    return walls + (t->terrain == T_FOREST || t->terrain == T_HILLS ? COVER_PERCENT : t->river ? RIVER_PERCENT : 0);
 }
 
 int combat_defense_strength(const Game *g, int attacker_type, Point at)

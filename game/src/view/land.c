@@ -17,7 +17,7 @@ bool land_for_houses(const Game *g, Point at)
 bool land_needs_work(const Game *g, Point at)
 {
     const Tile *t = &g->tiles[at.y][at.x];
-    return t->worked && !t->density && !(t->improved && t->road) && t->city != NO_CITY && g->cities[t->city].owner == g->now && !land_for_houses(g, at);
+    return t->worked && !t->density && !((t->improved || t->fort) && t->road) && t->city != NO_CITY && g->cities[t->city].owner == g->now && !land_for_houses(g, at);
 }
 
 LandMark land_mark(const Game *g, LandView v, int x, int y)
@@ -33,7 +33,7 @@ bool land_card(const Game *g, Point at, TileCard *out)
     memset(out, 0, sizeof *out);
     if (!(t->seen >> g->now & 1)) return false;
     snprintf(out->name, sizeof out->name, "%s%s", terrain_name(t), t->river ? ", river" : "");
-    const char *built = t->density ? "houses" : t->improved ? improve_name(t) : "";
+    const char *built = t->density ? "houses" : t->castle ? "castle" : t->fort ? "fort" : t->improved ? improve_name(t) : "";
     snprintf(out->built, sizeof out->built, "%s%s%s", built, built[0] && t->road ? ", " : "", t->road ? "road" : "");
     out->built[0] = toupper((unsigned char)out->built[0]);
     if (!t->density && (map_buildable(g, at.x, at.y) || t->terrain == T_COAST)) out->gives = tile_yield(t);
@@ -41,4 +41,4 @@ bool land_card(const Game *g, Point at, TileCard *out)
     return true;
 }
 
-Yield land_work_gives(const Tile *t) { return t->improved ? (Yield){.trade = ROAD_TRADE} : improve_yield(t); }
+Yield land_work_gives(const Tile *t) { return t->improved || t->fort ? (Yield){.trade = ROAD_TRADE} : improve_yield(t); }

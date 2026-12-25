@@ -20,6 +20,7 @@ int main(int argc, char **argv)
     static int ends[5], wins[PEOPLES], played[PEOPLES], seat[MAX_PLAYERS], length[20000];
     static int cities[4][80000], people[4][80000], tech[4][80000], share[4][20000], count[4], biggest[80000];
     static long made[ITEM_COUNT], shots, fights, won, captures, wars, peaces, broke, dead, won_by[UNIT_TYPES], fought_by[UNIT_TYPES];
+    static int forts[20000], castles[20000];
     int big = 0, tech_turn[TECHS] = {0}, tech_count[TECHS] = {0};
     for (int n = 0; n < games; n++) {
         game_setup_world(&g, first + n, players, 1, world);
@@ -64,6 +65,7 @@ int main(int argc, char **argv)
             abroad += land[a.y][a.x] != land[b.y][b.x];
         }
         for (int a = 0; a < players; a++) for (int b = 0; b < a; b++) met += g.players[a].relation[b] != UNMET;
+        for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) forts[n] += g.tiles[y][x].fort, castles[n] += g.tiles[y][x].castle;
         ends[g.win_kind]++;
         length[n] = g.turn;
         seat[g.winner]++;
@@ -78,6 +80,7 @@ int main(int argc, char **argv)
     for (int i = 0; i < PEOPLES; i++) printf("  %s %.0f%%", PEOPLE[i].name, played[i] ? 100.0 * wins[i] / played[i] : 0);
     printf("\nseats:");
     for (int p = 0; p < players; p++) printf(" %d", seat[p]);
+    printf("\nforts at the end: %d, of which %d castles", middle(forts, games), middle(castles, games));
     printf("\nsea, each game: %.1f captures from the sea  %.1f cities founded abroad  %.1f pairs met  %.1f boats sunk", (double)by_sea / games, (double)abroad / games, (double)met / games, (double)sunk / games);
     printf("\nmade each game:");
     for (int i = 1; i < ITEM_COUNT; i++) if (ITEM_IS_BUILDING(i) || i <= UNIT_TYPES) {
