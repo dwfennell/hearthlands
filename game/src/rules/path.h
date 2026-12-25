@@ -15,6 +15,10 @@ void path_sea(const Game *g, const Point *goals, int goal_count, int limit, Path
 // The same for one unit, and quicker: it stops once it knows that unit's way, so
 // the field is only good for walking that unit with path_next.
 void path_for(const Game *g, int unit, const Point *goals, int goal_count, int limit, PathField out);
+// A long search in pieces, so a picture can be drawn between them. Nothing else may
+// look for a way until path_continue says it is done and has filled in `out`.
+void path_begin(const Game *g, int player, bool sea, const Point *goals, int goal_count, int limit);
+bool path_continue(int tiles, PathField out);
 bool path_fast(const Game *g, int player, int x, int y);    // a road, or its own streets
 bool path_open(const Game *g, int player, int x, int y);    // may its units stand there?
 // The free tile beside a unit that is nearest the goal; false if none is nearer.

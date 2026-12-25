@@ -19,9 +19,27 @@ PAL = {name: tuple(int(rgb[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
 CLEAR = (0, 0, 0, 0)
 
 
-def save(img, name):
+def share_palettes(sprites):
+    """As few palettes as will do, as a list of colors for each sprite. Changing palette costs time."""
+    needs = {name: set(img.getdata()) - {CLEAR} for name, img in sprites.items()}
+    shared, chosen = [], {}
+    # Those in team colors go first and together: each of their palettes is needed four times.
+    for name in sorted(needs, key=lambda n: (PAL["TEAM0"] not in needs[n], -len(needs[n]), n)):
+        fits = [p for p in shared if len(p | needs[name]) <= 15 and (PAL["TEAM0"] in needs[name] or PAL["TEAM0"] not in p)]
+        if fits:
+            best = min(fits, key=lambda p: len(p | needs[name]) - len(p))
+            best |= needs[name]
+        else:
+            best = set(needs[name])
+            shared.append(best)
+        chosen[name] = best
+    print(f"{len(shared)} palettes")
+    return {name: sorted(colors) for name, colors in chosen.items()}
+
+
+def save(img, name, colors=None):
     """Save with an exact palette, so the N64 tools never pick new colors."""
-    colors = sorted(set(img.getdata()) - {CLEAR})
+    colors = colors or sorted(set(img.getdata()) - {CLEAR})
     assert len(colors) <= 15, f"{name}: {len(colors)} colors plus clear, limit is 16"
     table = [CLEAR] + colors
     out = Image.new("P", img.size)
@@ -49,12 +67,45 @@ def speckle(base, specks, seed, amount):
     return lambda u, v, px, py: spots.get((px, py), base)
 
 
-def ocean(u, v, px, py):
-    return "OCEAN_LT" if py % 5 == 2 and (px + py * 3) % 16 < 5 else "OCEAN"
+def ocean(step):
+    """Open water. Short waves grow and shrink over the four steps."""
+    waves = [(9, 6, 0), (20, 9, 2), (13, 11, 1), (19, 4, 3)]        # x, y, which step it is longest
+    def shade(u, v, px, py):
+        for x, y, longest in waves:
+            size = (4, 2, 0, 2)[(step - longest) % 4]
+            if py == y and abs(px - x) < size:
+                return "OCEAN_LT"
+        return "OCEAN"
+    return shade
 
 
-def field(u, v, px, py):
-    return "FIELD" if int(v * 6) % 2 == 0 else "FIELD_DK"
+def field(along):
+    def shade(u, v, px, py):
+        return "FIELD" if int((v if along else u) * 6) % 2 == 0 else "FIELD_DK"
+    return shade
+
+
+def edge(mask, bands, ragged=0.0, seed=0):
+    """Bands along the sides in the mask, for where one kind of ground meets another."""
+    rng = random.Random(seed)
+    wobble = [[rng.uniform(-ragged, ragged) for _ in range(9)] for _ in SIDES]
+    def shade(u, v, px, py):
+        near = 9
+        for bit, (away, along) in enumerate(((1 - u, v), (u, v), (1 - v, u), (v, u))):
+            if mask >> bit & 1:
+                near = min(near, away + wobble[bit][int(max(0, min(1, along)) * 8)] * 0.5)
+        for width, color in bands:
+            if near < width:
+                return color(px, py) if callable(color) else color
+        return None
+    return shade
+
+
+# Light surf on the water along the shore.
+SHORE = [(0.07, lambda x, y: "SNOW" if (x + y * 3) % 7 < 4 else "RIVER_LT"), (0.13, "RIVER_LT"), (0.24, "RIVER"), (0.32, "OCEAN_LT")]
+# The unknown closes in: solid, then a checker, then a few specks.
+FOG_EDGE = [(0.10, "FOG"), (0.26, lambda x, y: "FOG" if (x + y) % 2 == 0 else None),
+            (0.42, lambda x, y: "FOG" if x % 2 == 0 and (x // 2 + y) % 2 == 0 else None)]
 
 
 # Which way each river or road bit runs: +x, -x, +y, -y. Must match map_view.c.
@@ -75,7 +126,7 @@ def path(mask, bands):
 
 
 RIVER = [(0.06, "RIVER_LT"), (0.17, "RIVER"), (0.22, "SAND_DK")]
-ROAD = [(0.08, "ROAD"), (0.13, "ROAD_DK")]
+ROAD = [(0.07, "ROAD"), (0.10, "ROAD_DK")]
 
 
 def cursor(color):
@@ -202,33 +253,79 @@ def scaffold():
     return o.img
 
 
-def forest():
-    o, rng = Obj(), random.Random(3)
-    spots = [(0.2 + 0.3 * i + rng.uniform(-.06, .06), 0.2 + 0.3 * j + rng.uniform(-.06, .06))
+def tree(o, x, y, h, w=3):
+    o.draw.line([(x, y), (x, y - 2)], fill=PAL["WOOD_DK"])
+    o.draw.polygon([(x - w, y - 2), (x, y - h), (x, y - 2)], fill=PAL["FOREST_LT"])
+    o.draw.polygon([(x, y - h), (x + w, y - 2), (x, y - 2)], fill=PAL["FOREST_DK"])
+    o.draw.line([(x, y - h + 1), (x, y - 2)], fill=PAL["FOREST"])
+
+
+def round_tree(o, x, y):
+    """A leafy one among the firs."""
+    o.draw.line([(x, y), (x, y - 3)], fill=PAL["WOOD_DK"])
+    o.draw.ellipse([x - 3, y - 8, x + 3, y - 2], fill=PAL["FOREST"])
+    o.draw.ellipse([x - 3, y - 8, x + 1, y - 4], fill=PAL["FOREST_LT"])
+    o.draw.point([(x - 1, y - 7), (x - 2, y - 6)], fill=PAL["GRASS"])
+
+
+def forest(seed):
+    o, rng = Obj(), random.Random(seed * 7 + 3)
+    spots = [(0.2 + 0.3 * i + rng.uniform(-.09, .09), 0.2 + 0.3 * j + rng.uniform(-.09, .09))
              for i in range(3) for j in range(3)]
-    for u, v in by_depth(spots):
+    if seed == 2:                                   # a small clearing
+        spots = spots[:4] + spots[5:8]
+    for n, (u, v) in enumerate(by_depth(spots)):
         x, y = o.at(u, v)
-        o.draw.line([(x, y), (x, y - 2)], fill=PAL["WOOD_DK"])
-        o.draw.polygon([(x - 3, y - 2), (x, y - 10), (x, y - 2)], fill=PAL["FOREST_LT"])
-        o.draw.polygon([(x, y - 10), (x + 3, y - 2), (x, y - 2)], fill=PAL["FOREST_DK"])
-        o.draw.line([(x, y - 9), (x, y - 2)], fill=PAL["FOREST"])
+        if (n + seed) % 4 == 1 and seed:
+            round_tree(o, x, y)
+        else:
+            tree(o, x, y, rng.choice([8, 9, 10, 11]))
     return o.img
 
 
-def hills():
-    o = Obj()
-    for cx, base, w, h in ((11, 24, 8, 8), (21, 25, 8, 10), (15, 28, 9, 7)):
-        o.draw.pieslice([cx - w, base - h, cx + w, base + h], 180, 360, fill=PAL["HILL_DK"])
-        o.draw.pieslice([cx - w, base - h, cx + w - 5, base + h], 180, 360, fill=PAL["HILL"])
+# Each hill: middle, foot, half width, height.
+HILLS = [((11, 24, 8, 8), (21, 25, 8, 10), (15, 28, 9, 7)), ((20, 23, 8, 9), (10, 26, 8, 7), (20, 28, 8, 5)),
+         ((15, 24, 10, 11), (22, 27, 7, 6)), ((9, 24, 6, 5), (19, 25, 9, 8), (12, 28, 8, 6))]
+
+
+def hills(seed=0):
+    o, rng = Obj(), random.Random(seed + 50)
+    for cx, base, w, h in HILLS[seed]:
+        for y in range(base - h, base + 1):
+            half = w * math.sqrt(max(0, 1 - ((base - y) / h) ** 2))
+            for x in range(round(cx - half), round(cx + half) + 1):
+                side = (x - cx) / w + (base - y) / h * 0.35
+                if 0 <= x < 32:
+                    o.img.putpixel((x, y), PAL["GRASS_LT" if side < -0.28 and (x + y) % 2 == 0 and y < base - h * 0.45
+                                                else "HILL" if side < 0.42 else "HILL_DK"])
+    for _ in range(4):                              # tufts of grass
+        x, y = rng.randrange(7, 25), rng.randrange(22, 27)
+        if o.img.getpixel((x, y)) == PAL["HILL"]:
+            o.draw.point([(x, y), (x + 1, y - 1)], fill=PAL["HILL_DK"])
     return o.img
 
 
-def mountain():
-    o = Obj()
-    for x, y, w, h in ((21, 26, 10, 18), (12, 28, 11, 24)):
-        o.draw.polygon([(x - w, y), (x, y - h), (x + 2, y + 1)], fill=PAL["ROCK"])
-        o.draw.polygon([(x, y - h), (x + w, y), (x + 2, y + 1)], fill=PAL["ROCK_DK"])
-        o.draw.polygon([(x - 3, y - h + 7), (x, y - h), (x + 3, y - h + 6), (x, y - h + 8)], fill=PAL["SNOW"])
+# Each peak: middle, foot, half width, height.
+PEAKS = [((21, 26, 10, 18), (12, 28, 11, 24)), ((10, 26, 9, 17), (20, 28, 11, 22)), ((16, 27, 14, 25), (24, 29, 7, 11))]
+
+
+def mountain(seed):
+    o, rng = Obj(), random.Random(seed + 60)
+    for x, y, w, h in PEAKS[seed]:
+        ridge = [(x, y - h), (x + 1, y - h * 2 // 3), (x - 1, y - h // 3), (x + 2, y + 1)]
+        o.draw.polygon([(x - w, y)] + ridge, fill=PAL["ROCK"])
+        o.draw.polygon(ridge + [(x + w, y)], fill=PAL["ROCK_DK"])
+        for _ in range(3):                          # cracks
+            a = rng.uniform(0.35, 0.85)
+            cx, cy = round(x - w * a * 0.5), round(y - h * (1 - a))
+            o.draw.line([(cx, cy), (cx - 1, cy + 2)], fill=PAL["ROCK_DK"])
+        cap = max(4, h // 3)
+        for py in range(y - h, y - h + cap + 3):
+            for px in range(x - 8, x + 9):
+                if not 0 <= px < 32 or abs(px - x) > w * (py - y + h) / h + 1 or o.img.getpixel((px, py)) not in (PAL["ROCK"], PAL["ROCK_DK"]):
+                    continue
+                if py < y - h + cap + (px * 5 + seed) % 3 - abs(px - x) // 3:
+                    o.img.putpixel((px, py), PAL["SNOW" if px <= x + (py - y + h) // 4 else "STONE"])
     return o.img
 
 
@@ -248,32 +345,51 @@ def farm():
     return o.img
 
 
-def mine():
+def mine(seed=0):
     o = Obj()
-    o.img.alpha_composite(hills())
+    o.img.alpha_composite(hills((0, 2)[seed]))
     d = o.draw
-    d.rectangle([12, 21, 19, 27], fill=PAL["INK"])
-    d.line([(11, 27), (11, 20), (20, 20), (20, 27)], fill=PAL["WOOD"])
-    d.line([(12, 21), (19, 21)], fill=PAL["WOOD_DK"])
-    d.line([(15, 27), (12, 30)], fill=PAL["STEEL_DK"])
-    d.line([(18, 27), (15, 30)], fill=PAL["STEEL_DK"])
-    d.rectangle([22, 26, 26, 28], fill=PAL["WOOD_DK"])
-    d.line([(22, 25), (26, 25)], fill=PAL["ROCK"])
+    x, y = (14, 27) if seed == 0 else (13, 26)
+    d.rectangle([x, y - 4, x + 3, y], fill=PAL["INK"])                  # the way in
+    d.point([(x + 1, y - 5), (x + 2, y - 5)], fill=PAL["INK"])
+    d.line([(x - 1, y), (x - 1, y - 5), (x + 4, y - 5), (x + 4, y)], fill=PAL["WOOD"])
+    d.line([(x - 1, y - 6), (x + 4, y - 6)], fill=PAL["THATCH"])
+    d.line([(x + 1, y + 1), (x - 1, y + 3)], fill=PAL["STEEL_DK"])      # rails, and a cart of ore
+    d.line([(x + 3, y + 1), (x + 1, y + 3)], fill=PAL["STEEL_DK"])
+    d.rectangle([x + 7, y - 1, x + 10, y + 1], fill=PAL["WOOD_DK"])
+    d.line([(x + 7, y - 2), (x + 10, y - 2)], fill=PAL["STONE"])
+    d.point([(x + 8, y - 3)], fill=PAL["STONE"])
     return o.img
 
 
-def lumber():
-    o = Obj()
-    for u, v in ((0.2, 0.2), (0.5, 0.15), (0.2, 0.5), (0.8, 0.2)):
+def lumber(seed=0):
+    o, rng = Obj(), random.Random(seed + 70)
+    for u, v in by_depth([(0.15, 0.15), (0.45, 0.12), (0.8, 0.15), (0.12, 0.45), (0.12, 0.8), (0.5, 0.42)][:6 - seed]):
         x, y = o.at(u, v)
-        o.draw.line([(x, y), (x, y - 2)], fill=PAL["WOOD_DK"])
-        o.draw.polygon([(x - 3, y - 2), (x, y - 10), (x, y - 2)], fill=PAL["FOREST_LT"])
-        o.draw.polygon([(x, y - 10), (x + 3, y - 2), (x, y - 2)], fill=PAL["FOREST_DK"])
-    for y, xs in ((28, (13, 16, 19)), (25, (14, 17))):
-        for x in xs:
-            o.draw.rectangle([x, y - 2, x + 2, y], fill=PAL["WOOD"])
-            o.draw.point((x + 1, y - 1), fill=PAL["THATCH"])
-            o.draw.line([(x + 2, y - 2), (x + 2, y)], fill=PAL["WOOD_DK"])
+        tree(o, x, y, rng.choice([8, 9, 10]))
+    x, y = (17, 28) if seed == 0 else (15, 28)
+    for row, count in ((0, 3), (1, 2)):
+        for n in range(count):
+            left, foot = x + n * 3 + row, y - row * 2
+            o.draw.rectangle([left, foot - 1, left + 2, foot], fill=PAL["WOOD"])
+            o.draw.point((left, foot - 1), fill=PAL["THATCH"])
+    o.draw.line([(x, y + 1), (x + 8, y + 1)], fill=PAL["WOOD_DK"])
+    for u, v in ((0.85, 0.55), (0.35, 0.75)):                           # stumps
+        a, b = o.at(u, v)
+        o.draw.point([(a, b), (a + 1, b)], fill=PAL["THATCH_DK"])
+    return o.img
+
+
+def smoke(step):
+    """What rises from a chimney, in four steps."""
+    o = Obj()
+    puffs = [(0, 0, 1), (1, 5, 1), (0, 10, 2), (2, 16, 1)]
+    for sway, rise, r in puffs:
+        y = 24 - rise - step * 5 // 4
+        for dx in range(-r, r + 1):
+            for dy in range(-r, r + 1):
+                if abs(dx) + abs(dy) <= r and (rise < 8 or (dx + dy + step) % 2 == 0) and y + dy >= 0:
+                    o.img.putpixel((15 + sway + dx, y + dy), PAL["SNOW" if dx + dy < 0 else "STONE"])
     return o.img
 
 
@@ -680,9 +796,9 @@ def ruins():
     return o.img
 
 
-def team_roofs(img, team):
-    """The same buildings with roofs in a player's color."""
-    swap = {PAL["ROOF"]: PAL[f"TEAM{team}"], PAL["ROOF_DK"]: PAL[f"TEAM{team}_DK"]}
+def team_roofs(img):
+    """Roofs in the first player's color. The game swaps in the others' (see map_view.c)."""
+    swap = {PAL["ROOF"]: PAL["TEAM0"], PAL["ROOF_DK"]: PAL["TEAM0_DK"]}
     img.putdata([swap.get(p, p) for p in img.getdata()])
     return img
 
@@ -690,33 +806,43 @@ def team_roofs(img, team):
 def main():
     OUT.mkdir(exist_ok=True)
     sprites = {
-        "ocean": ground(ocean),
         "coast": ground(speckle("SAND", ["SAND_DK"], 1, 40)),
-        "grass": ground(speckle("GRASS", ["GRASS_DK", "GRASS_LT"], 2, 50)),
-        "plains": ground(speckle("PLAINS", ["PLAINS_DK", "GRASS_LT"], 3, 60)),
+        "grass0": ground(speckle("GRASS", ["GRASS_DK", "GRASS_LT"], 2, 50)),
+        "grass1": ground(speckle("GRASS", ["GRASS_DK", "GRASS_LT", "GRASS_DK"], 12, 34)),
+        "plains0": ground(speckle("PLAINS", ["PLAINS_DK", "GRASS_LT"], 3, 60)),
+        "plains1": ground(speckle("PLAINS", ["PLAINS_DK", "FIELD"], 13, 44)),
         "forest": ground(speckle("GRASS_DK", ["FOREST_LT"], 4, 60)),
         "hills": ground(speckle("HILL", ["HILL_DK", "GRASS_LT"], 5, 50)),
         "mountain": ground(speckle("ROCK", ["ROCK_DK"], 6, 60)),
-        "field": ground(field),
+        "field0": ground(field(True)), "field1": ground(field(False)),
         "scaffold": scaffold(),
-        "fog": ground(speckle("FOG", ["FOG_LT"], 7, 30)),
         "cursor": cursor("CURSOR"), "cursor_holding": cursor("BANNER"),
         "mark_worked": mark("SAND", 1), "mark_to_do": mark("MARK"), "ruins": ruins(),
-        "obj_forest": forest(), "obj_hills": hills(), "obj_mountain": mountain(),
-        "farm": farm(), "mine": mine(), "lumber": lumber(), "fishery": fishery(), "clash": clash(),
+        "farm": farm(), "mine0": mine(0), "mine1": mine(1), "lumber0": lumber(0), "lumber1": lumber(1), "fishery": fishery(), "clash": clash(),
     }
     for mask in range(16):
         sprites[f"river{mask}"] = ground(path(mask, RIVER))
         sprites[f"road{mask}"] = ground(path(mask, ROAD))
-    for team in range(4):
-        for i in range(4):
-            sprites[f"huts{i}_{team}"] = team_roofs(huts(i), team)
-            sprites[f"houses{i}_{team}"] = team_roofs(houses(i), team)
-            sprites[f"dense{i}_{team}"] = team_roofs(dense(i), team)
-        for name, make in UNIT_SPRITES.items():
-            sprites[f"{name}_{team}"] = make(team)
+        if mask:
+            sprites[f"shore{mask}"] = ground(edge(mask, SHORE, 0.10, 5))
+            sprites[f"fog_edge{mask}"] = ground(edge(mask, FOG_EDGE, 0.12, 9))
+    for i in range(4):
+        sprites[f"ocean{i}"] = ground(ocean(i))
+        sprites[f"obj_forest{i}"], sprites[f"obj_hills{i}"] = forest(i), hills(i)
+        sprites[f"smoke{i}"] = smoke(i)
+        sprites[f"huts{i}"], sprites[f"houses{i}"] = team_roofs(huts(i)), team_roofs(houses(i))
+        sprites[f"dense{i}"] = team_roofs(dense(i))
+    for i in range(3):
+        sprites[f"obj_mountain{i}"] = mountain(i)
+    for name, make in UNIT_SPRITES.items():
+        sprites[name] = make(0)
+    for old in OUT.glob("*.ci4.png"):               # pictures nothing draws any more
+        name = old.name.split(".")[0]
+        if name not in sprites and not name.startswith("title_"):
+            old.unlink()
+    colors = share_palettes(sprites)
     for name, img in sprites.items():
-        save(img, name)
+        save(img, name, colors[name])
     print(f"{len(sprites)} sprites")
     return sprites
 

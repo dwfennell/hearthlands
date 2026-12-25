@@ -305,6 +305,24 @@ static void a_quick_route_is_the_same_route(void)
     CHECK(walks > 200);
 }
 
+static void a_search_in_pieces_finds_the_same_ways(void)
+{
+    static PathField whole, pieces;
+    game_setup_world(&g, 77, 4, 1, WORLD_ISLANDS);
+    g.players[0].human = 0;
+    while (g.turn < 60) game_end_turn(&g);
+    int most = 0;
+    for (int city = 0; city < g.city_count; city++) {
+        Point goal = g.cities[city].center;
+        int steps = 1;
+        path_field(&g, 1, &goal, 1, 120, whole);
+        for (path_begin(&g, 1, false, &goal, 1, 120); !path_continue(100, pieces); steps++) {}
+        CHECK(!memcmp(whole, pieces, sizeof whole));
+        most = steps > most ? steps : most;
+    }
+    CHECK(most > 2);                                // it did stop on the way
+}
+
 int main(void)
 {
     RUN(holding_every_capital_wins);
@@ -315,5 +333,6 @@ int main(void)
     RUN(digging_improves_the_land); RUN(limits_pause_growth); RUN(trade_becomes_gold_and_science); RUN(every_technology_can_be_learned); RUN(playing_alone_still_has_an_end); RUN(broke_players_lose_soldiers);
     RUN(paths_go_around); RUN(holding_the_land_wins);
     RUN(a_quick_route_is_the_same_route);
+    RUN(a_search_in_pieces_finds_the_same_ways);
     return FINISH();
 }

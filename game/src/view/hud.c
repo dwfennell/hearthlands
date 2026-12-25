@@ -6,6 +6,7 @@
 #include "map_view.h"
 #include "names.h"
 #include "tree.h"
+#include "../n64/replay.h"
 #include "../rules/players.h"
 #include "../palette.h"
 #include "../rules/map.h"
@@ -37,15 +38,53 @@ void hud_init(void)
     title_sticker = sprite_load("rom:/title_sticker.ci8.sprite");
 }
 
+// Laying out letters is slow, and most frames say the same as the last. So the boxes and
+// words of a frame are listed first, and only drawn anew if something in the list changed.
+#define ITEMS 160
+#define WORDS 4096
+typedef struct { int16_t x0, y0, x1, y1, words; uint8_t style; color_t color; } Item;     // words: place in `said`, or -1 for a box
+static Item items[ITEMS];
+static char said[WORDS];
+static int item_count, said_count;
+
+static void show_items(void)
+{
+    static Replay replay;
+    if (!item_count) return;
+    uint32_t key = item_count;
+    for (int i = 0; i < item_count; i++) {
+        const Item *t = &items[i];
+        key = replay_mix(replay_mix(key, (uint32_t)t->x0 << 16 | (uint16_t)t->y0), t->style);
+        if (t->words < 0) key = replay_mix(replay_mix(key, (uint32_t)t->x1 << 16 | (uint16_t)t->y1), color_to_packed32(t->color));
+        else for (const char *c = &said[t->words]; *c; c++) key = replay_mix(key, *c);
+    }
+    if (!replay_run(&replay, key)) {
+        for (int i = 0; i < item_count; i++) {
+            const Item *t = &items[i];
+            if (t->words < 0) {
+                rdpq_set_mode_fill(t->color);
+                rdpq_fill_rectangle(t->x0, t->y0, t->x1, t->y1);
+            } else rdpq_text_printn(&(rdpq_textparms_t){.style_id = t->style}, FONT_ID, t->x0, t->y0, &said[t->words], strlen(&said[t->words]));
+        }
+        replay_end(&replay);
+    }
+    item_count = said_count = 0;
+}
+
 static void box(int x0, int y0, int x1, int y1, color_t color)
 {
-    rdpq_set_mode_fill(color);
-    rdpq_fill_rectangle(x0 < 0 ? 0 : x0, y0 < 0 ? 0 : y0, x1 > 320 ? 320 : x1, y1 > 240 ? 240 : y1);
+    if (item_count == ITEMS) show_items();
+    items[item_count++] = (Item){x0 < 0 ? 0 : x0, y0 < 0 ? 0 : y0, x1 > 320 ? 320 : x1, y1 > 240 ? 240 : y1, -1, 0, color};
 }
 
 static void text(int x, int y, int style, const char *words)
 {
-    rdpq_text_printn(&(rdpq_textparms_t){.style_id = style}, FONT_ID, x, y, words, strlen(words));
+    int bytes = strlen(words) + 1;
+    if (item_count == ITEMS || said_count + bytes > WORDS) show_items();
+    if (bytes > WORDS) return;
+    memcpy(&said[said_count], words, bytes);
+    items[item_count++] = (Item){.x0 = x, .y0 = y, .words = said_count, .style = style};
+    said_count += bytes;
 }
 
 static void text_right(int y, int style, const char *words) { text(320 - MARGIN - (int)strlen(words) * LETTER, y, style, words); }
@@ -266,7 +305,7 @@ static void draw_city(const Menu *m, const Game *g, int city)
     text(MARGIN, 224, STYLE_GOLD, card.buttons);
 }
 
-void hud_draw(const Game *shown, const Player *p, const Game *now, Camera cam, const char *busy)
+static void draw_screen(const Game *shown, const Player *p, const Game *now, Camera cam, const char *busy)
 {
     char words[64];
     if (!busy && p->screen == SCREEN_CITY && player_menu(p)) { draw_city(player_menu(p), now, p->city); return; }
@@ -308,6 +347,7 @@ void hud_draw_pass(const Game *g, bool working, bool own_controller)
     text(160 - (int)strlen(title) * LETTER / 2, 98, STYLE_PLAIN, title);
     text(160 - (int)strlen(turn) * LETTER / 2, 122, STYLE_PLAIN, turn);
     text(160 - (int)strlen(what) * LETTER / 2, 142, STYLE_GOLD, what);
+    show_items();
 }
 
 // --- The title. art/make_title.py draws its pictures. ---
@@ -318,6 +358,7 @@ void hud_draw_pass(const Game *g, bool working, bool own_controller)
 
 static void picture(sprite_t *s, int x, int y)
 {
+    show_items();                                   // what it lies on comes first
     rdpq_set_mode_standard();
     rdpq_mode_alphacompare(1);
     rdpq_sprite_blit(s, x, y, NULL);
@@ -346,9 +387,16 @@ void hud_draw_title(const Title *t)
     box(left - 9, y - 5, right + 9, bottom + 3, RGB(PAL_MARK));
     box(left - 8, y - 4, right + 8, bottom + 2, RGB(PAL_FOG));
     box(left - 6, y + t->menu.at * TITLE_LINE - 2, right + 6, y + t->menu.at * TITLE_LINE + 10, RGB(PAL_TEAM0_DK));
+    show_items();
     rdpq_set_mode_standard();
     rdpq_mode_combiner(RDPQ_COMBINER_TEX_FLAT);
     rdpq_mode_alphacompare(1);
     for (int i = 0; i < t->menu.count; i++)
         title_text(left, y + i * TITLE_LINE, !t->menu.lines[i].on ? PAL_STONE : i == t->menu.at ? PAL_CURSOR : PAL_SNOW, t->menu.lines[i].text);
+}
+
+void hud_draw(const Game *shown, const Player *p, const Game *now, Camera cam, const char *busy)
+{
+    draw_screen(shown, p, now, cam, busy);
+    show_items();
 }

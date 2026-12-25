@@ -1,0 +1,146 @@
+// "make AUTOPLAY=1 BENCH=1" builds game-auto-bench.z64. It plays fixed worlds to a
+// crowded turn, then times the same scenes on every run and takes their pictures.
+#ifndef BENCH_H
+#define BENCH_H
+#include <malloc.h>
+#include "rules/players.h"
+
+static uint32_t bench_ready;               // when the thinking was done
+typedef struct { uint32_t frames, map, hud, cpu, worst, begun, sound; } BenchTimes;
+
+// Shown like the game shows it: the graphics chip works on while the next frame starts.
+static void bench_frame(BenchTimes *b, uint32_t start, const Player *player, Camera cam, const char *status)
+{
+    if (!b->frames) b->begun = start;
+    surface_t *frame = display_get();
+    uint32_t waited = TICKS_READ();         // for a free picture, which is not work
+    uint32_t before_wait = TICKS_DISTANCE(start, bench_ready);
+    rdpq_attach(frame, NULL);
+    map_view_draw(&(MapPicture){.game = &game, .motion = &motion, .cam = cam, .cursor = player->focus.cursor, .selected = -1});
+    uint32_t map = TICKS_SINCE(waited);
+    hud_draw(&game, player, &game, cam, status);
+    uint32_t hud = TICKS_SINCE(waited) - map, cpu = before_wait + TICKS_SINCE(waited);
+    if (auto_shot) {
+        rdpq_detach_wait();
+        autoplay_capture(frame);
+        display_show(frame);
+    } else rdpq_detach_show();
+    uint32_t sound = TICKS_READ();
+    sound_poll();
+    b->sound += TICKS_TO_US(TICKS_SINCE(sound));
+    b->frames++;
+    b->map += TICKS_TO_US(map);
+    b->hud += TICKS_TO_US(hud);
+    b->cpu += TICKS_TO_US(cpu);
+    if (TICKS_TO_US(cpu) > b->worst) b->worst = TICKS_TO_US(cpu);
+}
+
+static void bench_say(const char *scene, const BenchTimes *b)
+{
+    float seconds = TICKS_SINCE(b->begun) / (float)TICKS_PER_SECOND;
+    debugf("BENCH %s: %.1f fps; map %lu us, hud %lu us, cpu %lu us, worst %lu us, sound %lu us\n", scene, b->frames / seconds, (unsigned long)(b->map / b->frames),
+           (unsigned long)(b->hud / b->frames), (unsigned long)(b->cpu / b->frames), (unsigned long)b->worst, (unsigned long)(b->sound / b->frames));
+}
+
+// How long a whole picture takes from start to finish, when nothing overlaps: the
+// processor, the graphics chip, and the music that shares it.
+static void bench_whole(const Player *player, Camera cam)
+{
+    uint32_t sum = 0, worst = 0;
+    const int skip = 8, frames = 40;        // the first ones are still settling
+    for (int i = 0; i < skip + frames; i++) {
+        surface_t *frame = display_get();
+        rspq_wait();
+        uint32_t start = TICKS_READ();
+        sound_poll();
+        rdpq_attach(frame, NULL);
+        map_view_draw(&(MapPicture){.game = &game, .motion = &motion, .cam = cam, .cursor = player->focus.cursor, .selected = -1});
+        hud_draw(&game, player, &game, cam, NULL);
+        rdpq_detach_wait();
+        uint32_t took = TICKS_TO_US(TICKS_SINCE(start));
+        display_show(frame);
+        if (i < skip) continue;
+        sum += took;
+        if (took > worst) worst = took;
+    }
+    debugf("BENCH whole picture: %lu us, worst %lu us\n", (unsigned long)(sum / frames), (unsigned long)worst);
+}
+
+static void bench_world(const char *name, int map, int world, int turns)
+{
+    if (map) game_setup_world(&game, map, MAX_PLAYERS, 1, world);       // or go on with the last one
+    game.players[0].human = 0;
+    while (game.turn < turns && !game.win_kind) game_end_turn(&game);
+    game.players[0].human = 1;
+    game.now = 0;
+    seats_start(&seats, &game);
+    map_view_new_map(&game);
+    motion_reset(&motion, &game);
+    Player *player = &seats.people[0];
+    int capital = player_capital(&game, 0);
+    if (capital >= 0) player->focus.cursor = game.cities[capital].center;
+    Camera cam = {player->focus.cursor.x, player->focus.cursor.y};
+    char shot[32];
+    debugf("BENCH %s turn %d, %d units, %d cities\n", name, turns, game.unit_count, game.city_count);
+
+    bench_whole(player, cam);
+    BenchTimes still = {0}, walk = {0}, pan = {0}, rivals = {0};
+    for (int i = 0; i < 90; i++) {
+        uint32_t start = bench_ready = TICKS_READ();
+        motion_update(&motion, &game, 1 / 60.0f);
+        bench_ready = TICKS_READ();
+        snprintf(shot, sizeof shot, "%s", name);
+        if (i == 60) auto_shot = shot;
+        bench_frame(&still, start, player, cam, NULL);
+        if (i == 60) still = (BenchTimes){0};       // the picture took long to write
+    }
+    bench_say("still", &still);
+    for (int i = 0; i < 120; i++) {                 // eight units nearby, always between two tiles
+        uint32_t start = TICKS_READ();
+        motion_update(&motion, &game, 1 / 60.0f);
+        for (int u = 0, moving = 0; u < game.unit_count && moving < 8; u++) {
+            Point at = game.units[u].at;
+            if (!game.units[u].active || !motion_in_view(cam, at.x, at.y)) continue;
+            motion.x[u] = at.x + (i % 30) / 30.0f;
+            moving++;
+        }
+        bench_ready = TICKS_READ();
+        bench_frame(&walk, start, player, cam, NULL);
+    }
+    bench_say("walking", &walk);
+    for (int i = 0; i < 180; i++) {
+        uint32_t start = TICKS_READ();
+        motion_update(&motion, &game, 1 / 60.0f);
+        bench_ready = TICKS_READ();
+        float way = i / 180.0f * MAP_SIZE;
+        bench_frame(&pan, start, player, (Camera){way, MAP_SIZE / 2}, NULL);
+    }
+    bench_say("scrolling", &pan);
+    uint32_t begun = TICKS_READ();
+    for (int turn = 0; turn < 5 && !game.win_kind; turn++) {
+        turn_start(&game, &work);
+        for (bool more = true; more;) {
+            uint32_t start = TICKS_READ();
+            more = think(cam, false);
+            motion_update(&motion, &game, 1 / 60.0f);
+            bench_ready = TICKS_READ();
+            bench_frame(&rivals, start, player, cam, "Rivals move...  B:hurry");
+        }
+    }
+    uint32_t took = TICKS_TO_MS(TICKS_SINCE(begun));
+    bench_say("rivals", &rivals);
+    debugf("BENCH a rival round: %lu ms, longest step", (unsigned long)took / 5);
+    for (int i = 0; i < TURN_DONE; i++) debugf(" %lu", (unsigned long)TICKS_TO_US(auto_longest[i]));
+    debugf(" us\n");
+}
+
+static void bench(void)
+{
+    struct mallinfo heap = mallinfo();
+    debugf("BENCH ready %lu ms after power on, heap in use: %d bytes\n", (unsigned long)TICKS_TO_MS(TICKS_READ()), heap.uordblks);
+    bench_world("early", 74, WORLD_LAND, 40);
+    bench_world("late", 0, WORLD_LAND, 110);
+    bench_world("islands", 12, WORLD_ISLANDS, 50);
+    debugf("BENCH done\n");
+}
+#endif

@@ -20,6 +20,7 @@ void sound_init(void)
         snprintf(path, sizeof path, "rom:/%s.wav64", NAMES[i]);
         effects[i] = wav64_load(path, NULL);
     }
+    wav64_init_compression(2);                      // what the music is packed with
     music = wav64_load("rom:/music.wav64", NULL);
     wav64_set_loop(music, true);
     wav64_play(music, MUSIC_CHANNEL);

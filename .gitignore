@@ -8,3 +8,4 @@ game/build-auto-islands/
 game/*.ram
 game/build-auto-people/
 game/build-auto-tour/
+game/build-auto-bench/

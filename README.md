@@ -4,7 +4,7 @@ A turn-based strategy game for the **Nintendo 64**, in the spirit of the first t
 Civilizations. Found cities, watch them spread along rivers and coasts, and hold
 the land against up to three rivals who have plans of their own.
 
-![Turn 80: a teal army storms a red town while blue soldiers wait by the river](docs/demo/shots/hero.png)
+![Turn 102: red horsemen reach the purple capital, past fields, a river and mountains](docs/demo/shots/hero.png)
 
 It is written in C with [libdragon](https://github.com/DragonMinded/libdragon) and
 runs as an ordinary N64 ROM, tried in the Ares emulator and on a real console with a
@@ -41,8 +41,8 @@ There are four ways to win:
 
 | | |
 |---|---|
-| ![A red city beside its forest and river, with a blue town across the hills](docs/demo/shots/rise.png) | ![Purple and blue armies attack three red cities at once](docs/demo/shots/war.png) |
-| ![Galleys crowd the shore among islands](docs/demo/shots/sea.png) | ![The city screen, with units and buildings to make](docs/demo/shots/city.png) |
+| ![Red cities grown together between forest and hills](docs/demo/shots/rise.png) | ![A red army stretches to a purple town under attack](docs/demo/shots/war.png) |
+| ![An island with surf along its shore](docs/demo/shots/sea.png) | ![The city screen, with units and buildings to make](docs/demo/shots/city.png) |
 | ![The title screen, with gold letters and a cartridge sticker](docs/demo/shots/title.png) | ![The setup screen: players, rivals, peoples, difficulty, world and map](docs/demo/shots/setup.png) |
 
 ## Play it
@@ -86,6 +86,12 @@ The rules make no N64 calls, so they can be tested without an emulator:
     ./n64 make -C game -j4 memcheck # the same, looking for memory mistakes
     make -C game league GAMES=200   # rivals play each other, for balancing
 
+To see what a change does to the speed, build the benchmark and run it in Ares. It
+plays the same three worlds every time and writes its timings to the log:
+
+    ./n64 make -C game AUTOPLAY=1 BENCH=1
+    ./play game-auto-bench
+
 ## Find your way around
 
 | Where | What |
@@ -99,6 +105,8 @@ The rules make no N64 calls, so they can be tested without an emulator:
 | `game/art/`, `game/sound/` | Scripts that make every picture and sound (Pillow, NumPy) |
 | `docs/superpowers/specs/` | How the game was designed, and what balancing found |
 
-Rivals think a little in every frame, so the picture keeps moving on their turn.
+Rivals think a little in every frame, so the picture keeps moving on their turn. The map
+is drawn by `game/src/n64/drawlist.c`, which writes the graphics chip's commands itself:
+one library call for each of a few hundred pictures took too long.
 
 Built together with [Claude Code](https://claude.com/claude-code).

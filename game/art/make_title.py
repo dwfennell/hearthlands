@@ -318,7 +318,7 @@ def scene():
              (114, 47, "dense1"), (102, 52, "dense2"), (82, 56, "houses0"), (116, 58, "dense3"), (94, 60, "dense1"), (106, 66, "dense0"),
              (86, 69, "houses2"), (118, 70, "houses3"), (98, 75, "houses1"), (110, 80, "houses0")]
     for x, y, name in spots:
-        s = Image.open(OUT / f"{name}_0.ci4.png").convert("RGBA")
+        s = Image.open(OUT / f"{name}.ci4.png").convert("RGBA")
         img.alpha_composite(s, (x, y)) if x + 32 <= WIDE else img.alpha_composite(s.crop((0, 0, WIDE - x, 32)), (x, y))
     # A rock in front, the fire, and the leader looking out over it all.
     d.polygon([(0, 82), (10, 78), (26, 80), (44, 79), (58, 85), (70, 92), (82, 103), (0, 103)], fill=rgb("3A3038"))

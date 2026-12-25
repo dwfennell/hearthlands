@@ -1,18 +1,20 @@
 # "./n64 make -C game" builds game.z64. "AUTOPLAY=1" builds game-auto.z64, a
 # self-playing copy for checking in an emulator.
-all: game$(if $(AUTOPLAY),-auto$(if $(ISLANDS),-islands)$(if $(PEOPLE),-people)$(if $(TOUR),-tour)).z64
+all: game$(if $(AUTOPLAY),-auto$(if $(ISLANDS),-islands)$(if $(PEOPLE),-people)$(if $(TOUR),-tour)$(if $(BENCH),-bench)).z64
 
-ROM = game$(if $(AUTOPLAY),-auto$(if $(ISLANDS),-islands)$(if $(PEOPLE),-people)$(if $(TOUR),-tour))
-BUILD_DIR = build$(if $(AUTOPLAY),-auto$(if $(ISLANDS),-islands)$(if $(PEOPLE),-people)$(if $(TOUR),-tour))
+ROM = game$(if $(AUTOPLAY),-auto$(if $(ISLANDS),-islands)$(if $(PEOPLE),-people)$(if $(TOUR),-tour)$(if $(BENCH),-bench))
+BUILD_DIR = build$(if $(AUTOPLAY),-auto$(if $(ISLANDS),-islands)$(if $(PEOPLE),-people)$(if $(TOUR),-tour)$(if $(BENCH),-bench))
 SOURCE_DIR = src
 LIBDRAGON_PREVIEW = 2
+# Saves 98 KB over level 1 and starts 0.1 s later. Level 3 saves 33 KB more, but takes 0.9 s.
+N64_ROM_ELFCOMPRESS = 2
 
 ifneq ($(N64_INST),)
 include $(N64_INST)/include/n64.mk
 # Text is cut to fit its panel on purpose.
 N64_CFLAGS += -Wno-format-truncation
 
-$(BUILD_DIR)/main.o: CFLAGS += $(if $(AUTOPLAY),-DAUTOPLAY $(if $(ISLANDS),-DAUTO_ISLANDS) $(if $(PEOPLE),-DAUTO_PEOPLE) $(if $(TOUR),-DAUTO_TOUR))
+$(BUILD_DIR)/main.o: CFLAGS += $(if $(AUTOPLAY),-DAUTOPLAY $(if $(ISLANDS),-DAUTO_ISLANDS) $(if $(PEOPLE),-DAUTO_PEOPLE) $(if $(TOUR),-DAUTO_TOUR) $(if $(BENCH),-DAUTO_BENCH))
 
 OBJS = $(patsubst src/%.c,$(BUILD_DIR)/%.o,$(wildcard src/*.c src/*/*.c))
 N64_MKDFS_ROOT = $(BUILD_DIR)/fs
@@ -29,6 +31,11 @@ $(N64_MKDFS_ROOT)/%.sprite: assets/%.png
 $(N64_MKDFS_ROOT)/%.ci8.sprite: assets/%.ci8.png
 	@mkdir -p $(dir $@)
 	$(N64_MKSPRITE) --format CI8 -o $(dir $@) $<
+
+# The music is most of the sound, so it gets the codec that takes the least room.
+$(N64_MKDFS_ROOT)/music.wav64: assets/music.wav
+	@mkdir -p $(dir $@)
+	$(N64_AUDIOCONV) --wav-compress ulc,quality=80 -o $(dir $@) $<
 
 $(N64_MKDFS_ROOT)/%.wav64: assets/%.wav
 	@mkdir -p $(dir $@)
@@ -70,7 +77,7 @@ memcheck:
 	$(MAKE) test HOST=build/memcheck CHECKS=address,undefined
 
 clean:
-	rm -rf build build-auto build-auto-islands build-auto-people build-auto-tour game.z64 game-auto.z64 game-auto-islands.z64 game-auto-people.z64 game-auto-tour.z64
+	rm -rf build build-auto build-auto-islands build-auto-people build-auto-tour build-auto-bench game.z64 game-auto.z64 game-auto-islands.z64 game-auto-people.z64 game-auto-tour.z64 game-auto-bench.z64
 
 
 .PHONY: all test league memcheck clean

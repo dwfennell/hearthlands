@@ -120,6 +120,10 @@ static bool think(Camera cam, bool watch)
     return true;
 }
 
+#ifdef AUTO_BENCH
+#include "bench.h"
+#endif
+
 // --- The title, over a world of rivals ---
 
 static void reveal(Game *g)
@@ -133,6 +137,7 @@ static void start_world(void)
     game_setup(&game, TICKS_READ() / 1000 % MAP_NUMBERS + 1, MAX_PLAYERS, 1);
     game.players[0].human = 0;
     reveal(&game);
+    map_view_new_map(&game);
     motion_reset(&motion, &game);
     turn_start(&game, &work);
 }
@@ -244,6 +249,7 @@ static void play(void)
 {
     seats_start(&seats, &game);
     before = game;
+    map_view_new_map(&game);
     motion_reset(&motion, &game);
     Stage stage = game_people(&game) > 1 ? PASSING : PLAYING;
     save();
@@ -340,6 +346,9 @@ int main(void)
     map_view_init();
     slots_open(&slots, save_memory(), &before);
     sound_init();
+#ifdef AUTO_BENCH
+    bench();
+#endif
     while (1) {
         title_screen();
         play();

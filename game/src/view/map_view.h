@@ -18,6 +18,7 @@ typedef struct {
     int planning;                   // 1 + the city whose marker to show, or 0
 } MapPicture;
 
+void map_view_new_map(const Game *g);                            // before drawing another world
 void map_view_draw(const MapPicture *p);                        // the frame must already be attached
 void map_view_place(Camera cam, float x, float y, int *left, int *top);     // a tile's corner on screen
 

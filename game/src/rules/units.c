@@ -47,9 +47,11 @@ void unit_remove(Game *g, int unit)
 // Whoever is aboard a boat is out of sight: at sea, only the boat is found.
 static int find_at(const Game *g, Point at, bool civilian)
 {
-    for (int i = 0; i < g->unit_count; i++) {
-        const Unit *u = &g->units[i];
-        if (u->at.x == at.x && u->at.y == at.y && u->active && unit_is_civilian(u->type) == civilian && !unit_aboard(g, i)) return i;
+    const Unit *u = g->units, *end = u + g->unit_count;
+    bool sea = map_inside(at.x, at.y) && g->tiles[at.y][at.x].sea;
+    for (; u < end; u++) {
+        if (u->at.x != at.x || u->at.y != at.y || !u->active || unit_is_civilian(u->type) != civilian) continue;
+        if (!sea || unit_is_boat(u->type)) return u - g->units;
     }
     return -1;
 }
