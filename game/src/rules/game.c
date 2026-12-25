@@ -11,6 +11,7 @@
 #include "roads.h"
 #include "rules.h"
 #include "units.h"
+#include "wild.h"
 
 // The closest free tile to a point. A good start always has some.
 static Point nearby(const Game *g, Point at)
@@ -140,6 +141,7 @@ void game_setup_with(Game *g, const GameSetup *s)
         unit_add(g, U_SCOUT, p, nearby(g, starts[p]));
     }
     pick_peoples(g, s, first);
+    wild_place(g, starts, players);
     units_see(g);
 }
 
@@ -224,7 +226,11 @@ bool turn_step(Game *g, TurnWork *w)
         w->index = 0;
         return true;
     case TURN_RIVALS:
-        if (w->index >= g->player_count) {
+        if (w->index == g->player_count) {          // then the raiders
+            if (!wild_step(g, &w->ready, &w->unit)) { w->ready = false; w->unit = 0; w->index++; }
+            return true;
+        }
+        if (w->index > g->player_count) {
             g->change_count = 0;            // from here on, only what the cities do
             w->phase++;
             w->index = 0;

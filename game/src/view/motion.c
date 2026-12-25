@@ -3,7 +3,7 @@
 #include <math.h>
 #include <string.h>
 
-static uint8_t identity(const Unit *u) { return u->active ? 1 + u->type * MAX_PLAYERS + u->owner : 0; }
+static uint8_t identity(const Unit *u) { return u->active ? 1 + u->type * SEATS + u->owner : 0; }
 
 static void place(Motion *m, const Game *g, int i)
 {

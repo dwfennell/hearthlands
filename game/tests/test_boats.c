@@ -129,6 +129,7 @@ static void every_island_world_is_fair(void)
             for (int i = 1; i < 256; i++) pieces += size[i] >= ISLAND_HOME_MIN;
             for (int i = 0; i < g.unit_count; i++) {
                 const Unit *u = &g.units[i];
+                if (u->owner == WILD) continue;
                 int at = land[u->at.y][u->at.x];
                 if (!home[u->owner]) home[u->owner] = at;
                 CHECK_MSG(at == home[u->owner] && size[at] >= ISLAND_HOME_MIN, "seed %d: player %d starts on %d tiles", seed, u->owner, size[at]);

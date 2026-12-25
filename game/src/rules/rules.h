@@ -167,6 +167,26 @@ extern const PeopleInfo PEOPLE[PEOPLES];
 #define PLUNDER_GOLD 3              // for each house burned
 #define CAPTURE_KEEPS 70            // percent chance for each building
 
+// Villages, camps and raiders.
+#define VILLAGE_LAND 95             // tiles of land for each village
+#define VILLAGE_APART 5
+#define VILLAGE_AWAY 4              // from where anyone starts
+#define VILLAGE_GOLD 40
+#define VILLAGE_SCIENCE 30
+#define VILLAGE_MAP 6               // tiles shown around it
+#define CAMP_LAND 220
+#define CAMP_APART 9
+#define CAMP_AWAY 9
+#define CAMP_GOLD 60                // for whoever clears one
+#define RAID_QUIET {45, 30, 20}     // by difficulty: no raiders before this turn
+#define RAID_TURNS 12               // between one raider and the next, from each camp
+#define RAID_REACH 14               // moves to a city worth going to
+#define RAIDER_NERVE 30             // percent: they attack with odds better than this
+#define RAIDER_AGE 50               // turns before they are better armed
+#define WILD_LIMIT 16               // guards included
+#define SACK_GOLD 20                // taken from a city with nobody to hold it, and a quarter of the rest
+#define SACK_PEOPLE 2
+
 // Treaties.
 #ifndef ISLAND_INCOME
 #define ISLAND_INCOME {50, 90, 115}

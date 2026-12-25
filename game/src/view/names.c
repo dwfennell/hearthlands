@@ -5,6 +5,7 @@
 
 const char *player_name(const Game *g, int player)
 {
+    if (player == WILD) return "Raiders";
     if (player >= MAX_PLAYERS) return "Nobody";
     return player == g->now ? "You" : people_name(g, player);
 }

@@ -15,6 +15,7 @@
 #include "roads.h"
 #include "rules.h"
 #include "units.h"
+#include "wild.h"
 
 #define SITE_ROWS 6                 // rows of city sites weighed in one step
 #ifndef SITE_MIN
@@ -87,7 +88,7 @@ static void look(const Game *g)
     ai.sea_foes = false;
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
-        if (!u->active || !at_war(g, ai.player, u->owner) || unit_is_civilian(u->type) || !sees(g, u->at) || unit_aboard(g, i)) continue;
+        if (!u->active || !at_war(g, ai.player, u->owner) || unit_is_civilian(u->type) || !sees(g, u->at) || unit_aboard(g, i) || wild_guard(g, u)) continue;
         // A galley may be full of soldiers.
         int power = unit_capacity(u->type) ? 10 : UNITS[u->type].attack;
         ai.sea_foes |= unit_is_boat(u->type);
@@ -702,7 +703,7 @@ static bool enemy_near(const Game *g, int player, Point at, int range)
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
         if (u->active && far(u->at, at) <= range && at_war(g, player, u->owner) && unit_is_soldier(u->type) &&
-            (g->tiles[u->at.y][u->at.x].visible >> player & 1) && !unit_aboard(g, i)) return true;
+            (g->tiles[u->at.y][u->at.x].visible >> player & 1) && !unit_aboard(g, i) && !wild_guard(g, u)) return true;
     }
     return false;
 }
@@ -789,6 +790,8 @@ static bool fort_wanted(Point at)
 }
 
 // Goes to the nearest fort that nobody holds.
+static bool go_find(Game *g, int unit, bool camps, int range);
+
 static bool man_fort(Game *g, int unit)
 {
     static PathField field;
@@ -1121,10 +1124,29 @@ static bool someone_closer(Point from, Point at, int count)
     return false;
 }
 
+// Toward the nearest village or, for soldiers, a camp they could take.
+static bool go_find(Game *g, int unit, bool camps, int range)
+{
+    static PathField field;
+    Point goals[64], from = g->units[unit].at;
+    int count = 0;
+    for (int y = from.y - range; y <= from.y + range; y++)
+        for (int x = from.x - range; x <= from.x + range; x++) {
+            Point at = {x, y};
+            if (!map_inside(x, y) || count == 64 || !knows(g, ai.player, at) || !(camps ? g->tiles[y][x].camp : g->tiles[y][x].hut)) continue;
+            int guard = unit_soldier_at(g, at);
+            if (!camps || guard < 0 || UNITS[g->units[unit].type].attack > UNITS[g->units[guard].type].defense) goals[count++] = at;
+        }
+    if (!count) return false;
+    path_for(g, unit, goals, count, range * 2, field);
+    return walk(g, unit, field);
+}
+
 static bool explore(Game *g, int unit)
 {
     static PathField field;
     static Point goals[MAP_SIZE * MAP_SIZE];
+    if (!unit_is_boat(g->units[unit].type) && go_find(g, unit, false, 8)) return true;
     int count = 0;
     for (int y = 1; y < MAP_SIZE - 1; y++)
         for (int x = 1; x < MAP_SIZE - 1; x++) {
@@ -1219,6 +1241,7 @@ static bool fight(Game *g, int unit)
         bool in_place = (p->marching || ai.overseas) && UNITS[u->type].range > 1 && ai.route[u->at.y][u->at.x] <= 2 * PATH_MOVE;
         return !gathering && !in_place && walk(g, unit, ai.route);
     }
+    if (u->damage < 3 && (go_find(g, unit, false, 6) || go_find(g, unit, true, 8))) return true;
     if (!in_fort && man_fort(g, unit)) return true;
     if (!home) return go_home(g, unit);
     unit_order(g, unit, ORDER_FORTIFY);

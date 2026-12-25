@@ -107,9 +107,7 @@ static void put_old_save(const Game *old)
 static void a_game_from_before_slots_becomes_the_first(void)
 {
     a_game(&g, 50, 40, 0);
-    for (int p = 0; p < 4; p++) g.players[p].goods = g.players[p].greats = g.players[p].renown = 0;
-    memset(g.wonders, 0, sizeof g.wonders);
-    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].good = 0;
+    before_all_that(&g);
     put_old_save(&g);
     switch_on();
     CHECK(slots_newest(&slots) == 0 && slots_info(&slots, 0).turn == g.turn && !slots_info(&slots, 1).used && !slots_info(&slots, 2).used);

@@ -47,6 +47,9 @@
 #define PAL_TEAM2_DK   0x6C3F82
 #define PAL_TEAM3      0x2FA08C
 #define PAL_TEAM3_DK   0x1F7064
+// Raiders.
+#define PAL_TEAM4      0x4C4650
+#define PAL_TEAM4_DK   0x2C2830
 #define PAL_SKIN       0xE0AE82
 #define PAL_SKIN_DK    0xB07E58
 #define PAL_STEEL      0xC4CBD2

@@ -41,7 +41,7 @@ static uint32_t copy_sum(SlotHeader h)
 static void game_parts(Game *g, int cities, int units, PackPart parts[PARTS])
 {
     parts[0] = (PackPart){g, offsetof(Game, players), 1, 0};
-    parts[1] = (PackPart){g->players, sizeof(Player_State), MAX_PLAYERS, 0};
+    parts[1] = (PackPart){g->players, sizeof(Player_State), SEATS, 0};
     parts[2] = (PackPart){g->tiles, sizeof(Tile), MAP_SIZE * MAP_SIZE, MAP_SIZE};
     parts[3] = (PackPart){g->cities, sizeof(City), cities, 0};
     parts[4] = (PackPart){g->units, sizeof(Unit), units, 0};

@@ -35,7 +35,7 @@ bool combat_can_attack(const Game *g, int unit, Point at)
     // Boats and soldiers only reach each other by shooting.
     if (UNITS[u->type].range < 2 && g->tiles[at.y][at.x].sea != unit_is_boat(u->type)) return false;
     int who = holder(g, at);
-    return who != NOBODY && at_war(g, u->owner, who) && (g->tiles[at.y][at.x].visible >> u->owner & 1);
+    return who != NOBODY && at_war(g, u->owner, who) && (u->owner == WILD || (g->tiles[at.y][at.x].visible >> u->owner & 1));
 }
 
 static int health_percent(int damage) { return 100 - HURT_PERCENT * damage; }
@@ -142,6 +142,20 @@ static void city_capture(Game *g, int city, int by)
     players_check_alive(g);
 }
 
+// Raiders cannot rule a city. They take what they can carry, and are gone.
+static void sack(Game *g, int city, int raider)
+{
+    City *c = &g->cities[city];
+    Player_State *p = &g->players[c->owner];
+    int loot = SACK_GOLD + p->gold / 4;
+    if (loot > p->gold) loot = p->gold > 0 ? p->gold : 0;
+    p->gold -= loot;
+    event_add(g, (Event){.kind = EVENT_SACKED, .who = WILD, .other = c->owner, .what = city, .extra = loot > 255 ? 255 : loot, .at = c->center});
+    for (int i = 0; i < SACK_PEOPLE; i++) city_shrink(g, city, true);
+    c->damage = HEALTH / 2;
+    unit_remove(g, raider);
+}
+
 FightResult combat_attack(Game *g, int unit, Point at)
 {
     if (!combat_can_attack(g, unit, at)) return FIGHT_NONE;
@@ -186,7 +200,8 @@ FightResult combat_attack(Game *g, int unit, Point at)
         unit_remove(g, soldier);
         if (center >= 0) return FIGHT_WON;          // the militia still holds the center
     }
-    if (center >= 0) {
+    if (center >= 0 && u->owner == WILD) sack(g, center, unit);
+    else if (center >= 0) {
         city_capture(g, center, u->owner);
         u->at = at;
         unit_look(g, unit);
@@ -209,6 +224,6 @@ void combat_burn(Game *g)
         city_shrink_at(g, city, u->at, true);
         int loot = g->players[owner].gold < PLUNDER_GOLD ? g->players[owner].gold : PLUNDER_GOLD;
         g->players[owner].gold -= loot;
-        g->players[u->owner].gold += PLUNDER_GOLD;
+        if (u->owner != WILD) g->players[u->owner].gold += PLUNDER_GOLD;
     }
 }

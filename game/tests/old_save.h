@@ -4,6 +4,15 @@
 #include <string.h>
 #include "../src/view/save_format.h"
 
+// Takes out of a game all that nobody had heard of then.
+static inline void before_all_that(Game *g)
+{
+    memset(g->wonders, 0, sizeof g->wonders);
+    for (int p = 0; p < MAX_PLAYERS; p++) g->players[p].goods = g->players[p].greats = g->players[p].renown = 0;
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g->tiles[y][x].good = g->tiles[y][x].hut = g->tiles[y][x].camp = 0;
+    for (int i = 0; i < g->unit_count; i++) if (g->units[i].owner == WILD) memset(&g->units[i], 0, sizeof g->units[i]);
+}
+
 static inline uint8_t *old_records(uint8_t *to, const void *from, size_t was, size_t now, int count)
 {
     for (int i = 0; i < count; i++) memcpy(to + i * was, (const uint8_t *)from + i * now, was);

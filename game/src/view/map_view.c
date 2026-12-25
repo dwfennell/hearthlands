@@ -40,8 +40,9 @@ enum {
     SPR_GOOD = SPR_LUMBER + 2,                      // wheat, horses, iron: in front of what is built there
     SPR_WONDER = SPR_GOOD + 3,
     SPR_BUILDING = SPR_WONDER + WONDERS,            // 4 players x 3 densities x 4 variants
-    SPR_UNIT = SPR_BUILDING + MAX_PLAYERS * 12,     // each type x 4 players, in front of buildings
-    SPR_SMOKE = SPR_UNIT + UNIT_TYPES * MAX_PLAYERS,        // 4 steps
+    SPR_CAMP = SPR_BUILDING + MAX_PLAYERS * 12, SPR_VILLAGE,
+    SPR_UNIT,                                       // each type x 5: raiders have a color too, in front of buildings
+    SPR_SMOKE = SPR_UNIT + UNIT_TYPES * SEATS,      // 4 steps
     SPR_CLASH = SPR_SMOKE + 4,
     SPR_COUNT,
 };
@@ -81,7 +82,7 @@ static bool same_color(uint16_t a, uint32_t rgb)
 // Pictures are drawn in the first player's colors; this makes the others'.
 static uint16_t *recolored(const uint16_t *from, int team)
 {
-    static const uint32_t LIGHT[] = {PAL_TEAM0, PAL_TEAM1, PAL_TEAM2, PAL_TEAM3}, DARK[] = {PAL_TEAM0_DK, PAL_TEAM1_DK, PAL_TEAM2_DK, PAL_TEAM3_DK};
+    static const uint32_t LIGHT[] = {PAL_TEAM0, PAL_TEAM1, PAL_TEAM2, PAL_TEAM3, PAL_TEAM4}, DARK[] = {PAL_TEAM0_DK, PAL_TEAM1_DK, PAL_TEAM2_DK, PAL_TEAM3_DK, PAL_TEAM4_DK};
     uint16_t *to = malloc_uncached_aligned(8, 16 * sizeof *to);
     for (int i = 0; i < 16; i++) {
         uint32_t rgb = same_color(from[i], PAL_TEAM0) ? LIGHT[team] : same_color(from[i], PAL_TEAM0_DK) ? DARK[team] : 0;
@@ -118,10 +119,10 @@ static void load_set(int spr, const char *name, int from, int to)
     }
 }
 
-static void load_teams(int spr, int step, const char *name)
+static void load_teams(int spr, int step, int teams, const char *name)
 {
     sprite_t *sprite = load(name);
-    for (int team = 0; team < MAX_PLAYERS; team++)
+    for (int team = 0; team < teams; team++)
         prepare(spr + team * step, sprite, team);
 }
 
@@ -130,11 +131,11 @@ void map_view_init(void)
     static const char *DENSITY[] = {"huts", "houses", "dense"};
     static const char *UNIT[UNIT_TYPES] = {"settler", "worker", "scout", "warrior", "archer", "spearman", "horseman",
         "swordsman", "catapult", "pikeman", "knight", "musketeer", "cannon", "cavalry", "galley", "war_galley", "frigate", "great"};
-    static const struct { uint8_t sprite; const char *name; } ONE[] = {
+    static const struct { uint16_t sprite; const char *name; } ONE[] = {
         {SPR_COAST, "coast"}, {SPR_FOREST_FLOOR, "forest"}, {SPR_HILL_FLOOR, "hills"}, {SPR_MOUNTAIN_FLOOR, "mountain"},
         {SPR_CURSOR, "cursor"}, {SPR_CURSOR_HOLDING, "cursor_holding"}, {SPR_MARK_WORKED, "mark_worked"}, {SPR_MARK_TO_DO, "mark_to_do"},
-        {SPR_SCAFFOLD, "scaffold"}, {SPR_RUINS, "ruins"}, {SPR_FARM, "farm"}, {SPR_FISHERY, "fishery"}, {SPR_FORT, "fort"}, {SPR_CASTLE, "castle"}, {SPR_CLASH, "clash"}};
-    static const struct { uint8_t sprite, from, to; const char *name; } SET[] = {
+        {SPR_SCAFFOLD, "scaffold"}, {SPR_RUINS, "ruins"}, {SPR_FARM, "farm"}, {SPR_FISHERY, "fishery"}, {SPR_FORT, "fort"}, {SPR_CASTLE, "castle"}, {SPR_CAMP, "camp"}, {SPR_VILLAGE, "village"}, {SPR_CLASH, "clash"}};
+    static const struct { uint16_t sprite; uint8_t from, to; const char *name; } SET[] = {
         {SPR_OCEAN, 0, 4, "ocean"}, {SPR_GRASS, 0, 2, "grass"}, {SPR_PLAINS, 0, 2, "plains"}, {SPR_FIELD, 0, 2, "field"},
         {SPR_SHORE, 1, 16, "shore"}, {SPR_RIVER, 0, 16, "river"}, {SPR_ROAD, 0, 16, "road"}, {SPR_FOG_EDGE, 1, 16, "fog_edge"},
         {SPR_FOREST, 0, 4, "obj_forest"}, {SPR_HILLS, 0, 4, "obj_hills"}, {SPR_MOUNTAIN, 0, 3, "obj_mountain"},
@@ -144,9 +145,9 @@ void map_view_init(void)
     for (int i = 0; i < 12; i++) {
         char name[16];
         snprintf(name, sizeof name, "%s%d", DENSITY[i / 4], i % 4);
-        load_teams(SPR_BUILDING + i, 12, name);
+        load_teams(SPR_BUILDING + i, 12, MAX_PLAYERS, name);
     }
-    for (int i = 0; i < UNIT_TYPES; i++) load_teams(SPR_UNIT + i * MAX_PLAYERS, 1, UNIT[i]);
+    for (int i = 0; i < UNIT_TYPES; i++) load_teams(SPR_UNIT + i * SEATS, 1, SEATS, UNIT[i]);
 }
 
 // --- Drawing picture by picture ---
@@ -249,6 +250,8 @@ static inline int object_sprite(const Game *g, const Tile *t, int x, int y, cons
     if (t->density) for (int i = 0; i < wonder_count; i++) if (wonders[i].at.x == x && wonders[i].at.y == y) return SPR_WONDER + wonders[i].kind;
     if (t->density) return SPR_BUILDING + g->cities[t->city].owner * 12 + (t->density - 1) * 4 + variant(x, y);
     if (t->fort) return t->castle ? SPR_CASTLE : SPR_FORT;
+    if (t->camp) return SPR_CAMP;
+    if (t->hut) return SPR_VILLAGE;
     if (t->ruins) return SPR_RUINS;
     if (t->improved) {
         static const uint8_t WORKS[] = {[T_COAST] = SPR_FISHERY, [T_GRASS] = SPR_FARM, [T_PLAINS] = SPR_FARM,
@@ -485,7 +488,7 @@ void map_view_draw(const MapPicture *p)
         for (int i = objects[row]; i < objects[row + 1]; i++) queue(noted[i]);
         for (int i = in_row[row]; i; i = standing[i - 1].next) {
             const Unit *u = &g->units[standing[i - 1].unit];
-            add(SPR_UNIT + u->type * MAX_PLAYERS + u->owner, standing[i - 1].x, standing[i - 1].y, false);
+            add(SPR_UNIT + u->type * SEATS + u->owner, standing[i - 1].x, standing[i - 1].y, false);
         }
         flush();
     }

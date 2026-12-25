@@ -282,6 +282,9 @@ static bool in_the_way(const Game *g, int player, Point at)
     return unit_civilian_at(g, at) >= 0 || (soldier >= 0 && g->units[soldier].owner != player);
 }
 
+// Houses go around these.
+static bool built_over(const Tile *t) { return t->fort || t->hut || t->camp; }
+
 static bool pick_claim(Game *g, int city, Point *out)
 {
     static const int8_t TERRAIN_SCORE[] = SCORE_TABLE;
@@ -289,7 +292,7 @@ static bool pick_claim(Game *g, int city, Point *out)
     const City *c = &g->cities[city];
     EACH_NEAR(c, 1, x, y) {
         const Tile *t = &g->tiles[y][x];
-        if (t->density || t->fort || !map_buildable(g, x, y)) continue;
+        if (t->density || built_over(t) || !map_buildable(g, x, y)) continue;
         int neighbors = 0;
         bool road = false;
         for (int d = 0; d < 4; d++) {
@@ -311,7 +314,7 @@ static int closed_sides(const Game *g, int x, int y)
     int closed = 0;
     for (int d = 0; d < 4; d++) {
         int u = x + SIDES[d].x, v = y + SIDES[d].y;
-        closed += !map_buildable(g, u, v) || g->tiles[v][u].fort || g->tiles[v][u].density >= g->tiles[y][x].density;
+        closed += !map_buildable(g, u, v) || built_over(&g->tiles[v][u]) || g->tiles[v][u].density >= g->tiles[y][x].density;
     }
     return closed;
 }
@@ -350,7 +353,7 @@ bool city_can_build_at(const Game *g, int city, Point at)
     if (!map_buildable(g, at.x, at.y)) return false;
     const Tile *t = &g->tiles[at.y][at.x];
     if (t->density) return t->city == city && t->density < DENSITY_MAX && closed_sides(g, at.x, at.y) >= UP_SIDES;
-    if (t->fort) return false;
+    if (built_over(t)) return false;
     for (int d = 0; d < 4; d++) if (in_city(g, city, at.x + SIDES[d].x, at.y + SIDES[d].y)) return true;
     return false;
 }

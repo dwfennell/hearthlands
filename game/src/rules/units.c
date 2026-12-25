@@ -7,6 +7,7 @@
 #include "players.h"
 #include "roads.h"
 #include "rules.h"
+#include "wild.h"
 
 bool unit_is_civilian(int type) { return type == U_SETTLER || type == U_WORKER || type == U_GREAT; }
 
@@ -74,7 +75,7 @@ bool units_room(const Game *g, int player)
 {
     int count = 0;
     for (int i = 0; i < g->unit_count; i++) count += g->units[i].active && g->units[i].owner == player;
-    return count < UNIT_LIMIT;
+    return count < (player == WILD ? WILD_LIMIT : UNIT_LIMIT);
 }
 
 int unit_add(Game *g, int type, int player, Point at)
@@ -110,6 +111,7 @@ bool unit_on_road(const Game *g, int unit, Point to)
 
 void unit_reveal(Game *g, int player, Point around, int range)
 {
+    if (player >= MAX_PLAYERS) return;
     for (int y = around.y - range; y <= around.y + range; y++)
         for (int x = around.x - range; x <= around.x + range; x++)
             if (map_inside(x, y)) {
@@ -177,7 +179,7 @@ static void seize(Game *g, int by, Point at)
     int n = unit_civilian_at(g, at);
     if (n < 0 || g->units[n].owner == by) return;
     event_add(g, (Event){.kind = EVENT_SEIZED, .who = by, .other = g->units[n].owner, .what = g->units[n].type, .at = at});
-    bool room = units_room(g, by);
+    bool room = by != WILD && units_room(g, by);
     g->units[n] = (Unit){.at = at, .active = room, .type = g->units[n].type == U_GREAT ? U_GREAT : U_WORKER, .owner = by};
 }
 
@@ -205,6 +207,7 @@ bool unit_move(Game *g, int unit, int dx, int dy)
     if (u->order != ORDER_AUTO && u->order != ORDER_GOTO && u->order != ORDER_ROUTE) u->order = ORDER_NONE;
     if (unit_aboard(g, unit)) u->order = ORDER_NONE, u->automatic = 0;
     unit_look(g, unit);
+    wild_enter(g, unit);
     return true;
 }
 

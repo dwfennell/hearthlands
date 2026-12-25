@@ -20,7 +20,7 @@ int main(int argc, char **argv)
     long by_sea = 0, abroad = 0, met = 0, sunk = 0;
     static int ends[5], wins[PEOPLES], played[PEOPLES], seat[MAX_PLAYERS], length[20000];
     static int cities[4][80000], people[4][80000], tech[4][80000], share[4][20000], count[4], biggest[80000];
-    static int greats;
+    static int greats, camps, huts, sacked;
     static int stood[WONDERS], theirs[WONDERS];
     static long made[ITEM_COUNT], shots, fights, won, captures, wars, peaces, broke, dead, won_by[UNIT_TYPES], fought_by[UNIT_TYPES];
     static int forts[20000], castles[20000];
@@ -46,6 +46,7 @@ int main(int argc, char **argv)
                 peaces += e->kind == EVENT_PEACE;
                 broke += e->kind == EVENT_BROKE;
                 dead += e->kind == EVENT_DESTROYED;
+                sacked += e->kind == EVENT_SACKED;
                 if (e->kind == EVENT_TECH) { tech_turn[e->what] += g.turn; tech_count[e->what]++; }
             }
             if (g.turn % 50 == 0) {
@@ -68,7 +69,7 @@ int main(int argc, char **argv)
             abroad += land[a.y][a.x] != land[b.y][b.x];
         }
         for (int a = 0; a < players; a++) for (int b = 0; b < a; b++) met += g.players[a].relation[b] != UNMET;
-        for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) forts[n] += g.tiles[y][x].fort, castles[n] += g.tiles[y][x].castle;
+        for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) camps += g.tiles[y][x].camp, huts += g.tiles[y][x].hut, forts[n] += g.tiles[y][x].fort, castles[n] += g.tiles[y][x].castle;
         for (int w = 0; w < WONDERS; w++) if (wonder_holder(&g, w) != NOBODY) stood[w]++, theirs[w] += wonder_holder(&g, w) == g.winner;
         for (int p = 0; p < players; p++) greats += g.players[p].greats;
         ends[g.win_kind]++;
@@ -86,6 +87,7 @@ int main(int argc, char **argv)
     printf("\nseats:");
     for (int p = 0; p < players; p++) printf(" %d", seat[p]);
     printf("\nforts at the end: %d, of which %d castles", middle(forts, games), middle(castles, games));
+    printf("\ncamps and villages left: %.1f, %.1f   sacked %.1f", (double)camps / games, (double)huts / games, (double)sacked / games);
     printf("\ngreat people: %.1f each game", (double)greats / games);
     printf("\nwonders, percent of games built (and of those, held by the winner):");
     for (int w = 0; w < WONDERS; w++) printf("  %s %d (%d)", WONDERS_OF_THE_WORLD[w].name, 100 * stood[w] / games, stood[w] ? 100 * theirs[w] / stood[w] : 0);

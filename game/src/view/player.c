@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include "names.h"
 #include "../rules/great.h"
+#include "../rules/wild.h"
 #include "../rules/ai.h"
 #include "../rules/city.h"
 #include "../rules/combat.h"
@@ -163,6 +164,17 @@ static void after_order(Player *p, const Game *g)
 }
 
 // --- Orders ---
+
+// What a unit came upon.
+static void tell_find(Player *p, const Event *e)
+{
+    if (e->kind == EVENT_CAMP) tell(p, "The raider camp is gone. +%d gold!", e->extra);
+    if (e->kind != EVENT_VILLAGE) return;
+    if (e->what == GIFT_GOLD) tell(p, "The village gives you %d gold.", e->extra);
+    if (e->what == GIFT_MAP) tell(p, "The village shows you the land around.");
+    if (e->what == GIFT_IDEAS) tell(p, "The village teaches you. +%d science", e->extra);
+    if (e->what == GIFT_SOLDIERS) tell(p, "Soldiers from the village join you!");
+}
 
 static void attack(Player *p, Game *g, Point at)
 {
@@ -495,6 +507,7 @@ static void greet(Player *p, const Game *g)
     if (g->event_count < p->events_seen) p->events_seen = 0;
     for (; p->events_seen < g->event_count; p->events_seen++) {
         const Event *e = &g->events[p->events_seen];
+        if (e->who == g->now) tell_find(p, e);
         if (e->kind == EVENT_MET && (e->who == g->now || e->other == g->now)) tell(p, "You meet the %s.", player_name(g, e->who == g->now ? e->other : e->who));
     }
 }
@@ -586,6 +599,8 @@ void player_news(Player *p, const Game *g)
             const char *who = player_name(g, e->who);
             if (pass == 0) {
                 if (e->kind == EVENT_CAPTURE && on_me) tell(p, "The %s take %s!", who, city_name(g, e->what));
+                if (e->kind == EVENT_SACKED && on_me) tell(p, "Raiders sack %s: %d gold lost!", city_name(g, e->what), e->extra);
+                if (mine) tell_find(p, e);
                 if (e->kind == EVENT_WAR && on_me) tell(p, "The %s declare war on you!", who);
                 if (e->kind == EVENT_PEACE && (mine || on_me)) tell(p, "You are at peace with the %s.", player_name(g, mine ? e->other : e->who));
                 if (e->kind == EVENT_MET && (mine || on_me)) tell(p, "You meet the %s.", player_name(g, mine ? e->other : e->who));
@@ -717,6 +732,8 @@ void player_info(const Player *p, const Game *g, char *out, int size)
             if (turns > 0 && n < size) snprintf(out + n, size - n, ", %d turn%s", turns, turns == 1 ? "" : "s");
         }
     } else if (!(t->seen >> g->now & 1)) snprintf(out, size, "Unexplored");
+    else if (t->hut) snprintf(out, size, "A village, with a gift for the first to come");
+    else if (t->camp) snprintf(out, size, "Raiders come from here. Clear it for %d gold", CAMP_GOLD);
     else if (t->good) snprintf(out, size, "%s", good_help(t->good));
     else if (t->worked && t->city != NO_CITY) snprintf(out, size, "%s works this land", city_name(g, t->city));
     else snprintf(out, size, "%s", map_buildable(g, at.x, at.y) ? "Nobody works this land" : "");

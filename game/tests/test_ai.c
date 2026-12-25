@@ -27,7 +27,7 @@ static void check_world(int seed)
             int boat = unit_soldier_at(&g, a->at);
             CHECK_MSG(boat >= 0 && g.units[boat].owner == a->owner && unit_cargo_count(&g, boat) <= unit_capacity(g.units[boat].type), "seed %d turn %d: %s in the water", seed, g.turn, UNITS[a->type].name);
         }
-        CHECK((unit_is_boat(a->type) ? afloat : afloat || map_buildable(&g, a->at.x, a->at.y)) && a->damage < HEALTH && g.players[a->owner].alive);
+        CHECK((unit_is_boat(a->type) ? afloat : afloat || map_buildable(&g, a->at.x, a->at.y)) && a->damage < HEALTH && (a->owner == WILD || g.players[a->owner].alive));
         for (int j = 0; j < i; j++) {
             const Unit *b = &g.units[j];
             if (!b->active || unit_aboard(&g, i) || unit_aboard(&g, j) || b->at.x != a->at.x || b->at.y != a->at.y) continue;

@@ -14,6 +14,7 @@ const PeopleInfo PEOPLE[PEOPLES] = PEOPLE_TABLE;
 
 bool at_war(const Game *g, int a, int b)
 {
+    if (a == WILD || b == WILD) return a != b && a != NOBODY && b != NOBODY;
     return a != b && a < MAX_PLAYERS && b < MAX_PLAYERS && g->players[a].relation[b] == WAR;
 }
 
@@ -86,7 +87,7 @@ static void set_relation(Game *g, int a, int b, Relation r)
 
 void players_meet(Game *g, int a, int b)
 {
-    if (a == b || g->players[a].relation[b] != UNMET) return;
+    if (a == b || a >= MAX_PLAYERS || b >= MAX_PLAYERS || g->players[a].relation[b] != UNMET) return;
     set_relation(g, a, b, PEACE);
     event_add(g, (Event){.kind = EVENT_MET, .who = a, .other = b});
 }

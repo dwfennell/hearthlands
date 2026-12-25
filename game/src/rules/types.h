@@ -7,6 +7,8 @@
 
 #define MAP_SIZE 48
 #define MAX_PLAYERS 4
+#define WILD MAX_PLAYERS             // whom raiders belong to, see wild.h
+#define SEATS (MAX_PLAYERS + 1)
 #define MAX_CITIES 48
 #define MAX_UNITS 480               // upkeep keeps armies well below this
 #define MAX_CHANGES 128
@@ -60,6 +62,7 @@ typedef struct {
     uint8_t city;           // owner of a built or worked tile, or NO_CITY
     uint16_t claimed;       // built: order it was built in; ruins: turn it fell; else 0
     uint8_t good : 2;       // what can be found here, a Good
+    uint8_t hut : 1, camp : 1;          // a village with a gift; where raiders come from
 } Tile;
 
 typedef struct {
@@ -121,7 +124,10 @@ typedef enum {
     EVENT_FIGHT, EVENT_SHOT, EVENT_CAPTURE, EVENT_BUILT, EVENT_TECH, EVENT_WAR, EVENT_PEACE,
     EVENT_MET, EVENT_DESTROYED, EVENT_FULL, EVENT_BROKE, EVENT_FOUNDED, EVENT_SEIZED, EVENT_COVERED,
     EVENT_BEATEN,                   // someone else finished the wonder first: what = the item, foe = the city that was at it
-    EVENT_GREAT                     // someone was born: what = the city
+    EVENT_GREAT,                    // someone was born: what = the city
+    EVENT_VILLAGE,                  // what = a Gift, extra = how much
+    EVENT_CAMP,                     // cleared: extra = gold
+    EVENT_SACKED                    // by raiders: what = the city, extra = gold
 } EventKind;
 // Fights: who = attacker, other = defender, what = attacking unit type, extra = 1 if it won,
 // foe = defending unit type, or NOBODY for a militia.
@@ -137,7 +143,7 @@ typedef struct {
     uint8_t winner, win_kind, change_count, event_count;
     uint16_t unit_count;
     uint8_t wonders[WONDERS_ROOM];      // 1 + the city that has it, or 0
-    Player_State players[MAX_PLAYERS];
+    Player_State players[SEATS];
     Tile tiles[MAP_SIZE][MAP_SIZE];     // [y][x]
     City cities[MAX_CITIES];
     Unit units[MAX_UNITS];

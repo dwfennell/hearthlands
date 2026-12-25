@@ -957,6 +957,38 @@ def wonder(kind):
     return o.img
 
 
+def village():
+    """Round huts with pointed roofs about a fire: no team lives here."""
+    o = Obj()
+    for x, y in ((9, 21), (22, 20), (16, 27)):
+        o.draw.rectangle([x - 3, y - 4, x + 3, y], fill=PAL["WALL_DK"])
+        o.draw.line([(x + 2, y - 4), (x + 3, y)], fill=PAL["WOOD"])
+        o.draw.polygon([(x - 5, y - 4), (x, y - 11), (x + 5, y - 4)], fill=PAL["THATCH"])
+        o.draw.polygon([(x, y - 11), (x + 5, y - 4), (x + 1, y - 4)], fill=PAL["THATCH_DK"])
+        o.draw.rectangle([x - 1, y - 2, x, y], fill=PAL["INK"])
+    o.draw.point([(24, 26), (25, 26)], fill=PAL["WOOD_DK"])
+    o.draw.point([(24, 25), (25, 25), (24, 24)], fill=PAL["MARK"])
+    return o.img
+
+
+def camp():
+    """Dark tents behind stakes, with a skull on a pole."""
+    o = Obj()
+    o.pave("HILL_DK", 0.12)
+    for x, y in ((11, 21), (21, 23)):
+        o.draw.polygon([(x - 6, y), (x, y - 10), (x + 6, y)], fill=PAL["TEAM4"])
+        o.draw.polygon([(x, y - 10), (x + 6, y), (x + 2, y)], fill=PAL["TEAM4_DK"])
+        o.draw.polygon([(x - 2, y), (x, y - 5), (x + 1, y)], fill=PAL["INK"])
+        o.draw.line([(x, y - 11), (x, y - 12)], fill=PAL["WOOD"])
+    for x, y in ((5, 24), (8, 26), (11, 27), (20, 28), (23, 27), (26, 25)):
+        o.draw.line([(x, y), (x, y - 4)], fill=PAL["WOOD"])
+        o.draw.point([(x, y - 5)], fill=PAL["WALL"])
+    o.draw.line([(16, 27), (16, 12)], fill=PAL["WOOD_DK"])
+    o.draw.rectangle([15, 9, 17, 11], fill=PAL["SNOW"])
+    o.draw.point([(15, 10), (17, 10)], fill=PAL["INK"])
+    return o.img
+
+
 def team_roofs(img):
     """Roofs in the first player's color. The game swaps in the others' (see map_view.c)."""
     swap = {PAL["ROOF"]: PAL["TEAM0"], PAL["ROOF_DK"]: PAL["TEAM0_DK"]}
@@ -978,7 +1010,7 @@ def main():
         "field0": ground(field(True)), "field1": ground(field(False)),
         "scaffold": scaffold(),
         "cursor": cursor("CURSOR"), "cursor_holding": cursor("BANNER"),
-        "mark_worked": mark("SAND", 1), "mark_to_do": mark("MARK"), "ruins": ruins(), "fort": fort(), "castle": castle(),
+        "mark_worked": mark("SAND", 1), "mark_to_do": mark("MARK"), "ruins": ruins(), "fort": fort(), "castle": castle(), "camp": camp(), "village": village(),
         "farm": farm(), "mine0": mine(0), "mine1": mine(1), "lumber0": lumber(0), "lumber1": lumber(1), "fishery": fishery(), "clash": clash(),
     }
     for mask in range(16):
