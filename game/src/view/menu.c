@@ -151,6 +151,7 @@ static void describe(Menu *m, int item)
         else if (unit_capacity(item - 1)) SAY(m->note, "Carries %d units over the sea.", unit_capacity(item - 1));
         else SAY(m->note, "Attack %d  Defense %d  Moves %d%s", t->attack, t->defense, t->moves, t->range > 1 ? "  Shoots" : "");
     } else if (ITEM_IS_BUILDING(item)) SAY(m->note, "%s", BUILDINGS[item - 32].help);
+    else if (ITEM_IS_WONDER(item)) SAY(m->note, "Wonder: %s.", WONDERS_OF_THE_WORLD[item - ITEM_WONDER(0)].help);
     else if (item == ITEM_WEALTH) SAY(m->note, "Turns half of production into gold.");
 }
 
@@ -159,7 +160,8 @@ void menu_city(Menu *m, const Game *g, int city)
     const City *c = &g->cities[city];
     menu_clear(m, city_name(g, city));
     m->team = c->owner;
-    for (int item = 1; item < ITEM_COUNT; item++) {
+    for (int n = 1; n < ITEM_COUNT; n++) {
+        int item = n < ITEM_WEALTH ? n : n < ITEM_COUNT - 1 ? n + 1 : ITEM_WEALTH;       // gold comes last
         if (!city_can_make(g, city, item)) continue;
         const char *mark = item == c->item ? ">" : " ";
         if (item == ITEM_WEALTH) menu_add(m, item, true, "%s%s", mark, item_name(item));
@@ -219,6 +221,22 @@ void menu_rivals(Menu *m, const Game *g)
     } else SAY(m->foot, "B:back");
 }
 
+void menu_wonders(Menu *m, const Game *g)
+{
+    menu_clear(m, "Wonders of the world");
+    for (int w = 0; w < WONDERS; w++) {
+        const BuildingInfo *b = &WONDERS_OF_THE_WORLD[w];
+        int who = wonder_holder(g, w);
+        const char *name = who == NOBODY ? "" : who != g->now && g->players[g->now].relation[who] == UNMET ? "Someone" : player_name(g, who);
+        if (who != NOBODY) menu_add(m, w, true, "%-16s  %s", b->name, name);
+        else if (tech_known(g, g->now, b->tech)) menu_add(m, w, true, "%-16s  not built yet", b->name);
+        else menu_add(m, w, true, "%-16s  not built, needs %s", b->name, TECHNOLOGIES[b->tech].name);
+    }
+    menu_move(m, 0);
+    SAY(m->note, "%s.", WONDERS_OF_THE_WORLD[m->lines[m->at].value].help);
+    SAY(m->foot, "B:back");
+}
+
 void menu_cities(Menu *m, const Game *g)
 {
     menu_clear(m, "Your cities");
@@ -246,6 +264,7 @@ void menu_game(Menu *m, const Game *g)
     menu_add(m, GAME_FOCUS, true, "Trade goes to: %s", FOCUS[p->focus % 3]);
     menu_add(m, GAME_CITIES, true, "Your cities");
     menu_add(m, GAME_RIVALS, true, "Rivals");
+    menu_add(m, GAME_WONDERS, true, "Wonders");
     menu_add(m, GAME_HELP, true, "How to play");
     menu_add(m, GAME_TITLE, true, "Leave to title (the game is saved)");
     SAY(m->foot, "A:choose  B:back");

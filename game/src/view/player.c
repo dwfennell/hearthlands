@@ -282,6 +282,7 @@ static void update_menu(Player *p, Game *g)
     case SCREEN_GAME: menu_game(m, g); break;
     case SCREEN_RIVALS: menu_rivals(m, g); break;
     case SCREEN_CITIES: menu_cities(m, g); break;
+    case SCREEN_WONDERS: menu_wonders(m, g); break;
     case SCREEN_HELP: menu_help(m); break;
     case SCREEN_ENDING: menu_ending(m, g); break;
     case SCREEN_ATTACK: {
@@ -358,6 +359,7 @@ static void choose(Player *p, Game *g)
         if (value == GAME_FOCUS) g->players[g->now].focus = (g->players[g->now].focus + 1) % 3;
         if (value == GAME_RESEARCH) open_research(p, g);
         if (value == GAME_RIVALS) open_screen(p, SCREEN_RIVALS);
+        if (value == GAME_WONDERS) open_screen(p, SCREEN_WONDERS);
         if (value == GAME_CITIES) open_screen(p, SCREEN_CITIES);
         if (value == GAME_HELP) open_screen(p, SCREEN_HELP);
         if (value == GAME_TITLE) p->quit = true;
@@ -371,7 +373,7 @@ static void choose(Player *p, Game *g)
         p->screen = SCREEN_MAP;
         break;
     case SCREEN_ENDING: p->screen = SCREEN_MAP; break;
-    case SCREEN_HELP: case SCREEN_MAP: case SCREEN_GOTO: break;
+    case SCREEN_HELP: case SCREEN_WONDERS: case SCREEN_MAP: case SCREEN_GOTO: break;
     case SCREEN_DISBAND:
         unit_remove(g, p->selected);
         after_order(p, g);
@@ -541,7 +543,8 @@ static bool is_capital(const Game *g, int city) { return player_capital(g, g->ci
 // What this player should know about, out of everything that happened.
 static bool concerns(const Event *e, int player)
 {
-    return e->who == player || (e->other == player && e->kind != EVENT_BUILT) || e->kind == EVENT_CAPTURE || e->kind == EVENT_DESTROYED || e->kind == EVENT_WAR;
+    return e->who == player || (e->other == player && e->kind != EVENT_BUILT) || e->kind == EVENT_CAPTURE || e->kind == EVENT_DESTROYED || e->kind == EVENT_WAR ||
+           (e->kind == EVENT_BUILT && ITEM_IS_WONDER(e->what));
 }
 
 void player_hear(Player *p, const Game *g, int player)
@@ -589,6 +592,11 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_BROKE && mine && e->extra) tell(p, "No gold: %s sold in %s.", BUILDINGS[e->what].name, city_name(g, e->foe));
                 if (e->kind == EVENT_FULL && mine) tell(p, "%s waits: too many units.", city_name(g, e->what));
                 if (e->kind == EVENT_COVERED && mine) tell(p, "%s built over a %s.", city_name(g, e->what), improve_name(&(Tile){.terrain = e->foe}));
+                if (e->kind == EVENT_BEATEN && mine) tell(p, "Too late: %s gets %d gold.", city_name(g, e->foe), e->extra);
+                if (e->kind == EVENT_BUILT && !mine && ITEM_IS_WONDER(e->what)) {
+                    if (known) tell(p, "The %s build the %s!", who, item_name(e->what));
+                    else tell(p, "Someone has built the %s!", item_name(e->what));
+                }
                 if (e->kind == EVENT_TECH && mine) SAY(p->learned, "Learned: %s", TECHNOLOGIES[e->what].name);
             } else {
                 if (e->kind == EVENT_CAPTURE && !mine && known && is_capital(g, e->what)) {

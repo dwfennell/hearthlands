@@ -7,6 +7,7 @@
 #include "../n64/drawlist.h"
 #include "../palette.h"
 #include "../rules/map.h"
+#include "../rules/players.h"
 #include "../rules/rules.h"
 #include "../rules/units.h"
 
@@ -37,17 +38,17 @@ enum {
     SPR_FOREST, SPR_HILLS = SPR_FOREST + VARIANTS, SPR_MOUNTAIN = SPR_HILLS + VARIANTS,
     SPR_MINE = SPR_MOUNTAIN + 3, SPR_LUMBER = SPR_MINE + 2,
     SPR_GOOD = SPR_LUMBER + 2,                      // wheat, horses, iron: in front of what is built there
-    SPR_BUILDING = SPR_GOOD + 3,                 // 4 players x 3 densities x 4 variants
+    SPR_WONDER = SPR_GOOD + 3,
+    SPR_BUILDING = SPR_WONDER + WONDERS,            // 4 players x 3 densities x 4 variants
     SPR_UNIT = SPR_BUILDING + MAX_PLAYERS * 12,     // each type x 4 players, in front of buildings
     SPR_SMOKE = SPR_UNIT + UNIT_TYPES * MAX_PLAYERS,        // 4 steps
     SPR_CLASH = SPR_SMOKE + 4,
     SPR_COUNT,
 };
 _Static_assert(TILE_W == PICTURE_W, "what drawlist.c is made for");
-_Static_assert(SPR_COUNT <= 256, "Draw.sprite is one byte");
 _Static_assert(MAX_DRAWS < 32767, "draws are linked by 16-bit numbers");
 
-typedef struct { int16_t x, y, next; uint8_t sprite, dim; } Draw;      // next: with the same sprite
+typedef struct { int16_t x, y, next; uint16_t sprite : 15, dim : 1; } Draw;      // next: with the same sprite
 
 // Teams share their pictures: only the 16 colors differ.
 static void *pixels[SPR_COUNT];
@@ -137,7 +138,7 @@ void map_view_init(void)
         {SPR_OCEAN, 0, 4, "ocean"}, {SPR_GRASS, 0, 2, "grass"}, {SPR_PLAINS, 0, 2, "plains"}, {SPR_FIELD, 0, 2, "field"},
         {SPR_SHORE, 1, 16, "shore"}, {SPR_RIVER, 0, 16, "river"}, {SPR_ROAD, 0, 16, "road"}, {SPR_FOG_EDGE, 1, 16, "fog_edge"},
         {SPR_FOREST, 0, 4, "obj_forest"}, {SPR_HILLS, 0, 4, "obj_hills"}, {SPR_MOUNTAIN, 0, 3, "obj_mountain"},
-        {SPR_MINE, 0, 2, "mine"}, {SPR_LUMBER, 0, 2, "lumber"}, {SPR_GOOD, 0, 3, "good"}, {SPR_SMOKE, 0, 4, "smoke"}};
+        {SPR_MINE, 0, 2, "mine"}, {SPR_LUMBER, 0, 2, "lumber"}, {SPR_GOOD, 0, 3, "good"}, {SPR_WONDER, 0, WONDERS, "wonder"}, {SPR_SMOKE, 0, 4, "smoke"}};
     for (unsigned i = 0; i < sizeof ONE / sizeof *ONE; i++) prepare(ONE[i].sprite, load(ONE[i].name), 0);
     for (unsigned i = 0; i < sizeof SET / sizeof *SET; i++) load_set(SET[i].sprite, SET[i].name, SET[i].from, SET[i].to);
     for (int i = 0; i < 12; i++) {
@@ -152,7 +153,7 @@ void map_view_init(void)
 // Only for sprites that do not overlap each other, or that may in this order.
 
 static int16_t first[SPR_COUNT][2];                 // 1 + the first draw of each sprite, bright and dim
-static uint8_t used[SPR_COUNT];
+static uint16_t used[SPR_COUNT];
 static int used_count;
 
 static inline void queue(int n)
@@ -175,7 +176,7 @@ static inline void add(int sprite, int x, int y, bool dim) { queue(note(sprite, 
 static void flush(void)
 {
     for (int n = 1; n < used_count; n++) {          // in sprite order
-        uint8_t spr = used[n];
+        uint16_t spr = used[n];
         int at = n;
         for (; at > 0 && used[at - 1] > spr; at--) used[at] = used[at - 1];
         used[at] = spr;
@@ -236,12 +237,16 @@ static inline int ground_sprite(const Tile *t, int x, int y, int waves)
     return FLOOR[t->terrain];
 }
 
+static struct { Point at; uint8_t kind; } wonders[WONDERS];         // the ones that stand, for this picture
+static int wonder_count;
+
 static inline int object_sprite(const Game *g, const Tile *t, int x, int y, const BuildAnims *anims)
 {
     for (int i = 0; anims && i < anims->count; i++) {
         const BuildAnim *a = &anims->list[i];
         if (a->at.x == x && a->at.y == y && a->progress < 0.5f) return SPR_SCAFFOLD;
     }
+    if (t->density) for (int i = 0; i < wonder_count; i++) if (wonders[i].at.x == x && wonders[i].at.y == y) return SPR_WONDER + wonders[i].kind;
     if (t->density) return SPR_BUILDING + g->cities[t->city].owner * 12 + (t->density - 1) * 4 + variant(x, y);
     if (t->fort) return t->castle ? SPR_CASTLE : SPR_FORT;
     if (t->ruins) return SPR_RUINS;
@@ -406,6 +411,8 @@ void map_view_draw(const MapPicture *p)
 
     // Each tile is looked at once. Its ground is queued: tiles never overlap, so they
     // can be grouped freely. What stands on it is noted, to be drawn row by row.
+    wonder_count = 0;
+    for (int w = 0; w < WONDERS; w++) if (wonder_spot(g, w, &wonders[wonder_count].at)) wonders[wonder_count++].kind = w;
     static int16_t objects[MAX_ROWS + 1];           // where each row's start
     static struct { int16_t x, y; } chimneys[24];
     int waves = (int)(p->motion->time * 1.6f), chimney_count = 0;

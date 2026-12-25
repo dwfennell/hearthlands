@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../src/rules/ai.h"
+#include "../src/rules/city.h"
 #include "../src/rules/game.h"
 #include "../src/rules/map.h"
 #include "../src/rules/players.h"
@@ -19,6 +20,7 @@ int main(int argc, char **argv)
     long by_sea = 0, abroad = 0, met = 0, sunk = 0;
     static int ends[5], wins[PEOPLES], played[PEOPLES], seat[MAX_PLAYERS], length[20000];
     static int cities[4][80000], people[4][80000], tech[4][80000], share[4][20000], count[4], biggest[80000];
+    static int stood[WONDERS], theirs[WONDERS];
     static long made[ITEM_COUNT], shots, fights, won, captures, wars, peaces, broke, dead, won_by[UNIT_TYPES], fought_by[UNIT_TYPES];
     static int forts[20000], castles[20000];
     int big = 0, tech_turn[TECHS] = {0}, tech_count[TECHS] = {0};
@@ -66,6 +68,7 @@ int main(int argc, char **argv)
         }
         for (int a = 0; a < players; a++) for (int b = 0; b < a; b++) met += g.players[a].relation[b] != UNMET;
         for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) forts[n] += g.tiles[y][x].fort, castles[n] += g.tiles[y][x].castle;
+        for (int w = 0; w < WONDERS; w++) if (wonder_holder(&g, w) != NOBODY) stood[w]++, theirs[w] += wonder_holder(&g, w) == g.winner;
         ends[g.win_kind]++;
         length[n] = g.turn;
         seat[g.winner]++;
@@ -81,10 +84,12 @@ int main(int argc, char **argv)
     printf("\nseats:");
     for (int p = 0; p < players; p++) printf(" %d", seat[p]);
     printf("\nforts at the end: %d, of which %d castles", middle(forts, games), middle(castles, games));
+    printf("\nwonders, percent of games built (and of those, held by the winner):");
+    for (int w = 0; w < WONDERS; w++) printf("  %s %d (%d)", WONDERS_OF_THE_WORLD[w].name, 100 * stood[w] / games, stood[w] ? 100 * theirs[w] / stood[w] : 0);
     printf("\nsea, each game: %.1f captures from the sea  %.1f cities founded abroad  %.1f pairs met  %.1f boats sunk", (double)by_sea / games, (double)abroad / games, (double)met / games, (double)sunk / games);
     printf("\nmade each game:");
-    for (int i = 1; i < ITEM_COUNT; i++) if (ITEM_IS_BUILDING(i) || i <= UNIT_TYPES) {
-        const char *name = ITEM_IS_UNIT(i) ? UNITS[i - 1].name : BUILDINGS[i - 32].name;
+    for (int i = 1; i < ITEM_COUNT; i++) if (i != ITEM_WEALTH && (i >= 32 || i <= UNIT_TYPES)) {
+        const char *name = item_name(i);
         printf("  %s %.1f", name, (double)made[i] / games);
         if (ITEM_IS_UNIT(i) && fought_by[i - 1]) printf("(%ld%%)", 100 * won_by[i - 1] / fought_by[i - 1]);
     }

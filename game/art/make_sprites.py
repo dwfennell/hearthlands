@@ -874,6 +874,71 @@ def castle():
     return o.img
 
 
+def wonder(kind):
+    """No roofs in ROOF here: those would read as the first player's."""
+    o = Obj()
+    o.pave("STONE_DK" if kind not in (3,) else "GRASS_DK", 0.02)
+    if kind == 0:                                   # Great Wall: it goes on behind the houses, with a tower at each end
+        o.tower(0.02, 0.30, 0.30, 0.70, 15, STONE, "SNOW")
+        o.walls(0.30, 0.38, 0.72, 0.62, 8, *STONE)
+        o.poly("STONE", (0.30, 0.38, 8), (0.72, 0.38, 8), (0.72, 0.62, 8), (0.30, 0.62, 8))
+        for k in range(4):
+            x, y = o.at(0.33 + k * 0.11, 0.62, 9)
+            o.draw.line([(x, y), (x, y - 1)], fill=PAL["SNOW"])
+        o.tower(0.72, 0.30, 1.0, 0.70, 15, STONE, "SNOW")
+        x, y = o.at(0.51, 0.62, 0)
+        o.draw.rectangle([x - 1, y - 4, x + 1, y], fill=PAL["INK"])
+        for u in (0.16, 0.86):
+            o.dot("INK", u, 0.70, 9)
+    elif kind == 1:                                 # Great Lighthouse
+        o.tower(0.20, 0.20, 0.80, 0.80, 5, STONE, "STONE")
+        o.tower(0.32, 0.32, 0.68, 0.68, 14, WALL, "WALL_DK")
+        o.tower(0.40, 0.40, 0.60, 0.60, 19, WALL, "WALL_DK")
+        x, y = o.at(0.5, 0.5, 21)
+        o.draw.rectangle([x - 1, y - 2, x + 1, y], fill=PAL["MARK"])
+        o.draw.point([(x, y - 3), (x, y - 1)], fill=PAL["CURSOR"])
+        o.dot("INK", 0.5, 0.68, 6)
+    elif kind == 2:                                 # Great Library: columns under a pale roof
+        o.walls(0.08, 0.14, 0.92, 0.86, 2, *STONE)
+        o.house(0.14, 0.20, 0.86, 0.80, 10, 5, ("WALL_DK", "STONE_DK"), ("SNOW", "STONE"), True)
+        for k in range(5):
+            x, y = o.at(0.17 + k * 0.165, 0.84, 1)
+            o.draw.line([(x, y), (x, y - 8)], fill=PAL["SNOW"])
+    elif kind == 3:                                 # Hanging Gardens: three planted terraces
+        for i, (a, h) in enumerate(((0.06, 5), (0.22, 11), (0.36, 17))):
+            o.tower(a, a, 1 - a, 1 - a, h, WALL, "FOREST_LT")
+            for k in range(6 - i):
+                t = a + 0.05 + k * (0.92 - 2 * a) / (6 - i)
+                for u, v in ((t, 1 - a), (1 - a, t)):
+                    x, y = o.at(u, v, h)
+                    o.draw.line([(x, y), (x, y + 1 + (k + i) % 3)], fill=PAL["FOREST" if k % 2 else "FOREST_LT"])
+        x, y = o.at(0.5, 0.5, 17)
+        o.draw.ellipse([x - 2, y - 5, x + 2, y - 1], fill=PAL["FOREST"])
+        o.draw.line([(x - 1, y - 4), (x, y - 4)], fill=PAL["FOREST_LT"])
+    elif kind == 4:                                 # War Academy: a drill hall with banners
+        o.house(0.10, 0.10, 0.90, 0.56, 10, 5, STONE, ("STEEL", "STEEL_DK"), True)
+        o.tower(0.66, 0.42, 0.94, 0.70, 15, STONE, "STEEL_DK")
+        for u in (0.18, 0.36, 0.54):
+            x, y = o.at(u, 0.60, 2)
+            o.draw.line([(x, y), (x, y - 9)], fill=PAL["WOOD_DK"])
+            o.draw.rectangle([x + 1, y - 9, x + 2, y - 6], fill=PAL["BANNER"])
+        x, y = o.at(0.40, 0.84, 0)                  # a practice target
+        o.draw.ellipse([x - 2, y - 5, x + 2, y - 1], fill=PAL["SNOW"])
+        o.draw.point([(x, y - 3)], fill=PAL["BANNER"])
+    else:                                           # Grand Bazaar: domes over a row of stalls
+        o.walls(0.10, 0.10, 0.90, 0.62, 8, *WALL)
+        o.poly("WALL_DK", (0.10, 0.10, 8), (0.90, 0.10, 8), (0.90, 0.62, 8), (0.10, 0.62, 8))
+        for u, v, r in ((0.28, 0.30, 4), (0.70, 0.30, 4), (0.50, 0.40, 5)):
+            x, y = o.at(u, v, 8)
+            o.draw.pieslice([x - r, y - r - 2, x + r, y + r - 2], 180, 360, fill=PAL["FIELD"])
+            o.draw.line([(x + 1, y - r - 1), (x + r - 1, y - 3)], fill=PAL["THATCH_DK"])
+            o.draw.point([(x, y - r - 3)], fill=PAL["MARK"])
+        for k, color in enumerate(("BANNER", "SNOW", "MARK", "SNOW", "BANNER")):
+            u = 0.10 + k * 0.16
+            o.poly(color, (u, 0.62, 6), (u + 0.16, 0.62, 6), (u + 0.16, 0.86, 3), (u, 0.86, 3))
+    return o.img
+
+
 def team_roofs(img):
     """Roofs in the first player's color. The game swaps in the others' (see map_view.c)."""
     swap = {PAL["ROOF"]: PAL["TEAM0"], PAL["ROOF_DK"]: PAL["TEAM0_DK"]}
@@ -913,6 +978,8 @@ def main():
     for i in range(3):
         sprites[f"good{i}"] = good(i)
         sprites[f"obj_mountain{i}"] = mountain(i)
+    for i in range(6):
+        sprites[f"wonder{i}"] = wonder(i)
     for name, make in UNIT_SPRITES.items():
         sprites[name] = make(0)
     for old in OUT.glob("*.ci4.png"):               # pictures nothing draws any more

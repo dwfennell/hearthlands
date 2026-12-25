@@ -230,6 +230,20 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
     [B_BANK]       = {110, K_BANKING, 0, "Bank", "+50% gold"}, \
     [B_EXHIBITION] = {EXHIBITION_COST, K_INDUSTRY, 0, "Great Exhibition", "Wins the game"} }
 
+// One of each in the world. They work for whoever holds the city, in all its cities.
+#define GREAT_WALL_PERCENT 50       // at the center of each city, on top of its own walls
+#define HARBOR_TRADE 3              // for each city by the sea
+#define GREAT_LIBRARY_PERCENT 25
+#define GARDEN_FOOD 2               // for each city
+#define BAZAAR_PERCENT 25
+#define WONDER_TABLE { \
+    [W_WALL]       = {160, K_MASONRY, 0, "Great Wall", "+50% defense in all cities"}, \
+    [W_LIGHTHOUSE] = {160, K_SAILING, 0, "Great Lighthouse", "+3 trade in seaside cities"}, \
+    [W_LIBRARY]    = {220, K_PHILOSOPHY, 0, "Great Library", "+25% science in all cities"}, \
+    [W_GARDENS]    = {240, K_MATHEMATICS, 0, "Hanging Gardens", "+2 food in all cities"}, \
+    [W_ACADEMY]    = {320, K_CHIVALRY, 0, "War Academy", "New soldiers are veterans"}, \
+    [W_BAZAAR]     = {380, K_BANKING, 0, "Grand Bazaar", "+25% gold in all cities"} }
+
 // The real cost is cost x (100 + cost x slope / 100) / 100: later ideas take much longer.
 #ifndef TECH_SLOPE
 #define TECH_SLOPE 220
@@ -259,7 +273,7 @@ typedef struct { uint16_t cost; uint8_t needs[2]; const char *name; } TechInfo;
     [K_NAVIGATION]  = {130, {K_SAILING, K_IRON}, "Navigation"} }
 
 extern const UnitInfo UNITS[];
-extern const BuildingInfo BUILDINGS[];
+extern const BuildingInfo BUILDINGS[], WONDERS_OF_THE_WORLD[];
 extern const TechInfo TECHNOLOGIES[];
 
 #endif

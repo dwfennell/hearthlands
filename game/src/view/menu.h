@@ -28,12 +28,13 @@ typedef enum {
     DO_WAKE, DO_ROUTE, DO_HELP, DO_ATTACK = 32,        // and up: 32 + the place around the unit, 5x5
     DO_CARGO = 100                  // and up: 100 + the unit aboard
 } UnitAction;
-typedef enum { GAME_RESEARCH, GAME_RIVALS, GAME_FOCUS, GAME_CITIES, GAME_HELP, GAME_TITLE } GameAction;
+typedef enum { GAME_RESEARCH, GAME_RIVALS, GAME_FOCUS, GAME_CITIES, GAME_HELP, GAME_TITLE, GAME_WONDERS } GameAction;
 
 void menu_orders(Menu *m, const Game *g, int unit);
 void menu_city(Menu *m, const Game *g, int city);
 void menu_research(Menu *m, const Game *g, const char *news);
 void menu_rivals(Menu *m, const Game *g);
+void menu_wonders(Menu *m, const Game *g);       // who has each, or what it needs
 void menu_cities(Menu *m, const Game *g);
 void menu_game(Menu *m, const Game *g);
 void menu_help(Menu *m);

@@ -138,6 +138,9 @@ void workers_city(Game *g, int city)
 
     int food = CENTER_YIELD.food - c->population, production = CENTER_YIELD.production + (helped[city] ? HELP_PRODUCTION : 0);
     int trade = CENTER_YIELD.trade + TOUCHING_TRADE * touching[city];
+    Point dock;
+    if (wonder_holder(g, W_GARDENS) == c->owner) food += GARDEN_FOOD;
+    if (wonder_holder(g, W_LIGHTHOUSE) == c->owner && city_dock(g, city, false, &dock)) trade += HARBOR_TRADE;
     int crafts = 0;
     for (int citizen = 0; citizen < c->population; citizen++) {
         int best = -1, best_score = -1;
@@ -475,12 +478,14 @@ int city_item_cost(const Game *g, int city, int item)
         int cost = UNITS[item - 1].cost, good = unit_needs(item - 1);
         return good && player_holds(g, g->cities[city].owner, good) ? cost * (100 - GOODS_SAVE) / 100 : cost;
     }
+    if (ITEM_IS_WONDER(item)) return WONDERS_OF_THE_WORLD[item - ITEM_WONDER(0)].cost;
     return ITEM_IS_BUILDING(item) ? BUILDINGS[item - 32].cost : 0;
 }
 
 const char *item_name(int item)
 {
     if (ITEM_IS_UNIT(item)) return UNITS[item - 1].name;
+    if (ITEM_IS_WONDER(item)) return WONDERS_OF_THE_WORLD[item - ITEM_WONDER(0)].name;
     return ITEM_IS_BUILDING(item) ? BUILDINGS[item - 32].name : item == ITEM_WEALTH ? "Wealth" : "Nothing";
 }
 
@@ -514,6 +519,7 @@ bool city_can_make(const Game *g, int city, int item)
         return tech_known(g, c->owner, u->tech) && !outdated && (!unit_is_boat(item - 1) || city_dock(g, city, false, &dock)) && (item == c->item || units_room(g, c->owner));
     }
     if (item == ITEM_WEALTH) return true;
+    if (ITEM_IS_WONDER(item)) return !g->wonders[item - ITEM_WONDER(0)] && tech_known(g, c->owner, WONDERS_OF_THE_WORLD[item - ITEM_WONDER(0)].tech);
     if (!ITEM_IS_BUILDING(item)) return false;
     return !city_has(c, item - 32) && tech_known(g, c->owner, BUILDINGS[item - 32].tech);
 }
@@ -541,7 +547,7 @@ int city_buy_cost(const Game *g, int city)
 {
     const City *c = &g->cities[city];
     int missing = city_item_cost(g, city, c->item) - c->build_store;
-    if (c->item == ITEM_NONE || c->item == ITEM_WEALTH || c->item == ITEM_BUILDING(B_EXHIBITION) || missing <= 0) return 0;
+    if (c->item == ITEM_NONE || c->item == ITEM_WEALTH || c->item == ITEM_BUILDING(B_EXHIBITION) || ITEM_IS_WONDER(c->item) || missing <= 0) return 0;
     return BUY_FEE + missing * BUY_GOLD;
 }
 
@@ -577,6 +583,13 @@ void city_produce(Game *g, int city)
     City *c = &g->cities[city];
     if (c->damage) c->damage = c->damage > 2 ? c->damage - 2 : 0;
     int cost = city_item_cost(g, city, c->item);
+    if (ITEM_IS_WONDER(c->item) && !city_can_make(g, city, c->item)) {      // someone was faster
+        event_add(g, (Event){.kind = EVENT_BEATEN, .who = c->owner, .other = NOBODY, .what = c->item, .extra = c->build_store > 255 ? 255 : c->build_store, .foe = city, .at = c->center});
+        g->players[c->owner].gold += c->build_store;
+        c->build_store = 0;
+        c->item = ITEM_NONE;
+        return;
+    }
     if (c->item != ITEM_NONE && !city_can_make(g, city, c->item)) {
         // Something better has replaced it: carry on with that.
         int better = ITEM_IS_UNIT(c->item) ? ITEM_UNIT(UNITS[c->item - 1].becomes) : ITEM_NONE;
@@ -606,12 +619,10 @@ void city_produce(Game *g, int city)
             event_add(g, (Event){.kind = EVENT_FULL, .who = c->owner, .other = NOBODY, .what = city, .at = c->center});
             return;
         }
-        g->units[unit].veteran = type > U_SCOUT && city_has(c, B_BARRACKS);
+        g->units[unit].veteran = type > U_SCOUT && (city_has(c, B_BARRACKS) || wonder_holder(g, W_ACADEMY) == c->owner);
         if (type == U_SETTLER) for (int i = 0; i < SETTLER_PEOPLE; i++) city_shrink(g, city, false);
-    } else {
-        c->buildings |= 1 << (made - 32);
-        c->item = ITEM_NONE;
-    }
+    } else if (ITEM_IS_WONDER(made)) g->wonders[made - ITEM_WONDER(0)] = 1 + city;
+    else c->buildings |= 1 << (made - 32);
     c->build_store -= cost;
     if (c->build_store > cost / 2) c->build_store = cost / 2;
     event_add(g, (Event){.kind = EVENT_BUILT, .who = c->owner, .other = city, .what = made, .at = c->center});

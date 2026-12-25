@@ -8,6 +8,7 @@
 
 const UnitInfo UNITS[] = UNIT_TABLE;
 const BuildingInfo BUILDINGS[] = BUILDING_TABLE;
+const BuildingInfo WONDERS_OF_THE_WORLD[] = WONDER_TABLE;
 const TechInfo TECHNOLOGIES[] = TECH_TABLE;
 const PeopleInfo PEOPLE[PEOPLES] = PEOPLE_TABLE;
 
@@ -142,6 +143,33 @@ int player_bonus(const Game *g, int player, int bonus)
     return PEOPLE[people - 1].amount;
 }
 
+// --- Wonders ---
+
+int wonder_holder(const Game *g, int wonder) { return g->wonders[wonder] ? g->cities[g->wonders[wonder] - 1].owner : NOBODY; }
+
+// In the streets of its city: the first takes the oldest tile but the center, and so on.
+bool wonder_spot(const Game *g, int wonder, Point *out)
+{
+    if (!g->wonders[wonder]) return false;
+    int city = g->wonders[wonder] - 1, before = 0, last = 0;
+    const City *c = &g->cities[city];
+    for (int w = 0; w < wonder; w++) before += g->wonders[w] == city + 1;
+    *out = c->center;
+    for (; before >= 0; before--) {
+        int oldest = 0x10000;
+        for (int y = c->low.y; y <= c->high.y; y++)
+            for (int x = c->low.x; x <= c->high.x; x++) {
+                const Tile *t = &g->tiles[y][x];
+                if (!t->density || t->city != city || t->claimed <= last || t->claimed >= oldest || (x == c->center.x && y == c->center.y)) continue;
+                oldest = t->claimed;
+                *out = (Point){x, y};
+            }
+        if (oldest == 0x10000) { *out = c->center; break; }
+        last = oldest;
+    }
+    return true;
+}
+
 // --- Money ---
 
 int income_percent(const Game *g, int player)
@@ -208,6 +236,8 @@ void player_take_turn(Game *g, int player)
                               (city_has(c, B_UNIVERSITY) ? UNIVERSITY_PERCENT : 0)) / 100;
     }
     int percent = income_percent(g, player);
+    gold = gold * (100 + (wonder_holder(g, W_BAZAAR) == player ? BAZAAR_PERCENT : 0)) / 100;
+    science = science * (100 + (wonder_holder(g, W_LIBRARY) == player ? GREAT_LIBRARY_PERCENT : 0)) / 100;
     p->gold_rate = gold / 100 * (percent + player_bonus(g, player, BONUS_GOLD)) / 100 - upkeep(g, player);
     p->science_rate = (science + 50) / 100 * (percent + player_bonus(g, player, BONUS_SCIENCE)) / 100;
     int total = p->gold + p->gold_rate;

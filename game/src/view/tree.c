@@ -77,6 +77,8 @@ void tree_describe(TreeText *out, const Game *g, int tech)
         if (BUILDINGS[i].tech == tech) SAY(out->lines[n++], "%s: %s", BUILDINGS[i].name, BUILDINGS[i].help);
     if (tech == FORT_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Forts: built by workers, +%d%% defense", FORT_PERCENT);
     if (tech == CASTLE_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Castles: built by workers, +%d%% defense", CASTLE_PERCENT);
+    for (int w = 0; w < WONDERS && n < TREE_LINES - 1; w++)
+        if (WONDERS_OF_THE_WORLD[w].tech == tech) SAY(out->lines[n++], "%s: %s", WONDERS_OF_THE_WORLD[w].name, WONDERS_OF_THE_WORLD[w].help);
     for (int i = 0; i < TECHS; i++)
         if (TECHNOLOGIES[i].needs[0] == tech || TECHNOLOGIES[i].needs[1] == tech) add_name(out->lines[n], sizeof out->lines[n], "Leads to ", TECHNOLOGIES[i].name);
 }

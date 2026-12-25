@@ -36,14 +36,20 @@ typedef enum {
     K_METALLURGY, K_TACTICS, K_INDUSTRY, K_SAILING, K_NAVIGATION, TECHS, NO_TECH = 0xFF
 } Tech;
 
-// What a city is making: nothing, a unit, or a building.
+// Only one city in the world can have each of these.
+typedef enum { W_WALL, W_LIGHTHOUSE, W_LIBRARY, W_GARDENS, W_ACADEMY, W_BAZAAR, WONDERS } Wonder;
+#define WONDERS_ROOM 12             // so that more can be added and older saves still open
+
+// What a city is making: nothing, a unit, a building, gold, or a wonder.
 #define ITEM_NONE 0
 #define ITEM_UNIT(u) (1 + (u))
 #define ITEM_BUILDING(b) (32 + (b))
 #define ITEM_IS_UNIT(i) ((i) >= 1 && (i) < 1 + UNIT_TYPES)
 #define ITEM_IS_BUILDING(i) ((i) >= 32 && (i) < 32 + BUILDING_TYPES)
 #define ITEM_WEALTH (32 + BUILDING_TYPES)       // production becomes gold, for as long as wanted
-#define ITEM_COUNT (ITEM_WEALTH + 1)
+#define ITEM_WONDER(w) (ITEM_WEALTH + 1 + (w))
+#define ITEM_IS_WONDER(i) ((i) > ITEM_WEALTH && (i) <= ITEM_WEALTH + WONDERS)
+#define ITEM_COUNT (ITEM_WEALTH + 1 + WONDERS)
 
 typedef struct {
     uint8_t terrain : 3, river : 1, road : 1, improved : 1, ruins : 1, worked : 1;
@@ -111,7 +117,8 @@ typedef struct { ChangeKind kind; Point at; uint8_t city; } Change;
 
 typedef enum {
     EVENT_FIGHT, EVENT_SHOT, EVENT_CAPTURE, EVENT_BUILT, EVENT_TECH, EVENT_WAR, EVENT_PEACE,
-    EVENT_MET, EVENT_DESTROYED, EVENT_FULL, EVENT_BROKE, EVENT_FOUNDED, EVENT_SEIZED, EVENT_COVERED
+    EVENT_MET, EVENT_DESTROYED, EVENT_FULL, EVENT_BROKE, EVENT_FOUNDED, EVENT_SEIZED, EVENT_COVERED,
+    EVENT_BEATEN                    // someone else finished the wonder first: what = the item, foe = the city that was at it
 } EventKind;
 // Fights: who = attacker, other = defender, what = attacking unit type, extra = 1 if it won,
 // foe = defending unit type, or NOBODY for a militia.
@@ -126,6 +133,7 @@ typedef struct {
     uint8_t player_count, city_count, world, difficulty;       // world: version 2 saves kept unit_count here
     uint8_t winner, win_kind, change_count, event_count;
     uint16_t unit_count;
+    uint8_t wonders[WONDERS_ROOM];      // 1 + the city that has it, or 0
     Player_State players[MAX_PLAYERS];
     Tile tiles[MAP_SIZE][MAP_SIZE];     // [y][x]
     City cities[MAX_CITIES];

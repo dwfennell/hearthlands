@@ -60,6 +60,7 @@ int combat_defense_strength(const Game *g, int attacker_type, Point at)
     int soldier = unit_soldier_at(g, at), center = city_center_at(g, at);
     int bonus = 100 + combat_cover(t), base, damage;
     if (center >= 0 && city_has(&g->cities[center], B_WALLS)) bonus += WALLS_PERCENT;
+    if (center >= 0 && wonder_holder(g, W_WALL) == g->cities[center].owner) bonus += GREAT_WALL_PERCENT;
     if (soldier >= 0) {
         const Unit *u = &g->units[soldier];
         base = UNITS[u->type].defense;

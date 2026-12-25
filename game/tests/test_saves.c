@@ -108,6 +108,7 @@ static void a_game_from_before_slots_becomes_the_first(void)
 {
     a_game(&g, 50, 40, 0);
     for (int p = 0; p < 4; p++) g.players[p].goods = 0;
+    memset(g.wonders, 0, sizeof g.wonders);
     for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].good = 0;
     put_old_save(&g);
     switch_on();

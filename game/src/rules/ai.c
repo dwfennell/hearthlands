@@ -565,6 +565,30 @@ static int building_worth(const Game *g, int city, int b)
     return 0;
 }
 
+#ifndef WONDER_WORTH
+#define WONDER_WORTH 76             // against the scores in ai_pick_item
+#endif
+// One at a time, in the city that makes the most.
+static int wonder_worth(const Game *g, int city, int wonder)
+{
+    const City *c = &g->cities[city];
+    const Nature *n = &NATURE[g->players[c->owner].nature];
+    if (c->production < 6) return 0;
+    for (int i = 0; i < g->city_count; i++)
+        if (g->cities[i].owner == c->owner && i != city && (ITEM_IS_WONDER(g->cities[i].item) || g->cities[i].production > c->production)) return 0;
+    int worth = WONDER_WORTH;
+    switch ((Wonder)wonder) {
+    case W_WALL: return worth - n->war;
+    case W_LIGHTHOUSE: return g->world == WORLD_ISLANDS ? worth : worth - 25;
+    case W_LIBRARY: return worth + n->science * 2;
+    case W_GARDENS: return worth + n->expand;
+    case W_ACADEMY: return worth - 8 + n->war * 2;
+    case W_BAZAAR: return worth;
+    case WONDERS: break;
+    }
+    return 0;
+}
+
 #ifndef FLEET
 #define FLEET 4                     // most galleys at once
 #endif
@@ -590,6 +614,7 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
         if (s_ > best_score) { best_score = s_; best = i_; } } } while (0)
 
     for (int b = 0; b < BUILDING_TYPES; b++) OFFER(ITEM_BUILDING(b), building_worth(g, city, b));
+    for (int w = 0; w < WONDERS; w++) OFFER(ITEM_WONDER(w), wonder_worth(g, city, w));
     int workers = count_making(g, c->owner, ITEM_UNIT(U_WORKER)), wanted = cities * 2 / 3 + 1;
     if (workers < wanted && workers < 8) OFFER(ITEM_UNIT(U_WORKER), workers ? 58 : 82);
 
