@@ -210,7 +210,7 @@ static void houses_ring_the_dense_center(void)
                        (g.tiles[y + 1][x].density > 1) + (g.tiles[y - 1][x].density > 1);
         CHECK(built_up >= 3);
     }
-    CHECK_MSG(of[1] > of[2] && of[2] >= 5 && of[3] >= 1, "%d huts, %d houses, %d dense", of[1], of[2], of[3]);
+    CHECK_MSG(of[1] >= 5 && of[2] >= 5 && of[3] >= 5, "%d huts, %d houses, %d dense", of[1], of[2], of[3]);
 }
 
 static void follows_a_river(void)

@@ -8,10 +8,16 @@
 #include "../rules/map.h"
 #include "../rules/rules.h"
 
+bool land_for_houses(const Game *g, Point at)
+{
+    for (int i = 0; i < g->city_count; i++) if (city_middle(&g->cities[i], at.x, at.y)) return true;
+    return false;
+}
+
 bool land_needs_work(const Game *g, Point at)
 {
     const Tile *t = &g->tiles[at.y][at.x];
-    return t->worked && !t->density && !t->improved && t->city != NO_CITY && g->cities[t->city].owner == g->now;
+    return t->worked && !t->density && !(t->improved && t->road) && t->city != NO_CITY && g->cities[t->city].owner == g->now && !land_for_houses(g, at);
 }
 
 LandMark land_mark(const Game *g, LandView v, int x, int y)
@@ -34,3 +40,5 @@ bool land_card(const Game *g, Point at, TileCard *out)
     if (!t->sea) out->cover = combat_cover(t) + (t->density ? HOUSES_PERCENT : 0);
     return true;
 }
+
+Yield land_work_gives(const Tile *t) { return t->improved ? (Yield){.trade = ROAD_TRADE} : improve_yield(t); }

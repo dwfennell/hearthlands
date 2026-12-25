@@ -304,7 +304,7 @@ static void draw_yields(const MapPicture *p, int row0, int row1, int col0, int c
                 EACH_COLUMN(row, x, y) {
                     if (!map_inside(x, y) || !land_mark(p->game, p->land, x, y)) continue;
                     const Tile *t = &p->game->tiles[y][x];
-                    Yield gives = p->land.mode == LAND_CITY ? tile_yield(t) : improve_yield(t);
+                    Yield gives = p->land.mode == LAND_CITY ? tile_yield(t) : land_work_gives(t);
                     int amounts[] = {gives.food, gives.production, gives.trade}, all = amounts[0] + amounts[1] + amounts[2];
                     int left = SCREEN_X + 16 - all * step / 2, top = SCREEN_Y + 7;
                     for (int k = 0; k < kind; k++) left += amounts[k] * step;

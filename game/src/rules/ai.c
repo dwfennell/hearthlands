@@ -25,13 +25,16 @@
 #ifndef EXHIBITION_ALARM
 #define EXHIBITION_ALARM 80        // how much more a rival wants to fight whoever builds it
 #endif
+#ifndef GROWN_UP
+#define GROWN_UP 26                 // people in a city before it is told to do more than grow
+#endif
 #define UNIT_STEPS 8                // most actions for one unit in one turn
 #define NEAR 4                      // tiles that count as gathered
 #define NO_UNIT -1
 
 Nature NATURE[PEOPLES] = {
     [ASHFOLK] = {7, 6, 8}, [TIDEWARDENS] = {5, 7, 5}, [OAKHOLDERS] = {5, 8, 3},
-    [STONEKIN] = {6, 4, 6}, [SUNFIELDERS] = {4, 6, 5}, [FROSTMERE] = {6, 8, 4},
+    [STONEKIN] = {6, 4, 6}, [SUNFIELDERS] = {4, 5, 6}, [FROSTMERE] = {6, 8, 5},
 };
 
 typedef enum { AI_LOOK, AI_SITES, AI_PLAN, AI_ROUTE, AI_CITIES, AI_ROADS, AI_UNITS, AI_DONE } AiPhase;
@@ -517,6 +520,17 @@ static bool can_afford(const Game *g, int player)
     return p->gold_rate - making > 0 || p->gold > 60 + (making - p->gold_rate) * 10;
 }
 
+// Young cities grow. Later ones make soldiers in bad times, and otherwise suit their people.
+static Direction pick_direction(const Game *g, int city)
+{
+    const City *c = &g->cities[city];
+    const Player_State *p = &g->players[c->owner];
+    if (c->population < GROWN_UP) return GROW;
+    if (p->gold < 25 && p->gold_rate < 0) return TRADE;
+    if (p->stance == STANCE_DEFEND || p->stance == STANCE_PREPARE || c->item == ITEM_BUILDING(B_EXHIBITION)) return BUILD;
+    return (city + NATURE[p->nature].science) % 2 ? TRADE : BUILD;
+}
+
 static int building_worth(const Game *g, int city, int b)
 {
     const City *c = &g->cities[city];
@@ -672,10 +686,31 @@ static bool go_home(Game *g, int unit)
     return walk(g, unit, field);
 }
 
+// Nothing to build: lend a hand in town, each team in a city of its own.
+static bool help_out(Game *g, int unit)
+{
+    static PathField field;
+    static bool helped[MAX_CITIES];
+    Point goals[MAX_CITIES];
+    Unit *u = &g->units[unit];
+    const Tile *here = &g->tiles[u->at.y][u->at.x];
+    int count = 0;
+    bool active = u->active, home = here->density && g->cities[here->city].owner == u->owner;
+    u->active = false;                              // everyone but this one
+    city_helpers(g, helped);
+    u->active = active;
+    if (home && !helped[here->city]) return false;
+    for (int i = 0; i < g->city_count; i++) if (g->cities[i].owner == u->owner && !helped[i]) goals[count++] = g->cities[i].center;
+    if (!count) return home ? false : go_home(g, unit);
+    path_for(g, unit, goals, count, 40, field);
+    return walk(g, unit, field);
+}
+
+// A farm or a mine first, then a road to it, which brings trade.
 static bool wants_work(const Game *g, int player, int x, int y)
 {
     const Tile *t = &g->tiles[y][x];
-    return t->worked && !t->improved && g->cities[t->city].owner == player;
+    return t->worked && !(t->improved && t->road) && g->cities[t->city].owner == player && !city_middle(&g->cities[t->city], x, y);
 }
 
 // Lays the next piece of the road that roads_plan has picked, or improves the nearest
@@ -691,8 +726,8 @@ static bool work(Game *g, int unit)
         unit_order(g, unit, ORDER_ROAD);
         return false;
     }
-    if (wants_work(g, u->owner, u->at.x, u->at.y) && unit_can_improve(g, unit)) {
-        unit_order(g, unit, ORDER_IMPROVE);
+    if (wants_work(g, u->owner, u->at.x, u->at.y) && (unit_can_improve(g, unit) || unit_can_road(g, unit))) {
+        unit_order(g, unit, unit_can_improve(g, unit) ? ORDER_IMPROVE : ORDER_ROAD);
         return false;
     }
     for (int roads = 1; roads >= 0; roads--) {              // joining cities comes first
@@ -706,7 +741,7 @@ static bool work(Game *g, int unit)
         path_for(g, unit, goals, count, 40, field);
         if (walk(g, unit, field)) return true;
     }
-    return false;
+    return help_out(g, unit);
 }
 
 void ai_worker(Game *g, int unit)
@@ -1106,6 +1141,7 @@ bool ai_step(Game *g)
     case AI_CITIES:
         while (ai.index < g->city_count && !mine(g, ai.index)) ai.index++;
         if (ai.index >= g->city_count) { next_phase(); return true; }
+        g->cities[ai.index].direction = pick_direction(g, ai.index);
         run_city(g, ai.index++);
         return true;
     case AI_ROADS: roads_plan(g, ai.player); next_phase(); return true;

@@ -54,6 +54,267 @@ static void a_city_shows_the_land_it_works(void)
     CHECK(player_land(&p, &g).mode == LAND_PLAIN);
 }
 
+// --- Farms move when houses cover them ---
+
+static int farms(void)
+{
+    int n = 0;
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) n += g.tiles[y][x].improved;
+    return n;
+}
+
+// A young town whose only way to spread is east, over an improved tile; nothing else is land but what `open` adds.
+static int cramped(Terrain under)
+{
+    world();
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].terrain = T_MOUNTAIN;
+    g.tiles[20][20].terrain = T_GRASS;
+    int c = settle_at(0, 20, 20);
+    g.tiles[20][21] = (Tile){.terrain = under, .city = NO_CITY, .improved = 1};
+    return c;
+}
+
+static bool farm_at(int x, int y) { return g.tiles[y][x].improved && !g.tiles[y][x].density; }
+
+static void a_covered_farm_moves(void)
+{
+    int c = cramped(T_GRASS);
+    g.tiles[20][22].terrain = T_GRASS;
+    crowd(c, 2);
+    CHECK(g.tiles[20][21].density == 1 && farm_at(22, 20) && farms() == 1);
+    bool told = false;
+    for (int i = 0; i < g.change_count; i++) told |= g.changes[i].kind == CHANGE_FARM && g.changes[i].at.x == 22;
+    CHECK(told);
+    for (int i = 0; i < g.event_count; i++) CHECK(g.events[i].kind != EVENT_COVERED);
+}
+
+static void it_looks_for_fertile_land(void)
+{
+    int c = cramped(T_GRASS);
+    g.tiles[20][22].terrain = T_PLAINS;             // nearest, and poor
+    g.tiles[21][22].terrain = T_GRASS;
+    g.tiles[22][22].terrain = T_GRASS;
+    g.tiles[22][22].river = 1;                      // a little further, and the best
+    crowd(c, 2);
+    CHECK(farm_at(22, 22) && farms() == 1);
+}
+
+static void it_keeps_to_land_that_suits_it(void)
+{
+    int c = cramped(T_HILLS);
+    g.tiles[20][22].terrain = T_GRASS;
+    g.tiles[22][21].terrain = T_HILLS;
+    crowd(c, 2);
+    CHECK(farm_at(21, 22) && !farm_at(22, 20) && farms() == 1);
+}
+
+static void it_leaves_the_middle_and_other_farms_alone(void)
+{
+    int c = cramped(T_GRASS);
+    g.tiles[21][21].terrain = T_GRASS;              // beside the center
+    g.tiles[21][21].river = 1;
+    g.tiles[20][22].terrain = T_GRASS;
+    g.tiles[20][22].improved = 1;                   // taken
+    g.tiles[19][23].terrain = T_GRASS;
+    g.tiles[20][21].river = 1;                      // so the city spreads here first
+    g.tiles[21][21].river = 0;
+    crowd(c, 2);
+    CHECK(g.tiles[20][21].density == 1 && !farm_at(21, 21) && farm_at(22, 20) && farm_at(23, 19));
+}
+
+static void with_nowhere_to_go_it_is_lost(void)
+{
+    int c = cramped(T_GRASS);
+    crowd(c, 2);
+    CHECK(farms() == 0 && g.event_count && g.events[g.event_count - 1].kind == EVENT_COVERED);
+    player_start(&p, &g);
+    player_news(&p, &g);
+    bool told = false;
+    for (int i = 0; i < p.news_count; i++) told |= strstr(p.news[i], "built over a farm") != NULL;
+    CHECK(told);
+}
+
+// --- People without land ---
+
+static void people_without_land_work_in_town(void)
+{
+    int c = cramped(T_GRASS);
+    g.tiles[20][21].improved = 0;
+    city_assign_workers(&g);
+    int production = g.cities[c].production, trade = g.cities[c].trade, food = g.cities[c].food;
+    CHECK(city_crafts(&g, c) == 0);
+    g.cities[c].population = 4;                     // one tile to work, so three stay in town
+    city_assign_workers(&g);
+    CHECK(city_crafts(&g, c) == 3);
+    CHECK(g.cities[c].production == production + 3 && g.cities[c].trade == trade);
+    CHECK(g.cities[c].food == food - 3);
+    p.selected = -1;
+    menu_city(&p.menu, &g, c);
+    CHECK(strstr(p.menu.info[0], "Crafts 3"));
+}
+
+// --- The direction of a city ---
+
+static int tiles_at(int people, Direction d)
+{
+    world();
+    int c = settle_at(0, 20, 20);
+    g.cities[c].direction = d;
+    crowd(c, people);
+    return g.cities[c].tiles;
+}
+
+static void compact_cities_take_less_land(void)
+{
+    int grow = tiles_at(18, GROW), build = tiles_at(18, BUILD), trade = tiles_at(18, TRADE);
+    CHECK_MSG(build <= grow - 3 && trade <= grow - 3, "%d, %d, %d", grow, build, trade);
+}
+
+static City mixed_land(Direction d)
+{
+    world();
+    int c = settle_at(0, 20, 20);
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) if ((x + y) % 2) g.tiles[y][x].terrain = T_FOREST;
+    for (int y = 0; y < MAP_SIZE; y += 3) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].river = 1;
+    g.cities[c].direction = d;
+    crowd(c, 14);
+    return g.cities[c];
+}
+
+static void each_direction_is_best_at_something(void)
+{
+    City grow = mixed_land(GROW), build = mixed_land(BUILD), trade = mixed_land(TRADE);
+    CHECK_MSG(grow.food > build.food && grow.food > trade.food, "food %d %d %d", grow.food, build.food, trade.food);
+    CHECK_MSG(build.production > grow.production && build.production > trade.production, "production %d %d %d", grow.production, build.production, trade.production);
+    CHECK_MSG(trade.trade > grow.trade && trade.trade > build.trade, "trade %d %d %d", grow.trade, build.trade, trade.trade);
+    CHECK(build.food >= 0 && trade.food >= 0);
+}
+
+static void sideways_picks_the_direction(void)
+{
+    int w = town();
+    g.units[w].active = false;
+    p.selected = -1;
+    press((Input){.a = true});
+    CHECK(p.screen == SCREEN_CITY && g.cities[0].direction == GROW && strstr(p.menu.title, "< Grow"));
+    press((Input){.dir = {1, 0}});
+    CHECK(g.cities[0].direction == BUILD && strstr(p.menu.title, "< Build"));
+    press((Input){.dir = {1, 0}});
+    CHECK(g.cities[0].direction == TRADE && strstr(p.menu.title, "< Trade"));
+    press((Input){.dir = {1, 0}});
+    CHECK(g.cities[0].direction == GROW);
+    press((Input){.dir = {-1, 0}});
+    CHECK(g.cities[0].direction == TRADE);
+    int at = p.menu.at;
+    press((Input){.dir = {1, 1}});                  // a sloppy push down is still just down
+    CHECK(g.cities[0].direction == TRADE && p.menu.at != at);
+}
+
+static void rivals_pick_directions(void)
+{
+    int seen[DIRECTIONS] = {0};
+    for (int seed = 0; seed < 4; seed++) {
+        game_setup_world(&g, 300 + seed, 4, 1, WORLD_LAND);
+        g.players[0].human = 0;
+        while (g.turn < 90 && !g.win_kind) game_end_turn(&g);
+        for (int i = 0; i < g.city_count; i++) seen[g.cities[i].direction]++;
+    }
+    CHECK_MSG(seen[GROW] && seen[BUILD] && seen[TRADE], "%d %d %d", seen[GROW], seen[BUILD], seen[TRADE]);
+}
+
+// --- Something to do for workers ---
+
+static void after_the_farms_come_roads(void)
+{
+    int w = town();
+    p.selected = w;
+    LandView v = player_land(&p, &g);
+    Point at = first(v, MARK_TO_DO);
+    g.tiles[at.y][at.x].improved = 1;               // a farm, but no road to it
+    CHECK(land_mark(&g, v, at.x, at.y) == MARK_TO_DO);
+    g.units[w].at = p.focus.cursor = at;
+    CHECK(hint_has("A:build a road") && info_has("+1 trade"));
+    g.tiles[at.y][at.x].road = 1;
+    CHECK(land_mark(&g, v, at.x, at.y) == MARK_NONE);
+}
+
+static void workers_in_town_help(void)
+{
+    int w = town();
+    g.units[w].at = (Point){40, 40};
+    city_assign_workers(&g);
+    int alone = g.cities[0].production;
+    g.units[w].at = (Point){20, 20};
+    city_assign_workers(&g);
+    CHECK(g.cities[0].production == alone + HELP_PRODUCTION);
+    g.units[put(U_WORKER, 0, 20, 20)].at = (Point){20, 20};
+    city_assign_workers(&g);
+    CHECK(g.cities[0].production == alone + HELP_PRODUCTION);       // one team is enough
+    g.units[w].owner = 1;
+    g.units[w + 1].active = false;
+    city_assign_workers(&g);
+    CHECK(g.cities[0].production == alone);
+}
+
+static void the_menu_offers_to_help(void)
+{
+    int w = town(), at = -1;
+    p.selected = w;
+    press((Input){.a = true});
+    for (int i = 0; i < p.menu.count; i++) if (p.menu.lines[i].value == DO_HELP) at = i;
+    CHECK(at >= 0 && strstr(p.menu.lines[at].text, "+2"));
+    p.menu.at = at;
+    press((Input){.a = true});
+    CHECK(g.units[w].order == ORDER_FORTIFY);
+    p.selected = -1;
+    p.focus.cursor = g.units[w].at;
+    p.selected = w;
+    CHECK(info_has("helping in town"));
+}
+
+static void idle_workers_go_and_help(void)
+{
+    world();
+    int a = settle_at(0, 20, 20), b = settle_at(0, 25, 20);
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].improved = g.tiles[y][x].road = 1;    // all done
+    g.cities[a].food_store = g.cities[b].food_store = 0;
+    int one = put(U_WORKER, 0, 22, 20), two = put(U_WORKER, 0, 22, 21);
+    unit_order(&g, one, ORDER_AUTO);
+    unit_order(&g, two, ORDER_AUTO);
+    for (int i = 0; i < 5; i++) game_end_turn(&g);
+    const Tile *s = &g.tiles[g.units[one].at.y][g.units[one].at.x], *t = &g.tiles[g.units[two].at.y][g.units[two].at.x];
+    CHECK(s->density && t->density && s->city != t->city);
+}
+
+static int tiles_with(int people)
+{
+    world();
+    int c = settle_at(0, 20, 20);
+    crowd(c, people);
+    return g.cities[c].tiles;
+}
+
+static void big_cities_grow_up_not_out(void)
+{
+    int village = tiles_with(12), town = tiles_with(24), city = tiles_with(36);
+    CHECK_MSG(village >= 7, "%d", village);
+    CHECK_MSG(city - town <= 5 && city - town <= town - village, "%d then %d", town - village, city - town);
+}
+
+static void nobody_is_sent_to_farm_the_middle(void)
+{
+    int w = town();
+    p.selected = w;
+    LandView v = player_land(&p, &g);
+    for (int y = 19; y <= 21; y++) for (int x = 19; x <= 21; x++) CHECK(land_mark(&g, v, x, y) == MARK_NONE);
+    CHECK(count(v, MARK_TO_DO) == 5);
+    for (int y = 19; y <= 21; y++) for (int x = 19; x <= 21; x++) if (!g.tiles[y][x].density) g.units[w].at = (Point){x, y};
+    p.focus.cursor = g.units[w].at;
+    CHECK(hint_has("Houses will go here"));
+    press((Input){.a = true});
+    CHECK(strstr(p.menu.info[0], "Houses will go here"));
+}
+
 static void a_worker_shows_where_to_build(void)
 {
     int w = town();
@@ -61,7 +322,7 @@ static void a_worker_shows_where_to_build(void)
     LandView v = player_land(&p, &g);
     CHECK(v.mode == LAND_WORK && count(v, MARK_TO_DO) == 5);
     Point at = first(v, MARK_TO_DO);
-    g.tiles[at.y][at.x].improved = 1;
+    g.tiles[at.y][at.x].improved = g.tiles[at.y][at.x].road = 1;
     CHECK(count(v, MARK_TO_DO) == 4);
     p.selected = put(U_WARRIOR, 0, 30, 30);
     CHECK(player_land(&p, &g).mode == LAND_PLAIN);
@@ -259,7 +520,14 @@ static void turns_left_are_counted(void)
 
 int main(void)
 {
-    RUN(a_city_shows_the_land_it_works); RUN(a_worker_shows_where_to_build); RUN(a_worker_among_houses_is_told_why);
+    RUN(a_city_shows_the_land_it_works); RUN(a_worker_shows_where_to_build);
+    RUN(a_covered_farm_moves); RUN(it_looks_for_fertile_land); RUN(it_keeps_to_land_that_suits_it);
+    RUN(it_leaves_the_middle_and_other_farms_alone); RUN(with_nowhere_to_go_it_is_lost); RUN(people_without_land_work_in_town);
+    RUN(big_cities_grow_up_not_out);
+    RUN(compact_cities_take_less_land); RUN(each_direction_is_best_at_something); RUN(sideways_picks_the_direction);
+    RUN(rivals_pick_directions); RUN(after_the_farms_come_roads);
+    RUN(workers_in_town_help); RUN(the_menu_offers_to_help); RUN(idle_workers_go_and_help);
+    RUN(nobody_is_sent_to_farm_the_middle); RUN(a_worker_among_houses_is_told_why);
     RUN(a_worker_on_worked_land_can_build); RUN(a_worker_offers_a_road_to_the_next_town); RUN(the_card_describes_the_land);
     RUN(the_card_shows_only_over_the_map); RUN(the_line_below_adds_to_the_card); RUN(research_is_never_a_mystery);
     RUN(the_tree_is_drawn_soundly); RUN(the_stick_reaches_every_technology); RUN(technologies_say_what_they_do);

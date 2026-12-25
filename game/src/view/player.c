@@ -200,7 +200,7 @@ static void obey(Player *p, Game *g, int action)
         unit_route(g, unit);
         break;
     case DO_AUTO: unit_order(g, unit, ORDER_AUTO); if (u->type == U_WORKER) ai_worker(g, unit); else ai_scout(g, unit); break;       // boats look around too
-    case DO_FORTIFY: unit_order(g, unit, ORDER_FORTIFY); break;
+    case DO_HELP: case DO_FORTIFY: unit_order(g, unit, ORDER_FORTIFY); break;
     case DO_HEAL: unit_order(g, unit, ORDER_SLEEP); break;
     case DO_SKIP: u->moves = 0; break;
     case DO_WAKE: unit_order(g, unit, ORDER_NONE); p->screen = SCREEN_MAP; return;
@@ -408,14 +408,15 @@ static void raise_matters(Player *p, Game *g)
 
 static bool update_screen(Player *p, Game *g, Input in, float dt)
 {
-    // Sideways does nothing in a list, so diagonals still count as up or down.
-    bool tree = p->screen == SCREEN_RESEARCH;
-    Point step = stepper_update(&p->stepper, (Point){tree ? in.dir.x : 0, in.dir.y}, dt);
+    // Sideways picks a city's direction, and does nothing in other lists; diagonals still count as up or down.
+    bool tree = p->screen == SCREEN_RESEARCH, city = p->screen == SCREEN_CITY && !in.dir.y;
+    Point step = stepper_update(&p->stepper, (Point){tree || city ? in.dir.x : 0, in.dir.y}, dt);
     update_menu(p, g);
     if (tree && (step.x || step.y)) p->menu.at = tree_move(p->menu.at, step);
     else if (step.y && p->menu.at >= 0) menu_move(&p->menu, step.y);
     if (p->screen == SCREEN_CITY) {
         City *c = &g->cities[p->city];
+        if (step.x) { c->direction = (c->direction + DIRECTIONS + step.x) % DIRECTIONS; city_assign_workers(g); }
         if (in.r) city_buy(g, p->city);
         if (in.z) { c->automatic = !c->automatic; if (c->automatic && c->item == ITEM_NONE) city_set_item(g, p->city, ai_pick_item(g, p->city, false)); }
     }
@@ -553,6 +554,7 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_BROKE && mine && !e->extra) tell(p, "No gold: %s disbanded.", UNITS[e->what].name);
                 if (e->kind == EVENT_BROKE && mine && e->extra) tell(p, "No gold: %s sold in %s.", BUILDINGS[e->what].name, city_name(g, e->foe));
                 if (e->kind == EVENT_FULL && mine) tell(p, "%s waits: too many units.", city_name(g, e->what));
+                if (e->kind == EVENT_COVERED && mine) tell(p, "%s built over a %s.", city_name(g, e->what), improve_name(&(Tile){.terrain = e->foe}));
                 if (e->kind == EVENT_TECH && mine) SAY(p->learned, "Learned: %s", TECHNOLOGIES[e->what].name);
             } else {
                 if (e->kind == EVENT_CAPTURE && !mine && known && is_capital(g, e->what)) {
@@ -593,7 +595,8 @@ static const char *worker_hint(const Game *g, int unit)
     const Unit *u = &g->units[unit];
     const Tile *t = &g->tiles[u->at.y][u->at.x];
     if (!u->moves) return "";
-    if (land_needs_work(g, u->at)) { SAY(does, "A:build a %s  ", improve_name(t)); return does; }
+    if (land_needs_work(g, u->at)) { SAY(does, "A:build a %s  ", t->improved ? "road" : improve_name(t)); return does; }
+    if (!t->density && land_for_houses(g, u->at)) return "Houses will go here  ";
     return t->density || t->improved ? "Go to marked land  " : "Nobody works here  ";
 }
 
@@ -649,10 +652,11 @@ void player_info(const Player *p, const Game *g, char *out, int size)
         else if (u->type == U_WORKER && p->selected >= 0) {
             char gives[MENU_WIDTH + 2];
             const Tile *here = &g->tiles[u->at.y][u->at.x];
-            yield_words(gives, sizeof gives, improve_yield(here));
-            if (here->density) snprintf(out, size, "%s  Moves %d  Can't build on houses", UNITS[u->type].name, u->moves);
-            else if (here->improved) snprintf(out, size, "%s  Moves %d", UNITS[u->type].name, u->moves);
-            else snprintf(out, size, "%s  Moves %d  A %s: +%s", UNITS[u->type].name, u->moves, improve_name(here), gives);
+            yield_words(gives, sizeof gives, land_work_gives(here));
+            if (here->density && u->order == ORDER_FORTIFY) snprintf(out, size, "%s  helping in town", UNITS[u->type].name);
+            else if (here->density) snprintf(out, size, "%s  Moves %d  Can't build on houses", UNITS[u->type].name, u->moves);
+            else if (here->improved && here->road) snprintf(out, size, "%s  Moves %d", UNITS[u->type].name, u->moves);
+            else snprintf(out, size, "%s  Moves %d  A %s: +%s", UNITS[u->type].name, u->moves, here->improved ? "road" : improve_name(here), gives);
         }
         else if (unit_is_civilian(u->type)) snprintf(out, size, "%s  Moves %d%s", UNITS[u->type].name, u->moves, DOING[u->order]);
         else if (unit_capacity(u->type)) snprintf(out, size, "%s  Health %d  Moves %d  %d aboard%s", UNITS[u->type].name, HEALTH - u->damage, u->moves, unit_cargo_count(g, unit), DOING[u->order]);

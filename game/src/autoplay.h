@@ -96,6 +96,7 @@ static const AutoStep AUTO_STEPS[] = {
     {48.3f, "stop"},
     {48.6f, "cities", .a = true},
     {49.1f, "city", .a = true},
+    {49.2f, "city-grow", .shot = true},
     {49.6f, "back", .b = true},
     {50.4f, "land-city", .shot = true},
     {52.4f, "off", .dir = {0, 1}},

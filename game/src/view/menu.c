@@ -80,11 +80,13 @@ static void worker_orders(Menu *m, const Game *g, int unit)
     char gives[MENU_WIDTH + 2];
     yield_words(gives, sizeof gives, improve_yield(here));
     if (here->density) SAY(m->info[0], "Can't build on houses. Go to marked land.");
+    else if (land_for_houses(g, u->at)) SAY(m->info[0], "Houses will go here. Farm further out.");
     else if (unit_can_improve(g, unit) && !land_needs_work(g, u->at)) SAY(m->info[0], "Nobody works this land yet.");
     if (!here->density && !here->improved && !unit_aboard(g, unit)) {
         int turns = dig_turns(g, u->owner, IMPROVE_TURNS);
         menu_add(m, DO_IMPROVE, unit_can_improve(g, unit) && u->moves, "Build a %s  +%s  (%d turns)", improve_name(here), gives, turns);
     }
+    if (here->density && g->cities[here->city].owner == u->owner) menu_add(m, DO_HELP, true, "Help in %s  (+%d made each turn)", city_name(g, here->city), HELP_PRODUCTION);
     if (m->road_to) menu_add(m, DO_ROUTE, u->moves, "Build a road to %s", city_name(g, m->road_to - 1));
     if (!here->density && !here->road && !unit_aboard(g, unit)) menu_add(m, DO_ROAD, unit_can_road(g, unit) && u->moves, "Build a road here  (%d turn)", ROAD_TURNS);
 }
@@ -95,7 +97,8 @@ static void describe_order(Menu *m)
     int at = m->at < 0 || m->at >= m->count ? 0 : m->at, value = m->lines[at].value;
     if (value == DO_ROUTE) SAY(m->note, "Joined cities each have room for %d more.", CONTENT_LINK);
     if (value == DO_ROAD) SAY(m->note, "Everyone goes twice as far along roads.");
-    if (value == DO_AUTO) SAY(m->note, "They join cities, then improve worked land.");
+    if (value == DO_HELP) SAY(m->note, "One team of workers can help in each city.");
+    if (value == DO_AUTO) SAY(m->note, "They lay roads, improve land, or help in town.");
 }
 
 void menu_orders(Menu *m, const Game *g, int unit)
@@ -148,7 +151,9 @@ void menu_city(Menu *m, const Game *g, int city)
 {
     const City *c = &g->cities[city];
     const Player_State *p = &g->players[c->owner];
-    menu_clear(m, city_name(g, city));
+    static const char *AIMS[] = {[GROW] = "Grow: spread out", [BUILD] = "Build: make more", [TRADE] = "Trade: gold, science"};
+    menu_clear(m, "");
+    SAY(m->title, "%-13s < %s >", city_name(g, city), AIMS[c->direction % DIRECTIONS]);
     m->team = c->owner;
     CityLimit limit = city_limit(c);
     int turns = city_turns_to_grow(c), room = city_content_limit(c);
@@ -157,7 +162,9 @@ void menu_city(Menu *m, const Game *g, int city)
     else if (limit == LIMIT_CONTENT) SAY(growth, "Unrest: no growth");
     else if (turns > 0) SAY(growth, "Grows in %d", turns);
     else SAY(growth, "%s", turns == 0 ? "Full" : c->food < 0 ? "Starving" : "Not growing");
-    SAY(m->info[0], "People %d of %d   %s", c->population, room, growth);
+    int crafts = city_crafts(g, city);
+    if (crafts) SAY(m->info[0], "People %d of %d  Crafts %d  %s", c->population, room, crafts, growth);
+    else SAY(m->info[0], "People %d of %d   %s", c->population, room, growth);
     SAY(m->info[1], "Food %+d  Making %d  Trade %d   Gold %d", c->food, city_production(g, c), c->trade, p->gold);
     for (int item = 1; item < ITEM_COUNT; item++) {
         if (!city_can_make(g, city, item)) continue;
@@ -251,7 +258,7 @@ void menu_help(Menu *m)
 {
     static const char *LINES[] = {
         "Found cities. They spread by themselves.", "Walk onto a galley to board it, and push", "the galley at a shore to land.",
-        "Win by holding half the land or all the", "capitals (*), by building the Great", "Exhibition, or on score at turn 200.", "Workers build on land your cities work.",
+        "Win by holding 35% of the land or all the", "capitals (*), by building the Great", "Exhibition, or on score at turn 200.", "Workers build on land your cities work.",
         "A:orders, city   B:let go   R:next unit", "Z:hold or wait   L:menu     START:end turn", "Enemies on your houses burn them down!"};
     menu_clear(m, "How to play");
     for (unsigned i = 0; i < sizeof LINES / sizeof LINES[0]; i++) menu_add(m, 0, false, "%s", LINES[i]);
@@ -261,7 +268,7 @@ void menu_help(Menu *m)
 
 void menu_ending(Menu *m, const Game *g)
 {
-    static const char *HOW[] = {"", [WIN_DOMINION] = "holds half the land", [WIN_CONQUEST] = "holds every capital", [WIN_EXHIBITION] = "built the Great Exhibition", [WIN_SCORE] = "has the best score"};
+    static const char *HOW[] = {"", [WIN_DOMINION] = "holds the most land", [WIN_CONQUEST] = "holds every capital", [WIN_EXHIBITION] = "built the Great Exhibition", [WIN_SCORE] = "has the best score"};
     menu_clear(m, g->winner == g->now ? "You win!" : "The game is over");
     m->team = g->winner;
     SAY(m->info[0], "%s %s.", g->winner == g->now ? "Your people:" : player_name(g, g->winner), HOW[g->win_kind]);

@@ -9,7 +9,10 @@ typedef enum { LIMIT_NONE, LIMIT_CONTENT, LIMIT_WATER } CityLimit;
 
 Yield tile_yield(const Tile *t);                // what a citizen working it brings in
 Yield improve_yield(const Tile *t);             // what improving it adds
+bool city_middle(const City *c, int x, int y);   // beside the center: kept for houses, not farms
 bool city_has(const City *c, BuildingType b);
+void city_helpers(const Game *g, bool helped[MAX_CITIES]);   // which ones have workers in town, lending a hand
+int  city_crafts(const Game *g, int city);       // people with no land to work, who make things in town
 int  city_store_size(int population);           // food needed for the next growth
 int  city_content_limit(const City *c);         // people it can hold before unrest
 CityLimit city_limit(const City *c);            // what stops it growing now

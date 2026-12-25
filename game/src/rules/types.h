@@ -59,8 +59,10 @@ typedef struct {
     int16_t build_store;
     uint16_t buildings;                 // one bit for each BuildingType
     uint8_t owner, item, damage, links, name;
-    uint8_t automatic : 1, bought : 1;
+    uint8_t automatic : 1, bought : 1, direction : 2;
 } City;
+
+typedef enum { GROW, BUILD, TRADE, DIRECTIONS } Direction;      // what a city is for; its owner decides
 
 typedef enum { ORDER_NONE, ORDER_FORTIFY, ORDER_IMPROVE, ORDER_ROAD, ORDER_AUTO, ORDER_SLEEP, ORDER_GOTO, ORDER_ROUTE } Order;
 
@@ -98,12 +100,12 @@ typedef struct {
     uint8_t moved;                              // a person who has ended this turn
 } Player_State;
 
-typedef enum { CHANGE_BUILD, CHANGE_SHRINK, CHANGE_ROAD } ChangeKind;
+typedef enum { CHANGE_BUILD, CHANGE_SHRINK, CHANGE_ROAD, CHANGE_FARM } ChangeKind;
 typedef struct { ChangeKind kind; Point at; uint8_t city; } Change;
 
 typedef enum {
     EVENT_FIGHT, EVENT_SHOT, EVENT_CAPTURE, EVENT_BUILT, EVENT_TECH, EVENT_WAR, EVENT_PEACE,
-    EVENT_MET, EVENT_DESTROYED, EVENT_FULL, EVENT_BROKE, EVENT_FOUNDED, EVENT_SEIZED
+    EVENT_MET, EVENT_DESTROYED, EVENT_FULL, EVENT_BROKE, EVENT_FOUNDED, EVENT_SEIZED, EVENT_COVERED
 } EventKind;
 // Fights: who = attacker, other = defender, what = attacking unit type, extra = 1 if it won,
 // foe = defending unit type, or NOBODY for a militia.

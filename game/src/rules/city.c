@@ -1,5 +1,6 @@
 #include "city.h"
 
+#include <stdlib.h>
 #include <string.h>
 #include "map.h"
 #include "players.h"
@@ -21,6 +22,7 @@ static const Yield IMPROVED_YIELD[] = IMPROVE_TABLE;
 // Set while workers are being handed out: how to walk the tiles each city may work.
 static int16_t first_tile[MAX_CITIES], next_tile[MAP_SIZE * MAP_SIZE];
 static uint8_t touching[MAX_CITIES];
+static bool helped[MAX_CITIES];
 
 bool city_has(const City *c, BuildingType b) { return c->buildings >> b & 1; }
 
@@ -49,6 +51,22 @@ Yield tile_yield(const Tile *t)
 }
 
 // If the list is full the map is still right; only the animation is missed.
+bool city_middle(const City *c, int x, int y)
+{
+    return abs(x - c->center.x) <= 1 && abs(y - c->center.y) <= 1;
+}
+
+int city_crafts(const Game *g, int city)
+{
+    const City *c = &g->cities[city];
+    int people = c->population;
+    EACH_NEAR(c, FIELD_RANGE, x, y) {
+        const Tile *t = &g->tiles[y][x];
+        people -= t->worked && !t->density && t->city == city;
+    }
+    return people;
+}
+
 Yield improve_yield(const Tile *t) { return IMPROVED_YIELD[t->terrain]; }
 
 void change_add(Game *g, ChangeKind kind, Point at, int city)
@@ -57,6 +75,8 @@ void change_add(Game *g, ChangeKind kind, Point at, int city)
 }
 
 // --- Working the land ---
+
+#define MIDDLE_LAST 10000           // among equals, land that will soon be houses
 
 // For every open tile a citizen could work: the nearest city, older first.
 static void find_owners(const Game *g, uint8_t owner[MAP_SIZE][MAP_SIZE])
@@ -96,6 +116,13 @@ static void find_touching(const Game *g)
     for (int i = 0; i < g->city_count; i++) touching[i] = __builtin_popcountll(beside[i]);
 }
 
+static const DirectionInfo DIRECTION[] = DIRECTION_TABLE;
+
+static int land_worth(const DirectionInfo *aim, Yield y)
+{
+    return y.food + y.production * (1 + aim->extra_production) + y.trade * (1 + aim->extra_trade);
+}
+
 void workers_city(Game *g, int city)
 {
     typedef struct { Point at; Yield yield; int16_t distance; } Choice;
@@ -108,21 +135,25 @@ void workers_city(Game *g, int city)
         int soldier = g->player_count > 1 ? unit_soldier_at(g, (Point){x, y}) : -1;
         if (soldier >= 0 && at_war(g, c->owner, g->units[soldier].owner)) continue;
         int dx = x - c->center.x, dy = y - c->center.y;
-        choices[count++] = (Choice){{x, y}, tile_yield(&g->tiles[y][x]), dx * dx + dy * dy};
+        choices[count++] = (Choice){{x, y}, tile_yield(&g->tiles[y][x]), dx * dx + dy * dy + (city_middle(c, x, y) ? MIDDLE_LAST : 0)};
     }
 
-    int food = CENTER_YIELD.food - c->population, production = CENTER_YIELD.production;
+    int food = CENTER_YIELD.food - c->population, production = CENTER_YIELD.production + (helped[city] ? HELP_PRODUCTION : 0);
     int trade = CENTER_YIELD.trade + TOUCHING_TRADE * touching[city];
-    for (int citizen = 0; citizen < c->population && count > 0; citizen++) {
-        int best = 0, best_score = -1;
+    const DirectionInfo *aim = &DIRECTION[c->direction % DIRECTIONS];
+    int crafts = 0, craft_worth = land_worth(aim, (Yield){0, aim->craft_production, aim->craft_trade});
+    for (int citizen = 0; citizen < c->population; citizen++) {
+        int best = -1, best_score = -1;
+        bool hungry = food < aim->surplus;
         for (int i = 0; i < count; i++) {
             Yield y = choices[i].yield;
-            int total = y.food + y.production + y.trade;
-            int score = food < SURPLUS_WANTED ? y.food * 16 + total : total * 16 + y.food;
+            int score = hungry ? y.food * 16 + y.food + y.production + y.trade : land_worth(aim, y) * 16 + y.food;
             if (score < best_score || (score == best_score && choices[i].distance >= choices[best].distance)) continue;
             best = i;
             best_score = score;
         }
+        // A city that grows sends everyone to the land it has; the others want it to be worth their while.
+        if (best < 0 || (aim->compact && !hungry && land_worth(aim, choices[best].yield) < craft_worth)) { crafts = c->population - citizen; break; }
         Tile *t = &g->tiles[choices[best].at.y][choices[best].at.x];
         t->worked = 1;
         t->city = city;
@@ -131,9 +162,21 @@ void workers_city(Game *g, int city)
         trade += choices[best].yield.trade;
         choices[best] = choices[--count];
     }
+    production += crafts * aim->craft_production;
+    trade += crafts * aim->craft_trade;
     c->food = food;
     c->production = production;
     c->trade = trade;
+}
+
+void city_helpers(const Game *g, bool out[MAX_CITIES])
+{
+    memset(out, 0, MAX_CITIES * sizeof *out);
+    for (int i = 0; i < g->unit_count; i++) {
+        const Unit *u = &g->units[i];
+        const Tile *t = &g->tiles[u->at.y][u->at.x];
+        if (u->active && u->type == U_WORKER && t->density && g->cities[t->city].owner == u->owner) out[t->city] = true;
+    }
 }
 
 void workers_prepare(Game *g)
@@ -147,6 +190,7 @@ void workers_prepare(Game *g)
     }
     find_owners(g, owner);
     find_touching(g);
+    city_helpers(g, helped);
     memset(first_tile, 0xFF, sizeof first_tile);
     for (int n = MAP_SIZE * MAP_SIZE - 1; n >= 0; n--) {
         int city = owner[n / MAP_SIZE][n % MAP_SIZE];
@@ -164,13 +208,58 @@ void city_assign_workers(Game *g)
 
 // --- Growing and shrinking ---
 
+// Farms go on any open ground; the rest need the same kind of land.
+static bool suits(int from, int to)
+{
+    return from == to || (from == T_GRASS && to == T_PLAINS) || (from == T_PLAINS && to == T_GRASS);
+}
+
+// Would this city's people work that open tile? The nearest house decides, as in find_owners.
+static bool in_reach(const Game *g, int city, int x, int y)
+{
+    int best = NO_CITY, nearest = 0xFF;
+    for (int v = -FIELD_RANGE; v <= FIELD_RANGE; v++)
+        for (int u = -FIELD_RANGE; u <= FIELD_RANGE; u++) {
+            if (!map_inside(x + u, y + v) || !g->tiles[y + v][x + u].density) continue;
+            int owner = g->tiles[y + v][x + u].city, d = u * u + v * v;
+            if (d < nearest || (d == nearest && owner < best)) nearest = d, best = owner;
+        }
+    return best == city;
+}
+
+// Houses have covered an improved tile. It moves to the most fertile land that
+// suits it, not too far away.
+static void move_improvement(Game *g, int city, Point from)
+{
+    const City *c = &g->cities[city];
+    Tile *old = &g->tiles[from.y][from.x], *to = NULL;
+    int best = 0;
+    Point at = from;
+    EACH_NEAR(c, FIELD_RANGE, x, y) {
+        Tile *t = &g->tiles[y][x];
+        if (t->density || t->improved || !suits(old->terrain, t->terrain) || !map_buildable(g, x, y)) continue;
+        if (city_middle(c, x, y) || !in_reach(g, city, x, y)) continue;
+        Yield land = tile_yield(t);
+        int dx = x - from.x, dy = y - from.y;
+        int score = 1000 + (land.food * 4 + land.production + land.trade) * FERTILE_PULL - (dx * dx + dy * dy);
+        if (score > best) best = score, to = t, at = (Point){x, y};
+    }
+    old->improved = 0;
+    if (to) {
+        to->improved = 1;
+        to->work = 0;
+        change_add(g, CHANGE_FARM, at, city);
+    } else if (g->players[c->owner].human) event_add(g, (Event){.kind = EVENT_COVERED, .who = c->owner, .other = NOBODY, .what = city, .foe = old->terrain, .at = from});
+}
+
 static void build_up(Game *g, int city, Point at)
 {
     Tile *t = &g->tiles[at.y][at.x];
+    int farmers = t->improved && !t->density ? (t->worked && t->city != NO_CITY ? t->city : city) : NO_CITY;
     if (!t->density) {
         t->claimed = ++g->claims;
         t->city = city;
-        t->worked = t->ruins = t->improved = t->work = 0;
+        t->worked = t->ruins = t->work = 0;
         City *c = &g->cities[city];
         c->tiles++;
         if (at.x < c->low.x) c->low.x = at.x;
@@ -183,6 +272,7 @@ static void build_up(Game *g, int city, Point at)
     g->cities[city].population++;
     g->cities[city].growths++;
     change_add(g, CHANGE_BUILD, at, city);
+    if (farmers != NO_CITY) move_improvement(g, farmers, at);
 }
 
 // Nobody builds over settlers, diggers or strangers. Your own soldiers make room.
@@ -217,7 +307,7 @@ static bool pick_claim(Game *g, int city, Point *out)
 
 // The oldest tile that is closed in enough to build upward. A tile turns dense
 // only among houses, so a city thins out toward its edge.
-static bool pick_denser(const Game *g, int city, Point *out)
+static bool pick_denser(const Game *g, int city, int sides, Point *out)
 {
     int oldest = -1;
     EACH_NEAR(&g->cities[city], 0, x, y) {
@@ -228,7 +318,7 @@ static bool pick_denser(const Game *g, int city, Point *out)
             int u = x + SIDES[d].x, v = y + SIDES[d].y;
             closed += !map_buildable(g, u, v) || g->tiles[v][u].density >= t->density;
         }
-        if (closed < ENCLOSED_SIDES || (oldest >= 0 && t->claimed > oldest)) continue;
+        if (closed < sides || (oldest >= 0 && t->claimed > oldest)) continue;
         oldest = t->claimed;
         *out = (Point){x, y};
     }
@@ -238,9 +328,13 @@ static bool pick_denser(const Game *g, int city, Point *out)
 static bool grow(Game *g, int city)
 {
     Point at;
-    bool up_first = g->cities[city].growths % 3 == 2;
-    bool found = up_first ? pick_denser(g, city, &at) || pick_claim(g, city, &at)
-                          : pick_claim(g, city, &at) || pick_denser(g, city, &at);
+    // The bigger the city, the more it builds up instead of out.
+    int tiles = g->cities[city].tiles, growths = g->cities[city].growths;
+    bool compact = DIRECTION[g->cities[city].direction % DIRECTIONS].compact;
+    int tall = compact ? COMPACT_TILES : TALL_TILES, sides = ENCLOSED_SIDES - compact;
+    bool up_first = tiles >= tall ? growths % 6 != 0 : tiles >= TOWN_TILES ? growths % 2 : growths % 3 == 2;
+    bool found = up_first ? pick_denser(g, city, sides, &at) || pick_claim(g, city, &at)
+                          : pick_claim(g, city, &at) || pick_denser(g, city, sides, &at);
     if (found) build_up(g, city, at);
     return found;
 }

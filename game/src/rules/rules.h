@@ -35,12 +35,32 @@
 
 // Cities.
 #define FIELD_RANGE 2               // citizens work this far from any city tile
-#define SURPLUS_WANTED 2            // food first until this much is left over
+// What each direction asks for. Surplus: food first until this much is left over.
+// Then land is worth all it gives, and `extra` for what the city is after. People
+// with no land worth working make things in town.
+typedef struct { int8_t surplus; int8_t extra_production, extra_trade; int8_t craft_production, craft_trade; bool compact; } DirectionInfo;
+#define DIRECTION_TABLE { \
+    [GROW]  = {3, 0, 0, 1, 0, false}, \
+    [BUILD] = {2, 2, 0, CRAFT_BUILD, 0, true}, \
+    [TRADE] = {2, 0, 2, 0, CRAFT_TRADE, true} }
+#define HELP_PRODUCTION 2           // from workers who stay in town, one team for each city
+#ifndef CRAFT_BUILD
+#define CRAFT_BUILD 3
+#endif
+#ifndef CRAFT_TRADE
+#define CRAFT_TRADE 3
+#endif
 #define STORE_BASE 6                // food needed to grow: base + a share of population
 #ifndef STORE_PERCENT
 #define STORE_PERCENT 180           // that share, in percent
 #endif
 #define DENSITY_MAX 3
+#define COMPACT_TILES 4             // a city told to stay compact mostly builds up from here
+#define TOWN_TILES 9                // from this size, every other house goes up
+#ifndef TALL_TILES
+#define TALL_TILES 20               // from this one, five in six
+#endif
+#define FERTILE_PULL 3              // how far a covered farm goes for better land
 #define ENCLOSED_SIDES 3            // sides built or unbuildable before a tile gets denser
 #define RUINS_TURNS 5
 #define ROAD_RANGE 6                // gap between two cities that workers will offer to cross
@@ -105,10 +125,10 @@ extern const PeopleInfo PEOPLE[PEOPLES];
 #define PEOPLE_TABLE { \
     [ASHFOLK]     = {"Ashfolk", BONUS_ATTACK, 20, "Soldiers attack harder"}, \
     [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 7, "Cities earn more gold"}, \
-    [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 10, "Cities learn faster"}, \
+    [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 4, "Cities learn faster"}, \
     [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 10, "Cities make things faster"}, \
     [SUNFIELDERS] = {"Sunfielders", BONUS_DIGGING, 1, "Workers finish a turn sooner"}, \
-    [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 35, "Soldiers defend harder"} }
+    [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 40, "Soldiers defend harder"} }
 
 // Fighting.
 #define HEALTH 10
@@ -151,7 +171,7 @@ extern const PeopleInfo PEOPLE[PEOPLES];
 // Winning.
 #define LAST_TURN 200
 #ifndef DOMINION_PERCENT
-#define DOMINION_PERCENT 50
+#define DOMINION_PERCENT 35
 #endif
 #ifndef EXHIBITION_COST
 #define EXHIBITION_COST 1500
@@ -202,7 +222,7 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
 
 // The real cost is cost x (100 + cost x slope / 100) / 100: later ideas take much longer.
 #ifndef TECH_SLOPE
-#define TECH_SLOPE 80
+#define TECH_SLOPE 240
 #endif
 typedef struct { uint16_t cost; uint8_t needs[2]; const char *name; } TechInfo;
 #define TECH_TABLE { \

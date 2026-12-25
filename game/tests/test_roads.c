@@ -118,7 +118,7 @@ static void no_road_to_an_island(void)
     int w = put(U_WORKER, 0, 20, 20);
     unit_order(&g, w, ORDER_AUTO);
     for (int i = 0; i < 10; i++) game_end_turn(&g);
-    CHECK(!count_roads());
+    CHECK(road_partner(&g, 0, (Point){20, 20}) < 0 && !g.cities[0].links);
 }
 
 static void a_road_across_enemies_is_given_up(void)

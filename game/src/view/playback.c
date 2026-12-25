@@ -70,6 +70,7 @@ static void apply(Playback *p, const Change *c)
 {
     Tile *t = &p->shown.tiles[c->at.y][c->at.x];
     if (c->kind == CHANGE_ROAD) t->road = 1;
+    if (c->kind == CHANGE_FARM) t->improved = 1;
     if (c->kind == CHANGE_BUILD) { t->density++; t->city = c->city; t->worked = t->ruins = 0; }
     if (c->kind == CHANGE_SHRINK && t->density && --t->density == 0) t->ruins = 1;
 }
