@@ -8,10 +8,10 @@
 #include "roads.h"
 #include "rules.h"
 
-bool unit_is_civilian(int type) { return type == U_SETTLER || type == U_WORKER; }
+bool unit_is_civilian(int type) { return type == U_SETTLER || type == U_WORKER || type == U_GREAT; }
 
-bool unit_is_boat(int type) { return type >= U_GALLEY; }
-bool unit_is_soldier(int type) { return type > U_SCOUT && !unit_is_boat(type); }
+bool unit_is_boat(int type) { return type >= U_GALLEY && type <= U_FRIGATE; }
+bool unit_is_soldier(int type) { return type > U_SCOUT && type < U_GALLEY; }
 int unit_needs(int type)
 {
     if (type == U_HORSEMAN || type == U_KNIGHT || type == U_CAVALRY) return GOOD_HORSES;
@@ -171,14 +171,14 @@ bool unit_can_step(const Game *g, int unit, Point to)
     return !civilian && u->type != U_SCOUT && at_war(g, u->owner, g->units[other].owner);
 }
 
-// Workers change sides. Settlers do too, and become workers.
+// Workers and great people change sides. Settlers do too, and become workers.
 static void seize(Game *g, int by, Point at)
 {
     int n = unit_civilian_at(g, at);
     if (n < 0 || g->units[n].owner == by) return;
     event_add(g, (Event){.kind = EVENT_SEIZED, .who = by, .other = g->units[n].owner, .what = g->units[n].type, .at = at});
     bool room = units_room(g, by);
-    g->units[n] = (Unit){.at = at, .active = room, .type = U_WORKER, .owner = by};
+    g->units[n] = (Unit){.at = at, .active = room, .type = g->units[n].type == U_GREAT ? U_GREAT : U_WORKER, .owner = by};
 }
 
 bool unit_move(Game *g, int unit, int dx, int dy)

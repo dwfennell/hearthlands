@@ -8,6 +8,7 @@
 #include <string.h>
 #include "city.h"
 #include "combat.h"
+#include "great.h"
 #include "map.h"
 #include "path.h"
 #include "players.h"
@@ -1224,6 +1225,18 @@ static bool fight(Game *g, int unit)
     return false;
 }
 
+// A wonder if one is under way there, or else learning. Captured ones have to be brought home.
+static bool do_great_things(Game *g, int unit)
+{
+    const Tile *t = &g->tiles[g->units[unit].at.y][g->units[unit].at.x];
+    int item = t->density ? g->cities[t->city].item : ITEM_NONE;
+    if ((ITEM_IS_WONDER(item) || item == ITEM_BUILDING(B_EXHIBITION)) && great_can(g, unit, GREAT_BUILD)) great_use(g, unit, GREAT_BUILD);
+    else if (great_can(g, unit, GREAT_STUDY)) great_use(g, unit, GREAT_STUDY);
+    else if (great_can(g, unit, GREAT_TRADE)) great_use(g, unit, GREAT_TRADE);
+    else return go_home(g, unit);
+    return false;
+}
+
 static bool run_unit(Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
@@ -1233,6 +1246,7 @@ static bool run_unit(Game *g, int unit)
     if (u->type == U_SETTLER) return settle(g, unit);
     if (u->type == U_WORKER) return work(g, unit);
     if (u->type == U_SCOUT) return explore(g, unit);
+    if (u->type == U_GREAT) return do_great_things(g, unit);
     return fight(g, unit);
 }
 

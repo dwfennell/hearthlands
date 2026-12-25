@@ -5,6 +5,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include "names.h"
+#include "../rules/great.h"
 #include "../rules/ai.h"
 #include "../rules/city.h"
 #include "../rules/combat.h"
@@ -207,6 +208,9 @@ static void obey(Player *p, Game *g, int action)
         break;
     case DO_AUTO: unit_order(g, unit, ORDER_AUTO); if (u->type == U_WORKER) ai_worker(g, unit); else ai_scout(g, unit); break;       // boats look around too
     case DO_HELP: case DO_FORTIFY: unit_order(g, unit, ORDER_FORTIFY); break;
+    case DO_STUDY: great_use(g, unit, GREAT_STUDY); break;
+    case DO_BUILD: great_use(g, unit, GREAT_BUILD); break;
+    case DO_TRADE: great_use(g, unit, GREAT_TRADE); break;
     case DO_HEAL: unit_order(g, unit, ORDER_SLEEP); break;
     case DO_SKIP: u->moves = 0; break;
     case DO_WAKE: unit_order(g, unit, ORDER_NONE); p->screen = SCREEN_MAP; return;
@@ -592,6 +596,7 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_BROKE && mine && e->extra) tell(p, "No gold: %s sold in %s.", BUILDINGS[e->what].name, city_name(g, e->foe));
                 if (e->kind == EVENT_FULL && mine) tell(p, "%s waits: too many units.", city_name(g, e->what));
                 if (e->kind == EVENT_COVERED && mine) tell(p, "%s built over a %s.", city_name(g, e->what), improve_name(&(Tile){.terrain = e->foe}));
+                if (e->kind == EVENT_GREAT && mine) tell(p, "A great person is born in %s!", city_name(g, e->what));
                 if (e->kind == EVENT_BEATEN && mine) tell(p, "Too late: %s gets %d gold.", city_name(g, e->foe), e->extra);
                 if (e->kind == EVENT_BUILT && !mine && ITEM_IS_WONDER(e->what)) {
                     if (known) tell(p, "The %s build the %s!", who, item_name(e->what));

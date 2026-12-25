@@ -669,6 +669,24 @@ def settler(team):
     return o.img
 
 
+def great(team):
+    """One person in a long robe under a banner, with a star over it."""
+    o = Obj()
+    x, y = 14, 29
+    o.draw.polygon([(x - 3, y), (x - 2, y - 9), (x + 2, y - 9), (x + 4, y)], fill=PAL[f"TEAM{team}"])
+    o.draw.polygon([(x + 1, y - 9), (x + 2, y - 9), (x + 4, y), (x + 1, y)], fill=PAL[f"TEAM{team}_DK"])
+    o.draw.line([(x - 3, y), (x + 4, y)], fill=PAL["MARK"])
+    o.draw.line([(x, y - 8), (x, y - 1)], fill=PAL["MARK"])
+    o.draw.rectangle([x - 1, y - 13, x + 1, y - 10], fill=PAL["SKIN"])
+    o.draw.line([(x - 2, y - 14), (x + 2, y - 14)], fill=PAL["SNOW"])
+    o.draw.point([(x - 2, y - 13), (x - 1, y - 10), (x, y - 10), (x + 1, y - 10), (x, y - 9)], fill=PAL["SNOW"])
+    o.draw.line([(x + 4, y - 6), (x + 6, y - 7)], fill=PAL["SKIN"])
+    o.draw.line([(x + 7, y), (x + 7, y - 16)], fill=PAL["WOOD_DK"])       # a staff with a star
+    for dx, dy in ((0, -2), (-1, -1), (0, -1), (1, -1), (-2, 0), (-1, 0), (1, 0), (2, 0), (0, 0), (0, 1), (-1, 1), (1, 1)):
+        o.img.putpixel((x + 7 + dx, y - 18 + dy), PAL["MARK"] if (dx or dy) else PAL["CURSOR"])
+    return o.img
+
+
 def catapult(team):
     o = Obj()
     o.poly("SHADOW", (0.15, 0.2), (0.95, 0.2), (0.95, 0.8), (0.15, 0.8))
@@ -781,7 +799,7 @@ UNIT_SPRITES = {
     "catapult": catapult, "pikeman": lambda t: squad("pikeman", t, FOOT),
     "knight": lambda t: squad("knight", t, PAIR), "musketeer": lambda t: squad("musketeer", t, FOOT),
     "cannon": cannon, "cavalry": lambda t: squad("cavalry", t, PAIR),
-    "galley": galley, "war_galley": war_galley, "frigate": frigate,
+    "great": great, "galley": galley, "war_galley": war_galley, "frigate": frigate,
 }
 
 

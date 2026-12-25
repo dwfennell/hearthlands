@@ -203,7 +203,7 @@ void combat_burn(Game *g)
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
         const Tile *t = &g->tiles[u->at.y][u->at.x];
-        if (!u->active || u->type <= U_SCOUT || !t->density) continue;
+        if (!u->active || !unit_is_soldier(u->type) || !t->density) continue;
         int city = t->city, owner = g->cities[city].owner;
         if (!at_war(g, u->owner, owner) || city_center_at(g, u->at) >= 0) continue;
         city_shrink_at(g, city, u->at, true);

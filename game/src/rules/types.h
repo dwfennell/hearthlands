@@ -22,7 +22,7 @@ typedef struct { int8_t x, y; } Point;
 typedef enum {
     U_SETTLER, U_WORKER, U_SCOUT, U_WARRIOR, U_ARCHER, U_SPEARMAN, U_HORSEMAN, U_SWORDSMAN,
     U_CATAPULT, U_PIKEMAN, U_KNIGHT, U_MUSKETEER, U_CANNON, U_CAVALRY,
-    U_GALLEY, U_WAR_GALLEY, U_FRIGATE, UNIT_TYPES        // boats come last
+    U_GALLEY, U_WAR_GALLEY, U_FRIGATE, U_GREAT, UNIT_TYPES      // see unit_is_soldier and the like
 } UnitType;
 
 typedef enum {
@@ -110,6 +110,8 @@ typedef struct {
     uint8_t people;                             // 1 + which one, or 0 in games from before they could be chosen
     uint8_t moved;                              // a person who has ended this turn
     uint8_t goods;                              // those it holds, as bits; see player_holds
+    uint8_t greats;                             // great people born so far
+    uint16_t renown;                            // toward the next
 } Player_State;
 
 typedef enum { CHANGE_BUILD, CHANGE_SHRINK, CHANGE_ROAD, CHANGE_FARM } ChangeKind;
@@ -118,7 +120,8 @@ typedef struct { ChangeKind kind; Point at; uint8_t city; } Change;
 typedef enum {
     EVENT_FIGHT, EVENT_SHOT, EVENT_CAPTURE, EVENT_BUILT, EVENT_TECH, EVENT_WAR, EVENT_PEACE,
     EVENT_MET, EVENT_DESTROYED, EVENT_FULL, EVENT_BROKE, EVENT_FOUNDED, EVENT_SEIZED, EVENT_COVERED,
-    EVENT_BEATEN                    // someone else finished the wonder first: what = the item, foe = the city that was at it
+    EVENT_BEATEN,                   // someone else finished the wonder first: what = the item, foe = the city that was at it
+    EVENT_GREAT                     // someone was born: what = the city
 } EventKind;
 // Fights: who = attacker, other = defender, what = attacking unit type, extra = 1 if it won,
 // foe = defending unit type, or NOBODY for a militia.

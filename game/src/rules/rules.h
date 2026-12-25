@@ -212,7 +212,8 @@ typedef struct {
     [U_CAVALRY]   = {26, 16, 4, 1, 84, K_TACTICS, U_CAVALRY, "Cavalry"}, \
     [U_GALLEY]    = {0, GALLEY_DEFENSE, 5, 0, 30, K_SAILING, U_GALLEY, "Galley"}, \
     [U_WAR_GALLEY] = {11, 9, 5, 1, 40, K_NAVIGATION, U_FRIGATE, "War Galley"}, \
-    [U_FRIGATE]   = {20, 18, 6, 2, 80, K_METALLURGY, U_FRIGATE, "Frigate"} }
+    [U_FRIGATE]   = {20, 18, 6, 2, 80, K_METALLURGY, U_FRIGATE, "Frigate"}, \
+    [U_GREAT]     = {0, 0, 4, 0, 0, NO_TECH, U_GREAT, "Great Person"} }
 #define GALLEY_ROOM 4               // units it can carry
 
 typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; } BuildingInfo;
@@ -243,6 +244,18 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
     [W_GARDENS]    = {240, K_MATHEMATICS, 0, "Hanging Gardens", "+2 food in all cities"}, \
     [W_ACADEMY]    = {320, K_CHIVALRY, 0, "War Academy", "New soldiers are veterans"}, \
     [W_BAZAAR]     = {380, K_BANKING, 0, "Grand Bazaar", "+25% gold in all cities"} }
+
+// Great people: renown each turn is 1 for each temple, monument, library and university.
+#define WONDER_RENOWN 3
+#ifndef GREAT_FIRST
+#define GREAT_FIRST 100             // renown for the first
+#endif
+#ifndef GREAT_STEP
+#define GREAT_STEP 100              // more for each one after
+#endif
+#define GREAT_BASE 60               // what one can do: this much and a little more each turn of the game
+#define GREAT_GROWTH 2
+#define GREAT_SCIENCE 2             // times as much when it goes to science
 
 // The real cost is cost x (100 + cost x slope / 100) / 100: later ideas take much longer.
 #ifndef TECH_SLOPE

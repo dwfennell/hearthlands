@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include "names.h"
 #include "../rules/city.h"
+#include "../rules/great.h"
 #include "../rules/combat.h"
 #include "../rules/players.h"
 #include "land.h"
@@ -91,6 +92,19 @@ static void worker_orders(Menu *m, const Game *g, int unit)
     if (!here->density && !here->road && !unit_aboard(g, unit)) menu_add(m, DO_ROAD, unit_can_road(g, unit) && u->moves, "Build a road here  (%d turn)", ROAD_TURNS);
 }
 
+static void great_orders(Menu *m, const Game *g, int unit)
+{
+    const Unit *u = &g->units[unit];
+    const Tile *here = &g->tiles[u->at.y][u->at.x];
+    bool home = here->density && g->cities[here->city].owner == u->owner;
+    int item = home ? g->cities[here->city].item : ITEM_NONE, learning = g->players[u->owner].researching;
+    if (home) SAY(m->info[0], "One great thing, once. What will it be?");
+    else SAY(m->info[0], "Bring them to one of your cities.");
+    menu_add(m, DO_STUDY, great_can(g, unit, GREAT_STUDY), "Study %s  (+%d science)", learning < TECHS ? TECHNOLOGIES[learning].name : "nothing", great_amount(g, GREAT_STUDY));
+    menu_add(m, DO_BUILD, great_can(g, unit, GREAT_BUILD), "Build %s  (+%d made)", item == ITEM_NONE || item == ITEM_WEALTH ? "nothing" : item_name(item), great_amount(g, GREAT_BUILD));
+    menu_add(m, DO_TRADE, great_can(g, unit, GREAT_TRADE), "Trade  (+%d gold)", great_amount(g, GREAT_TRADE));
+}
+
 static void describe_order(Menu *m)
 {
     if (!m->count) return;
@@ -118,6 +132,7 @@ void menu_orders(Menu *m, const Game *g, int unit)
     if (u->order != ORDER_NONE) menu_add(m, DO_WAKE, true, "Wake up");
     if (u->type == U_SETTLER) menu_add(m, DO_FOUND, unit_can_found(g, unit), "Found a city");
     if (u->type == U_WORKER) worker_orders(m, g, unit);
+    if (u->type == U_GREAT) great_orders(m, g, unit);
     if ((u->type == U_WORKER || u->type == U_SCOUT || boat) && !unit_aboard(g, unit)) menu_add(m, DO_AUTO, true, u->type == U_WORKER ? "Work by themselves" : "Explore by itself");
     if (u->type == U_WORKER && unit_can_fort(g, unit)) {            // below, so that nobody loses a farm by pressing A
         bool castle = tech_known(g, u->owner, CASTLE_TECH);
@@ -224,6 +239,7 @@ void menu_rivals(Menu *m, const Game *g)
 void menu_wonders(Menu *m, const Game *g)
 {
     menu_clear(m, "Wonders of the world");
+    SAY(m->info[0], "Next great person: %d of %d renown, +%d a turn", g->players[g->now].renown, great_needed(g, g->now), great_renown(g, g->now));
     for (int w = 0; w < WONDERS; w++) {
         const BuildingInfo *b = &WONDERS_OF_THE_WORLD[w];
         int who = wonder_holder(g, w);

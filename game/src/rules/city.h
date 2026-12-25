@@ -39,6 +39,7 @@ int  city_turns_to_make(const Game *g, int city, int item); // -1 if never
 void city_set_item(Game *g, int city, int item);
 int  city_buy_cost(const Game *g, int city);                // 0 if it cannot be bought
 bool city_buy(Game *g, int city);
+bool city_send_out(Game *g, int city, int type);            // a new unit for free; false if there is no room
 void city_produce(Game *g, int city);                       // end of turn
 
 #endif

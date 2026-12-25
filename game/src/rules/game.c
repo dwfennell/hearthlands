@@ -5,6 +5,7 @@
 #include "ai.h"
 #include "city.h"
 #include "combat.h"
+#include "great.h"
 #include "map.h"
 #include "players.h"
 #include "roads.h"
@@ -241,7 +242,7 @@ bool turn_step(Game *g, TurnWork *w)
         }
         return next_index(w, g->city_count);
     case TURN_PLAYERS:
-        if (w->index < g->player_count && g->players[w->index].alive) player_take_turn(g, w->index);
+        if (w->index < g->player_count && g->players[w->index].alive) { player_take_turn(g, w->index); great_take_turn(g, w->index); }
         return next_index(w, g->player_count);
     case TURN_ROADS:
         roads_update(g);

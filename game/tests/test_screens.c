@@ -205,7 +205,7 @@ static void older_saves_still_open(void)
     CHECK(old.unit_count > 8);
     memset(old.changes, 0, sizeof old - offsetof(Game, changes));
     memset(old.wonders, 0, sizeof old.wonders);
-    for (int p = 0; p < 4; p++) old.players[p].goods = 0;           // nobody had heard of those
+    for (int p = 0; p < 4; p++) old.players[p].goods = old.players[p].greats = old.players[p].renown = 0;           // nobody had heard of those
     for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) old.tiles[y][x].good = 0;
     for (int version = 2; version <= 3; version++) {
         memset(&back, 0, sizeof back);

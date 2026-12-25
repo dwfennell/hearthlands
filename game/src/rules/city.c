@@ -511,6 +511,7 @@ bool city_dock(const Game *g, int city, bool must_be_free, Point *out)
 bool city_can_make(const Game *g, int city, int item)
 {
     const City *c = &g->cities[city];
+    if (item == ITEM_UNIT(U_GREAT)) return false;
     if (ITEM_IS_UNIT(item)) {
         const UnitInfo *u = &UNITS[item - 1];
         // Old kinds drop off the list once something better replaces them.
@@ -576,6 +577,12 @@ static bool place_unit(const Game *g, const City *c, bool civilian, Point *out)
         if (d < best) { best = d; *out = at; }
     }
     return best < 1000;
+}
+
+bool city_send_out(Game *g, int city, int type)
+{
+    Point at;
+    return place_unit(g, &g->cities[city], unit_is_civilian(type), &at) && unit_add(g, type, g->cities[city].owner, at) >= 0;
 }
 
 void city_produce(Game *g, int city)
