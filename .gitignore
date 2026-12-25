@@ -9,3 +9,5 @@ game/*.ram
 game/build-auto-people/
 game/build-auto-tour/
 game/build-auto-bench/
+
+.qa-demos/

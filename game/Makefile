@@ -41,6 +41,10 @@ $(N64_MKDFS_ROOT)/%.wav64: assets/%.wav
 	@mkdir -p $(dir $@)
 	$(N64_AUDIOCONV) -o $(dir $@) $<
 
+# Everything in that folder goes on the cartridge, so what was made from deleted files has to go.
+LEFTOVERS = $(filter-out $(SPRITES) $(SOUNDS),$(wildcard $(N64_MKDFS_ROOT)/*))
+$(if $(LEFTOVERS),$(shell rm -f $(LEFTOVERS)))
+
 $(BUILD_DIR)/$(ROM).dfs: $(SPRITES) $(SOUNDS)
 $(ROM).z64: $(BUILD_DIR)/$(ROM).dfs
 $(ROM).z64: N64_ROM_TITLE = "Hearthlands"
