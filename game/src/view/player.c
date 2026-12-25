@@ -518,9 +518,18 @@ Camera player_camera(const Player *p)
     return (Camera){p->focus.cam.x + ASIDE_X * p->aside, p->focus.cam.y + ASIDE_Y * p->aside};
 }
 
+static void pass_news(Player *p, float dt)
+{
+    if (p->news_time <= 0 || (p->news_time -= dt) > 0) return;
+    p->news_count = p->news_count > NEWS_SHOWN ? p->news_count - NEWS_SHOWN : 0;
+    if (!p->news_count) return;
+    memmove(p->news, p->news + NEWS_SHOWN, p->news_count * sizeof p->news[0]);
+    p->news_time = NEWS_SECONDS;
+}
+
 bool player_update(Player *p, Game *g, Input in, float dt)
 {
-    if (p->news_time > 0 && (p->news_time -= dt) <= 0) p->news_count = 0;
+    pass_news(p, dt);
     if (p->selected >= 0 && (!g->units[p->selected].active || g->units[p->selected].owner != g->now)) p->selected = -1;
     greet(p, g);
     raise_matters(p, g);

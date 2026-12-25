@@ -19,13 +19,17 @@ PAL = {name: tuple(int(rgb[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
 CLEAR = (0, 0, 0, 0)
 
 
+def teamed(colors):
+    return PAL["TEAM0"] in colors or PAL["ROOF0"] in colors
+
+
 def share_palettes(sprites):
     """As few palettes as will do, as a list of colors for each sprite. Changing palette costs time."""
     needs = {name: set(img.getdata()) - {CLEAR} for name, img in sprites.items()}
     shared, chosen = [], {}
     # Those in team colors go first and together: each of their palettes is needed four times.
-    for name in sorted(needs, key=lambda n: (PAL["TEAM0"] not in needs[n], -len(needs[n]), n)):
-        fits = [p for p in shared if len(p | needs[name]) <= 15 and (PAL["TEAM0"] in needs[name] or PAL["TEAM0"] not in p)]
+    for name in sorted(needs, key=lambda n: (not teamed(needs[n]), -len(needs[n]), n)):
+        fits = [p for p in shared if len(p | needs[name]) <= 15 and (teamed(needs[name]) or not teamed(p))]
         if fits:
             best = min(fits, key=lambda p: len(p | needs[name]) - len(p))
             best |= needs[name]
@@ -198,7 +202,7 @@ class Obj:
 
 
 WOOD, WALL, STONE = ("WOOD", "WOOD_DK"), ("WALL", "WALL_DK"), ("STONE", "STONE_DK")
-THATCH, ROOF = ("THATCH", "THATCH_DK"), ("ROOF", "ROOF_DK")
+THATCH, ROOF = ("THATCH", "THATCH_DK"), ("ROOF0", "ROOF0_DK")
 
 
 def by_depth(items):
@@ -332,16 +336,17 @@ def mountain(seed):
 # --- What workers build ---
 
 def farm():
+    """A small barn and a haystack, quiet because there are many."""
     o = Obj()
-    for u, v in ((0.1, 0.55), (0.1, 0.8), (0.35, 0.9)):
-        x, y = o.at(u, v)
-        o.draw.line([(x, y), (x, y - 3)], fill=PAL["WOOD_DK"])
-    a, b = o.at(0.1, 0.55, 2), o.at(0.1, 0.8, 2)
-    o.draw.line([a, b, o.at(0.35, 0.9, 2)], fill=PAL["WOOD"])
-    o.house(0.45, 0.15, 0.85, 0.5, 5, 5, WOOD, THATCH)
-    x, y = o.at(0.75, 0.75)
-    o.draw.pieslice([x - 4, y - 5, x + 3, y + 4], 180, 360, fill=PAL["THATCH"])
-    o.draw.line([(x + 2, y - 2), (x + 3, y - 1)], fill=PAL["THATCH_DK"])
+    o.house(0.42, 0.14, 0.78, 0.42, 3, 4, ("WALL_DK", "WOOD"), ("WOOD", "WOOD_DK"))
+    x, y = o.at(0.6, 0.42)
+    o.draw.line([(x, y - 2), (x, y - 1)], fill=PAL["WOOD_DK"])
+    for x, y in ((11, 26),):                # stacks: a rounded top on a dark base, tied around
+        o.draw.polygon([(x - 3, y), (x - 3, y - 3), (x - 1, y - 6), (x + 1, y - 6), (x + 3, y - 3), (x + 3, y)], fill=PAL["FIELD"])
+        o.draw.line([(x + 1, y - 6), (x + 3, y - 3), (x + 3, y)], fill=PAL["THATCH_DK"])
+        o.draw.line([(x - 3, y - 2), (x + 3, y - 2)], fill=PAL["THATCH_DK"])
+        o.draw.line([(x - 3, y + 1), (x + 3, y + 1)], fill=PAL["WOOD_DK"])
+        o.draw.point([(x - 1, y - 5), (x - 2, y - 4)], fill=PAL["MARK"])
     return o.img
 
 
@@ -624,6 +629,17 @@ cc.cC.tlTT.y....
 }
 
 
+def outlined(figure):
+    """With a dark line around it, to stand out from roofs and trees."""
+    out = figure.copy()
+    for y in range(32):
+        for x in range(32):
+            near = [(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if 0 <= x + dx < 32 and 0 <= y + dy < 32]
+            if figure.getpixel((x, y)) == CLEAR and any(figure.getpixel(p) not in (CLEAR, PAL["SHADOW"]) for p in near):
+                out.putpixel((x, y), PAL["INK"])
+    return out
+
+
 def paint(img, name, x, y, team):
     """Draw a figure with the middle of its feet at x, y, on a small shadow."""
     rows = FIGURES[name].strip("\n").split("\n")
@@ -635,10 +651,12 @@ def paint(img, name, x, y, team):
             if abs(sy) * 2 + abs(sx - 1) <= half + 2:
                 img.putpixel((x + sx, y + sy), PAL["SHADOW"])
     left, top = x - (width // 2 if width > 10 else 2), y - len(rows) + 1
+    figure = Image.new("RGBA", img.size, CLEAR)
     for row, line in enumerate(rows):
         for col, ink in enumerate(line):
             if ink != "." and 0 <= left + col < 32 and 0 <= top + row < 32:
-                img.putpixel((left + col, top + row), PAL[inks[ink]])
+                figure.putpixel((left + col, top + row), PAL[inks[ink]])
+    img.alpha_composite(outlined(figure))
 
 
 def squad(name, team, spots):
@@ -684,7 +702,7 @@ def great(team):
     o.draw.line([(x + 7, y), (x + 7, y - 16)], fill=PAL["WOOD_DK"])       # a staff with a star
     for dx, dy in ((0, -2), (-1, -1), (0, -1), (1, -1), (-2, 0), (-1, 0), (1, 0), (2, 0), (0, 0), (0, 1), (-1, 1), (1, 1)):
         o.img.putpixel((x + 7 + dx, y - 18 + dy), PAL["MARK"] if (dx or dy) else PAL["CURSOR"])
-    return o.img
+    return outlined(o.img)
 
 
 def catapult(team):
@@ -703,6 +721,7 @@ def catapult(team):
     o.draw.line([(x, y + 1), (x + 2, y + 1)], fill=PAL["STONE_DK"])
     wheel(o, 0.3, 0.72, 3, 3)
     wheel(o, 0.72, 0.72, 3, 3)
+    o.img = outlined(o.img)
     paint(o.img, "warrior", 5, 28, team)
     return o.img
 
@@ -717,6 +736,7 @@ def cannon(team):
     o.draw.line([(a[0], a[1] - 1), (b[0], b[1] - 1)], fill=PAL["STEEL"], width=2)
     o.draw.ellipse([b[0] - 2, b[1] - 3, b[0] + 1, b[1] + 2], fill=PAL["INK"])
     wheel(o, 0.55, 0.74, 4, 4)
+    o.img = outlined(o.img)
     paint(o.img, "musketeer", 24, 28, team)
     return o.img
 
@@ -822,12 +842,13 @@ def good(kind):
             o.draw.line([(x + 6, y - 7), (x + 6, y - 5)], fill=PAL[coat])
             o.draw.line([(x + 7, y - 7), (x + 8, y - 6)], fill=PAL[coat])
             o.draw.point([(x + 5, y - 7), (x + 5, y - 6), (x - 1, y - 4), (x - 1, y - 3)], fill=PAL["INK"])
-    else:                                           # lumps of ore with bright faces
-        for x, y, r in ((22, 22, 2), (18, 26, 3), (25, 26, 2)):
-            o.draw.polygon([(x - r, y), (x - r + 1, y - r - 1), (x + 1, y - r - 1), (x + r + 1, y)], fill=PAL["STEEL_DK"])
-            o.draw.line([(x - r + 1, y - r), (x, y - r - 1)], fill=PAL["STEEL"])
-            o.draw.point([(x - 1, y - 1), (x + 1, y - r)], fill=PAL["ROOF"])
-            o.draw.line([(x - r, y + 1), (x + r + 1, y + 1)], fill=PAL["INK"])
+    else:                                           # broken rock with bright metal in it
+        for x, y, r in ((23, 21, 4), (17, 25, 4), (25, 27, 4)):
+            o.draw.polygon([(x - r, y), (x - r + 1, y - r), (x, y - r - 2), (x + r - 1, y - r + 1), (x + r, y)], fill=PAL["STEEL_DK"])
+            o.draw.polygon([(x - r + 1, y - 2), (x - r + 2, y - r), (x, y - r - 1), (x, y - 3)], fill=PAL["STEEL"])
+            o.draw.rectangle([x + 1, y - 2, x + 2, y - 1], fill=PAL["MARK"])
+            o.draw.point([(x - 2, y - 3), (x - 1, y - 3)], fill=PAL["SNOW"])
+        o.img = outlined(o.img)
     return o.img
 
 
@@ -992,13 +1013,6 @@ def camp():
     return o.img
 
 
-def team_roofs(img):
-    """Roofs in the first player's color. The game swaps in the others' (see map_view.c)."""
-    swap = {PAL["ROOF"]: PAL["TEAM0"], PAL["ROOF_DK"]: PAL["TEAM0_DK"]}
-    img.putdata([swap.get(p, p) for p in img.getdata()])
-    return img
-
-
 def main():
     OUT.mkdir(exist_ok=True)
     sprites = {
@@ -1013,7 +1027,7 @@ def main():
         "field0": ground(field(True)), "field1": ground(field(False)),
         "scaffold": scaffold(),
         "cursor": cursor("CURSOR"), "cursor_holding": cursor("BANNER"),
-        "mark_worked": mark("SAND", 1), "mark_to_do": mark("MARK"), "ruins": ruins(), "fort": fort(), "castle": castle(), "camp": camp(), "village": village(),
+        "mark_worked": mark("SAND", 1), "mark_to_do": mark("MARK"), "ruins": ruins(), "fort": outlined(fort()), "castle": outlined(castle()), "camp": camp(), "village": village(),
         "farm": farm(), "mine0": mine(0), "mine1": mine(1), "lumber0": lumber(0), "lumber1": lumber(1), "fishery": fishery(), "clash": clash(),
     }
     for mask in range(16):
@@ -1026,8 +1040,8 @@ def main():
         sprites[f"ocean{i}"] = ground(ocean(i))
         sprites[f"obj_forest{i}"], sprites[f"obj_hills{i}"] = forest(i), hills(i)
         sprites[f"smoke{i}"] = smoke(i)
-        sprites[f"huts{i}"], sprites[f"houses{i}"] = team_roofs(huts(i)), team_roofs(houses(i))
-        sprites[f"dense{i}"] = team_roofs(dense(i))
+        sprites[f"huts{i}"], sprites[f"houses{i}"] = huts(i), houses(i)
+        sprites[f"dense{i}"] = dense(i)
     for i in range(3):
         sprites[f"good{i}"] = good(i)
         sprites[f"obj_mountain{i}"] = mountain(i)

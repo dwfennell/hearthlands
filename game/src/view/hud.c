@@ -26,7 +26,7 @@ static sprite_t *title_logo, *title_letters, *title_corner, *title_side, *title_
 
 void hud_init(void)
 {
-    static const uint32_t COLORS[] = {PAL_SNOW, PAL_STONE_DK, PAL_CURSOR, PAL_FOOD, PAL_PRODUCTION, PAL_TRADE};
+    static const uint32_t COLORS[] = {PAL_SNOW, PAL_FAINT, PAL_CURSOR, PAL_FOOD, PAL_PRODUCTION, PAL_TRADE};
     rdpq_font_t *font = rdpq_font_load_builtin(FONT_BUILTIN_DEBUG_MONO);
     for (int i = 0; i < STYLES; i++)
         rdpq_font_style(font, i, &(rdpq_fontstyle_t){.color = RGB(COLORS[i]), .outline_color = RGB(PAL_INK)});
@@ -324,10 +324,16 @@ static void draw_screen(const Game *shown, const Player *p, const Game *now, Cam
     if (menu) { draw_menu(menu); return; }
     TileCard card;
     if (!busy && player_card(p, now, &card)) draw_card(&card, TEAM_DARK[now->now % MAX_PLAYERS]);
-    for (int i = 0; i < p->news_count; i++) {
+    int more = p->news_count - NEWS_SHOWN;
+    for (int i = 0; i < p->news_count && i < NEWS_SHOWN; i++) {
         int width = (int)strlen(p->news[i]) * LETTER;
         box(MARGIN - 4, 28 + i * 12, MARGIN + width + 4, 39 + i * 12, RGB(PAL_INK));
         text(MARGIN, 37 + i * 12, STYLE_PLAIN, p->news[i]);
+        if (i < NEWS_SHOWN - 1 || more <= 0) continue;
+        char rest[12];
+        snprintf(rest, sizeof rest, "+%d", more);
+        box(MARGIN + width + 4, 28 + i * 12, MARGIN + width + 8 + 2 * LETTER, 39 + i * 12, RGB(PAL_INK));
+        text(MARGIN + width + 6, 37 + i * 12, STYLE_GOLD, rest);
     }
 }
 

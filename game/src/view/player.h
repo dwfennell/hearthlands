@@ -7,7 +7,8 @@
 #include "land.h"
 #include "menu.h"
 
-#define NEWS_LINES 4
+#define NEWS_LINES 6
+#define NEWS_SHOWN 2                // at a time, so that the map stays in view
 #define NEWS_SECONDS 3.5f
 
 typedef struct {

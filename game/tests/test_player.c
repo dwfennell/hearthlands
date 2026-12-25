@@ -394,6 +394,20 @@ static bool news_has(const char *text)
     return false;
 }
 
+static void news_comes_two_lines_at_a_time(void)
+{
+    standoff();
+    p.news_count = 0;
+    for (int i = 0; i < 5; i++) player_tell(&p, (const char *[]){"one", "two", "three", "four", "five"}[i]);
+    CHECK(p.news_count == 5 && NEWS_SHOWN == 2);
+    for (int i = 0; i < 200 && news_has("one"); i++) player_update(&p, &g, (Input){0}, 0.05f);
+    CHECK_MSG(p.news_count == 3 && !strcmp(p.news[0], "three"), "%d, %s", p.news_count, p.news[0]);
+    for (int i = 0; i < 200 && news_has("three"); i++) player_update(&p, &g, (Input){0}, 0.05f);
+    CHECK(p.news_count == 1 && !strcmp(p.news[0], "five"));
+    for (int i = 0; i < 200; i++) player_update(&p, &g, (Input){0}, 0.05f);
+    CHECK(p.news_count == 0);
+}
+
 static void shots_and_meetings_are_told(void)
 {
     standoff();
@@ -527,7 +541,7 @@ int main(void)
     RUN(shots_and_meetings_are_told); RUN(the_defeated_still_see_the_ending); RUN(small_cities_cannot_pick_settlers);
     RUN(asks_before_attacking); RUN(start_does_nothing_in_a_menu); RUN(city_screen_sets_and_buys);
     RUN(warns_of_the_exhibition_once); RUN(peace_offers_wait_for_an_answer); RUN(long_walks_carry_on); RUN(mashing_is_safe);
-    RUN(starts_ready_to_go); RUN(selected_settler_moves_with_the_cursor); RUN(blocked_settler_keeps_the_cursor);
+    RUN(news_comes_two_lines_at_a_time); RUN(starts_ready_to_go); RUN(selected_settler_moves_with_the_cursor); RUN(blocked_settler_keeps_the_cursor);
     RUN(b_lets_go_and_a_picks_up); RUN(a_founds_a_city); RUN(too_close_says_so); RUN(r_goes_to_the_next_settler);
     RUN(r_with_nobody_waiting_does_nothing); RUN(start_ends_the_turn_once); RUN(boxed_in_says_so); RUN(too_few_moves_says_so); RUN(no_affordable_step_means_end_turn);
     return FINISH();

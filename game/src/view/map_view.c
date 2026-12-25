@@ -83,9 +83,11 @@ static bool same_color(uint16_t a, uint32_t rgb)
 static uint16_t *recolored(const uint16_t *from, int team)
 {
     static const uint32_t LIGHT[] = {PAL_TEAM0, PAL_TEAM1, PAL_TEAM2, PAL_TEAM3, PAL_TEAM4}, DARK[] = {PAL_TEAM0_DK, PAL_TEAM1_DK, PAL_TEAM2_DK, PAL_TEAM3_DK, PAL_TEAM4_DK};
+    static const uint32_t ROOF[] = {PAL_ROOF0, PAL_ROOF1, PAL_ROOF2, PAL_ROOF3, PAL_ROOF0}, EAVES[] = {PAL_ROOF0_DK, PAL_ROOF1_DK, PAL_ROOF2_DK, PAL_ROOF3_DK, PAL_ROOF0_DK};
     uint16_t *to = malloc_uncached_aligned(8, 16 * sizeof *to);
     for (int i = 0; i < 16; i++) {
-        uint32_t rgb = same_color(from[i], PAL_TEAM0) ? LIGHT[team] : same_color(from[i], PAL_TEAM0_DK) ? DARK[team] : 0;
+        uint32_t rgb = same_color(from[i], PAL_TEAM0) ? LIGHT[team] : same_color(from[i], PAL_TEAM0_DK) ? DARK[team]
+            : same_color(from[i], PAL_ROOF0) ? ROOF[team] : same_color(from[i], PAL_ROOF0_DK) ? EAVES[team] : 0;
         to[i] = rgb ? (rgb >> 19 & 31) << 11 | (rgb >> 11 & 31) << 6 | (rgb >> 3 & 31) << 1 | 1 : from[i];
     }
     return to;
@@ -337,9 +339,11 @@ static void draw_pointer(int x, int y, uint32_t color)
 {
     if (x < 0 || x > 320 - TILE_W || y < 0 || y > 230) return;
     rdpq_set_fill_color(RGBA32(33, 29, 26, 255));
-    for (int i = 0; i < 6; i++) rdpq_fill_rectangle(x + 10 + i, y - 1 + i, x + 22 - i, y + 1 + i);
+    for (int i = 0; i < 8; i++) rdpq_fill_rectangle(x + 8 + i, y - 3 + i, x + 24 - i, y + i);
     rdpq_set_fill_color(RGBA32(color >> 16 & 255, color >> 8 & 255, color & 255, 255));
-    for (int i = 0; i < 5; i++) rdpq_fill_rectangle(x + 11 + i, y + i, x + 21 - i, y + 1 + i);
+    for (int i = 0; i < 7; i++) rdpq_fill_rectangle(x + 9 + i, y - 2 + i, x + 23 - i, y - 1 + i);
+    rdpq_set_fill_color(RGBA32(255, 250, 230, 255));
+    for (int i = 0; i < 3; i++) rdpq_fill_rectangle(x + 13 + i, y - 1 + i, x + 19 - i, y + i);
 }
 
 // The cursor on the ground is easily covered, so an arrow hovers above what it is on.
@@ -357,7 +361,7 @@ static void draw_arrow(const MapPicture *p)
     if (p->hide_cursor || (p->selected < 0 && !t->density && unit_at(p->game, p->cursor) < 0)) return;
     map_view_place(p->cam, p->cursor.x, p->cursor.y, &x, &y);
     for (int i = 0; i < standing_count; i++) if (standing[i].unit == p->selected) x = standing[i].x;
-    draw_pointer(x, y + bob, p->selected >= 0 ? 0xF05A3C : PAL_CURSOR);
+    draw_pointer(x, y + bob, p->selected >= 0 ? PAL_MARK : PAL_STONE_DK);
 }
 
 // Dots on marked land: green food, orange production, yellow trade. A city shows

@@ -14,7 +14,7 @@
 #define PAL_SAND_DK    0xBDA673
 #define PAL_FOREST     0x3F6238
 #define PAL_FOREST_DK  0x2F4C2D
-#define PAL_FOREST_LT  0x54774A
+#define PAL_FOREST_LT  0x4D7044
 #define PAL_HILL       0x8F8A56
 #define PAL_HILL_DK    0x736D45
 #define PAL_ROCK       0x8A8378
@@ -30,23 +30,30 @@
 #define PAL_THATCH_DK  0x9A7C42
 #define PAL_WALL       0xE6D8B8
 #define PAL_WALL_DK    0xB9A684
-#define PAL_ROOF       0xC0603F
-#define PAL_ROOF_DK    0x8F4330
 #define PAL_STONE      0xB0A794
 #define PAL_STONE_DK   0x837A6C
 #define PAL_FOG        0x2A2E38
 #define PAL_FOG_LT     0x343944
 #define PAL_ROAD       0xC8AE7E
 #define PAL_ROAD_DK    0x8C7450
-// Each player's color: roofs, shields and flags, lit and in shade.
-#define PAL_TEAM0      0xC0603F
-#define PAL_TEAM0_DK   0x8F4330
-#define PAL_TEAM1      0x4A72C0
-#define PAL_TEAM1_DK   0x33508E
-#define PAL_TEAM2      0x9A5CB4
-#define PAL_TEAM2_DK   0x6C3F82
-#define PAL_TEAM3      0x2FA08C
-#define PAL_TEAM3_DK   0x1F7064
+// Each player's color, lit and in shade: bright for soldiers and flags...
+#define PAL_TEAM0      0xDC4630
+#define PAL_TEAM0_DK   0x96301F
+#define PAL_TEAM1      0x3E7CE4
+#define PAL_TEAM1_DK   0x2B529C
+#define PAL_TEAM2      0xB05CD8
+#define PAL_TEAM2_DK   0x743C90
+#define PAL_TEAM3      0x1FBCA2
+#define PAL_TEAM3_DK   0x167A6A
+// ...and weathered for roofs, so that soldiers stand out in a town.
+#define PAL_ROOF0      0xB0704E
+#define PAL_ROOF0_DK   0x80503A
+#define PAL_ROOF1      0x6680A8
+#define PAL_ROOF1_DK   0x485C7E
+#define PAL_ROOF2      0x8E709E
+#define PAL_ROOF2_DK   0x655072
+#define PAL_ROOF3      0x5C968A
+#define PAL_ROOF3_DK   0x406C63
 // Raiders.
 #define PAL_TEAM4      0x4C4650
 #define PAL_TEAM4_DK   0x2C2830
@@ -64,5 +71,6 @@
 #define PAL_PRODUCTION 0xDDA272
 #define PAL_TRADE      0xE6D28C
 #define PAL_BANNER     0xD8412F
+#define PAL_FAINT      0xA29C90
 
 #endif
