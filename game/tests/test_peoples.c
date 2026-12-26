@@ -39,20 +39,16 @@ static void fighters_hit_or_hold_harder(void)
     CHECK(WITH(FROSTMERE, combat_defense_strength(&g, U_SPEARMAN, g.units[theirs].at)) == combat_defense_strength(&g, U_SPEARMAN, g.units[theirs].at));
 }
 
-static void builders_and_diggers_are_quicker(void)
+static void builders_and_settlers_get_more_done(void)
 {
     world();
     int c = settle_at(0, 20, 20);
     g.cities[c].production = 100;
     CHECK(WITH(STONEKIN, city_production(&g, &g.cities[c])) == city_production(&g, &g.cities[c]) + PEOPLE[STONEKIN].amount);
-    for (int people = 0; people < 2; people++) {
-        world();
-        if (people) g.players[0].people = 1 + SUNFIELDERS;
-        int w = put(U_WORKER, 0, 10, 10), turns = 0;
-        unit_order(&g, w, ORDER_IMPROVE);
-        while (!g.tiles[10][10].improved && turns < 9) { units_refresh(&g); turns++; }
-        CHECK(turns == IMPROVE_TURNS - (people ? PEOPLE[SUNFIELDERS].amount : 0));
-    }
+    int less = 100 - PEOPLE[SUNFIELDERS].amount;
+    CHECK(WITH(SUNFIELDERS, city_item_cost(&g, c, ITEM_UNIT(U_SETTLER))) == UNITS[U_SETTLER].cost * less / 100 && less < 100);
+    CHECK(WITH(SUNFIELDERS, city_item_cost(&g, c, ITEM_UNIT(U_WORKER))) == UNITS[U_WORKER].cost * less / 100);
+    CHECK(WITH(SUNFIELDERS, city_item_cost(&g, c, ITEM_UNIT(U_WARRIOR))) == UNITS[U_WARRIOR].cost);
 }
 
 static void each_people_is_good_at_something(void)
@@ -104,7 +100,7 @@ static void cities_are_named_after_their_people(void)
 int main(void)
 {
     RUN(each_people_is_good_at_something); RUN(merchants_and_scholars_earn_more); RUN(fighters_hit_or_hold_harder);
-    RUN(builders_and_diggers_are_quicker); RUN(players_get_the_peoples_they_chose); RUN(the_map_stays_the_same);
+    RUN(builders_and_settlers_get_more_done); RUN(players_get_the_peoples_they_chose); RUN(the_map_stays_the_same);
     RUN(cities_are_named_after_their_people);
     return FINISH();
 }

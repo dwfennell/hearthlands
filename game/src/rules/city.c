@@ -481,6 +481,7 @@ int city_item_cost(const Game *g, int city, int item)
 {
     if (ITEM_IS_UNIT(item)) {
         int cost = UNITS[item - 1].cost, good = unit_needs(item - 1);
+        if (item == ITEM_UNIT(U_SETTLER) || item == ITEM_UNIT(U_WORKER)) return cost * (100 - player_bonus(g, g->cities[city].owner, BONUS_SETTLING)) / 100;
         return good && player_holds(g, g->cities[city].owner, good) ? cost * (100 - GOODS_SAVE) / 100 : cost;
     }
     if (ITEM_IS_WONDER(item)) return WONDERS_OF_THE_WORLD[item - ITEM_WONDER(0)].cost;
@@ -525,7 +526,7 @@ bool city_can_make(const Game *g, int city, int item)
         return tech_known(g, c->owner, u->tech) && !outdated && (!unit_is_boat(item - 1) || city_dock(g, city, false, &dock)) && (item == c->item || units_room(g, c->owner));
     }
     if (item == ITEM_WEALTH) return true;
-    if (ITEM_IS_WONDER(item)) return !g->wonders[item - ITEM_WONDER(0)] && tech_known(g, c->owner, WONDERS_OF_THE_WORLD[item - ITEM_WONDER(0)].tech);
+    if (ITEM_IS_WONDER(item)) return !g->wonders[item - ITEM_WONDER(0)] && !wonder_in(g, city) && tech_known(g, c->owner, WONDERS_OF_THE_WORLD[item - ITEM_WONDER(0)].tech);
     if (!ITEM_IS_BUILDING(item)) return false;
     return !city_has(c, item - 32) && tech_known(g, c->owner, BUILDINGS[item - 32].tech);
 }
@@ -554,8 +555,8 @@ int city_buy_cost(const Game *g, int city)
 {
     const City *c = &g->cities[city];
     int missing = city_item_cost(g, city, c->item) - c->build_store;
-    if (c->item == ITEM_NONE || c->item == ITEM_WEALTH || c->item == ITEM_BUILDING(B_EXHIBITION) || ITEM_IS_WONDER(c->item) || missing <= 0) return 0;
-    return BUY_FEE + missing * BUY_GOLD;
+    if (c->item == ITEM_NONE || c->item == ITEM_WEALTH || c->item == ITEM_BUILDING(B_EXHIBITION) || missing <= 0) return 0;
+    return BUY_FEE + missing * (ITEM_IS_WONDER(c->item) ? BUY_WONDER : BUY_GOLD);
 }
 
 bool city_buy(Game *g, int city)

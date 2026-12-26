@@ -1,12 +1,14 @@
 // Buildings there can be only one of.
 #include "world.h"
 #include "../src/rules/great.h"
+#include "../src/view/city_card.h"
 #include "../src/view/menu.h"
 #include "../src/view/player.h"
 #include "../src/view/tree.h"
 
 static void finish(int city, int wonder)
 {
+    if (wonder_in(&g, city)) { g.wonders[wonder] = 1 + city; return; }      // more than one, as in older saves
     g.cities[city].item = ITEM_WONDER(wonder);
     g.cities[city].build_store = WONDERS_OF_THE_WORLD[wonder].cost;
     city_produce(&g, city);
@@ -45,16 +47,15 @@ static void the_loser_gets_gold_for_the_work(void)
     CHECK(g.event_count == 1 && g.events[0].kind == EVENT_BEATEN && g.events[0].who == 1 && g.events[0].what == ITEM_WONDER(W_WALL));
 }
 
-static void it_needs_its_idea_and_cannot_be_bought(void)
+static void it_needs_its_idea(void)
 {
     int a, b;
     two_cities(&a, &b);
     g.players[0].techs = 0;
     for (int w = 0; w < WONDERS; w++) CHECK(!city_can_make(&g, a, ITEM_WONDER(w)));
     g.players[0].techs = ~0u;
-    g.players[0].gold = 9999;
     city_set_item(&g, a, ITEM_WONDER(W_WALL));
-    CHECK(g.cities[a].item == ITEM_WONDER(W_WALL) && city_buy_cost(&g, a) == 0 && !city_buy(&g, a));
+    CHECK(g.cities[a].item == ITEM_WONDER(W_WALL));
 }
 
 static void it_goes_with_the_city(void)
@@ -176,12 +177,48 @@ static void the_late_ones_help_everywhere(void)
     CHECK(combat_attack_strength(&g, rival, (Point){33, 20}) == before);
 }
 
+// So which one goes where is a choice, and nobody can have them all in one place.
+static void one_in_each_city(void)
+{
+    int a, b;
+    two_cities(&a, &b);
+    g.players[0].techs = g.players[1].techs = ~0u;
+    CHECK(city_can_make(&g, a, ITEM_WONDER(W_WALL)) && city_can_make(&g, b, ITEM_WONDER(W_WALL)));
+    g.wonders[W_WALL] = 1 + a;
+    CHECK(!city_can_make(&g, a, ITEM_WONDER(W_GARDENS)) && city_can_make(&g, b, ITEM_WONDER(W_GARDENS)));
+    CHECK(city_can_make(&g, a, ITEM_BUILDING(B_EXHIBITION)));
+}
+
+// Twice what other things cost, and never the one that wins the game.
+static void gold_can_finish_one(void)
+{
+    int c, other;
+    two_cities(&c, &other);
+    g.players[0].techs = ~0u;
+    city_set_item(&g, c, ITEM_WONDER(W_WALL));
+    g.cities[c].build_store = 100;
+    int cost = city_buy_cost(&g, c), missing = WONDERS_OF_THE_WORLD[W_WALL].cost - 100;
+    CHECK_MSG(cost == BUY_FEE + missing * BUY_GOLD * 2, "%d", cost);
+    g.players[0].gold = cost - 1;
+    CHECK(!city_buy(&g, c));
+    g.players[0].gold = cost;
+    CHECK(city_buy(&g, c) && g.players[0].gold == 0);
+    city_produce(&g, c);
+    CHECK(wonder_holder(&g, W_WALL) == 0);
+    city_set_item(&g, c, ITEM_BUILDING(B_EXHIBITION));
+    g.players[0].gold = 9999;
+    CHECK(g.cities[c].item == ITEM_BUILDING(B_EXHIBITION) && city_buy_cost(&g, c) == 0 && !city_buy(&g, c));
+}
+
 static void the_words_fit(void)
 {
     for (int w = 0; w < WONDERS; w++) {
         const BuildingInfo *b = &WONDERS_OF_THE_WORLD[w];
         CHECK_MSG(strlen(b->name) <= 16 && strlen(b->name) + 2 + strlen(b->help) <= MENU_WIDTH, "%s: %s", b->name, b->help);
         CHECK_MSG(strlen(b->help) + strlen("Wonder: .") <= MENU_WIDTH, "%s", b->help);
+        char note[MENU_WIDTH + 2];                  // two short lines beside the city
+        snprintf(note, sizeof note, "Wonder: %s.", b->help);
+        CHECK_MSG(strlen(note + wrap_words(note, CITY_LIST_WIDTH)) <= CITY_LIST_WIDTH + 1, "%s", note);
         bool only = w == W_COLOSSUS || w == W_CATHEDRAL;
         CHECK_MSG(only == (strstr(b->help, "its city only") != NULL), "%s", b->help);
     }
@@ -248,8 +285,8 @@ static void the_screens_tell(void)
 
 int main(void)
 {
-    RUN(only_one_city_can_have_it); RUN(the_loser_gets_gold_for_the_work); RUN(it_needs_its_idea_and_cannot_be_bought);
-    RUN(it_goes_with_the_city); RUN(each_does_what_it_says); RUN(two_help_only_their_own_city); RUN(the_late_ones_help_everywhere); RUN(the_words_fit);
+    RUN(only_one_city_can_have_it); RUN(the_loser_gets_gold_for_the_work); RUN(it_needs_its_idea);
+    RUN(it_goes_with_the_city); RUN(each_does_what_it_says); RUN(two_help_only_their_own_city); RUN(the_late_ones_help_everywhere); RUN(one_in_each_city); RUN(gold_can_finish_one); RUN(the_words_fit);
     RUN(it_stands_in_its_city); RUN(rivals_build_them); RUN(the_screens_tell);
     return FINISH();
 }

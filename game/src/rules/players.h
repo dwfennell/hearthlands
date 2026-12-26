@@ -22,6 +22,7 @@ int  income_percent(const Game *g, int player);             // less or more for 
 int  player_bonus(const Game *g, int player, int bonus);     // how much of a Bonus its people have, or 0
 int  wonder_holder(const Game *g, int wonder);              // the player whose city has it, or NOBODY
 bool wonder_here(const Game *g, int city, int wonder);      // for those that help only their own city
+bool wonder_in(const Game *g, int city);                    // any of them; a city can only build one
 bool wonder_spot(const Game *g, int wonder, Point *out);    // where it stands; false if nobody built it
 void player_take_turn(Game *g, int player);                 // gold, science, upkeep
 void players_count_land(Game *g);                           // also scores

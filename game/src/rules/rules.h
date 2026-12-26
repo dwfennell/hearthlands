@@ -65,9 +65,10 @@
     [T_OCEAN] = {0, 0, 0}, [T_COAST] = {1, 0, 2}, [T_GRASS] = {2, 0, 0}, [T_PLAINS] = {1, 1, 0}, \
     [T_FOREST] = {1, 2, 0}, [T_HILLS] = {0, 2, 0}, [T_MOUNTAIN] = {0, 0, 0} }
 
+// With less than this, or slower work, rivals who never farmed did just as well.
 #define IMPROVE_TABLE { \
-    [T_COAST] = {1, 0, 0}, [T_GRASS] = {1, 0, 0}, [T_PLAINS] = {1, 0, 0}, \
-    [T_FOREST] = {0, 1, 0}, [T_HILLS] = {0, 2, 0} }
+    [T_COAST] = {2, 0, 0}, [T_GRASS] = {2, 0, 0}, [T_PLAINS] = {2, 0, 0}, \
+    [T_FOREST] = {0, 2, 0}, [T_HILLS] = {0, 3, 0} }
 #define ROAD_TRADE 1                // for a worked tile with a road
 
 // Found here and there on the map. A city that works the tile holds what is there, and
@@ -99,11 +100,12 @@
 #define SETTLER_PEOPLE 2            // who leave the city with a settler
 #define SETTLER_CITY_MIN 4          // people needed before a settler can leave
 #define BUY_GOLD 2                  // gold for each production still missing
+#define BUY_WONDER 4                // the same, for a wonder
 #define BUY_FEE 10
 #define WEALTH_PERCENT 50            // of production, as gold
 #define WORKSHOP_PERCENT 50
 #define GRANARY_KEEPS 50            // percent of the food store kept after growing
-#define IMPROVE_TURNS 4
+#define IMPROVE_TURNS 3
 #define ROAD_TURNS 1
 #define FORT_TURNS 5                // for a castle too, on bare land or in place of a fort
 
@@ -119,17 +121,16 @@
 #define FREE_UNITS 2                // for each city, before upkeep
 #define START_GOLD 30
 
-// What each people is good at, whoever plays them. The amount is a percentage,
-// except for digging, where it is turns saved.
-typedef enum { BONUS_NONE, BONUS_ATTACK, BONUS_GOLD, BONUS_DIGGING, BONUS_PRODUCTION, BONUS_SCIENCE, BONUS_DEFENSE } Bonus;
+// What each people is good at, whoever plays them. The amount is a percentage.
+typedef enum { BONUS_NONE, BONUS_ATTACK, BONUS_GOLD, BONUS_SETTLING, BONUS_PRODUCTION, BONUS_SCIENCE, BONUS_DEFENSE } Bonus;
 typedef struct { const char *name; uint8_t bonus, amount; const char *good_at; } PeopleInfo;
 extern const PeopleInfo PEOPLE[PEOPLES];
 #define PEOPLE_TABLE { \
     [ASHFOLK]     = {"Ashfolk", BONUS_ATTACK, 20, "Soldiers attack harder"}, \
-    [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 9, "Cities earn more gold"}, \
+    [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 30, "Cities earn more gold"}, \
     [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 4, "Cities learn faster"}, \
     [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 4, "Cities make things faster"}, \
-    [SUNFIELDERS] = {"Sunfielders", BONUS_DIGGING, 1, "Workers finish a turn sooner"}, \
+    [SUNFIELDERS] = {"Sunfielders", BONUS_SETTLING, 25, "Settlers and workers cost less"}, \
     [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 40, "Soldiers defend harder"} }
 
 // Fighting.
@@ -246,11 +247,11 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
     [B_WALLS]      = {50, K_MASONRY, 0, "Walls", "Defense, room for 12"}, \
     [B_LIBRARY]    = {55, K_WRITING, 1, "Library", "+50% science"}, \
     [B_MARKET]     = {60, K_CURRENCY, 0, "Market", "+50% gold"}, \
-    [B_WORKSHOP]   = {70, K_GUILDS, 1, "Workshop", "+50% production"}, \
+    [B_WORKSHOP]   = {140, K_GUILDS, 1, "Workshop", "+50% production"}, \
     [B_MONUMENT]   = {50, K_PHILOSOPHY, 0, "Monument", "Room for 12 more"}, \
     [B_AQUEDUCT]   = {80, K_MATHEMATICS, 1, "Aqueduct", "Needed past 20 people"}, \
-    [B_UNIVERSITY] = {110, K_LEARNING, 2, "University", "+75% science"}, \
-    [B_BANK]       = {110, K_BANKING, 0, "Bank", "+50% gold"}, \
+    [B_UNIVERSITY] = {300, K_LEARNING, 2, "University", "+75% science"}, \
+    [B_BANK]       = {300, K_BANKING, 0, "Bank", "+50% gold"}, \
     [B_EXHIBITION] = {EXHIBITION_COST, K_INDUSTRY, 0, "Great Exhibition", "Wins the game"} }
 
 // One of each in the world. They work for whoever holds the city: most in all their cities, two only where they stand.
@@ -276,7 +277,7 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
     [W_CATHEDRAL]  = {260, K_FEUDALISM, 0, "Grand Cathedral", "+24 room in its city only"}, \
     [W_THEATER]    = {320, K_LEARNING, 0, "Royal Theater", "+50% renown for great people"}, \
     [W_HOSPITAL]   = {360, K_GUNPOWDER, 0, "Royal Hospital", "Soldiers heal twice as fast"}, \
-    [W_FOUNDRY]    = {400, K_METALLURGY, 0, "Great Foundry", "+15% production in all cities"}, \
+    [W_FOUNDRY]    = {400, K_METALLURGY, 0, "Great Foundry", "+15% production in cities"}, \
     [W_ARCH]       = {420, K_TACTICS, 0, "Triumphal Arch", "+20% attack for all soldiers"} }
 
 // Great people: renown each turn is 1 for each temple, monument, library and university.

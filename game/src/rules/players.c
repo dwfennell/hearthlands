@@ -156,6 +156,12 @@ int player_bonus(const Game *g, int player, int bonus)
 int wonder_holder(const Game *g, int wonder) { return g->wonders[wonder] ? g->cities[g->wonders[wonder] - 1].owner : NOBODY; }
 bool wonder_here(const Game *g, int city, int wonder) { return g->wonders[wonder] == city + 1; }
 
+bool wonder_in(const Game *g, int city)
+{
+    for (int w = 0; w < WONDERS; w++) if (wonder_here(g, city, w)) return true;
+    return false;
+}
+
 // In the streets of its city: the first takes the oldest tile but the center, and so on.
 bool wonder_spot(const Game *g, int wonder, Point *out)
 {

@@ -571,14 +571,14 @@ static int building_worth(const Game *g, int city, int b)
 #ifndef WONDER_WORTH
 #define WONDER_WORTH 76             // against the scores in ai_pick_item
 #endif
-// One at a time, in the city that makes the most.
+// One at a time, in the city that makes the most of those without one.
 static int wonder_worth(const Game *g, int city, int wonder)
 {
     const City *c = &g->cities[city];
     const Nature *n = &NATURE[g->players[c->owner].nature];
     if (c->production < 6) return 0;
     for (int i = 0; i < g->city_count; i++)
-        if (g->cities[i].owner == c->owner && i != city && (ITEM_IS_WONDER(g->cities[i].item) || g->cities[i].production > c->production)) return 0;
+        if (g->cities[i].owner == c->owner && i != city && (ITEM_IS_WONDER(g->cities[i].item) || (g->cities[i].production > c->production && !wonder_in(g, i)))) return 0;
     int worth = WONDER_WORTH;
     switch ((Wonder)wonder) {
     case W_WALL: return worth - n->war;

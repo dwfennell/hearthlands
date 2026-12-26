@@ -68,12 +68,6 @@ static void add_attacks(Menu *m, const Game *g, int unit)
     }
 }
 
-static int dig_turns(const Game *g, int player, int turns)
-{
-    turns -= player_bonus(g, player, BONUS_DIGGING);
-    return turns > 1 ? turns : 1;
-}
-
 static void worker_orders(Menu *m, const Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
@@ -84,7 +78,7 @@ static void worker_orders(Menu *m, const Game *g, int unit)
     else if (land_for_houses(g, u->at)) SAY(m->info[0], "Houses will go here. Farm further out.");
     else if (unit_can_improve(g, unit) && !land_needs_work(g, u->at)) SAY(m->info[0], "Nobody works this land yet.");
     if (!here->density && !here->improved && !here->fort && !unit_aboard(g, unit)) {
-        int turns = dig_turns(g, u->owner, IMPROVE_TURNS);
+        int turns = IMPROVE_TURNS;
         menu_add(m, DO_IMPROVE, unit_can_improve(g, unit) && u->moves, "Build a %s  +%s  (%d turns)", improve_name(here), gives, turns);
     }
     if (here->density && g->cities[here->city].owner == u->owner) menu_add(m, DO_HELP, true, "Help in %s  (+%d made each turn)", city_name(g, here->city), HELP_PRODUCTION);
@@ -137,7 +131,7 @@ void menu_orders(Menu *m, const Game *g, int unit)
     if (u->type == U_WORKER && unit_can_fort(g, unit)) {            // below, so that nobody loses a farm by pressing A
         bool castle = tech_known(g, u->owner, CASTLE_TECH);
         menu_add(m, DO_FORT, u->moves, "Build a %s  +%d%% defense  (%d turns)%s", castle ? "castle" : "fort", castle ? CASTLE_PERCENT : FORT_PERCENT,
-                 dig_turns(g, u->owner, FORT_TURNS), here->improved ? "*" : "");
+                 FORT_TURNS, here->improved ? "*" : "");
         if (here->improved) SAY(m->info[0], "* in place of the %s", improve_name(here));
     }
     if (!unit_is_civilian(u->type)) {
@@ -250,7 +244,7 @@ void menu_wonders(Menu *m, const Game *g)
     }
     menu_move(m, 0);
     SAY(m->note, "%s.", WONDERS_OF_THE_WORLD[m->lines[m->at].value].help);
-    SAY(m->foot, "B:back");
+    SAY(m->foot, "Each city can build one  B:back");
 }
 
 void menu_cities(Menu *m, const Game *g)

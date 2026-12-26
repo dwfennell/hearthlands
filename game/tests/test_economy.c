@@ -67,7 +67,7 @@ static void digging_improves_the_land(void)
         for (int t = 0; t < IMPROVE_TURNS; t++) { CHECK(!g.tiles[20][21].improved); units_refresh(&g); }
         city_assign_workers(&g);
         CHECK(g.tiles[20][21].improved && g.units[w].order == ORDER_NONE && !unit_can_improve(&g, w));
-        CHECK_MSG(g.cities[c].food + g.cities[c].production > before, "terrain %d", LAND[i]);
+        CHECK_MSG(g.cities[c].food + g.cities[c].production >= before + 2, "terrain %d", LAND[i]);     // worth a team's time
     }
 }
 

@@ -454,9 +454,9 @@ static void a_worker_on_worked_land_can_build(void)
     g.units[w].at = at;
     p.selected = w;
     p.focus.cursor = at;
-    CHECK(hint_has("A:build a farm") && info_has("+1 food"));
+    CHECK(hint_has("A:build a farm") && info_has("+2 food"));
     press((Input){.a = true});
-    CHECK(p.menu.lines[p.menu.at].value == DO_IMPROVE && strstr(p.menu.lines[p.menu.at].text, "+1 food"));
+    CHECK(p.menu.lines[p.menu.at].value == DO_IMPROVE && strstr(p.menu.lines[p.menu.at].text, "+2 food"));
     press((Input){.a = true});
     CHECK(g.units[w].order == ORDER_IMPROVE);
     g.units[w] = (Unit){.at = {40, 40}, .moves = 2, .active = true, .type = U_WORKER};
@@ -485,7 +485,7 @@ static void the_card_describes_the_land(void)
     TileCard c;
     g.tiles[24][30] = (Tile){.terrain = T_FOREST, .improved = 1, .river = 1, .road = 1, .city = NO_CITY, .seen = 1};
     CHECK(land_card(&g, at, &c) && !strcmp(c.name, "Forest, river") && !strcmp(c.built, "Lumber camp, road"));
-    CHECK(c.gives.food == 2 && c.gives.production == 3 && c.gives.trade == 2 && c.cover == COVER_PERCENT);
+    CHECK(c.gives.food == 2 && c.gives.production == 4 && c.gives.trade == 2 && c.cover == COVER_PERCENT);
     g.tiles[24][30] = (Tile){.terrain = T_MOUNTAIN, .city = NO_CITY, .seen = 1};
     CHECK(land_card(&g, at, &c) && !strcmp(c.name, "Mountains") && !c.built[0]);
     CHECK(!c.gives.food && !c.gives.production && !c.gives.trade && !c.cover);

@@ -333,7 +333,7 @@ static void dig(Game *g, Unit *u)
     bool fort = u->order == ORDER_FORT, road = !fort && u->order != ORDER_IMPROVE;
     Order after = u->order == ORDER_ROUTE ? ORDER_ROUTE : u->automatic ? ORDER_AUTO : ORDER_NONE;
     if (t->density || (road && t->road)) { u->order = after; return; }
-    if (++t->work < (road ? ROAD_TURNS : fort ? FORT_TURNS : IMPROVE_TURNS) - player_bonus(g, u->owner, BONUS_DIGGING)) return;
+    if (++t->work < (road ? ROAD_TURNS : fort ? FORT_TURNS : IMPROVE_TURNS)) return;
     if (road) {
         t->road = 1;
         change_add(g, CHANGE_ROAD, u->at, t->city == NO_CITY ? 0 : t->city);

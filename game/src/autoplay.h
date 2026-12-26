@@ -259,6 +259,7 @@ static void autoplay_wait(const Game *g)
     auto_turn = g->turn;
     if (!auto_await || g->turn < auto_from || g->turn == looked) return;
     looked = g->turn;
+    if (g->turn >= auto_from + 20) auto_await = 0;   // it may never come
     for (int y = 0; y < map_size && auto_await; y++)
         for (int x = 0; x < map_size && auto_await; x++) if (auto_is(g, auto_await, (Point){x, y})) auto_await = 0;
 }
