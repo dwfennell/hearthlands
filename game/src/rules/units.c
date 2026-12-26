@@ -364,6 +364,7 @@ void units_refresh(Game *g)
         if (u->order == ORDER_IMPROVE || u->order == ORDER_ROAD || u->order == ORDER_ROUTE || u->order == ORDER_FORT) dig(g, u);
         if (!u->acted) {
             int heal = at_home(g, u) || g->tiles[u->at.y][u->at.x].fort ? HEAL_CITY : HEAL_FIELD;
+            if (wonder_holder(g, W_HOSPITAL) == u->owner) heal *= HOSPITAL_TIMES;
             u->damage = u->damage > heal ? u->damage - heal : 0;
         }
         if (!u->damage && u->order == ORDER_SLEEP) u->order = ORDER_NONE;

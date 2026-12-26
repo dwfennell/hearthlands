@@ -246,7 +246,7 @@ void menu_wonders(Menu *m, const Game *g)
         const char *name = who == NOBODY ? "" : who != g->now && g->players[g->now].relation[who] == UNMET ? "Someone" : player_name(g, who);
         if (who != NOBODY) menu_add(m, w, true, "%-16s  %s", b->name, name);
         else if (tech_known(g, g->now, b->tech)) menu_add(m, w, true, "%-16s  not built yet", b->name);
-        else menu_add(m, w, true, "%-16s  not built, needs %s", b->name, TECHNOLOGIES[b->tech].name);
+        else menu_add(m, w, true, "%-16s  needs %s", b->name, TECHNOLOGIES[b->tech].name);
     }
     menu_move(m, 0);
     SAY(m->note, "%s.", WONDERS_OF_THE_WORLD[m->lines[m->at].value].help);

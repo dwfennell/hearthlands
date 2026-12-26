@@ -80,16 +80,16 @@ static void limits_pause_growth(void)
     g.cities[c].trade = 0;
     g.cities[c].links = 0;
     int people = g.cities[c].population;
-    CHECK(city_limit(&g.cities[c]) == LIMIT_CONTENT);
+    CHECK(city_limit(&g, &g.cities[c]) == LIMIT_CONTENT);
     g.cities[c].food = 1000;
     city_take_turn(&g, c);
     CHECK(g.cities[c].population == people);
     g.cities[c].buildings = 1 << B_MONUMENT;
-    CHECK(city_limit(&g.cities[c]) == LIMIT_NONE);
+    CHECK(city_limit(&g, &g.cities[c]) == LIMIT_NONE);
     city_take_turn(&g, c);
     CHECK(g.cities[c].population == people + 1);
     g.cities[c].population = DRY_POPULATION;
-    CHECK(city_limit(&g.cities[c]) == LIMIT_WATER);
+    CHECK(city_limit(&g, &g.cities[c]) == LIMIT_WATER);
 }
 
 static void trade_becomes_gold_and_science(void)

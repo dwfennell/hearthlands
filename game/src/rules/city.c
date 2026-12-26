@@ -163,6 +163,7 @@ void workers_city(Game *g, int city)
     }
     production += crafts * CRAFT_PRODUCTION;
     trade += crafts * CRAFT_TRADE;
+    if (wonder_here(g, city, W_COLOSSUS)) trade *= COLOSSUS_TIMES;
     c->food = food;
     c->production = production;
     c->trade = trade;
@@ -437,17 +438,18 @@ void city_shrink(Game *g, int city, bool ruins)
     city_shrink_at(g, city, at, ruins);
 }
 
-int city_content_limit(const City *c)
+int city_content_limit(const Game *g, const City *c)
 {
     int links = c->links < LINKS_MAX ? c->links : LINKS_MAX;
     return CONTENT_BASE + (c->trade > 0 ? c->trade : 0) + CONTENT_LINK * links + (city_has(c, B_TEMPLE) ? CONTENT_TEMPLE : 0) +
-           (city_has(c, B_WALLS) ? CONTENT_LANDMARK : 0) + (city_has(c, B_MONUMENT) ? CONTENT_LANDMARK : 0);
+           (city_has(c, B_WALLS) ? CONTENT_LANDMARK : 0) + (city_has(c, B_MONUMENT) ? CONTENT_LANDMARK : 0) +
+           (wonder_here(g, c - g->cities, W_CATHEDRAL) ? CATHEDRAL_ROOM : 0);
 }
 
-CityLimit city_limit(const City *c)
+CityLimit city_limit(const Game *g, const City *c)
 {
     if (c->population >= DRY_POPULATION && !city_has(c, B_AQUEDUCT)) return LIMIT_WATER;
-    return c->population >= city_content_limit(c) ? LIMIT_CONTENT : LIMIT_NONE;
+    return c->population >= city_content_limit(g, c) ? LIMIT_CONTENT : LIMIT_NONE;
 }
 
 void city_take_turn(Game *g, int city)
@@ -458,7 +460,7 @@ void city_take_turn(Game *g, int city)
         city_shrink(g, city, true);
         store = 0;
     } else if (store >= need) {
-        bool grew = city_limit(c) == LIMIT_NONE && grow(g, city);
+        bool grew = city_limit(g, c) == LIMIT_NONE && grow(g, city);
         store = grew ? store - need + (city_has(c, B_GRANARY) ? need * GRANARY_KEEPS / 100 : 0) : need;     // else stay full
         int most = city_store_size(c->population);
         if (store > most) store = most;
@@ -530,7 +532,8 @@ bool city_can_make(const Game *g, int city, int item)
 
 int city_production(const Game *g, const City *c)
 {
-    int percent = income_percent(g, c->owner) + (city_has(c, B_WORKSHOP) ? WORKSHOP_PERCENT : 0) + player_bonus(g, c->owner, BONUS_PRODUCTION);
+    int percent = income_percent(g, c->owner) + (city_has(c, B_WORKSHOP) ? WORKSHOP_PERCENT : 0) + player_bonus(g, c->owner, BONUS_PRODUCTION) +
+                  (wonder_holder(g, W_FOUNDRY) == c->owner ? FOUNDRY_PERCENT : 0);
     int made = c->production * percent / 100;
     return made < 1 ? 1 : made;
 }

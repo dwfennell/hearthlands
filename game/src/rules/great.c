@@ -12,7 +12,7 @@ int great_renown(const Game *g, int player)
     for (int i = 0; i < g->city_count; i++)
         for (unsigned b = 0; b < sizeof CULTURE && g->cities[i].owner == player; b++) total += city_has(&g->cities[i], CULTURE[b]);
     for (int w = 0; w < WONDERS; w++) if (wonder_holder(g, w) == player) total += WONDER_RENOWN;
-    return total;
+    return total * (100 + (wonder_holder(g, W_THEATER) == player ? THEATER_PERCENT : 0)) / 100;
 }
 
 int great_needed(const Game *g, int player) { return GREAT_FIRST + GREAT_STEP * g->players[player].greats; }

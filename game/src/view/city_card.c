@@ -14,11 +14,11 @@ void city_card(const Game *g, int city, CityCard *out)
     int town = city_crafts(g, city), turns = city_turns_to_grow(c), buy = city_buy_cost(g, city), need = city_store_size(c->population);
     Point spot = city_spot(c);
     bool room = city_can_build_at(g, city, spot);
-    CityLimit limit = city_limit(c);
+    CityLimit limit = city_limit(g, c);
     *out = (CityCard){.food = c->food, .production = city_production(g, c), .trade = c->trade, .stuck = true};
     out->grown = c->food_store >= need ? 100 : c->food_store * 100 / need;
     SAY(out->name, "%s%s", player_capital(g, c->owner) == city ? "*" : "", city_name(g, city));
-    SAY(out->people, "People %d of %d: %d on the land, %d in town", c->population, city_content_limit(c), c->population - town, town);
+    SAY(out->people, "People %d of %d: %d on the land, %d in town", c->population, city_content_limit(g, c), c->population - town, town);
     if (c->food < 0) SAY(out->growth, "Starving: it needs more food");
     else if (limit == LIMIT_WATER) SAY(out->growth, "Full: it needs an aqueduct");
     else if (limit == LIMIT_CONTENT) SAY(out->growth, "Unrest: a temple or more trade helps");

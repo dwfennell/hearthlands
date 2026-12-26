@@ -253,19 +253,31 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
     [B_BANK]       = {110, K_BANKING, 0, "Bank", "+50% gold"}, \
     [B_EXHIBITION] = {EXHIBITION_COST, K_INDUSTRY, 0, "Great Exhibition", "Wins the game"} }
 
-// One of each in the world. They work for whoever holds the city, in all its cities.
+// One of each in the world. They work for whoever holds the city: most in all their cities, two only where they stand.
 #define GREAT_WALL_PERCENT 50       // at the center of each city, on top of its own walls
 #define HARBOR_TRADE 3              // for each city by the sea
 #define GREAT_LIBRARY_PERCENT 25
 #define GARDEN_FOOD 2               // for each city
 #define BAZAAR_PERCENT 25
+#define COLOSSUS_TIMES 2            // trade, in its city only
+#define CATHEDRAL_ROOM 24           // people, in its city only
+#define THEATER_PERCENT 50
+#define HOSPITAL_TIMES 2
+#define FOUNDRY_PERCENT 15
+#define ARCH_PERCENT 20
 #define WONDER_TABLE { \
     [W_WALL]       = {160, K_MASONRY, 0, "Great Wall", "+50% defense in all cities"}, \
     [W_LIGHTHOUSE] = {160, K_SAILING, 0, "Great Lighthouse", "+3 trade in seaside cities"}, \
     [W_LIBRARY]    = {220, K_PHILOSOPHY, 0, "Great Library", "+25% science in all cities"}, \
     [W_GARDENS]    = {240, K_MATHEMATICS, 0, "Hanging Gardens", "+2 food in all cities"}, \
     [W_ACADEMY]    = {320, K_CHIVALRY, 0, "War Academy", "New soldiers are veterans"}, \
-    [W_BAZAAR]     = {380, K_BANKING, 0, "Grand Bazaar", "+25% gold in all cities"} }
+    [W_BAZAAR]     = {380, K_BANKING, 0, "Grand Bazaar", "+25% gold in all cities"}, \
+    [W_COLOSSUS]   = {200, K_CURRENCY, 0, "Great Colossus", "Trade x2 in its city only"}, \
+    [W_CATHEDRAL]  = {260, K_FEUDALISM, 0, "Grand Cathedral", "+24 room in its city only"}, \
+    [W_THEATER]    = {320, K_LEARNING, 0, "Royal Theater", "+50% renown for great people"}, \
+    [W_HOSPITAL]   = {360, K_GUNPOWDER, 0, "Royal Hospital", "Soldiers heal twice as fast"}, \
+    [W_FOUNDRY]    = {400, K_METALLURGY, 0, "Great Foundry", "+15% production in all cities"}, \
+    [W_ARCH]       = {420, K_TACTICS, 0, "Triumphal Arch", "+20% attack for all soldiers"} }
 
 // Great people: renown each turn is 1 for each temple, monument, library and university.
 #define WONDER_RENOWN 3

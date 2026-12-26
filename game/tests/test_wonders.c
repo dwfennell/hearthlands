@@ -1,5 +1,6 @@
 // Buildings there can be only one of.
 #include "world.h"
+#include "../src/rules/great.h"
 #include "../src/view/menu.h"
 #include "../src/view/player.h"
 #include "../src/view/tree.h"
@@ -129,6 +130,68 @@ static void it_stands_in_its_city(void)
     CHECK(wonder_spot(&g, W_GARDENS, &at) && at.x == 32 && at.y == 32);
 }
 
+static void two_help_only_their_own_city(void)
+{
+    int a, b;
+    two_cities(&a, &b);
+    int c = settle_at(0, 12, 32);
+    crowd(a, 6);
+    crowd(c, 6);
+    int trade = g.cities[a].trade, other = g.cities[c].trade, room = city_content_limit(&g, &g.cities[c]);
+    finish(a, W_COLOSSUS);
+    city_assign_workers(&g);
+    CHECK(trade > 0 && g.cities[a].trade == trade * 2 && g.cities[c].trade == other);
+    int mine = city_content_limit(&g, &g.cities[a]);
+    finish(a, W_CATHEDRAL);
+    CHECK(city_content_limit(&g, &g.cities[a]) == mine + CATHEDRAL_ROOM && city_content_limit(&g, &g.cities[c]) == room);
+    g.cities[a].owner = 1;                                  // whoever holds the city has it
+    CHECK(city_content_limit(&g, &g.cities[a]) == mine + CATHEDRAL_ROOM);
+}
+
+static void the_late_ones_help_everywhere(void)
+{
+    int a, b;
+    two_cities(&a, &b);
+    for (int i = 0; i < 4; i++) g.wonders[i] = 1 + a;
+    int renown = great_renown(&g, 0), theirs = great_renown(&g, 1);
+    finish(a, W_THEATER);
+    CHECK(great_renown(&g, 0) == (renown + WONDER_RENOWN) * (100 + THEATER_PERCENT) / 100 && great_renown(&g, 1) == theirs);
+
+    int hurt = put(U_WARRIOR, 0, 20, 20), foe = put(U_WARRIOR, 1, 36, 20);
+    g.units[hurt].damage = g.units[foe].damage = 8;
+    finish(a, W_HOSPITAL);
+    units_refresh(&g);
+    CHECK(g.units[hurt].damage == 8 - 2 * HEAL_FIELD && g.units[foe].damage == 8 - HEAL_FIELD);
+
+    int c = settle_at(0, 12, 32);
+    g.cities[c].production = g.cities[b].production = 100;
+    int made = city_production(&g, &g.cities[c]), foes = city_production(&g, &g.cities[b]);
+    finish(a, W_FOUNDRY);
+    CHECK(city_production(&g, &g.cities[c]) == made + FOUNDRY_PERCENT && city_production(&g, &g.cities[b]) == foes);
+
+    int knight = put(U_KNIGHT, 0, 22, 20), rival = put(U_KNIGHT, 1, 34, 20);
+    int before = combat_attack_strength(&g, knight, (Point){23, 20});
+    finish(a, W_ARCH);
+    CHECK(combat_attack_strength(&g, knight, (Point){23, 20}) == before * (100 + ARCH_PERCENT) / 100);
+    CHECK(combat_attack_strength(&g, rival, (Point){33, 20}) == before);
+}
+
+static void the_words_fit(void)
+{
+    for (int w = 0; w < WONDERS; w++) {
+        const BuildingInfo *b = &WONDERS_OF_THE_WORLD[w];
+        CHECK_MSG(strlen(b->name) <= 16 && strlen(b->name) + 2 + strlen(b->help) <= MENU_WIDTH, "%s: %s", b->name, b->help);
+        CHECK_MSG(strlen(b->help) + strlen("Wonder: .") <= MENU_WIDTH, "%s", b->help);
+        bool only = w == W_COLOSSUS || w == W_CATHEDRAL;
+        CHECK_MSG(only == (strstr(b->help, "its city only") != NULL), "%s", b->help);
+    }
+    // The list leaves a gap before the arrow that says there is more.
+    Menu m;
+    game_setup(&g, 1, 4, 1);
+    menu_wonders(&m, &g);
+    for (int i = 0; i < m.count; i++) CHECK_MSG(strlen(m.lines[i].text) <= 42, "%s", m.lines[i].text);
+}
+
 static void rivals_build_them(void)
 {
     int built = 0;
@@ -138,7 +201,7 @@ static void rivals_build_them(void)
         while (g.turn < 150 && g.win_kind == WIN_NONE) game_end_turn(&g);
         for (int w = 0; w < WONDERS; w++) built += wonder_holder(&g, w) != NOBODY;
     }
-    CHECK_MSG(built >= 9, "%d", built);
+    CHECK_MSG(built >= 18, "%d", built);
 }
 
 static bool said(const Player *p, const char *words)
@@ -186,6 +249,7 @@ static void the_screens_tell(void)
 int main(void)
 {
     RUN(only_one_city_can_have_it); RUN(the_loser_gets_gold_for_the_work); RUN(it_needs_its_idea_and_cannot_be_bought);
-    RUN(it_goes_with_the_city); RUN(each_does_what_it_says); RUN(it_stands_in_its_city); RUN(rivals_build_them); RUN(the_screens_tell);
+    RUN(it_goes_with_the_city); RUN(each_does_what_it_says); RUN(two_help_only_their_own_city); RUN(the_late_ones_help_everywhere); RUN(the_words_fit);
+    RUN(it_stands_in_its_city); RUN(rivals_build_them); RUN(the_screens_tell);
     return FINISH();
 }

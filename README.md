@@ -18,7 +18,8 @@ SummerCart64.
   lumber camps and fisheries, and lay roads that let everyone go twice as far.
 - **Forts and castles** to hold a pass or a border, built by workers.
 - **Wheat, horses and iron** worth settling for: more food, or cheaper soldiers.
-- **Six wonders** that only one city in the world can have, and **great people**, born where
+- **Twelve wonders** that only one city in the world can have. Ten help a whole people, two
+  help only the city that built them. And **great people**, born where
   there is culture, who each do one great thing: study, build or trade.
 - **Villages with gifts, and raider camps** that send trouble until someone clears them.
 - **A technology tree** that shows what each idea gives you and where it leads.

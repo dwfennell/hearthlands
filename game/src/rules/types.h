@@ -41,8 +41,11 @@ typedef enum {
 } Tech;
 
 // Only one city in the world can have each of these.
-typedef enum { W_WALL, W_LIGHTHOUSE, W_LIBRARY, W_GARDENS, W_ACADEMY, W_BAZAAR, WONDERS } Wonder;
-#define WONDERS_ROOM 12             // so that more can be added and older saves still open
+typedef enum {
+    W_WALL, W_LIGHTHOUSE, W_LIBRARY, W_GARDENS, W_ACADEMY, W_BAZAAR,
+    W_COLOSSUS, W_CATHEDRAL, W_THEATER, W_HOSPITAL, W_FOUNDRY, W_ARCH, WONDERS
+} Wonder;
+#define WONDERS_ROOM 12             // what a save has room for
 
 // What a city is making: nothing, a unit, a building, gold, or a wonder.
 #define ITEM_NONE 0

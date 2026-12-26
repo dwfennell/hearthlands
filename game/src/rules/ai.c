@@ -544,7 +544,7 @@ static int building_worth(const Game *g, int city, int b)
 {
     const City *c = &g->cities[city];
     const Nature *n = &NATURE[g->players[c->owner].nature];
-    int room = city_content_limit(c) - c->population;
+    int room = city_content_limit(g, c) - c->population;
     bool best = true;
     switch ((BuildingType)b) {
     case B_GRANARY: return c->food > 0 ? 58 - c->population : 10;
@@ -587,6 +587,12 @@ static int wonder_worth(const Game *g, int city, int wonder)
     case W_GARDENS: return worth + n->expand;
     case W_ACADEMY: return worth - 8 + n->war * 2;
     case W_BAZAAR: return worth;
+    case W_COLOSSUS: return worth - 10 + c->trade / 2;      // those two are for the place itself
+    case W_CATHEDRAL: return city_content_limit(g, c) - c->population <= 6 ? worth + 10 : worth - 20;
+    case W_THEATER: return worth + n->science;
+    case W_HOSPITAL: return worth - 6 + n->war * 2;
+    case W_FOUNDRY: return worth + n->expand;
+    case W_ARCH: return worth - 8 + n->war * 3;
     case WONDERS: break;
     }
     return 0;

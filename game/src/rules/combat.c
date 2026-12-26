@@ -43,7 +43,8 @@ static int health_percent(int damage) { return 100 - HURT_PERCENT * damage; }
 int combat_attack_strength(const Game *g, int unit, Point at)
 {
     const Unit *u = &g->units[unit];
-    int bonus = 100 + (u->veteran ? VETERAN_PERCENT : 0) + player_bonus(g, u->owner, BONUS_ATTACK);
+    int bonus = 100 + (u->veteran ? VETERAN_PERCENT : 0) + player_bonus(g, u->owner, BONUS_ATTACK) +
+                (wonder_holder(g, W_ARCH) == u->owner ? ARCH_PERCENT : 0);
     if (is_siege(u->type) && (city_center_at(g, at) >= 0 || g->tiles[at.y][at.x].fort)) bonus += SIEGE_PERCENT;
     return UNITS[u->type].attack * bonus * health_percent(u->damage) / 100;
 }

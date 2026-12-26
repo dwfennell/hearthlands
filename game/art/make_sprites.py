@@ -964,7 +964,7 @@ def wonder(kind):
         x, y = o.at(0.40, 0.84, 0)                  # a practice target
         o.draw.ellipse([x - 2, y - 5, x + 2, y - 1], fill=PAL["SNOW"])
         o.draw.point([(x, y - 3)], fill=PAL["BANNER"])
-    else:                                           # Grand Bazaar: domes over a row of stalls
+    elif kind == 5:                                 # Grand Bazaar: domes over a row of stalls
         o.walls(0.10, 0.10, 0.90, 0.62, 8, *WALL)
         o.poly("WALL_DK", (0.10, 0.10, 8), (0.90, 0.10, 8), (0.90, 0.62, 8), (0.10, 0.62, 8))
         for u, v, r in ((0.28, 0.30, 4), (0.70, 0.30, 4), (0.50, 0.40, 5)):
@@ -975,6 +975,80 @@ def wonder(kind):
         for k, color in enumerate(("BANNER", "SNOW", "MARK", "SNOW", "BANNER")):
             u = 0.10 + k * 0.16
             o.poly(color, (u, 0.62, 6), (u + 0.16, 0.62, 6), (u + 0.16, 0.86, 3), (u, 0.86, 3))
+    elif kind == 6:                                 # Great Colossus: a bronze giant on a block, with a torch
+        o.tower(0.22, 0.22, 0.78, 0.78, 5, STONE, "SNOW")
+        x, y = o.at(0.5, 0.5, 6)
+        for side in (-2, 1):
+            o.draw.rectangle([x + side, y - 6, x + side + 1, y], fill=PAL["THATCH_DK"])
+        o.draw.rectangle([x - 3, y - 12, x + 2, y - 6], fill=PAL["THATCH"])
+        o.draw.line([(x + 2, y - 12), (x + 2, y - 6)], fill=PAL["THATCH_DK"])
+        o.draw.line([(x - 3, y - 6), (x + 2, y - 6)], fill=PAL["WOOD_DK"])
+        o.draw.rectangle([x - 1, y - 15, x + 1, y - 13], fill=PAL["THATCH"])
+        o.draw.line([(x - 4, y - 11), (x - 4, y - 7)], fill=PAL["THATCH_DK"])
+        o.draw.line([(x + 3, y - 11), (x + 4, y - 16)], fill=PAL["THATCH"])
+        o.draw.rectangle([x + 4, y - 18, x + 5, y - 17], fill=PAL["MARK"])
+    elif kind == 7:                                 # Grand Cathedral: a long hall with two spires
+        o.house(0.34, 0.26, 0.96, 0.74, 9, 6, STONE, ("STEEL", "STEEL_DK"), True)
+        for v in (0.14, 0.62):
+            o.tower(0.10, v, 0.34, v + 0.24, 15, STONE, "STONE_DK")
+            x, y = o.at(0.22, v + 0.12, 15)
+            o.draw.polygon([(x - 4, y), (x + 3, y), (x, y - 8)], fill=PAL["STEEL_DK"])
+            o.draw.polygon([(x - 4, y), (x - 1, y), (x, y - 8)], fill=PAL["STEEL"])
+        for u in (0.46, 0.62, 0.78):
+            o.dot("MARK", u, 0.74, 4)
+        o.dot("INK", 0.22, 0.86, 2)
+        o.dot("MARK", 0.22, 0.86, 10)
+    elif kind == 8:                                 # Royal Theater: a round open house with a flag
+        x, y = o.at(0.5, 0.5, 0)
+        o.draw.ellipse([x - 12, y - 5, x + 12, y + 6], fill=PAL["WALL_DK"])
+        o.draw.rectangle([x - 12, y - 9, x + 12, y], fill=PAL["WALL_DK"])
+        o.draw.rectangle([x - 12, y - 9, x + 3, y], fill=PAL["WALL"])
+        o.draw.pieslice([x - 12, y - 5, x + 12, y + 6], 70, 180, fill=PAL["WALL"])
+        for k in (-9, -4, 1, 6, 10):
+            low = y + round((36 - (k / 2) ** 2) ** 0.5) - 1
+            o.draw.line([(x + k, y - 6), (x + k, low)], fill=PAL["WOOD_DK"])
+        o.draw.ellipse([x - 13, y - 15, x + 13, y - 3], fill=PAL["THATCH"])
+        o.draw.arc([x - 13, y - 15, x + 13, y - 3], 0, 90, fill=PAL["THATCH_DK"])
+        o.draw.ellipse([x - 8, y - 12, x + 8, y - 6], fill=PAL["WOOD_DK"])
+        o.draw.rectangle([x - 4, y - 9, x + 4, y - 7], fill=PAL["SAND"])
+        o.draw.line([(x, y - 20), (x, y - 13)], fill=PAL["INK"])
+        o.draw.rectangle([x + 1, y - 20, x + 4, y - 18], fill=PAL["BANNER"])
+    elif kind == 9:                                 # Royal Hospital: two white wings and a garden
+        o.house(0.08, 0.08, 0.92, 0.36, 9, 4, ("SNOW", "STONE"), ("STEEL", "STEEL_DK"), True)
+        o.house(0.08, 0.36, 0.36, 0.92, 9, 4, ("SNOW", "STONE"), ("STEEL", "STEEL_DK"), False)
+        o.poly("FOREST_LT", (0.44, 0.44), (0.92, 0.44), (0.92, 0.92), (0.44, 0.92))
+        o.poly("SAND", (0.62, 0.44), (0.72, 0.44), (0.72, 0.92), (0.62, 0.92))
+        for u in (0.48, 0.64, 0.80):
+            o.dot("INK", u, 0.36, 4)
+        x, y = o.at(0.22, 0.92, 7)                  # a green cross says what it is
+        o.draw.rectangle([x - 1, y - 1, x + 1, y - 1], fill=PAL["FOREST"])
+        o.draw.rectangle([x, y - 2, x, y], fill=PAL["FOREST"])
+        for u, v in ((0.52, 0.82), (0.84, 0.56)):
+            x, y = o.at(u, v, 0)
+            o.draw.rectangle([x - 1, y - 3, x + 1, y - 1], fill=PAL["FOREST"])
+    elif kind == 10:                                # Great Foundry: a stone hall with a glowing mouth
+        o.house(0.08, 0.20, 0.72, 0.84, 9, 5, STONE, ("WOOD", "WOOD_DK"), True)
+        o.tower(0.70, 0.08, 0.96, 0.34, 21, STONE, "INK")
+        x, y = o.at(0.40, 0.84, 0)
+        o.draw.rectangle([x - 3, y - 6, x + 2, y], fill=PAL["INK"])
+        o.draw.rectangle([x - 2, y - 4, x + 1, y], fill=PAL["CURSOR"])
+        o.draw.rectangle([x - 1, y - 2, x, y], fill=PAL["MARK"])
+        for u in (0.82, 0.92):                      # finished cannons
+            x, y = o.at(u, 0.66, 1)
+            o.draw.line([(x - 2, y), (x + 1, y - 1)], fill=PAL["INK"])
+    else:                                           # Triumphal Arch
+        o.walls(0.14, 0.34, 0.86, 0.68, 16, *STONE)
+        o.poly("SNOW", (0.10, 0.30, 17), (0.90, 0.30, 17), (0.90, 0.72, 17), (0.10, 0.72, 17))
+        o.walls(0.10, 0.30, 0.90, 0.72, 17, "SNOW", "STONE")
+        o.poly("STONE", (0.12, 0.72, 0), (0.88, 0.72, 0), (0.88, 0.72, 12), (0.12, 0.72, 12))
+        o.poly("INK", (0.36, 0.72, 0), (0.64, 0.72, 0), (0.64, 0.72, 9), (0.50, 0.72, 11), (0.36, 0.72, 9))
+        for u in (0.18, 0.30, 0.70, 0.82):
+            x, y = o.at(u, 0.72, 1)
+            o.draw.line([(x, y), (x, y - 10)], fill=PAL["SNOW"])
+        x, y = o.at(0.50, 0.50, 18)                 # riders in gold on top
+        o.draw.rectangle([x - 3, y - 3, x + 3, y - 1], fill=PAL["MARK"])
+        o.draw.point([(x - 3, y - 4), (x + 2, y - 4), (x, y - 5)], fill=PAL["MARK"])
+        o.draw.point([(x - 2, y), (x, y), (x + 2, y)], fill=PAL["THATCH_DK"])
     return o.img
 
 
@@ -1045,7 +1119,7 @@ def main():
     for i in range(3):
         sprites[f"good{i}"] = good(i)
         sprites[f"obj_mountain{i}"] = mountain(i)
-    for i in range(6):
+    for i in range(12):
         sprites[f"wonder{i}"] = wonder(i)
     for name, make in UNIT_SPRITES.items():
         sprites[name] = make(0)
