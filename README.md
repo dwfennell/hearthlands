@@ -14,19 +14,22 @@ SummerCart64.
 
 - **Cities that spread by themselves.** Houses follow rivers and coasts, wrap
   around hills and grow denser as people move in.
-- **17 kinds of unit, 12 buildings, 21 technologies.** Workers add farms, mines,
+- **19 kinds of unit, 12 buildings, 21 technologies.** Workers add farms, mines,
   lumber camps and fisheries, and lay roads that let everyone go twice as far.
 - **Forts and castles** to hold a pass or a border, built by workers.
 - **Wheat, horses and iron** worth settling for: more food, or cheaper soldiers.
-- **Twelve wonders**, one of each in the world and one to a city. Ten help a whole people, two
-  help only the city that built them. Gold can finish one. And **great people**, born where
+- **Four governments.** Everyone starts as a Chiefdom. Monarchy fights harder, a Republic earns
+  and learns more, and a Guild Council makes things faster. Each has a cost, and changing
+  brings two turns of unrest.
+- **Fifteen wonders**, one of each in the world and one to a city. Thirteen help a whole people, two
+  help only the city that built them, and three of them are about government. Gold can finish one. And **great people**, born where
   there is culture, who each do one great thing: study, build or trade.
 - **Villages with gifts, and raider camps** that send trouble until someone clears them.
 - **A technology tree** that shows what each idea gives you and where it leads.
 - **Rivals worth playing against.** Six peoples with different temperaments scout,
   settle, gather armies, lay siege, make peace and land troops from the sea.
-- **One land or islands, usual or large.** Galleys carry four units each; war galleys and frigates
-  hunt them. Every map number makes a different world.
+- **One land or islands, usual or large.** Galleys carry four units and galleons six; war galleys,
+  frigates and ironclads hunt them. Every map number makes a different world.
 - **Up to four players on one console.** Take turns with one controller or one each,
   against each other and any rivals that fit in the four seats. The map stays hidden
   between turns, and everyone gets the news they missed.
@@ -100,7 +103,8 @@ plays the same three worlds every time and writes its timings to the log:
     ./play game-auto-bench
 
 `SIGHTS=1` instead of `BENCH=1` makes one that plays itself and stops to photograph a
-village, a camp, a raider, a great person, a wonder and a fort.
+village, a camp, a raider, a great person, a wonder, the governments and a fort. With
+`ISLANDS=1` as well, it also looks for a galleon and an ironclad.
 
 ## Find your way around
 
