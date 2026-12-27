@@ -14,7 +14,7 @@ SummerCart64.
 
 - **Cities that spread by themselves.** Houses follow rivers and coasts, wrap
   around hills and grow denser as people move in.
-- **19 kinds of unit, 12 buildings, 21 technologies.** Workers add farms, mines,
+- **20 kinds of unit, 12 buildings, 21 technologies.** Workers add farms, mines,
   lumber camps and fisheries, and lay roads that let everyone go twice as far.
 - **Forts and castles** to hold a pass or a border, built by workers.
 - **Wheat, horses and iron** worth settling for: more food, or cheaper soldiers.
@@ -24,6 +24,8 @@ SummerCart64.
 - **Fifteen wonders**, one of each in the world and one to a city. Thirteen help a whole people, two
   help only the city that built them, and three of them are about government. Gold can finish one. And **great people**, born where
   there is culture, who each do one great thing: study, build or trade.
+- **Caravans** that trade for gold, more the further they go and half as much again in other
+  peoples' cities while there is peace. Or they add 40 production to a wonder one of your cities is building.
 - **Villages with gifts, and raider camps** that send trouble until someone clears them.
 - **A technology tree** that shows what each idea gives you and where it leads.
 - **Rivals worth playing against.** Six peoples with different temperaments scout,
@@ -103,7 +105,7 @@ plays the same three worlds every time and writes its timings to the log:
     ./play game-auto-bench
 
 `SIGHTS=1` instead of `BENCH=1` makes one that plays itself and stops to photograph a
-village, a camp, a raider, a great person, a wonder, the governments and a fort. With
+village, a camp, a raider, a great person, a caravan, a wonder, the governments and a fort. With
 `ISLANDS=1` as well, it also looks for a galleon and an ironclad.
 
 ## Find your way around
