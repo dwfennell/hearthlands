@@ -435,15 +435,16 @@ INKS = {"h": "STEEL", "H": "STEEL_DK", "s": "SKIN", "S": "SKIN_DK", "w": "WOOD",
 
 FIGURES = {
     "warrior": """
-....wW...
-.WW.wWh..
-.sS..Wh..
-.sS..W...
-ttTTsW...
-ttTTsW...
-ttTT.W...
-yyTT.....
-.w.W.....
+.....hhH.
+.WW.hhhH.
+WWWW.hwH.
+.sS...w..
+.sS..sw..
+ttTTss...
+sttTT.w..
+sSttT....
+yytTy....
+.s.S.....
 .w.W.....""",
     "archer": """
 .tT..W...
@@ -506,17 +507,19 @@ ttTTW....
 .l.L.....
 .k.k.....""",
     "scout": """
-.WWW.....
-WWWWW....
-.sS......
-.sS..W...
-yyTTsW...
-yyTT.W...
-tyTT.W...
-ttTT.W...
-.w.W.W...
-.w.W.W...
-.W.W.....""",
+..tT....w
+.ttTT...w
+.tsST...w
+.tsST...w
+ttTTT...w
+ttTTTT.sw
+ttTTTTs.w
+ttTTTT..w
+ttTTTT..w
+tttTTT..w
+.w..W...w
+.w..W...w
+ww.WW....""",
     "worker": """
 .yyW.....
 yyyWW....
@@ -564,6 +567,13 @@ llLL....
 llLLL...
 lllLL...
 .w.W....""",
+    "dog": """
+l.l.....l
+llL....l.
+kllllllL.
+.llllLLL.
+..l.L.l.L
+..l.L.l.L""",
     "child": """
 .yy.
 .sS.
@@ -571,19 +581,6 @@ ttTT
 ttTT
 .tT.
 .w.W""",
-    "pack ox": """
-......yyyyWW......
-.....tyyyWWWT.....
-.....ttyyWWTT.....
-l.l..tttttTTTT....
-cccccttttTTTTTcC..
-ccccccttttTTTccCC.
-lccccccccccccCCC.C
-.ll.ccccccccCCCC.C
-....ccccccCCCCCC..
-....cc.CC..cc.CC..
-....cc.CC..cc.CC..
-....kk.kk..kk.kk..""",
     "horseman": """
 .......WW.......
 .......sS.....h.
@@ -678,12 +675,19 @@ def wheel(o, u, v, h, r):
 
 
 def settler(team):
-    """A family on the move, leading an ox loaded with all they own."""
+    """A family on the move, carrying all they own."""
     o = Obj()
-    paint(o.img, "pack ox", 19, 21, team)
-    paint(o.img, "carrier", 23, 27, team)
-    paint(o.img, "leader", 7, 26, team)
+    paint(o.img, "leader", 10, 23, team)
+    paint(o.img, "carrier", 21, 25, team)
     paint(o.img, "child", 15, 29, team)
+    return o.img
+
+
+def scout(team):
+    """One traveler in a hooded cloak, with a dog running ahead."""
+    o = Obj()
+    paint(o.img, "scout", 18, 23, team)
+    paint(o.img, "dog", 11, 28, team)
     return o.img
 
 
@@ -813,7 +817,7 @@ def frigate(team):
 
 UNIT_SPRITES = {
     "settler": settler, "worker": lambda t: squad("worker", t, PAIR + [(23, 26)]),
-    "scout": lambda t: squad("scout", t, [(15, 26)]), "warrior": lambda t: squad("warrior", t, FOOT),
+    "scout": scout, "warrior": lambda t: squad("warrior", t, FOOT),
     "archer": lambda t: squad("archer", t, FOOT[:3]), "spearman": lambda t: squad("spearman", t, FOOT),
     "horseman": lambda t: squad("horseman", t, PAIR), "swordsman": lambda t: squad("swordsman", t, FOOT),
     "catapult": catapult, "pikeman": lambda t: squad("pikeman", t, FOOT),
