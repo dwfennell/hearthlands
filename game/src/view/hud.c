@@ -286,9 +286,6 @@ static void draw_menu(const Menu *m)
 
 // --- The tree of technologies ---
 
-#define TREE_WIDE 90                // from one column to the next
-#define TREE_HIGH 17
-#define TREE_BOX 72
 #define TREE_LEFT 18
 #define TREE_RIGHT 302
 #define TREE_TOP 44
@@ -303,14 +300,13 @@ static void tree_fill(int x0, int y0, int x1, int y1, uint32_t pal)
     if (x1 > x0) box(x0, y0, x1, y1, pal);
 }
 
-// Along the row of what is needed, then up or down just before the box it leads to.
-static void tree_line(int from, int to, int scroll, uint32_t pal)
+static void tree_line(int need, int tech, int scroll, uint32_t pal)
 {
-    int x0 = tree_x(from, scroll) + TREE_BOX, y0 = tree_y(from) + 6, x1 = tree_x(to, scroll), y1 = tree_y(to) + 6;
-    int turn = x1 - 15 + tree_place(from).row * 2;              // lines from different rows keep apart
-    tree_fill(x0, y0, turn + 1, y0 + 1, pal);
-    tree_fill(turn, y0 < y1 ? y0 : y1, turn + 1, (y0 < y1 ? y1 : y0) + 1, pal);
-    tree_fill(turn, y1, x1, y1 + 1, pal);
+    TreePath p = tree_path(need, tech);
+    int x = TREE_LEFT + 6 - scroll, top = p.y0 < p.y1 ? p.y0 : p.y1, end = p.y0 < p.y1 ? p.y1 : p.y0;
+    tree_fill(x + p.x0, TREE_TOP + p.y0, x + p.turn + 1, TREE_TOP + p.y0 + 1, pal);
+    tree_fill(x + p.turn, TREE_TOP + top, x + p.turn + 1, TREE_TOP + end + 1, pal);
+    tree_fill(x + p.turn, TREE_TOP + p.y1, x + p.x1, TREE_TOP + p.y1 + 1, pal);
 }
 
 static void draw_tree(const Menu *m, const Game *g)

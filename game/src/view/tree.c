@@ -10,15 +10,26 @@
 
 #define SAY(where, ...) snprintf(where, sizeof where, __VA_ARGS__)
 
-// Each one stands to the right of what it needs, and no box covers a line.
+// Each one stands to the right of what it needs, no box covers a line, and few lines cross. The last number is
+// the lane where the lines from it go up or down. A search found this order; a test checks any change to it.
 static const TreePlace PLACES[TECHS] = {
-    [K_ARCHERY] = {0, 0},     [K_POTTERY] = {0, 1},     [K_BRONZE] = {0, 3},     [K_MASONRY] = {0, 4}, [K_RIDING] = {0, 5},
-    [K_SAILING] = {1, 0},     [K_WRITING] = {1, 1},     [K_CURRENCY] = {1, 2},   [K_IRON] = {1, 3},
-    [K_NAVIGATION] = {2, 0},  [K_PHILOSOPHY] = {2, 1},  [K_MATHEMATICS] = {2, 2}, [K_GUILDS] = {2, 3}, [K_FEUDALISM] = {2, 4},
-    [K_BANKING] = {3, 1},     [K_LEARNING] = {3, 2},    [K_CHIVALRY] = {3, 5},
-    [K_GUNPOWDER] = {4, 4},   [K_METALLURGY] = {5, 3},  [K_TACTICS] = {5, 5},    [K_INDUSTRY] = {6, 2}};
+    [K_BRONZE] = {0, 0, 1},     [K_ARCHERY] = {0, 1, 1},    [K_POTTERY] = {0, 2, 0},     [K_MASONRY] = {0, 4, 3},   [K_RIDING] = {0, 5, 0},
+    [K_CURRENCY] = {1, 0, 3},   [K_IRON] = {1, 1, 1},       [K_SAILING] = {1, 2, 0},     [K_WRITING] = {1, 3, 0},
+    [K_GUILDS] = {2, 0, 0},     [K_NAVIGATION] = {2, 1, 1}, [K_PHILOSOPHY] = {2, 2, 1},  [K_MATHEMATICS] = {2, 3, 0}, [K_FEUDALISM] = {2, 4, 1},
+    [K_BANKING] = {3, 1, 2},    [K_LEARNING] = {3, 3, 0},
+    [K_GUNPOWDER] = {4, 3, 0},  [K_CHIVALRY] = {4, 4, 2},
+    [K_METALLURGY] = {5, 2, 3}, [K_TACTICS] = {5, 3, 0},    [K_INDUSTRY] = {6, 1, 3}};
 
 TreePlace tree_place(int tech) { return PLACES[tech]; }
+
+TreePath tree_path(int need, int tech)
+{
+    TreePlace from = PLACES[need], to = PLACES[tech];
+    TreePath p = {from.column * TREE_WIDE + TREE_BOX, from.row * TREE_HIGH + 6, 0, to.column * TREE_WIDE, to.row * TREE_HIGH + 6};
+    p.y1 += from.row < to.row ? -3 : from.row > to.row ? 3 : 0;     // lines from above and below come in apart
+    p.turn = p.y0 == p.y1 ? p.x1 : p.x1 - 17 + from.lane * 4;
+    return p;
+}
 
 int tree_move(int tech, Point step)
 {

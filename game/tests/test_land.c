@@ -563,6 +563,50 @@ static void the_tree_is_drawn_soundly(void)
     }
 }
 
+#define LEAST_APART 3               // pixels; closer than this, two lines look like one
+
+static bool between(int a, int from, int to) { return from < to ? a >= from && a <= to : a >= to && a <= from; }
+
+// Two level stretches, or two upright ones, that run beside each other too closely to tell apart.
+static bool side_by_side(int at, int from, int to, int other, int other_from, int other_to)
+{
+    return abs(at - other) < LEAST_APART && (between(from, other_from, other_to) || between(to, other_from, other_to) || between(other_from, from, to));
+}
+
+static bool lines_mix(TreePath a, TreePath b)
+{
+    int level_a[2][3] = {{a.y0, a.x0, a.turn}, {a.y1, a.turn, a.x1}}, level_b[2][3] = {{b.y0, b.x0, b.turn}, {b.y1, b.turn, b.x1}};
+    for (int i = 0; i < 2; i++)
+        for (int j = 0; j < 2; j++)
+            if (side_by_side(level_a[i][0], level_a[i][1], level_a[i][2], level_b[j][0], level_b[j][1], level_b[j][2])) return true;
+    return a.y0 != a.y1 && b.y0 != b.y1 && side_by_side(a.turn, a.y0, a.y1, b.turn, b.y0, b.y1);
+}
+
+static int crossings(TreePath upright, TreePath level)
+{
+    if (upright.y0 == upright.y1) return 0;
+    bool first = between(level.y0, upright.y0, upright.y1) && between(upright.turn, level.x0, level.turn);
+    bool second = level.y0 != level.y1 && between(level.y1, upright.y0, upright.y1) && between(upright.turn, level.turn, level.x1);
+    return first + second;
+}
+
+// Lines from different technologies may cross, but a shared stretch would show a need that isn't there.
+static void the_lines_of_the_tree_can_be_told_apart(void)
+{
+    int from[TECHS * 2], to[TECHS * 2], lines = 0, crossed = 0;
+    for (int t = 0; t < TECHS; t++)
+        for (int n = 0; n < 2; n++) if (TECHNOLOGIES[t].needs[n] != NO_TECH) from[lines] = TECHNOLOGIES[t].needs[n], to[lines++] = t;
+    for (int i = 0; i < lines; i++)
+        for (int j = 0; j < i; j++) {
+            if (from[i] == from[j]) continue;                   // one technology's own lines may run together
+            TreePath a = tree_path(from[i], to[i]), b = tree_path(from[j], to[j]);
+            CHECK_MSG(!lines_mix(a, b), "%s to %s runs into %s to %s", TECHNOLOGIES[from[i]].name, TECHNOLOGIES[to[i]].name,
+                      TECHNOLOGIES[from[j]].name, TECHNOLOGIES[to[j]].name);
+            crossed += crossings(a, b) + crossings(b, a);
+        }
+    CHECK_MSG(crossed <= 6, "%d crossings", crossed);
+}
+
 static void the_stick_reaches_every_technology(void)
 {
     static const Point STEPS[] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
@@ -608,7 +652,7 @@ static void picking_a_far_idea_starts_with_what_it_needs(void)
     press((Input){.l = true});
     press((Input){.a = true});
     CHECK(p.screen == SCREEN_RESEARCH && p.menu.at == K_WRITING);      // where they are now
-    press((Input){.dir = {0, 1}});
+    press((Input){.dir = {0, -1}});
     CHECK(p.menu.at != K_WRITING);
     p.menu.at = K_BRONZE;
     press((Input){.a = true});
@@ -641,7 +685,7 @@ int main(void)
     RUN(nobody_is_sent_to_farm_the_middle); RUN(a_worker_among_houses_is_told_why);
     RUN(a_worker_on_worked_land_can_build); RUN(a_worker_offers_a_road_to_the_next_town); RUN(the_card_describes_the_land);
     RUN(the_card_shows_only_over_the_map); RUN(the_line_below_adds_to_the_card); RUN(research_is_never_a_mystery);
-    RUN(the_tree_is_drawn_soundly); RUN(the_stick_reaches_every_technology); RUN(technologies_say_what_they_do);
+    RUN(the_tree_is_drawn_soundly); RUN(the_lines_of_the_tree_can_be_told_apart); RUN(the_stick_reaches_every_technology); RUN(technologies_say_what_they_do);
     RUN(picking_a_far_idea_starts_with_what_it_needs); RUN(turns_left_are_counted);
     return FINISH();
 }
