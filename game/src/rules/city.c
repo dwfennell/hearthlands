@@ -636,6 +636,7 @@ void city_produce(Game *g, int city)
             event_add(g, (Event){.kind = EVENT_FULL, .who = c->owner, .other = NOBODY, .what = city, .at = c->center});
             return;
         }
+        if (type == U_CARAVAN) g->units[unit].home = 1 + city;
         g->units[unit].veteran = type > U_SCOUT && (city_has(c, B_BARRACKS) || wonder_holder(g, W_ACADEMY) == c->owner);
         if (type == U_SETTLER) for (int i = 0; i < SETTLER_PEOPLE; i++) city_shrink(g, city, false);
     } else if (ITEM_IS_WONDER(made)) wonder_place(g, made - ITEM_WONDER(0), city);

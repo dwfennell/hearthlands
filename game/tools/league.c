@@ -22,6 +22,7 @@ int main(int argc, char **argv)
     static int ends[5], wins[PEOPLES], played[PEOPLES], seat[MAX_PLAYERS], length[20000];
     static int cities[4][80000], people[4][80000], tech[4][80000], share[4][20000], count[4], biggest[80000];
     static int greats, camps, huts, sacked;
+    static long trades, trade_gold, helps;
     static int ruled[GOVERNMENTS], ruled_won[GOVERNMENTS], changes;
     static int stood[WONDERS], theirs[WONDERS];
     static long made[ITEM_COUNT], shots, fights, won, captures, wars, peaces, broke, dead, won_by[UNIT_TYPES], fought_by[UNIT_TYPES];
@@ -51,6 +52,7 @@ int main(int argc, char **argv)
                 dead += e->kind == EVENT_DESTROYED;
                 changes += e->kind == EVENT_GOVERNMENT;
                 sacked += e->kind == EVENT_SACKED;
+                if (e->kind == EVENT_CARAVAN) { if (e->foe == NOBODY) trades++, trade_gold += e->extra; else helps++; }
                 if (e->kind == EVENT_TECH) { tech_turn[e->what] += g.turn; tech_count[e->what]++; }
             }
             if (g.turn % 50 == 0) {
@@ -94,6 +96,7 @@ int main(int argc, char **argv)
     printf("\nforts at the end: %d, of which %d castles", middle(forts, games), middle(castles, games));
     printf("\ncamps and villages left: %.1f, %.1f   sacked %.1f", (double)camps / games, (double)huts / games, (double)sacked / games);
     printf("\ngreat people: %.1f each game", (double)greats / games);
+    printf("\ncaravans, each game: %.1f traded for %.0f gold each  %.1f helped with a wonder", (double)trades / games, trades ? (double)trade_gold / trades : 0, (double)helps / games);
     printf("\ngovernments at the end (and how many of those won), %.1f changes each game:", (double)changes / games);
     for (int i = 0; i < GOVERNMENTS; i++) printf("  %s %d (%d%%)", GOVERNMENT[i].name, ruled[i], ruled[i] ? 100 * ruled_won[i] / ruled[i] : 0);
     printf("\nwonders, percent of games built (and of those, held by the winner):");

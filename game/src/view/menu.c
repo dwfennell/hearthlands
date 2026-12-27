@@ -100,6 +100,28 @@ static void great_orders(Menu *m, const Game *g, int unit)
     menu_add(m, DO_TRADE, great_can(g, unit, GREAT_TRADE), "Trade  (+%d gold)", great_amount(g, GREAT_TRADE));
 }
 
+static void caravan_orders(Menu *m, const Game *g, int unit)
+{
+    const Unit *u = &g->units[unit];
+    if (unit_aboard(g, unit)) SAY(m->info[0], "Land it first.");
+    else if (!m->trip_count) SAY(m->info[0], "No city it can walk to would pay for this.");
+    else if (u->home) SAY(m->info[0], "From %s. Cities far away pay more.", city_name(g, u->home - 1));
+    for (int i = 0; i < m->trip_count; i++) {
+        const Trip *t = &m->trips[i];
+        char when[16] = "now";
+        if (t->turns) SAY(when, "%d turn%s", t->turns, t->turns == 1 ? "" : "s");
+        if (t->help) menu_add(m, DO_TRIP + i, true, "Help build %s  +%d  (%s)", item_name(g->cities[t->city].item), t->amount, when);
+        else menu_add(m, DO_TRIP + i, true, "Trade in %s  +%d gold  (%s)", city_name(g, t->city), t->amount, when);
+    }
+    int chosen = m->at >= 0 && m->at < m->count ? m->lines[m->at].value - DO_TRIP : -1;
+    if (chosen < 0 || chosen >= m->trip_count) return;
+    const Trip *t = &m->trips[chosen];
+    int owner = g->cities[t->city].owner;
+    if (t->help) SAY(m->note, "%s is building it.", city_name(g, t->city));
+    else if (owner != u->owner) SAY(m->note, "%s: 50%% more, while at peace.", player_name(g, owner));
+    else SAY(m->note, "Other peoples' cities pay 50%% more.");
+}
+
 static void describe_order(Menu *m)
 {
     if (!m->count) return;
@@ -128,6 +150,7 @@ void menu_orders(Menu *m, const Game *g, int unit)
     if (u->type == U_SETTLER) menu_add(m, DO_FOUND, unit_can_found(g, unit), "Found a city");
     if (u->type == U_WORKER) worker_orders(m, g, unit);
     if (u->type == U_GREAT) great_orders(m, g, unit);
+    if (u->type == U_CARAVAN) caravan_orders(m, g, unit);
     if ((u->type == U_WORKER || u->type == U_SCOUT || boat) && !unit_aboard(g, unit)) menu_add(m, DO_AUTO, true, u->type == U_WORKER ? "Work by themselves" : "Explore by itself");
     if (u->type == U_WORKER && unit_can_fort(g, unit)) {            // below, so that nobody loses a farm by pressing A
         bool castle = tech_known(g, u->owner, CASTLE_TECH);
@@ -158,6 +181,7 @@ static void describe(Menu *m, int item)
         const UnitInfo *t = &UNITS[item - 1];
         if (item - 1 == U_SETTLER) SAY(m->note, "Founds a city. Takes %d people along.", SETTLER_PEOPLE);
         else if (item - 1 == U_WORKER) SAY(m->note, "Builds farms, mines and roads.");
+        else if (item - 1 == U_CARAVAN) SAY(m->note, "Trades far away, or adds %d to a wonder.", CARAVAN_COST);
         else if (unit_capacity(item - 1)) SAY(m->note, "Carries %d units over the sea.", unit_capacity(item - 1));
         else SAY(m->note, "Attack %d  Defense %d  Moves %d%s", t->attack, t->defense, t->moves, t->range > 1 ? "  Shoots" : "");
     } else if (ITEM_IS_BUILDING(item)) SAY(m->note, "%s", BUILDINGS[item - 32].help);

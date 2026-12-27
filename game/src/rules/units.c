@@ -9,7 +9,7 @@
 #include "rules.h"
 #include "wild.h"
 
-bool unit_is_civilian(int type) { return type == U_SETTLER || type == U_WORKER || type == U_GREAT; }
+bool unit_is_civilian(int type) { return type == U_SETTLER || type == U_WORKER || type == U_GREAT || type == U_CARAVAN; }
 
 bool unit_is_boat(int type) { return (type >= U_GALLEY && type <= U_FRIGATE) || type == U_GALLEON || type == U_IRONCLAD; }
 bool unit_is_soldier(int type) { return type > U_SCOUT && type < U_GALLEY; }
@@ -173,14 +173,15 @@ bool unit_can_step(const Game *g, int unit, Point to)
     return !civilian && u->type != U_SCOUT && at_war(g, u->owner, g->units[other].owner);
 }
 
-// Workers and great people change sides. Settlers do too, and become workers.
+// Workers, caravans and great people change sides. Settlers do too, and become workers.
 static void seize(Game *g, int by, Point at)
 {
     int n = unit_civilian_at(g, at);
     if (n < 0 || g->units[n].owner == by) return;
     event_add(g, (Event){.kind = EVENT_SEIZED, .who = by, .other = g->units[n].owner, .what = g->units[n].type, .at = at});
     bool room = by != WILD && units_room(g, by);
-    g->units[n] = (Unit){.at = at, .active = room, .type = g->units[n].type == U_GREAT ? U_GREAT : U_WORKER, .owner = by};
+    int type = g->units[n].type == U_SETTLER ? U_WORKER : g->units[n].type;
+    g->units[n] = (Unit){.at = at, .active = room, .type = type, .owner = by, .home = g->units[n].home};
 }
 
 bool unit_move(Game *g, int unit, int dx, int dy)
@@ -204,7 +205,8 @@ bool unit_move(Game *g, int unit, int dx, int dy)
     u->at = to;
     u->moves = afloat ? 0 : u->moves - cost;
     u->acted = 1;
-    if (u->order != ORDER_AUTO && u->order != ORDER_GOTO && u->order != ORDER_ROUTE) u->order = ORDER_NONE;
+    bool under_way = u->order == ORDER_AUTO || u->order == ORDER_GOTO || u->order == ORDER_ROUTE || u->order == ORDER_TRADE || u->order == ORDER_SUPPLY;
+    if (!under_way) u->order = ORDER_NONE;
     if (unit_aboard(g, unit)) u->order = ORDER_NONE, u->automatic = 0;
     unit_look(g, unit);
     wild_enter(g, unit);

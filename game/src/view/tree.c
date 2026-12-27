@@ -82,7 +82,8 @@ void tree_describe(TreeText *out, const Game *g, int tech)
     for (int i = 0; i < UNIT_TYPES && n < TREE_LINES - 1; i++) {
         const UnitInfo *u = &UNITS[i];
         if (u->tech != tech) continue;
-        if (unit_capacity(i)) SAY(out->lines[n++], "%s: Carries %d units over the sea", u->name, unit_capacity(i));
+        if (i == U_CARAVAN) SAY(out->lines[n++], "%s: Trades far away or helps a wonder", u->name);
+        else if (unit_capacity(i)) SAY(out->lines[n++], "%s: Carries %d units over the sea", u->name, unit_capacity(i));
         else SAY(out->lines[n++], "%s: attack %d defense %d moves %d%s", u->name, u->attack, u->defense, u->moves, u->range > 1 ? " shoots" : "");
     }
     for (int i = 0; i < BUILDING_TYPES && n < TREE_LINES - 1; i++)

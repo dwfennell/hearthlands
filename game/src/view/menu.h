@@ -3,11 +3,12 @@
 #ifndef MENU_H
 #define MENU_H
 
-#include "../rules/types.h"
+#include "../rules/caravan.h"
 
 #define MENU_WIDTH 46               // letters that fit in a panel
 #define MENU_ROWS 10                // lines shown at once
 #define MENU_LINES 40
+#define MENU_TRIPS 4
 
 typedef struct { char text[MENU_WIDTH + 2]; int16_t value; bool on; } MenuLine;
 typedef struct {
@@ -16,6 +17,8 @@ typedef struct {
     int count, at, top;
     uint8_t team;                   // whose color the panel has
     uint8_t road_to;                // for workers' orders: 1 + the city to join, or 0
+    Trip trips[MENU_TRIPS];         // for a caravan's
+    uint8_t trip_count;
 } Menu;
 
 void menu_clear(Menu *m, const char *title);        // keeps the place in the list
@@ -25,7 +28,8 @@ int  menu_value(const Menu *m);                     // of the chosen line, or -1
 
 typedef enum {
     DO_FOUND, DO_IMPROVE, DO_ROAD, DO_AUTO, DO_FORTIFY, DO_SKIP, DO_HEAL, DO_GOTO, DO_UPGRADE, DO_DISBAND, DO_FORT,
-    DO_WAKE, DO_ROUTE, DO_HELP, DO_STUDY, DO_BUILD, DO_TRADE, DO_ATTACK = 32,        // and up: 32 + the place around the unit, 5x5
+    DO_WAKE, DO_ROUTE, DO_HELP, DO_STUDY, DO_BUILD, DO_TRADE, DO_TRIP,        // and up: a caravan's trips
+    DO_ATTACK = 32,        // and up: 32 + the place around the unit, 5x5
     DO_CARGO = 100                  // and up: 100 + the unit aboard
 } UnitAction;
 typedef enum { GAME_RESEARCH, GAME_RIVALS, GAME_FOCUS, GAME_CITIES, GAME_HELP, GAME_TITLE, GAME_WONDERS, GAME_GOVERNMENT } GameAction;

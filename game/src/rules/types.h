@@ -26,7 +26,7 @@ typedef struct { int8_t x, y; } Point;
 typedef enum {
     U_SETTLER, U_WORKER, U_SCOUT, U_WARRIOR, U_ARCHER, U_SPEARMAN, U_HORSEMAN, U_SWORDSMAN,
     U_CATAPULT, U_PIKEMAN, U_KNIGHT, U_MUSKETEER, U_CANNON, U_CAVALRY,
-    U_GALLEY, U_WAR_GALLEY, U_FRIGATE, U_GREAT, U_GALLEON, U_IRONCLAD, UNIT_TYPES      // see unit_is_soldier and the like
+    U_GALLEY, U_WAR_GALLEY, U_FRIGATE, U_GREAT, U_GALLEON, U_IRONCLAD, U_CARAVAN, UNIT_TYPES      // see unit_is_soldier and the like
 } UnitType;
 
 typedef enum {
@@ -85,7 +85,8 @@ typedef struct {
     uint8_t tall : 1, steered : 1;      // tall: builds up, not out; steered: its owner moved the marker
 } City;
 
-typedef enum { ORDER_NONE, ORDER_FORTIFY, ORDER_IMPROVE, ORDER_ROAD, ORDER_AUTO, ORDER_SLEEP, ORDER_GOTO, ORDER_ROUTE, ORDER_FORT } Order;
+typedef enum { ORDER_NONE, ORDER_FORTIFY, ORDER_IMPROVE, ORDER_ROAD, ORDER_AUTO, ORDER_SLEEP, ORDER_GOTO, ORDER_ROUTE, ORDER_FORT,
+               ORDER_TRADE, ORDER_SUPPLY } Order;       // a caravan on its way to trade, or to help with a wonder
 
 // A land unit on a sea tile is aboard the boat there.
 // All zeros after `active` is a healthy settler of the first player.
@@ -96,7 +97,8 @@ typedef struct {
     uint8_t type, owner, damage, order;
     uint8_t veteran : 1, acted : 1, automatic : 1;     // automatic: a worker or scout that runs itself
     uint8_t strode : 1;                 // the last road step was free, so the next one is not
-    Point goal;                         // for ORDER_GOTO and ORDER_ROUTE
+    Point goal;                         // for ORDER_GOTO and ORDER_ROUTE; for a caravan, the center of the city it goes to
+    uint8_t home;                       // 1 + the city a caravan comes from, or 0
 } Unit;
 
 typedef enum { ASHFOLK, TIDEWARDENS, OAKHOLDERS, STONEKIN, SUNFIELDERS, FROSTMERE, PEOPLES, ANYONE = 0xFF } People;
@@ -137,7 +139,8 @@ typedef enum {
     EVENT_VILLAGE,                  // what = a Gift, extra = how much
     EVENT_CAMP,                     // cleared: extra = gold
     EVENT_SACKED,                   // by raiders: what = the city, extra = gold
-    EVENT_GOVERNMENT                // a new one begins: what = a Government
+    EVENT_GOVERNMENT,               // a new one begins: what = a Government
+    EVENT_CARAVAN                   // it arrived: what = the city, extra = gold, or production with foe = the wonder's item (else NOBODY)
 } EventKind;
 // Fights: who = attacker, other = defender, what = attacking unit type, extra = 1 if it won,
 // foe = defending unit type, or NOBODY for a militia.

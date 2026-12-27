@@ -3,6 +3,7 @@
 #ifndef AUTOPLAY_H
 #define AUTOPLAY_H
 
+#include "rules/rules.h"
 #include <libdragon.h>
 #include "rules/city.h"
 #include "rules/game.h"
@@ -33,7 +34,7 @@
 #define AUTO_SIZE 0
 #endif
 
-typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_HOME } Sight;
+typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME } Sight;
 
 typedef struct {
     float at;               // seconds since power-on, or with SIGHTS since the last step
@@ -94,6 +95,7 @@ static const AutoStep AUTO_STEPS[] = {
     REST(5, SIGHT_CAMP, "camps"), LOOK(SIGHT_CAMP, "camp"), PLAY,
     REST(40, SIGHT_RAIDER, "raids"), LOOK(SIGHT_RAIDER, "raider"), LOOK(SIGHT_GOOD, "good"), PLAY,
     REST(45, SIGHT_GREAT, "born"), LOOK(SIGHT_GREAT, "great"), {0.3f, "orders", .a = true}, {0.6f, "great-orders", .shot = true}, {1, "back", .b = true}, PLAY,
+    REST(66, SIGHT_CARAVAN, "trade"), LOOK(SIGHT_CARAVAN, "caravan"), {0.3f, "orders", .a = true}, {0.6f, "caravan-orders", .shot = true}, {1, "back", .b = true}, PLAY,
     REST(80, SIGHT_WONDER, "late"), LOOK(SIGHT_WONDER, "wonder"), LOOK(SIGHT_LAWS, "laws"),
     {0.5f, "menu", .l = true}, DOWN, DOWN, {0.4f, "government", .a = true}, DOWN, DOWN, {0.6f, "governments", .shot = true},
     {1.2f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true},
@@ -260,7 +262,7 @@ static bool auto_is(const Game *g, int what, Point at)
     case SIGHT_WONDER: for (int w = 0; w < WONDERS; w++) { Point spot; if (wonder_spot(g, w, &spot) && spot.x == at.x && spot.y == at.y) return true; } return false;
     case SIGHT_LAWS: for (int w = W_HALL; w < WONDERS; w++) { Point spot; if (wonder_spot(g, w, &spot) && spot.x == at.x && spot.y == at.y) return true; } return false;
     case SIGHT_GALLEON: case SIGHT_IRONCLAD: return unit >= 0 && (t->visible & 1) && g->units[unit].type == (what == SIGHT_GALLEON ? U_GALLEON : U_IRONCLAD);
-    case SIGHT_GREAT: for (int i = 0; i < g->unit_count; i++) if (g->units[i].active && !g->units[i].owner && g->units[i].type == U_GREAT && g->units[i].at.x == at.x && g->units[i].at.y == at.y) return true; return false;
+    case SIGHT_GREAT: case SIGHT_CARAVAN: for (int i = 0; i < g->unit_count; i++) if (g->units[i].active && !g->units[i].owner && g->units[i].type == (what == SIGHT_GREAT ? U_GREAT : U_CARAVAN) && g->units[i].at.x == at.x && g->units[i].at.y == at.y) return true; return false;
     default: return t->density && g->cities[t->city].owner == 0;
     }
 }
@@ -277,7 +279,7 @@ static void autoplay_wait(const Game *g)
 }
 
 // Puts the cursor on whatever was asked for that is nearest the first city.
-static void autoplay_look(const Game *g, Player *p)
+static void autoplay_look(Game *g, Player *p)
 {
     Point home = p->focus.cursor, best = home;
     for (int i = g->city_count - 1; i >= 0; i--) if (!g->cities[i].owner) home = g->cities[i].center;
@@ -290,8 +292,13 @@ static void autoplay_look(const Game *g, Player *p)
     debugf("sight %d: %s at %d,%d\n", auto_find, nearest == 9999 ? "none" : "found", best.x, best.y);
     p->selected = -1;
     if (nearest < 9999) focus_set(&p->focus, best);
-    for (int i = 0; auto_find == SIGHT_GREAT && i < g->unit_count; i++)
-        if (g->units[i].active && !g->units[i].owner && g->units[i].type == U_GREAT) { p->selected = i; focus_set(&p->focus, g->units[i].at); }
+    for (int i = 0; (auto_find == SIGHT_GREAT || auto_find == SIGHT_CARAVAN) && i < g->unit_count; i++) {
+        Unit *u = &g->units[i];
+        if (!u->active || u->owner || u->type != (auto_find == SIGHT_GREAT ? U_GREAT : U_CARAVAN)) continue;
+        u->order = ORDER_NONE, u->moves = UNITS[u->type].moves;     // as if it had just been made
+        p->selected = i;
+        focus_set(&p->focus, u->at);
+    }
     auto_find = 0;
 }
 

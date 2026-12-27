@@ -6,6 +6,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include "caravan.h"
 #include "city.h"
 #include "combat.h"
 #include "government.h"
@@ -31,6 +32,7 @@
 #ifndef WIDE_ENOUGH
 #define WIDE_ENOUGH 14              // tiles before a rival's city is told to build up
 #endif
+#define SEARCHERS 6                 // most soldiers of one player that look for an enemy
 #define UNIT_STEPS 8                // most actions for one unit in one turn
 #define NEAR 4                      // tiles that count as gathered
 #define NO_UNIT -1
@@ -53,7 +55,7 @@ static struct {
     uint8_t post[MAX_UNITS];                // the city this unit guards, or NO_CITY
     uint8_t guards[MAX_CITIES];
     Point taken[MAX_CITIES];                // sites already promised to a settler
-    int taken_count;
+    int taken_count, searchers;     // searchers: soldiers sent this turn to look for an enemy
     int threatened;                         // the city most in danger, or -1
     // The sea.
     uint8_t region[MAP_MAX][MAP_MAX];     // which piece of land, or 0
@@ -587,7 +589,7 @@ static bool can_afford(const Game *g, int player)
     int making = 0;
     for (int i = 0; i < g->city_count; i++) {
         const City *c = &g->cities[i];
-        making += c->owner == player && ITEM_IS_UNIT(c->item) && c->item > ITEM_UNIT(U_SCOUT);
+        making += c->owner == player && ITEM_IS_UNIT(c->item) && c->item > ITEM_UNIT(U_SCOUT) && !unit_is_civilian(c->item - 1);
     }
     return p->gold_rate - making > 0 || p->gold > 60 + (making - p->gold_rate) * 10;
 }
@@ -674,6 +676,38 @@ static int galleys_wanted(const Game *g, const Player_State *p, int cities)
     return ai.far_sites || (g->world == WORLD_ISLANDS && g->turn < 120);          // to settle, or to find someone
 }
 
+#ifndef CARAVAN_HELP
+#define CARAVAN_HELP 74             // against the scores in ai_pick_item, when there is a wonder to help with
+#endif
+#ifndef CARAVAN_TRADE
+#define CARAVAN_TRADE 4             // for each ten gold it would bring
+#endif
+#ifndef CARAVAN_LEAST
+#define CARAVAN_LEAST 45            // gold; for less, a city has better things to do
+#endif
+// Only one city makes a wonder at a time, and the others can send it what they make.
+static int caravan_worth(const Game *g, int city)
+{
+    const City *c = &g->cities[city];
+    int going = 0, others = 0, gold = 0;
+    for (int i = 0; i < g->city_count; i++) others += mine(g, i) && g->cities[i].item == ITEM_UNIT(U_CARAVAN);
+    for (int i = 0; i < g->unit_count; i++) {
+        if (!g->units[i].active || g->units[i].owner != ai.player || g->units[i].type != U_CARAVAN) continue;
+        if (g->units[i].order == ORDER_SUPPLY) going++;
+        else others++;
+    }
+    for (int i = 0; i < g->city_count; i++) {
+        const City *o = &g->cities[i];
+        if (i == city || !knows(g, ai.player, o->center) || region_at(o->center) != region_at(c->center)) continue;
+        if (mine(g, i) && ITEM_IS_WONDER(o->item) && city_item_cost(g, i, o->item) - o->build_store > (going + others + 1) * CARAVAN_COST) return CARAVAN_HELP;
+        bool abroad = !mine(g, i);
+        if (abroad && g->players[ai.player].relation[o->owner] != PEACE) continue;
+        int d = far(o->center, c->center), pays = (TRADE_BASE + (d < TRADE_FAR ? d : TRADE_FAR) * TRADE_STEP) * (100 + (abroad ? TRADE_ABROAD : 0)) / 100;
+        if (pays > gold) gold = pays;
+    }
+    return others > player_cities(g, ai.player) / 4 || gold < CARAVAN_LEAST ? 0 : gold * CARAVAN_TRADE / 10;
+}
+
 int ai_pick_item(const Game *g, int city, bool soldiers)
 {
     const City *c = &g->cities[city];
@@ -706,6 +740,7 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
         if (g->turn < 40 && !count_making(g, c->owner, ITEM_UNIT(U_SCOUT))) OFFER(ITEM_UNIT(U_SCOUT), 45);
         if (!ai.guards[city]) OFFER(best_soldier(g, city, false, false), danger ? 140 : can_afford(g, c->owner) ? 70 : 20);
         else if (danger && ai.guards[city] < 3) OFFER(best_soldier(g, city, false, false), 105);
+        if (!danger) OFFER(ITEM_UNIT(U_CARAVAN), caravan_worth(g, city));
         int count = soldier_count(g, c->owner), army = count - cities;
         bool siege = count % 3 == 2;
         int push = p->stance == STANCE_ATTACK ? 74 + n->war : p->stance == STANCE_PREPARE ? 66 + n->war * 2 :
@@ -731,6 +766,7 @@ static void run_city(Game *g, int city)
     if (c->item == ITEM_NONE || !city_can_make(g, city, c->item)) c->item = ai_pick_item(g, city, true);
     int cost = city_buy_cost(g, city), spare = danger ? 0 : 40;
     bool wanted = danger ? ITEM_IS_UNIT(c->item) : true;
+    if (c->item == ITEM_UNIT(U_CARAVAN)) wanted = false;    // that would cost more than it brings
     if (cost && wanted && p->gold - cost >= spare && city_turns_to_make(g, city, c->item) > 1) city_buy(g, city);
 }
 
@@ -1305,8 +1341,11 @@ static bool fight(Game *g, int unit)
         return walk(g, unit, field);
     }
     if (wants_ride(g, unit) && !(p->stance == STANCE_ATTACK && !ai.overseas)) return ride(g, unit);
-    // At war with someone it cannot find: go and look.
-    if (p->stance == STANCE_DEFEND && ai.threatened < 0 && p->target_city == NO_CITY) return explore(g, unit);
+    // At war with someone it cannot find: a few go and look, and the rest guard what there is.
+    if (p->stance == STANCE_DEFEND && ai.threatened < 0 && p->target_city == NO_CITY) {
+        if (!ai.steps) ai.searchers++;
+        return ai.searchers <= SEARCHERS ? explore(g, unit) : !home && go_home(g, unit);
+    }
     if (p->stance == STANCE_ATTACK || p->stance == STANCE_DEFEND) {
         bool gathering = !p->marching && !ai.overseas && ai.route[u->at.y][u->at.x] <= 3 * PATH_MOVE;
         // Shooters stop at range rather than walking up to the walls.
@@ -1332,6 +1371,17 @@ static bool do_great_things(Game *g, int unit)
     return false;
 }
 
+// Out of the way of soldiers, and otherwise wherever it does the most good.
+static bool run_caravan(Game *g, int unit)
+{
+    const Unit *u = &g->units[unit];
+    Trip trip;
+    if (enemy_near(g, ai.player, u->at, 3)) return go_home(g, unit);
+    if (u->order == ORDER_TRADE || u->order == ORDER_SUPPLY) caravan_go(g, unit);
+    else if (caravan_trips(g, unit, &trip, 1)) caravan_send(g, unit, trip.city, trip.help);
+    return false;
+}
+
 static bool run_unit(Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
@@ -1342,6 +1392,7 @@ static bool run_unit(Game *g, int unit)
     if (u->type == U_WORKER) return work(g, unit);
     if (u->type == U_SCOUT) return explore(g, unit);
     if (u->type == U_GREAT) return do_great_things(g, unit);
+    if (u->type == U_CARAVAN) return run_caravan(g, unit);
     return fight(g, unit);
 }
 
@@ -1352,7 +1403,7 @@ void ai_start(Game *g, int player)
     (void)g;
     ai.player = player;
     ai.phase = AI_LOOK;
-    ai.index = ai.steps = ai.taken_count = 0;
+    ai.index = ai.steps = ai.taken_count = ai.searchers = 0;
     ai.seeking = NULL;
 }
 

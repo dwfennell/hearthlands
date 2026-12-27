@@ -92,7 +92,7 @@ static void the_screens_tell(void)
     settle_at(0, 20, 20);
     g.tiles[24][30] = (Tile){.terrain = T_HILLS, .good = GOOD_IRON, .river = 1, .city = NO_CITY, .seen = 1};
     CHECK(land_card(&g, (Point){30, 24}, &c) && !strcmp(c.name, "Hills, river, iron"));
-    Menu m;
+    Menu m = {0};
     g.players[0].goods = 1 << GOOD_WHEAT | 1 << GOOD_IRON;
     menu_cities(&m, &g);
     CHECK_MSG(!strcmp(m.info[0], "You have wheat, iron."), "%s", m.info[0]);

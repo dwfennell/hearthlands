@@ -167,9 +167,11 @@ static void after_order(Player *p, const Game *g)
 // --- Orders ---
 
 // What a unit came upon.
-static void tell_find(Player *p, const Event *e)
+static void tell_find(Player *p, const Game *g, const Event *e)
 {
     if (e->kind == EVENT_CAMP) tell(p, "The raider camp is gone. +%d gold!", e->extra);
+    if (e->kind == EVENT_CARAVAN && e->foe == NOBODY) tell(p, "Caravan trades in %s: +%d gold", city_name(g, e->what), e->extra);
+    if (e->kind == EVENT_CARAVAN && e->foe != NOBODY) tell(p, "Caravan helps %s build: +%d", city_name(g, e->what), e->extra);
     if (e->kind != EVENT_VILLAGE) return;
     if (e->what == GIFT_GOLD) tell(p, "The village gives you %d gold.", e->extra);
     if (e->what == GIFT_MAP) tell(p, "The village shows you the land around.");
@@ -205,6 +207,13 @@ static void obey(Player *p, Game *g, int action)
         p->screen = SCREEN_MAP;
         return;
     }
+    if (action >= DO_TRIP && action < DO_TRIP + p->menu.trip_count) {
+        const Trip *t = &p->menu.trips[action - DO_TRIP];
+        p->news_count = 0;
+        caravan_send(g, unit, t->city, t->help);
+        after_order(p, g);
+        return;
+    }
     if (action >= DO_ATTACK) {
         attack(p, g, action_target(g, unit, action));
         return;
@@ -230,7 +239,7 @@ static void obey(Player *p, Game *g, int action)
     case DO_GOTO: p->screen = SCREEN_GOTO; return;
     case DO_UPGRADE: unit_upgrade(g, unit); break;
     case DO_DISBAND: open_screen(p, SCREEN_DISBAND); return;
-    case DO_ATTACK: case DO_CARGO: break;
+    case DO_TRIP: case DO_ATTACK: case DO_CARGO: break;
     }
     after_order(p, g);
 }
@@ -500,6 +509,7 @@ static void press_a(Player *p, Game *g)
         open_screen(p, SCREEN_ORDERS);
         const Unit *u = &g->units[p->selected];
         p->menu.road_to = u->type == U_WORKER && !unit_aboard(g, p->selected) ? road_partner(g, g->now, u->at) + 1 : 0;
+        p->menu.trip_count = caravan_trips(g, p->selected, p->menu.trips, MENU_TRIPS);
         menu_orders(&p->menu, g, p->selected);
         while (p->menu.at < p->menu.count - 1 && !p->menu.lines[p->menu.at].on) p->menu.at++;     // the first that can be done
         return;
@@ -516,7 +526,7 @@ static void greet(Player *p, const Game *g)
     if (g->event_count < p->events_seen) p->events_seen = 0;
     for (; p->events_seen < g->event_count; p->events_seen++) {
         const Event *e = &g->events[p->events_seen];
-        if (e->who == g->now) tell_find(p, e);
+        if (e->who == g->now) tell_find(p, g, e);
         if (e->kind == EVENT_MET && (e->who == g->now || e->other == g->now)) tell(p, "You meet the %s.", player_name(g, e->who == g->now ? e->other : e->who));
     }
 }
@@ -618,7 +628,7 @@ void player_news(Player *p, const Game *g)
             if (pass == 0) {
                 if (e->kind == EVENT_CAPTURE && on_me) tell(p, "The %s take %s!", who, city_name(g, e->what));
                 if (e->kind == EVENT_SACKED && on_me) tell(p, "Raiders sack %s: %d gold lost!", city_name(g, e->what), e->extra);
-                if (mine) tell_find(p, e);
+                if (mine) tell_find(p, g, e);
                 if (e->kind == EVENT_WAR && on_me) tell(p, "The %s declare war on you!", who);
                 if (e->kind == EVENT_PEACE && (mine || on_me)) tell(p, "You are at peace with the %s.", player_name(g, mine ? e->other : e->who));
                 if (e->kind == EVENT_MET && (mine || on_me)) tell(p, "You meet the %s.", player_name(g, mine ? e->other : e->who));
@@ -710,6 +720,7 @@ const char *player_hint(const Player *p, const Game *g)
         else if (can_found) does = "A:orders, found city  ";
         else if (!u->moves) does = "";
         else if (u->type == U_WORKER) does = worker_hint(g, p->selected);
+        else if (u->type == U_CARAVAN) does = "A:orders, trade  ";
         else does = settler ? "Can't settle here  " : "A:orders  ";
     } else {
         int unit = my_unit_at(g, p->focus.cursor);
@@ -724,7 +735,7 @@ const char *player_hint(const Player *p, const Game *g)
 
 void player_info(const Player *p, const Game *g, char *out, int size)
 {
-    static const char *DOING[] = {"", "  holding", "  building", "  road", "  automatic", "  resting", "  on the way", "  road to a city", "  building"};
+    static const char *DOING[] = {"", "  holding", "  building", "  road", "  automatic", "  resting", "  on the way", "  road to a city", "  building", "  off to trade", "  off to a wonder"};
     Point at = p->focus.cursor;
     const Tile *t = &g->tiles[at.y][at.x];
     int unit = p->selected >= 0 && p->screen != SCREEN_GOTO ? p->selected : my_unit_at(g, at);

@@ -239,6 +239,20 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 #ifndef GALLEY_DEFENSE
 #define GALLEY_DEFENSE 9            // soldiers drown with it, so it should be hard to sink
 #endif
+// Caravans. Trading pays the base and a little for each tile between the two cities.
+#ifndef CARAVAN_COST
+#define CARAVAN_COST 40             // all of it goes into a wonder
+#endif
+#ifndef TRADE_BASE
+#define TRADE_BASE 10
+#endif
+#ifndef TRADE_STEP
+#define TRADE_STEP 3
+#endif
+#define TRADE_FAR 24                // further pays no more
+#ifndef TRADE_ABROAD
+#define TRADE_ABROAD 50             // percent more in someone else's city
+#endif
 // attack, defense, moves, range, cost, technology, name, what it becomes
 typedef struct {
     uint8_t attack, defense, moves, range, cost, tech, becomes;
@@ -264,7 +278,8 @@ typedef struct {
     [U_FRIGATE]   = {20, 18, 6, 2, 80, K_METALLURGY, U_IRONCLAD, "Frigate"}, \
     [U_GREAT]     = {0, 0, 4, 0, 0, NO_TECH, U_GREAT, "Great Person"}, \
     [U_GALLEON]   = {0, 18, 6, 0, 55, K_GUNPOWDER, U_GALLEON, "Galleon"}, \
-    [U_IRONCLAD]  = {32, 30, 6, 2, 115, K_INDUSTRY, U_IRONCLAD, "Ironclad"} }
+    [U_IRONCLAD]  = {32, 30, 6, 2, 115, K_INDUSTRY, U_IRONCLAD, "Ironclad"}, \
+    [U_CARAVAN]   = {0, 0, 2, 0, CARAVAN_COST, K_CURRENCY, U_CARAVAN, "Caravan"} }
 #define GALLEY_ROOM 4               // units it can carry
 #define GALLEON_ROOM 6
 

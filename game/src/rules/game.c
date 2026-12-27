@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "ai.h"
+#include "caravan.h"
 #include "city.h"
 #include "combat.h"
 #include "great.h"
@@ -161,9 +162,10 @@ static bool run_order(Game *g, TurnWork *w)
     while (w->index < g->unit_count) {
         int i = w->index++;
         const Unit *u = &g->units[i];
-        if (!u->active || !g->players[u->owner].human || (u->order != ORDER_GOTO && u->order != ORDER_AUTO && u->order != ORDER_ROUTE)) continue;
+        if (!u->active || !g->players[u->owner].human || (u->order != ORDER_GOTO && u->order != ORDER_AUTO && u->order != ORDER_ROUTE && u->order != ORDER_TRADE && u->order != ORDER_SUPPLY)) continue;
         if (u->order == ORDER_GOTO) unit_keep_going(g, i);
         else if (u->order == ORDER_ROUTE) unit_route(g, i);
+        else if (u->order != ORDER_AUTO) caravan_go(g, i);
         else if (u->type == U_WORKER) ai_worker(g, i);
         else ai_scout(g, i);
         return true;

@@ -288,7 +288,7 @@ static void rivals_use_the_new_boats(void)
             galleys += u->active && u->type == U_GALLEY && tech_known(&g, u->owner, K_INDUSTRY);
         }
     }
-    CHECK_MSG(galleons >= 12 && galleys <= 6, "%d galleons, %d ironclads, %d old galleys", galleons, ironclads, galleys);
+    CHECK_MSG(galleons >= 12 && galleys * 4 <= galleons, "%d galleons, %d ironclads, %d old galleys", galleons, ironclads, galleys);
 }
 
 int main(void)

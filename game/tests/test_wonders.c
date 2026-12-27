@@ -224,7 +224,7 @@ static void the_words_fit(void)
         CHECK_MSG(only == (strstr(b->help, "its city only") != NULL), "%s", b->help);
     }
     // The list leaves a gap before the arrow that says there is more.
-    Menu m;
+    Menu m = {0};
     game_setup(&g, 1, 4, 1);
     menu_wonders(&m, &g);
     for (int i = 0; i < m.count; i++) CHECK_MSG(strlen(m.lines[i].text) <= 42, "%s", m.lines[i].text);
@@ -251,7 +251,7 @@ static bool said(const Player *p, const char *words)
 static void the_screens_tell(void)
 {
     static Player p;
-    Menu m;
+    Menu m = {0};
     TreeText t;
     int a, b;
     two_cities(&a, &b);

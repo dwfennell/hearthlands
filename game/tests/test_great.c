@@ -119,7 +119,7 @@ static void rivals_use_theirs(void)
 static void the_screens_tell(void)
 {
     static Player p;
-    Menu m;
+    Menu m = {0};
     world();
     int c = settle_at(0, 20, 20), u = great_at(0, 20, 20);
     g.players[0].researching = K_POTTERY;

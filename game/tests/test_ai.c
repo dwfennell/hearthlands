@@ -123,8 +123,29 @@ static void people_get_a_grace_period(void)
     CHECK_MSG(wars > 0, "nobody ever attacked");
 }
 
+// At war with a people it has never found, a rival sends a few to look and keeps the rest at home.
+static void only_a_few_go_looking_for_an_enemy(void)
+{
+    game_setup(&g, 3, 4, 1);
+    for (int i = 0; i < g.unit_count; i++) if (g.units[i].type == U_SETTLER) unit_found(&g, i);
+    Point home = g.cities[player_capital(&g, 1)].center;
+    int first = g.unit_count, added = 0, away = 0;
+    for (int y = home.y - 3; y <= home.y + 3; y++)
+        for (int x = home.x - 3; x <= home.x + 3; x++)
+            if (added < 24 && map_inside(x, y) && path_open(&g, 1, x, y) && unit_at(&g, (Point){x, y}) < 0) added += unit_add(&g, U_HORSEMAN, 1, (Point){x, y}) >= 0;
+    CHECK_MSG(added >= 16, "%d", added);
+    g.players[1].relation[2] = g.players[2].relation[1] = WAR;
+    for (int turn = 0; turn < 4; turn++) game_end_turn(&g);
+    for (int i = first; i < first + added; i++) {
+        int dx = abs(g.units[i].at.x - home.x), dy = abs(g.units[i].at.y - home.y);
+        away += g.units[i].active && g.units[i].owner == 1 && (dx > dy ? dx : dy) > 5;
+    }
+    CHECK_MSG(away >= 1 && away <= 8, "%d of %d went", away, added);
+}
+
 int main(void)
 {
+    RUN(only_a_few_go_looking_for_an_enemy);
     RUN(people_get_a_grace_period);
     RUN(rivals_play_sound_games); RUN(island_games_are_sound_too); RUN(rivals_defend_and_take_open_cities); RUN(automatic_workers_keep_going); RUN(same_seed_same_game);
     return FINISH();
