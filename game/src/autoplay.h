@@ -33,7 +33,7 @@
 #define AUTO_SIZE 0
 #endif
 
-typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_FORT, SIGHT_WONDER, SIGHT_GREAT, SIGHT_HOME } Sight;
+typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_HOME } Sight;
 
 typedef struct {
     float at;               // seconds since power-on, or with SIGHTS since the last step
@@ -94,11 +94,17 @@ static const AutoStep AUTO_STEPS[] = {
     REST(5, SIGHT_CAMP, "camps"), LOOK(SIGHT_CAMP, "camp"), PLAY,
     REST(40, SIGHT_RAIDER, "raids"), LOOK(SIGHT_RAIDER, "raider"), LOOK(SIGHT_GOOD, "good"), PLAY,
     REST(45, SIGHT_GREAT, "born"), LOOK(SIGHT_GREAT, "great"), {0.3f, "orders", .a = true}, {0.6f, "great-orders", .shot = true}, {1, "back", .b = true}, PLAY,
-    REST(80, SIGHT_WONDER, "late"), LOOK(SIGHT_WONDER, "wonder"),
+    REST(80, SIGHT_WONDER, "late"), LOOK(SIGHT_WONDER, "wonder"), LOOK(SIGHT_LAWS, "laws"),
+    {0.5f, "menu", .l = true}, DOWN, DOWN, {0.4f, "government", .a = true}, DOWN, DOWN, {0.6f, "governments", .shot = true},
+    {1.2f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true},
     {0.5f, "menu", .l = true}, {0.6f, "game-menu", .shot = true}, {1, "still"},
-    DOWN, DOWN, DOWN, DOWN, {0.4f, "wonders", .a = true}, {0.6f, "wonder-list", .shot = true},
+    DOWN, DOWN, DOWN, DOWN, DOWN, {0.4f, "wonders", .a = true}, {0.6f, "wonder-list", .shot = true},
     {1.2f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true}, PLAY,
-    REST(82, SIGHT_FORT, "castles"), LOOK(SIGHT_FORT, "fort"), {0.5f, "done"},
+    REST(82, SIGHT_FORT, "castles"), LOOK(SIGHT_FORT, "fort"),
+#ifdef AUTO_ISLANDS
+    PLAY, REST(110, SIGHT_GALLEON, "fleet"), LOOK(SIGHT_GALLEON, "galleon"), PLAY, REST(130, SIGHT_IRONCLAD, "iron"), LOOK(SIGHT_IRONCLAD, "ironclad"),
+#endif
+    {0.5f, "done"},
 };
 #elif defined(AUTO_TOUR)
 // "make AUTOPLAY=1 TOUR=1" shows the land, a worker's orders and the tree.
@@ -136,8 +142,10 @@ static const AutoStep AUTO_STEPS[] = {
     {47.3f, "cities", .l = true},
     {47.8f, "down", .dir = {0, 1}},
     {47.9f, "stop"},
-    {48.2f, "down", .dir = {0, 1}},
-    {48.3f, "stop"},
+    {48.05f, "down", .dir = {0, 1}},
+    {48.15f, "stop"},
+    {48.3f, "down", .dir = {0, 1}},
+    {48.4f, "stop"},
     {48.6f, "cities", .a = true},
     {49.1f, "city", .a = true},
     {49.6f, "city-wide", .shot = true},
@@ -189,6 +197,8 @@ static const AutoStep AUTO_STEPS[] = {
     {119.9f, "up", .dir = {0, 0}},
     {120.1f, "down", .dir = {0, 1}},
     {120.2f, "up", .dir = {0, 0}},
+    {120.35f, "down", .dir = {0, 1}},
+    {120.45f, "up", .dir = {0, 0}},
     {120.5f, "rivals", .a = true},
     {121, "rivals-shot", .shot = true},
     {123, "back", .b = true},
@@ -246,8 +256,10 @@ static bool auto_is(const Game *g, int what, Point at)
     case SIGHT_CAMP: return t->camp;
     case SIGHT_RAIDER: return unit >= 0 && (t->visible & 1) && g->units[unit].owner == WILD && !t->camp;
     case SIGHT_GOOD: return t->good && t->worked && !t->density;
-    case SIGHT_FORT: return (t->castle || t->fort) && (t->visible & 1) && unit < 0;
+    case SIGHT_FORT: return (t->castle || t->fort) && (t->visible & 1) && unit < 0 && !t->density;
     case SIGHT_WONDER: for (int w = 0; w < WONDERS; w++) { Point spot; if (wonder_spot(g, w, &spot) && spot.x == at.x && spot.y == at.y) return true; } return false;
+    case SIGHT_LAWS: for (int w = W_HALL; w < WONDERS; w++) { Point spot; if (wonder_spot(g, w, &spot) && spot.x == at.x && spot.y == at.y) return true; } return false;
+    case SIGHT_GALLEON: case SIGHT_IRONCLAD: return unit >= 0 && (t->visible & 1) && g->units[unit].type == (what == SIGHT_GALLEON ? U_GALLEON : U_IRONCLAD);
     case SIGHT_GREAT: for (int i = 0; i < g->unit_count; i++) if (g->units[i].active && !g->units[i].owner && g->units[i].type == U_GREAT && g->units[i].at.x == at.x && g->units[i].at.y == at.y) return true; return false;
     default: return t->density && g->cities[t->city].owner == 0;
     }

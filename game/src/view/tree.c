@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../rules/government.h"
 #include "../rules/players.h"
 #include "../rules/rules.h"
 #include "../rules/units.h"
@@ -77,6 +78,8 @@ void tree_describe(TreeText *out, const Game *g, int tech)
         if (BUILDINGS[i].tech == tech) SAY(out->lines[n++], "%s: %s", BUILDINGS[i].name, BUILDINGS[i].help);
     if (tech == FORT_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Forts: built by workers, +%d%% defense", FORT_PERCENT);
     if (tech == CASTLE_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Castles: built by workers, +%d%% defense", CASTLE_PERCENT);
+    for (int i = 0; i < GOVERNMENTS && n < TREE_LINES - 1; i++)
+        if (GOVERNMENT[i].tech == tech) SAY(out->lines[n++], "%s: %s", GOVERNMENT[i].name, GOVERNMENT[i].good);
     for (int w = 0; w < WONDERS && n < TREE_LINES - 1; w++)
         if (WONDERS_OF_THE_WORLD[w].tech == tech) SAY(out->lines[n++], "%s: %s", WONDERS_OF_THE_WORLD[w].name, WONDERS_OF_THE_WORLD[w].help);
     for (int i = 0; i < TECHS; i++)
@@ -85,7 +88,8 @@ void tree_describe(TreeText *out, const Game *g, int tech)
 
 bool research_words(const Game *g, char *out, int size)
 {
-    int now = g->players[g->now].researching;
+    int now = g->players[g->now].researching, unrest = government_unrest_turns(g, g->now);
+    if (unrest) { snprintf(out, size, "Unrest: %d turn%s", unrest, unrest == 1 ? "" : "s"); return true; }
     if (now < TECHS) {
         int turns = tech_turns(g, g->now, now);
         if (turns < 0) snprintf(out, size, "%s", TECHNOLOGIES[now].name);

@@ -815,6 +815,47 @@ def frigate(team):
     return o.img
 
 
+def galleon(team):
+    """A fat merchant ship: high at the back, low in the middle, full sails."""
+    o = Obj()
+    hull(o, [(3, 14), (9, 13), (23, 20), (29, 23), (22, 25), (6, 19)],
+         [(1, 8), (7, 12), (7, 17), (20, 24), (29, 22), (26, 28), (20, 31), (7, 27), (3, 21)],
+         [(7, 17), (20, 24), (29, 22)])
+    o.draw.polygon([(1, 8), (4, 7), (10, 10), (7, 12)], fill=PAL["THATCH"])
+    o.draw.line([(1, 8), (7, 12), (7, 17)], fill=PAL["WOOD"], width=1)
+    for y in (12, 15):                              # lit windows in the stern
+        o.draw.point([(3, y), (5, y + 1)], fill=PAL["MARK"])
+    o.draw.line([(6, 22), (20, 28)], fill=PAL[f"TEAM{team}"], width=2)
+    o.draw.rectangle([14, 18, 16, 20], fill=PAL["THATCH"])
+    sail(o, 11, 3, 13, 6, 15)
+    sail(o, 20, 6, 17, 15, 25, team)
+    pennant(o, 11, 0, team)
+    return o.img
+
+
+def ironclad(team):
+    """Low and gray, with sloped iron sides, a round turret and a smoking funnel."""
+    o = Obj()
+    hull(o, [(2, 17), (8, 15), (24, 22), (30, 26), (22, 27), (5, 21)],
+         [(2, 17), (5, 21), (21, 28), (30, 25), (26, 30), (20, 31), (7, 26), (3, 21)],
+         [(2, 17), (5, 21), (21, 28), (30, 25)], ("STEEL", "STEEL_DK", "STONE_DK"))
+    o.draw.polygon([(6, 17), (8, 12), (13, 12), (19, 15), (19, 21), (16, 22)], fill=PAL["STEEL_DK"])
+    o.draw.polygon([(8, 12), (13, 12), (19, 15), (15, 17)], fill=PAL["STEEL"])
+    for x in (9, 13):
+        o.draw.rectangle([x, 16 + (x - 9) // 2, x + 1, 17 + (x - 9) // 2], fill=PAL["INK"])
+    o.draw.rectangle([10, 4, 13, 13], fill=PAL["INK"])
+    o.draw.line([(10, 5), (10, 13)], fill=PAL["STEEL_DK"])
+    o.draw.rectangle([10, 6, 13, 8], fill=PAL[f"TEAM{team}"])
+    o.draw.ellipse([5, 0, 9, 3], fill=PAL["STONE"])
+    o.draw.ellipse([8, 1, 12, 4], fill=PAL["SNOW"])
+    o.draw.ellipse([19, 19, 26, 25], fill=PAL["STEEL_DK"])
+    o.draw.ellipse([19, 17, 26, 22], fill=PAL["STEEL"])
+    o.draw.line([(24, 21), (30, 24)], fill=PAL["INK"], width=2)
+    o.draw.line([(4, 13), (4, 18)], fill=PAL["WOOD_DK"])
+    o.draw.rectangle([0, 12, 3, 15], fill=PAL[f"TEAM{team}"])
+    return o.img
+
+
 UNIT_SPRITES = {
     "settler": settler, "worker": lambda t: squad("worker", t, PAIR + [(23, 26)]),
     "scout": scout, "warrior": lambda t: squad("warrior", t, FOOT),
@@ -823,7 +864,7 @@ UNIT_SPRITES = {
     "catapult": catapult, "pikeman": lambda t: squad("pikeman", t, FOOT),
     "knight": lambda t: squad("knight", t, PAIR), "musketeer": lambda t: squad("musketeer", t, FOOT),
     "cannon": cannon, "cavalry": lambda t: squad("cavalry", t, PAIR),
-    "great": great, "galley": galley, "war_galley": war_galley, "frigate": frigate,
+    "great": great, "galley": galley, "war_galley": war_galley, "frigate": frigate, "galleon": galleon, "ironclad": ironclad,
 }
 
 
@@ -1040,6 +1081,53 @@ def wonder(kind):
         for u in (0.82, 0.92):                      # finished cannons
             x, y = o.at(u, 0.66, 1)
             o.draw.line([(x - 2, y), (x + 1, y - 1)], fill=PAL["INK"])
+    elif kind == 12:                                # Hall of Laws: a dome on a ring of columns, up some steps
+        o.tower(0.08, 0.08, 0.92, 0.92, 1, STONE, "STONE")
+        o.tower(0.14, 0.14, 0.86, 0.86, 3, STONE, "SNOW")
+        x, y = o.at(0.5, 0.5, 2)
+        o.draw.rectangle([x - 9, y - 9, x + 9, y + 2], fill=PAL["STONE_DK"])
+        for k in (-9, -5, -1, 3, 7):
+            o.draw.rectangle([x + k, y - 9, x + k + 1, y + 2 + (k in (-5, -1, 3))], fill=PAL["SNOW"])
+        o.draw.rectangle([x - 10, y - 11, x + 10, y - 9], fill=PAL["WALL"])
+        o.draw.line([(x - 10, y - 9), (x + 10, y - 9)], fill=PAL["WALL_DK"])
+        o.draw.pieslice([x - 8, y - 18, x + 8, y - 4], 180, 360, fill=PAL["FOREST_LT"])
+        o.draw.pieslice([x - 8, y - 18, x + 8, y - 4], 300, 360, fill=PAL["FOREST"])
+        o.draw.line([(x, y - 20), (x, y - 18)], fill=PAL["MARK"])
+    elif kind == 13:                                # Great Charter: the words themselves, cut in a tall stone
+        o.tower(0.10, 0.10, 0.90, 0.90, 2, STONE, "STONE")
+        o.tower(0.24, 0.24, 0.76, 0.76, 4, STONE, "SNOW")
+        x, y = o.at(0.5, 0.5, 3)
+        o.draw.rectangle([x - 6, y - 17, x + 6, y], fill=PAL["WALL"])
+        o.draw.rectangle([x + 5, y - 17, x + 7, y + 1], fill=PAL["WALL_DK"])
+        o.draw.ellipse([x - 8, y - 20, x + 8, y - 15], fill=PAL["SNOW"])
+        o.draw.line([(x - 7, y - 16), (x + 7, y - 16)], fill=PAL["WALL_DK"])
+        for k, wide in enumerate((8, 7, 8, 5)):
+            o.draw.line([(x - 4, y - 13 + k * 3), (x - 4 + wide, y - 13 + k * 3)], fill=PAL["WOOD_DK"])
+        o.draw.ellipse([x + 1, y - 4, x + 4, y - 1], fill=PAL["BANNER"])     # its seal
+        for u, v in ((0.14, 0.86), (0.86, 0.14)):
+            a, b = o.at(u, v, 2)
+            o.draw.line([(a, b), (a, b - 5)], fill=PAL["WOOD_DK"])
+            o.draw.rectangle([a - 1, b - 7, a + 1, b - 6], fill=PAL["MARK"])
+    elif kind == 14:                                # Royal Armory: a keep with battlements, shields on its walls, spears outside
+        o.walls(0.12, 0.12, 0.88, 0.80, 12, *STONE)
+        o.poly("STONE_DK", (0.12, 0.12, 12), (0.88, 0.12, 12), (0.88, 0.80, 12), (0.12, 0.80, 12))
+        for k in range(5):                          # battlements along both walls
+            t = k / 4
+            for u, v, color in ((0.12 + 0.76 * t, 0.80, "SNOW"), (0.88, 0.12 + 0.68 * t, "STONE")):
+                a, b = o.at(u, v, 12)
+                o.draw.rectangle([a - 1, b - 2, a, b], fill=PAL[color])
+        for u, v in ((0.24, 0.80), (0.76, 0.80), (0.88, 0.60), (0.88, 0.28)):
+            a, b = o.at(u, v, 7)
+            o.draw.rectangle([a - 1, b - 2, a + 1, b], fill=PAL["BANNER"])
+            o.draw.point([(a, b + 1)], fill=PAL["BANNER"])
+            o.draw.point([(a, b - 1)], fill=PAL["MARK"])
+        a, b = o.at(0.50, 0.80, 0)
+        o.draw.rectangle([a - 2, b - 6, a + 1, b], fill=PAL["WOOD_DK"])
+        o.draw.line([(a - 2, b - 4), (a + 1, b - 4)], fill=PAL["STEEL"])
+        for u in (0.12, 0.20, 0.80, 0.88):          # spears in racks
+            a, b = o.at(u, 0.96, 0)
+            o.draw.line([(a, b), (a, b - 6)], fill=PAL["THATCH"])
+            o.draw.point([(a, b - 8), (a, b - 7)], fill=PAL["SNOW"])
     else:                                           # Triumphal Arch
         o.walls(0.14, 0.34, 0.86, 0.68, 16, *STONE)
         o.poly("SNOW", (0.10, 0.30, 17), (0.90, 0.30, 17), (0.90, 0.72, 17), (0.10, 0.72, 17))
@@ -1123,7 +1211,7 @@ def main():
     for i in range(3):
         sprites[f"good{i}"] = good(i)
         sprites[f"obj_mountain{i}"] = mountain(i)
-    for i in range(12):
+    for i in range(15):
         sprites[f"wonder{i}"] = wonder(i)
     for name, make in UNIT_SPRITES.items():
         sprites[name] = make(0)

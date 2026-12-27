@@ -132,7 +132,7 @@ void map_view_init(void)
 {
     static const char *DENSITY[] = {"huts", "houses", "dense"};
     static const char *UNIT[UNIT_TYPES] = {"settler", "worker", "scout", "warrior", "archer", "spearman", "horseman",
-        "swordsman", "catapult", "pikeman", "knight", "musketeer", "cannon", "cavalry", "galley", "war_galley", "frigate", "great"};
+        "swordsman", "catapult", "pikeman", "knight", "musketeer", "cannon", "cavalry", "galley", "war_galley", "frigate", "great", "galleon", "ironclad"};
     static const struct { uint16_t sprite; const char *name; } ONE[] = {
         {SPR_COAST, "coast"}, {SPR_FOREST_FLOOR, "forest"}, {SPR_HILL_FLOOR, "hills"}, {SPR_MOUNTAIN_FLOOR, "mountain"},
         {SPR_CURSOR, "cursor"}, {SPR_CURSOR_HOLDING, "cursor_holding"}, {SPR_MARK_WORKED, "mark_worked"}, {SPR_MARK_TO_DO, "mark_to_do"},

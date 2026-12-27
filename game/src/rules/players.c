@@ -4,6 +4,7 @@
 
 #include <string.h>
 #include "city.h"
+#include "government.h"
 #include "rules.h"
 #include "units.h"
 
@@ -67,9 +68,9 @@ int tech_progress(const Game *g, int player)
 int tech_turns(const Game *g, int player, int tech)
 {
     const Player_State *p = &g->players[player];
-    int left = tech_cost(g, tech) - p->science;
-    if (left <= 0) return 1;
-    return p->science_rate > 0 ? (left + p->science_rate - 1) / p->science_rate : -1;
+    int left = tech_cost(g, tech) - p->science, wait = government_unrest_turns(g, player);
+    if (left <= 0) return 1 + wait;
+    return p->science_rate > 0 ? (left + p->science_rate - 1) / p->science_rate + wait : -1;
 }
 
 static void learn(Game *g, int player)
@@ -153,8 +154,26 @@ int player_bonus(const Game *g, int player, int bonus)
 
 // --- Wonders ---
 
-int wonder_holder(const Game *g, int wonder) { return g->wonders[wonder] ? g->cities[g->wonders[wonder] - 1].owner : NOBODY; }
-bool wonder_here(const Game *g, int city, int wonder) { return g->wonders[wonder] == city + 1; }
+_Static_assert(WONDERS <= WONDERS_ROOM + LATE_WONDERS, "a wonder with no place in the save");
+
+int wonder_city(const Game *g, int wonder)
+{
+    return (wonder < WONDERS_ROOM ? g->wonders[wonder] : g->late_wonders[wonder - WONDERS_ROOM]) - 1;
+}
+
+void wonder_place(Game *g, int wonder, int city)
+{
+    if (wonder < WONDERS_ROOM) g->wonders[wonder] = 1 + city;
+    else g->late_wonders[wonder - WONDERS_ROOM] = 1 + city;
+}
+
+int wonder_holder(const Game *g, int wonder)
+{
+    int city = wonder_city(g, wonder);
+    return city >= 0 ? g->cities[city].owner : NOBODY;
+}
+
+bool wonder_here(const Game *g, int city, int wonder) { return wonder_city(g, wonder) == city; }
 
 bool wonder_in(const Game *g, int city)
 {
@@ -165,10 +184,10 @@ bool wonder_in(const Game *g, int city)
 // In the streets of its city: the first takes the oldest tile but the center, and so on.
 bool wonder_spot(const Game *g, int wonder, Point *out)
 {
-    if (!g->wonders[wonder]) return false;
-    int city = g->wonders[wonder] - 1, before = 0, last = 0;
+    int city = wonder_city(g, wonder), before = 0, last = 0;
+    if (city < 0) return false;
     const City *c = &g->cities[city];
-    for (int w = 0; w < wonder; w++) before += g->wonders[w] == city + 1;
+    for (int w = 0; w < wonder; w++) before += wonder_here(g, city, w);
     *out = c->center;
     for (; before >= 0; before--) {
         int oldest = 0x10000;
@@ -205,7 +224,7 @@ static int upkeep(const Game *g, int player)
     }
     for (int i = 0; i < g->unit_count; i++)
         soldiers += g->units[i].active && g->units[i].owner == player && !unit_is_civilian(g->units[i].type);
-    int extra = soldiers - FREE_UNITS * cities;
+    int extra = soldiers - government_free_units(g, player) * cities;
     return total + (extra > 0 ? extra : 0);
 }
 
@@ -251,17 +270,18 @@ void player_take_turn(Game *g, int player)
                               (city_has(c, B_UNIVERSITY) ? UNIVERSITY_PERCENT : 0)) / 100;
     }
     int percent = income_percent(g, player);
-    gold = gold * (100 + (wonder_holder(g, W_BAZAAR) == player ? BAZAAR_PERCENT : 0)) / 100;
-    science = science * (100 + (wonder_holder(g, W_LIBRARY) == player ? GREAT_LIBRARY_PERCENT : 0)) / 100;
+    gold = gold * (100 + (wonder_holder(g, W_BAZAAR) == player ? BAZAAR_PERCENT : 0) + government_percent(g, player, EFFECT_GOLD)) / 100;
+    science = science * (100 + (wonder_holder(g, W_LIBRARY) == player ? GREAT_LIBRARY_PERCENT : 0) + government_percent(g, player, EFFECT_SCIENCE)) / 100;
     p->gold_rate = gold / 100 * (percent + player_bonus(g, player, BONUS_GOLD)) / 100 - upkeep(g, player);
     p->science_rate = (science + 50) / 100 * (percent + player_bonus(g, player, BONUS_SCIENCE)) / 100;
     int total = p->gold + p->gold_rate;
     if (total < 0) { disband_one(g, player); total = 0; }
     p->gold = total > 9999 ? 9999 : total;
     // Work done with no goal is kept, up to a point.
-    int stored = p->science + p->science_rate, most = p->researching == NO_TECH ? 200 : 30000;
+    int stored = p->science + (government_unrest(g, player) ? 0 : p->science_rate), most = p->researching == NO_TECH ? 200 : 30000;
     p->science = stored > most && stored > p->science ? (p->science > most ? p->science : most) : stored;
     learn(g, player);
+    government_take_turn(g, player);
     if (p->patience) p->patience--;
     for (int i = 0; i < MAX_PLAYERS; i++) if (p->since[i] < 255) p->since[i]++;
 }

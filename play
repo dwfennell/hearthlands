@@ -6,7 +6,8 @@
 #   R           R        Return   Start
 #   Q           L        Z        Z
 # Uses its own copy of the Ares settings, so your own settings stay unchanged.
-# Set ARES_DEFOCUS=Allow to keep it running while another window is in front.
+# Set ARES_DEFOCUS=Allow to keep it running while another window is in front,
+# and ARES_MUTE=true for no sound.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 rom="$root/game/${1:-game}.z64"
@@ -33,4 +34,5 @@ pad = "".join(f"  {name}: 0x1/0/{key};;\n" for name, key in keys.items())
 target.write_text(text + "VirtualPad1\n" + pad)
 PY
 exec "$ares" --settings-file "$settings" --setting "Input/Defocus=${ARES_DEFOCUS:-Pause}" \
+     --setting "Audio/Mute=${ARES_MUTE:-false}" \
      --system "Nintendo 64" --no-file-prompt "$rom"

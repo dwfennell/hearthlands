@@ -20,6 +20,8 @@ void war_declare(Game *g, int a, int b);
 void peace_make(Game *g, int a, int b);
 int  income_percent(const Game *g, int player);             // less or more for rivals
 int  player_bonus(const Game *g, int player, int bonus);     // how much of a Bonus its people have, or 0
+int  wonder_city(const Game *g, int wonder);                // where it is, or -1
+void wonder_place(Game *g, int wonder, int city);
 int  wonder_holder(const Game *g, int wonder);              // the player whose city has it, or NOBODY
 bool wonder_here(const Game *g, int city, int wonder);      // for those that help only their own city
 bool wonder_in(const Game *g, int city);                    // any of them; a city can only build one

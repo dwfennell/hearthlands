@@ -1,5 +1,6 @@
 // Buildings there can be only one of.
 #include "world.h"
+#include "../src/rules/government.h"
 #include "../src/rules/great.h"
 #include "../src/view/city_card.h"
 #include "../src/view/menu.h"
@@ -8,7 +9,7 @@
 
 static void finish(int city, int wonder)
 {
-    if (wonder_in(&g, city)) { g.wonders[wonder] = 1 + city; return; }      // more than one, as in older saves
+    if (wonder_in(&g, city)) { wonder_place(&g, wonder, city); return; }      // more than one, as in older saves
     g.cities[city].item = ITEM_WONDER(wonder);
     g.cities[city].build_store = WONDERS_OF_THE_WORLD[wonder].cost;
     city_produce(&g, city);
@@ -283,8 +284,37 @@ static void the_screens_tell(void)
     }
 }
 
+static void three_are_about_government(void)
+{
+    int a, b;
+    two_cities(&a, &b);
+    g.players[0].government = GOV_MONARCHY;                 // the hall: no unrest, but never two governments in one turn
+    finish(a, W_HALL);
+    CHECK(government_change(&g, 0, GOV_REPUBLIC) && !government_unrest(&g, 0) && government_of(&g, 0) == GOV_MONARCHY);
+    CHECK(!government_can_change(&g, 0, GOV_COUNCIL));
+    g.cities[a].item = ITEM_BUILDING(B_TEMPLE);
+    g.cities[a].build_store = 0;
+    city_produce(&g, a);
+    CHECK(g.cities[a].build_store > 0);
+    player_take_turn(&g, 0);
+    CHECK(government_of(&g, 0) == GOV_REPUBLIC && !government_unrest(&g, 0));
+
+    CHECK(government_free_units(&g, 0) == 0 && government_free_units(&g, 1) == FREE_UNITS);
+    finish(a, W_ARMORY);
+    CHECK(government_free_units(&g, 0) == ARMORY_UNITS);
+
+    finish(a, W_CHARTER);
+    CHECK(government_free_units(&g, 0) == FREE_UNITS + ARMORY_UNITS && government_percent(&g, 0, EFFECT_GOLD) == REPUBLIC_TRADE);
+    g.players[0].government = g.players[1].government = GOV_MONARCHY;
+    CHECK(government_percent(&g, 0, EFFECT_SCIENCE) == 0 && government_percent(&g, 0, EFFECT_FIGHT) == MONARCHY_FIGHT);
+    CHECK(government_percent(&g, 1, EFFECT_SCIENCE) == -MONARCHY_SCIENCE);
+    g.cities[a].owner = 1;                                  // they go with the city
+    CHECK(government_percent(&g, 1, EFFECT_SCIENCE) == 0 && government_percent(&g, 0, EFFECT_SCIENCE) == -MONARCHY_SCIENCE);
+}
+
 int main(void)
 {
+    RUN(three_are_about_government);
     RUN(only_one_city_can_have_it); RUN(the_loser_gets_gold_for_the_work); RUN(it_needs_its_idea);
     RUN(it_goes_with_the_city); RUN(each_does_what_it_says); RUN(two_help_only_their_own_city); RUN(the_late_ones_help_everywhere); RUN(one_in_each_city); RUN(gold_can_finish_one); RUN(the_words_fit);
     RUN(it_stands_in_its_city); RUN(rivals_build_them); RUN(the_screens_tell);

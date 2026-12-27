@@ -238,8 +238,62 @@ static void a_long_walk_can_start_aboard(void)
     CHECK(g.units[s].at.x == 12);
 }
 
+static void galleons_take_over_from_galleys(void)
+{
+    channel();
+    int port = settle_at(0, 19, 20), b = put(U_GALLEY, 0, 20, 20), n = 0;
+    everyone(K_SAILING);
+    CHECK(city_can_make(&g, port, ITEM_UNIT(U_GALLEY)) && !city_can_make(&g, port, ITEM_UNIT(U_GALLEON)));
+    everyone(K_GUNPOWDER);
+    CHECK(!city_can_make(&g, port, ITEM_UNIT(U_GALLEY)) && city_can_make(&g, port, ITEM_UNIT(U_GALLEON)));
+    CHECK(unit_is_boat(U_GALLEON) && !unit_is_soldier(U_GALLEON) && !unit_is_civilian(U_GALLEON) && UNITS[U_GALLEON].defense > UNITS[U_GALLEY].defense);
+    int s = put(U_WARRIOR, 0, 19, 21);
+    CHECK(unit_move(&g, s, 1, -1));
+    g.players[0].gold = 500;
+    CHECK(unit_upgrade_cost(&g, b) > 0 && unit_upgrade(&g, b) && g.units[b].type == U_GALLEON && unit_cargo_count(&g, b) == 1);     // nobody gets wet
+    for (int i = 0; i < 9; i++) n += unit_move(&g, put(U_WARRIOR, 0, 19, 20), 1, 0);
+    CHECK_MSG(n == GALLEON_ROOM - 1 && GALLEON_ROOM > GALLEY_ROOM, "%d", n);
+}
+
+static void ironclads_rule_the_late_sea(void)
+{
+    channel();
+    int port = settle_at(0, 19, 20);
+    everyone(K_METALLURGY);
+    CHECK(city_can_make(&g, port, ITEM_UNIT(U_FRIGATE)) && !city_can_make(&g, port, ITEM_UNIT(U_IRONCLAD)));
+    everyone(K_INDUSTRY);
+    CHECK(!city_can_make(&g, port, ITEM_UNIT(U_FRIGATE)) && city_can_make(&g, port, ITEM_UNIT(U_IRONCLAD)));
+    CHECK(unit_is_boat(U_IRONCLAD) && !unit_capacity(U_IRONCLAD) && UNITS[U_FRIGATE].becomes == U_IRONCLAD);
+    int i = put(U_IRONCLAD, 0, 20, 30), f = put(U_FRIGATE, 1, 22, 30);
+    int hits = combat_odds(&g, i, (Point){22, 30}), back = combat_odds(&g, f, (Point){20, 30});
+    CHECK_MSG(hits >= back * 3 / 2, "%d %d", hits, back);
+}
+
+static void rivals_use_the_new_boats(void)
+{
+    int galleons = 0, ironclads = 0, galleys = 0;
+    for (int seed = 1; seed <= 6; seed++) {
+        game_setup_world(&g, seed, 4, 1, WORLD_ISLANDS);
+        g.players[0].human = 0;
+        while (!g.win_kind) {
+            game_end_turn(&g);
+            for (int i = 0; i < g.event_count; i++) {
+                galleons += g.events[i].kind == EVENT_BUILT && g.events[i].what == ITEM_UNIT(U_GALLEON);
+                ironclads += g.events[i].kind == EVENT_BUILT && g.events[i].what == ITEM_UNIT(U_IRONCLAD);
+            }
+        }
+        for (int i = 0; i < g.unit_count; i++) {
+            const Unit *u = &g.units[i];
+            galleons += u->active && u->type == U_GALLEON;
+            galleys += u->active && u->type == U_GALLEY && tech_known(&g, u->owner, K_INDUSTRY);
+        }
+    }
+    CHECK_MSG(galleons >= 12 && galleys <= 6, "%d galleons, %d ironclads, %d old galleys", galleons, ironclads, galleys);
+}
+
 int main(void)
 {
+    RUN(galleons_take_over_from_galleys); RUN(ironclads_rule_the_late_sea); RUN(rivals_use_the_new_boats);
     RUN(a_loaded_galley_is_never_let_go_for_gold); RUN(boarding_ends_standing_orders); RUN(a_long_walk_can_start_aboard);
     RUN(rivals_earn_less_among_islands);
     RUN(the_army_at_home_is_not_forgotten);

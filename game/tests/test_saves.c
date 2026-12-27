@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../src/rules/game.h"
+#include "../src/rules/players.h"
 #include "../src/view/pack.h"
 #include "old_save.h"
 #include "../src/view/slots.h"
@@ -190,8 +191,41 @@ static void records_can_grow(void)
     CHECK(pack(&(PackPart){before, 3, 20, 4}, 1, out, 20) == 0);
 }
 
+// Three real games, saved before there were governments and the last three wonders.
+static void saves_from_before_governments_open(void)
+{
+    static const struct { int turn, cities, wonders, size; } WAS[SLOTS] = {{60, 21, 3, 0}, {110, 18, 8, 0}, {87, 36, 8, MAP_LARGE}};
+    FILE *f = fopen("tests/before_governments.sav", "rb");
+    CHECK(f && fread(memory, 1, sizeof memory, f) == sizeof memory);
+    if (f) fclose(f);
+    switch_on();
+    for (int s = 0; s < SLOTS; s++) {
+        int built = 0;
+        CHECK(slots_read(&slots, s, &g) && g.turn == WAS[s].turn && g.city_count == WAS[s].cities && g.size == WAS[s].size);
+        for (int w = 0; w < WONDERS; w++) { bool stands = wonder_holder(&g, w) != NOBODY; built += stands; CHECK(!stands || w < W_HALL); }
+        CHECK_MSG(built == WAS[s].wonders, "%d", built);
+        for (int p = 0; p < SEATS; p++) CHECK(!g.players[p].government && !g.players[p].changing);
+        for (int i = 0; i < 15; i++) game_end_turn(&g);
+        CHECK(slots_write(&slots, s, &g) && slots_read(&slots, s, &copy) && copy.turn == g.turn);
+    }
+}
+
+static void governments_and_late_wonders_are_kept(void)
+{
+    empty();
+    a_game(&g, 12, 40, 0);
+    g.players[1].government = GOV_REPUBLIC, g.players[1].becoming = GOV_COUNCIL, g.players[1].changing = 2;
+    wonder_place(&g, W_CHARTER, 1);
+    wonder_place(&g, W_WALL, 0);
+    CHECK(slots_write(&slots, 0, &g));
+    switch_on();
+    CHECK(slots_read(&slots, 0, &copy) && copy.players[1].becoming == GOV_COUNCIL && copy.players[1].changing == 2 && copy.players[1].government == GOV_REPUBLIC);
+    CHECK(wonder_here(&copy, 1, W_CHARTER) && wonder_here(&copy, 0, W_WALL) && copy.size == g.size);
+}
+
 int main(void)
 {
+    RUN(saves_from_before_governments_open); RUN(governments_and_late_wonders_are_kept);
     RUN(records_can_grow); RUN(a_loaded_game_goes_on_the_same); RUN(slots_are_apart); RUN(a_save_cut_short_does_no_harm);
     RUN(a_game_from_before_slots_becomes_the_first); RUN(damaged_saves_are_refused);
     RUN(a_game_that_does_not_fit_keeps_the_last_save); RUN(long_games_fit);

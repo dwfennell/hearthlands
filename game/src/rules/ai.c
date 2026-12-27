@@ -8,6 +8,7 @@
 #include <string.h>
 #include "city.h"
 #include "combat.h"
+#include "government.h"
 #include "great.h"
 #include "map.h"
 #include "path.h"
@@ -239,7 +240,7 @@ static int ambition(const Game *g, int player, int other)
 static bool can_sail(const Game *g)
 {
     Point dock;
-    if (!tech_known(g, ai.player, UNITS[U_GALLEY].tech)) return false;
+    if (!tech_known(g, ai.player, UNITS[U_GALLEY].tech) && !tech_known(g, ai.player, UNITS[U_GALLEON].tech)) return false;
     for (int i = 0; i < g->city_count; i++) if (mine(g, i) && city_dock(g, i, false, &dock)) return true;
     return false;
 }
@@ -367,6 +368,63 @@ static bool is_army(const Game *g, int unit)
     return u->active && u->owner == ai.player && unit_is_soldier(u->type) && !unit_aboard(g, unit) && ai.post[unit] == NO_CITY;
 }
 
+// What a government is worth each turn, in hundredths of a gold.
+#ifndef FIGHT_WORTH
+#define FIGHT_WORTH 1               // for each soldier and percent
+#endif
+#ifndef WAR_WORTH
+#define WAR_WORTH 2                 // and more in a war
+#endif
+#ifndef MAKE_WORTH
+#define MAKE_WORTH 14               // tenths of a gold for each production
+#endif
+#ifndef LEARN_WORTH
+#define LEARN_WORTH 40              // tenths of a gold for each science, as it lasts
+#endif
+static int government_worth(const Game *g, int player, int government)
+{
+    const GovernmentInfo *t = &GOVERNMENT[government];
+    const Player_State *p = &g->players[player];
+    int trade = 0, made = 0, soldiers = 0, cities = 0;
+    for (int i = 0; i < g->city_count; i++)
+        if (g->cities[i].owner == player) { cities++; trade += g->cities[i].trade; made += g->cities[i].production; }
+    for (int i = 0; i < g->unit_count; i++) soldiers += g->units[i].active && g->units[i].owner == player && !unit_is_civilian(g->units[i].type);
+    int unpaid = soldiers - t->free_units * cities, fight = FIGHT_WORTH + (p->stance >= STANCE_PREPARE ? WAR_WORTH : 0) + NATURE[p->nature].war / 4;
+    return t->percent[EFFECT_PRODUCTION] * made * MAKE_WORTH / 10 + (t->percent[EFFECT_GOLD] + t->percent[EFFECT_SCIENCE] * LEARN_WORTH / 10 * (NATURE[p->nature].science + 4) / 10) * trade / 2 +
+           t->percent[EFFECT_FIGHT] * soldiers * fight - (unpaid > 0 ? unpaid * 100 : 0);
+}
+
+// The way each people likes to live, when little speaks against it.
+static const uint8_t FAVORITE[PEOPLES] = {
+    [ASHFOLK] = GOV_MONARCHY, [TIDEWARDENS] = GOV_REPUBLIC, [OAKHOLDERS] = GOV_REPUBLIC,
+    [STONEKIN] = GOV_COUNCIL, [SUNFIELDERS] = GOV_COUNCIL, [FROSTMERE] = GOV_MONARCHY};
+#ifndef FAVOR
+#define FAVOR 10                    // percent of all it makes and earns
+#endif
+
+// Changes only for something clearly better, as it costs some turns of work.
+#ifndef CHANGE_TURNS
+#define CHANGE_TURNS 25             // to earn back what the unrest costs
+#endif
+static void choose_government(Game *g)
+{
+    int me = ai.player, best = GOV_CHIEFDOM, most = 0, trade = 0, made = 0;
+#ifdef FORCE_GOVERNMENT              // for measuring them against each other
+    government_change(g, me, (g->seed + me) % GOVERNMENTS);
+    return;
+#endif
+    if (ai.threatened >= 0) return;
+    for (int i = 0; i < g->city_count; i++) if (mine(g, i)) { trade += g->cities[i].trade; made += g->cities[i].production; }
+    int all = made * MAKE_WORTH / 10 + trade * LEARN_WORTH / 20, lost = all * 100 * (wonder_holder(g, W_HALL) == me ? 0 : UNREST_TURNS) / CHANGE_TURNS;
+    int liked = FAVORITE[g->players[me].nature], now = government_worth(g, me, g->players[me].government) + (g->players[me].government == liked ? all * FAVOR : 0);
+    for (int i = 0; i < GOVERNMENTS; i++) {
+        if (!government_can_change(g, me, i)) continue;
+        int gain = government_worth(g, me, i) + (i == liked ? all * FAVOR : 0) - now - lost;
+        if (gain > most) most = gain, best = i;
+    }
+    government_change(g, me, best);
+}
+
 static void plan(Game *g)
 {
     Player_State *p = &g->players[ai.player];
@@ -407,6 +465,7 @@ static void plan(Game *g)
                p->gold < 25 || p->gold_rate < 0 ? FOCUS_GOLD :
                NATURE[p->nature].science >= 6 && p->gold > 60 ? FOCUS_SCIENCE : FOCUS_BALANCED;
     if (p->researching == NO_TECH) p->researching = ai_pick_tech(g, ai.player);
+    choose_government(g);
 }
 
 // An army that goes by sea sets out once it is aboard, or the boats are full.
@@ -593,6 +652,9 @@ static int wonder_worth(const Game *g, int city, int wonder)
     case W_HOSPITAL: return worth - 6 + n->war * 2;
     case W_FOUNDRY: return worth + n->expand;
     case W_ARCH: return worth - 8 + n->war * 3;
+    case W_HALL: return worth - 16;                         // they rarely change
+    case W_CHARTER: return g->players[c->owner].government == GOV_CHIEFDOM ? 0 : worth;
+    case W_ARMORY: return worth - 10 + n->war * 2 + (g->players[c->owner].government == GOV_REPUBLIC ? 8 : 0);
     case WONDERS: break;
     }
     return 0;
@@ -630,12 +692,13 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
     if (soldiers) {
         bool danger = ai.danger[c->center.y][c->center.x] > 0;
         int settlers = count_making(g, c->owner, ITEM_UNIT(U_SETTLER));
-        int galleys = count_making(g, c->owner, ITEM_UNIT(U_GALLEY)), fleet = galleys_wanted(g, p, cities);
-        if (galleys < fleet && !danger) OFFER(ITEM_UNIT(U_GALLEY), galleys ? 88 : 84);
-        int warships = count_making(g, c->owner, ITEM_UNIT(U_WAR_GALLEY)) + count_making(g, c->owner, ITEM_UNIT(U_FRIGATE));
+        int galleys = count_making(g, c->owner, ITEM_UNIT(U_GALLEY)) + count_making(g, c->owner, ITEM_UNIT(U_GALLEON)), fleet = galleys_wanted(g, p, cities);
+        for (int boat = U_GALLEY; boat <= U_GALLEON && galleys < fleet && !danger; boat += U_GALLEON - U_GALLEY) OFFER(ITEM_UNIT(boat), galleys ? 88 : 84);
+        int warships = count_making(g, c->owner, ITEM_UNIT(U_WAR_GALLEY)) + count_making(g, c->owner, ITEM_UNIT(U_FRIGATE)) + count_making(g, c->owner, ITEM_UNIT(U_IRONCLAD));
         if ((ai.overseas || ai.sea_foes) && warships < 1 + galleys * ESCORTS / 100 && can_afford(g, c->owner)) {
             OFFER(ITEM_UNIT(U_WAR_GALLEY), 80);
             OFFER(ITEM_UNIT(U_FRIGATE), 82);
+            OFFER(ITEM_UNIT(U_IRONCLAD), 84);
         }
         bool room = ai.sites || (ai.far_sites && galleys);
         if (room && settlers < 1 + (ai.sites && g->world == WORLD_LAND ? cities / 3 : 0) && c->population >= SETTLER_CITY_MIN - 1 && !danger)
@@ -1030,6 +1093,8 @@ static bool run_galley(Game *g, int unit)
     for (int i = unit_cargo(g, unit, -1); i >= 0; i = unit_cargo(g, unit, i)) { count++; settling |= g->units[i].type == U_SETTLER; }
     if (!count) {
         u->order = ORDER_NONE;
+        int cost = unit_upgrade_cost(g, unit);
+        if (cost && p->gold >= cost + 30) { unit_upgrade(g, unit); return false; }
         if (ai.pickup[u->at.y][u->at.x] == 0) return false;
         if (walk(g, unit, ai.pickup)) return true;
         if (ai.pickup[u->at.y][u->at.x] != PATH_FAR) return false;

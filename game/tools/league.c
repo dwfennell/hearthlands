@@ -8,6 +8,7 @@
 #include "../src/rules/map.h"
 #include "../src/rules/players.h"
 #include "../src/rules/rules.h"
+#include "../src/rules/units.h"
 
 static int by_size(const void *a, const void *b) { return *(const int *)a - *(const int *)b; }
 static int middle(int *v, int n) { qsort(v, n, sizeof *v, by_size); return n ? v[n / 2] : 0; }
@@ -21,6 +22,7 @@ int main(int argc, char **argv)
     static int ends[5], wins[PEOPLES], played[PEOPLES], seat[MAX_PLAYERS], length[20000];
     static int cities[4][80000], people[4][80000], tech[4][80000], share[4][20000], count[4], biggest[80000];
     static int greats, camps, huts, sacked;
+    static int ruled[GOVERNMENTS], ruled_won[GOVERNMENTS], changes;
     static int stood[WONDERS], theirs[WONDERS];
     static long made[ITEM_COUNT], shots, fights, won, captures, wars, peaces, broke, dead, won_by[UNIT_TYPES], fought_by[UNIT_TYPES];
     static int forts[20000], castles[20000];
@@ -42,11 +44,12 @@ int main(int argc, char **argv)
                     Point a = g.cities[e->what].center, b = g.cities[player_capital(&g, e->who)].center;
                     by_sea += land[a.y][a.x] != land[b.y][b.x];
                 }
-                sunk += (e->kind == EVENT_FIGHT || e->kind == EVENT_SHOT) && e->extra && e->foe != NOBODY && e->foe >= U_GALLEY;
+                sunk += (e->kind == EVENT_FIGHT || e->kind == EVENT_SHOT) && e->extra && e->foe != NOBODY && unit_is_boat(e->foe);
                 wars += e->kind == EVENT_WAR;
                 peaces += e->kind == EVENT_PEACE;
                 broke += e->kind == EVENT_BROKE;
                 dead += e->kind == EVENT_DESTROYED;
+                changes += e->kind == EVENT_GOVERNMENT;
                 sacked += e->kind == EVENT_SACKED;
                 if (e->kind == EVENT_TECH) { tech_turn[e->what] += g.turn; tech_count[e->what]++; }
             }
@@ -72,6 +75,7 @@ int main(int argc, char **argv)
         for (int a = 0; a < players; a++) for (int b = 0; b < a; b++) met += g.players[a].relation[b] != UNMET;
         for (int y = 0; y < map_size; y++) for (int x = 0; x < map_size; x++) camps += g.tiles[y][x].camp, huts += g.tiles[y][x].hut, forts[n] += g.tiles[y][x].fort, castles[n] += g.tiles[y][x].castle;
         for (int w = 0; w < WONDERS; w++) if (wonder_holder(&g, w) != NOBODY) stood[w]++, theirs[w] += wonder_holder(&g, w) == g.winner;
+        for (int p = 0; p < players; p++) ruled[g.players[p].government]++, ruled_won[g.players[p].government] += p == g.winner;
         for (int p = 0; p < players; p++) greats += g.players[p].greats;
         ends[g.win_kind]++;
         length[n] = g.turn;
@@ -90,6 +94,8 @@ int main(int argc, char **argv)
     printf("\nforts at the end: %d, of which %d castles", middle(forts, games), middle(castles, games));
     printf("\ncamps and villages left: %.1f, %.1f   sacked %.1f", (double)camps / games, (double)huts / games, (double)sacked / games);
     printf("\ngreat people: %.1f each game", (double)greats / games);
+    printf("\ngovernments at the end (and how many of those won), %.1f changes each game:", (double)changes / games);
+    for (int i = 0; i < GOVERNMENTS; i++) printf("  %s %d (%d%%)", GOVERNMENT[i].name, ruled[i], ruled[i] ? 100 * ruled_won[i] / ruled[i] : 0);
     printf("\nwonders, percent of games built (and of those, held by the winner):");
     for (int w = 0; w < WONDERS; w++) printf("  %s %d (%d)", WONDERS_OF_THE_WORLD[w].name, 100 * stood[w] / games, stood[w] ? 100 * theirs[w] / stood[w] : 0);
     printf("\nsea, each game: %.1f captures from the sea  %.1f cities founded abroad  %.1f pairs met  %.1f boats sunk", (double)by_sea / games, (double)abroad / games, (double)met / games, (double)sunk / games);

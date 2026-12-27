@@ -11,14 +11,14 @@
 
 bool unit_is_civilian(int type) { return type == U_SETTLER || type == U_WORKER || type == U_GREAT; }
 
-bool unit_is_boat(int type) { return type >= U_GALLEY && type <= U_FRIGATE; }
+bool unit_is_boat(int type) { return (type >= U_GALLEY && type <= U_FRIGATE) || type == U_GALLEON || type == U_IRONCLAD; }
 bool unit_is_soldier(int type) { return type > U_SCOUT && type < U_GALLEY; }
 int unit_needs(int type)
 {
     if (type == U_HORSEMAN || type == U_KNIGHT || type == U_CAVALRY) return GOOD_HORSES;
     return type >= U_SWORDSMAN && unit_is_soldier(type) ? GOOD_IRON : GOOD_NONE;
 }
-int unit_capacity(int type) { return type == U_GALLEY ? GALLEY_ROOM : 0; }
+int unit_capacity(int type) { return type == U_GALLEY ? GALLEY_ROOM : type == U_GALLEON ? GALLEON_ROOM : 0; }
 
 bool unit_aboard(const Game *g, int unit)
 {

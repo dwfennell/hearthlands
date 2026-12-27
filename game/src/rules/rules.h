@@ -133,6 +133,32 @@ extern const PeopleInfo PEOPLE[PEOPLES];
     [SUNFIELDERS] = {"Sunfielders", BONUS_SETTLING, 25, "Settlers and workers cost less"}, \
     [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 40, "Soldiers defend harder"} }
 
+// Governments, in percent.
+#ifndef MONARCHY_FIGHT
+#define MONARCHY_FIGHT 30
+#endif
+#ifndef MONARCHY_SCIENCE
+#define MONARCHY_SCIENCE 10         // less
+#endif
+#ifndef REPUBLIC_TRADE
+#define REPUBLIC_TRADE 10
+#endif
+#ifndef COUNCIL_PRODUCTION
+#define COUNCIL_PRODUCTION 20
+#endif
+#ifndef COUNCIL_GOLD
+#define COUNCIL_GOLD 10             // less
+#endif
+#define UNREST_TURNS 2              // for each change
+typedef enum { EFFECT_FIGHT, EFFECT_PRODUCTION, EFFECT_GOLD, EFFECT_SCIENCE, EFFECTS } Effect;
+typedef struct { uint8_t tech, free_units; int8_t percent[EFFECTS]; const char *name, *good, *bad; } GovernmentInfo;
+extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
+#define GOVERNMENT_TABLE { \
+    [GOV_CHIEFDOM] = {NO_TECH, FREE_UNITS, {0}, "Chiefdom", "No strengths", "No weaknesses"}, \
+    [GOV_MONARCHY] = {K_IRON, FREE_UNITS, {[EFFECT_FIGHT] = MONARCHY_FIGHT, [EFFECT_SCIENCE] = -MONARCHY_SCIENCE}, "Monarchy", "Soldiers fight 30% better", "10% less science"}, \
+    [GOV_REPUBLIC] = {K_PHILOSOPHY, 0, {[EFFECT_GOLD] = REPUBLIC_TRADE, [EFFECT_SCIENCE] = REPUBLIC_TRADE}, "Republic", "+10% gold and science", "Every soldier costs gold"}, \
+    [GOV_COUNCIL]  = {K_GUILDS, FREE_UNITS, {[EFFECT_PRODUCTION] = COUNCIL_PRODUCTION, [EFFECT_GOLD] = -COUNCIL_GOLD}, "Guild Council", "+20% production", "10% less gold"} }
+
 // Fighting.
 #define HEALTH 10
 #define WOUND 2                     // lost in each round
@@ -233,11 +259,14 @@ typedef struct {
     [U_MUSKETEER] = {17, 20, 2, 1, 60, K_GUNPOWDER, U_MUSKETEER, "Musketeers"}, \
     [U_CANNON]    = {22, 6, 2, 2, 78, K_METALLURGY, U_CANNON, "Cannon"}, \
     [U_CAVALRY]   = {26, 16, 4, 1, 84, K_TACTICS, U_CAVALRY, "Cavalry"}, \
-    [U_GALLEY]    = {0, GALLEY_DEFENSE, 5, 0, 30, K_SAILING, U_GALLEY, "Galley"}, \
+    [U_GALLEY]    = {0, GALLEY_DEFENSE, 5, 0, 30, K_SAILING, U_GALLEON, "Galley"}, \
     [U_WAR_GALLEY] = {11, 9, 5, 1, 40, K_NAVIGATION, U_FRIGATE, "War Galley"}, \
-    [U_FRIGATE]   = {20, 18, 6, 2, 80, K_METALLURGY, U_FRIGATE, "Frigate"}, \
-    [U_GREAT]     = {0, 0, 4, 0, 0, NO_TECH, U_GREAT, "Great Person"} }
+    [U_FRIGATE]   = {20, 18, 6, 2, 80, K_METALLURGY, U_IRONCLAD, "Frigate"}, \
+    [U_GREAT]     = {0, 0, 4, 0, 0, NO_TECH, U_GREAT, "Great Person"}, \
+    [U_GALLEON]   = {0, 18, 6, 0, 55, K_GUNPOWDER, U_GALLEON, "Galleon"}, \
+    [U_IRONCLAD]  = {32, 30, 6, 2, 115, K_INDUSTRY, U_IRONCLAD, "Ironclad"} }
 #define GALLEY_ROOM 4               // units it can carry
+#define GALLEON_ROOM 6
 
 typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; } BuildingInfo;
 #define BUILDING_TABLE { \
@@ -266,6 +295,7 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
 #define HOSPITAL_TIMES 2
 #define FOUNDRY_PERCENT 15
 #define ARCH_PERCENT 20
+#define ARMORY_UNITS 2
 #define WONDER_TABLE { \
     [W_WALL]       = {160, K_MASONRY, 0, "Great Wall", "+50% defense in all cities"}, \
     [W_LIGHTHOUSE] = {160, K_SAILING, 0, "Great Lighthouse", "+3 trade in seaside cities"}, \
@@ -278,7 +308,10 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
     [W_THEATER]    = {320, K_LEARNING, 0, "Royal Theater", "+50% renown for great people"}, \
     [W_HOSPITAL]   = {360, K_GUNPOWDER, 0, "Royal Hospital", "Soldiers heal twice as fast"}, \
     [W_FOUNDRY]    = {400, K_METALLURGY, 0, "Great Foundry", "+15% production in cities"}, \
-    [W_ARCH]       = {420, K_TACTICS, 0, "Triumphal Arch", "+20% attack for all soldiers"} }
+    [W_ARCH]       = {420, K_TACTICS, 0, "Triumphal Arch", "+20% attack for all soldiers"}, \
+    [W_HALL]       = {260, K_GUILDS, 0, "Hall of Laws", "Change government at once"}, \
+    [W_CHARTER]    = {340, K_BANKING, 0, "Great Charter", "No bad side to your government"}, \
+    [W_ARMORY]     = {200, K_IRON, 0, "Royal Armory", "2 more free soldiers per city"} }
 
 // Great people: renown each turn is 1 for each temple, monument, library and university.
 #define WONDER_RENOWN 3

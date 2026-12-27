@@ -26,7 +26,7 @@ typedef struct { int8_t x, y; } Point;
 typedef enum {
     U_SETTLER, U_WORKER, U_SCOUT, U_WARRIOR, U_ARCHER, U_SPEARMAN, U_HORSEMAN, U_SWORDSMAN,
     U_CATAPULT, U_PIKEMAN, U_KNIGHT, U_MUSKETEER, U_CANNON, U_CAVALRY,
-    U_GALLEY, U_WAR_GALLEY, U_FRIGATE, U_GREAT, UNIT_TYPES      // see unit_is_soldier and the like
+    U_GALLEY, U_WAR_GALLEY, U_FRIGATE, U_GREAT, U_GALLEON, U_IRONCLAD, UNIT_TYPES      // see unit_is_soldier and the like
 } UnitType;
 
 typedef enum {
@@ -43,9 +43,11 @@ typedef enum {
 // Only one city in the world can have each of these.
 typedef enum {
     W_WALL, W_LIGHTHOUSE, W_LIBRARY, W_GARDENS, W_ACADEMY, W_BAZAAR,
-    W_COLOSSUS, W_CATHEDRAL, W_THEATER, W_HOSPITAL, W_FOUNDRY, W_ARCH, WONDERS
+    W_COLOSSUS, W_CATHEDRAL, W_THEATER, W_HOSPITAL, W_FOUNDRY, W_ARCH,
+    W_HALL, W_CHARTER, W_ARMORY, WONDERS
 } Wonder;
-#define WONDERS_ROOM 12             // what a save has room for
+#define WONDERS_ROOM 12             // the first ones; saves have those in one place and the later ones in another
+#define LATE_WONDERS 3
 
 // What a city is making: nothing, a unit, a building, gold, or a wonder.
 #define ITEM_NONE 0
@@ -98,6 +100,7 @@ typedef struct {
 } Unit;
 
 typedef enum { ASHFOLK, TIDEWARDENS, OAKHOLDERS, STONEKIN, SUNFIELDERS, FROSTMERE, PEOPLES, ANYONE = 0xFF } People;
+typedef enum { GOV_CHIEFDOM, GOV_MONARCHY, GOV_REPUBLIC, GOV_COUNCIL, GOVERNMENTS } Government;
 typedef enum { UNMET, PEACE, WAR } Relation;
 typedef enum { FOCUS_BALANCED, FOCUS_GOLD, FOCUS_SCIENCE } Focus_Kind;
 typedef enum { STANCE_EXPAND, STANCE_BUILD, STANCE_PREPARE, STANCE_ATTACK, STANCE_DEFEND } Stance;
@@ -120,6 +123,7 @@ typedef struct {
     uint8_t goods;                              // those it holds, as bits; see player_holds
     uint8_t greats;                             // great people born so far
     uint16_t renown;                            // toward the next
+    uint8_t government, becoming, changing;     // becoming: the next one, after `changing` more turns
 } Player_State;
 
 typedef enum { CHANGE_BUILD, CHANGE_SHRINK, CHANGE_ROAD, CHANGE_FARM } ChangeKind;
@@ -132,7 +136,8 @@ typedef enum {
     EVENT_GREAT,                    // someone was born: what = the city
     EVENT_VILLAGE,                  // what = a Gift, extra = how much
     EVENT_CAMP,                     // cleared: extra = gold
-    EVENT_SACKED                    // by raiders: what = the city, extra = gold
+    EVENT_SACKED,                   // by raiders: what = the city, extra = gold
+    EVENT_GOVERNMENT                // a new one begins: what = a Government
 } EventKind;
 // Fights: who = attacker, other = defender, what = attacking unit type, extra = 1 if it won,
 // foe = defending unit type, or NOBODY for a militia.
@@ -149,6 +154,7 @@ typedef struct {
     uint16_t unit_count;
     uint8_t wonders[WONDERS_ROOM];      // 1 + the city that has it, or 0
     uint8_t size;                       // tiles across, or 0 for the usual
+    uint8_t late_wonders[LATE_WONDERS]; // the same for those past WONDERS_ROOM; see wonder_city
     Player_State players[SEATS];
     Tile tiles[MAP_MAX][MAP_MAX];       // [y][x], as far as map_size
     City cities[MAX_CITIES];

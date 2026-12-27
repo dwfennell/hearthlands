@@ -5,6 +5,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include "names.h"
+#include "../rules/government.h"
 #include "../rules/great.h"
 #include "../rules/wild.h"
 #include "../rules/ai.h"
@@ -299,6 +300,7 @@ static void update_menu(Player *p, Game *g)
     case SCREEN_RIVALS: menu_rivals(m, g); break;
     case SCREEN_CITIES: menu_cities(m, g); break;
     case SCREEN_WONDERS: menu_wonders(m, g); break;
+    case SCREEN_GOVERNMENT: menu_government(m, g); break;
     case SCREEN_HELP: menu_help(m, g); break;
     case SCREEN_ENDING: menu_ending(m, g); break;
     case SCREEN_ATTACK: {
@@ -375,10 +377,17 @@ static void choose(Player *p, Game *g)
         if (value == GAME_FOCUS) g->players[g->now].focus = (g->players[g->now].focus + 1) % 3;
         if (value == GAME_RESEARCH) open_research(p, g);
         if (value == GAME_RIVALS) open_screen(p, SCREEN_RIVALS);
+        if (value == GAME_GOVERNMENT) open_screen(p, SCREEN_GOVERNMENT);
         if (value == GAME_WONDERS) open_screen(p, SCREEN_WONDERS);
         if (value == GAME_CITIES) open_screen(p, SCREEN_CITIES);
         if (value == GAME_HELP) open_screen(p, SCREEN_HELP);
         if (value == GAME_TITLE) p->quit = true;
+        break;
+    case SCREEN_GOVERNMENT:
+        if (value < 0 || !government_change(g, g->now, value)) break;
+        p->news_count = 0;
+        tell(p, "%s begins in %d turn%s.", GOVERNMENT[value].name, g->players[g->now].changing, g->players[g->now].changing == 1 ? "" : "s");
+        p->screen = SCREEN_MAP;
         break;
     case SCREEN_ATTACK:
         attack(p, g, p->target);
@@ -403,7 +412,7 @@ static void back(Player *p, Game *g)
         g->players[p->offer].offers &= ~(1 << g->now);
         g->players[p->offer].patience = PATIENCE_TURNS;
     }
-    bool nested = p->screen == SCREEN_HELP || p->screen == SCREEN_RIVALS || p->screen == SCREEN_CITIES;
+    bool nested = p->screen == SCREEN_HELP || p->screen == SCREEN_RIVALS || p->screen == SCREEN_CITIES || p->screen == SCREEN_GOVERNMENT;
     p->offer = -1;
     p->learned[0] = 0;
     if (nested) open_screen(p, SCREEN_GAME);
@@ -529,7 +538,7 @@ static void pass_news(Player *p, float dt)
 
 bool player_update(Player *p, Game *g, Input in, float dt)
 {
-    pass_news(p, dt);
+    if (p->screen == SCREEN_MAP) pass_news(p, dt);           // nobody can read it under a list
     if (p->selected >= 0 && (!g->units[p->selected].active || g->units[p->selected].owner != g->now)) p->selected = -1;
     greet(p, g);
     raise_matters(p, g);
@@ -626,6 +635,9 @@ void player_news(Player *p, const Game *g)
                     if (known) tell(p, "The %s build the %s!", who, item_name(e->what));
                     else tell(p, "Someone has built the %s!", item_name(e->what));
                 }
+                if (e->kind == EVENT_GOVERNMENT && mine) tell(p, "Your people are a %s now.", GOVERNMENT[e->what].name);
+                for (int i = 0; i < GOVERNMENTS && e->kind == EVENT_TECH && mine; i++)
+                    if (GOVERNMENT[i].tech == e->what) tell(p, "You can become a %s: L:menu", GOVERNMENT[i].name);
                 if (e->kind == EVENT_TECH && mine) SAY(p->learned, "Learned: %s", TECHNOLOGIES[e->what].name);
             } else {
                 if (e->kind == EVENT_CAPTURE && !mine && known && is_capital(g, e->what)) {

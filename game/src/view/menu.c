@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include "names.h"
 #include "../rules/city.h"
+#include "../rules/government.h"
 #include "../rules/great.h"
 #include "../rules/combat.h"
 #include "../rules/players.h"
@@ -223,7 +224,7 @@ void menu_rivals(Menu *m, const Game *g)
     if (g->players[g->now].people) SAY(m->note, "You: %s.", PEOPLE[g->players[g->now].people - 1].good_at);
     if (p >= 0) {
         m->team = p;
-        if (g->players[p].people) SAY(m->note, "%s: %s.", player_name(g, p), PEOPLE[g->players[p].people - 1].good_at);
+        if (g->players[p].people) SAY(m->note, "%s. %s.", GOVERNMENT[government_of(g, p)].name, PEOPLE[g->players[p].people - 1].good_at);
         if (g->players[g->now].relation[p] == WAR) SAY(m->foot, "A:offer peace  B:back");
         else if (war_allowed(g, g->now, p)) SAY(m->foot, "A:declare war  B:back");
         else SAY(m->foot, "Treaty: %d more turns  B:back", TRUCE_TURNS - g->players[g->now].since[p]);
@@ -245,6 +246,26 @@ void menu_wonders(Menu *m, const Game *g)
     menu_move(m, 0);
     SAY(m->note, "%s.", WONDERS_OF_THE_WORLD[m->lines[m->at].value].help);
     SAY(m->foot, "Each city can build one  B:back");
+}
+
+void menu_government(Menu *m, const Game *g)
+{
+    const Player_State *p = &g->players[g->now];
+    menu_clear(m, "How shall we rule?");
+    for (int i = 0; i < GOVERNMENTS; i++) {
+        const char *name = GOVERNMENT[i].name;
+        if (p->changing && i == p->becoming) menu_add(m, i, false, "%-14s begins in %d turn%s", name, p->changing, p->changing == 1 ? "" : "s");
+        else if (i == p->government) menu_add(m, i, false, "%-14s %s", name, government_unrest(g, g->now) ? "gone" : "now");
+        else if (!tech_known(g, g->now, GOVERNMENT[i].tech)) menu_add(m, i, false, "%-14s needs %s", name, TECHNOLOGIES[GOVERNMENT[i].tech].name);
+        else menu_add(m, i, government_can_change(g, g->now, i), "%s", name);
+    }
+    menu_move(m, 0);
+    const GovernmentInfo *t = &GOVERNMENT[m->lines[m->at].value];
+    SAY(m->info[0], "Good: %s", t->good);
+    SAY(m->info[1], "Bad:  %s", t->bad);
+    if (wonder_holder(g, W_HALL) == g->now) SAY(m->note, "The Hall of Laws: it begins next turn.");
+    else SAY(m->note, "%d turns of unrest: nothing made or learned.", UNREST_TURNS);
+    SAY(m->foot, menu_value(m) >= 0 ? "A:change  B:back" : "B:back");
 }
 
 void menu_cities(Menu *m, const Game *g)
@@ -272,6 +293,8 @@ void menu_game(Menu *m, const Game *g)
     if (p->researching < TECHS) menu_add(m, GAME_RESEARCH, true, "Learning: %s", TECHNOLOGIES[p->researching].name);
     else menu_add(m, GAME_RESEARCH, true, "Learning: nothing yet");
     menu_add(m, GAME_FOCUS, true, "Trade goes to: %s", FOCUS[p->focus % 3]);
+    if (p->changing) menu_add(m, GAME_GOVERNMENT, true, "Government: %s in %d turn%s", GOVERNMENT[p->becoming].name, p->changing, p->changing == 1 ? "" : "s");
+    else menu_add(m, GAME_GOVERNMENT, true, "Government: %s", GOVERNMENT[government_of(g, g->now)].name);
     menu_add(m, GAME_CITIES, true, "Your cities");
     menu_add(m, GAME_RIVALS, true, "Rivals");
     menu_add(m, GAME_WONDERS, true, "Wonders");

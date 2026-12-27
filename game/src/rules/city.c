@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include "government.h"
 #include "map.h"
 #include "players.h"
 #include "rules.h"
@@ -526,7 +527,7 @@ bool city_can_make(const Game *g, int city, int item)
         return tech_known(g, c->owner, u->tech) && !outdated && (!unit_is_boat(item - 1) || city_dock(g, city, false, &dock)) && (item == c->item || units_room(g, c->owner));
     }
     if (item == ITEM_WEALTH) return true;
-    if (ITEM_IS_WONDER(item)) return !g->wonders[item - ITEM_WONDER(0)] && !wonder_in(g, city) && tech_known(g, c->owner, WONDERS_OF_THE_WORLD[item - ITEM_WONDER(0)].tech);
+    if (ITEM_IS_WONDER(item)) return wonder_city(g, item - ITEM_WONDER(0)) < 0 && !wonder_in(g, city) && tech_known(g, c->owner, WONDERS_OF_THE_WORLD[item - ITEM_WONDER(0)].tech);
     if (!ITEM_IS_BUILDING(item)) return false;
     return !city_has(c, item - 32) && tech_known(g, c->owner, BUILDINGS[item - 32].tech);
 }
@@ -534,6 +535,7 @@ bool city_can_make(const Game *g, int city, int item)
 int city_production(const Game *g, const City *c)
 {
     int percent = income_percent(g, c->owner) + (city_has(c, B_WORKSHOP) ? WORKSHOP_PERCENT : 0) + player_bonus(g, c->owner, BONUS_PRODUCTION) +
+                  government_percent(g, c->owner, EFFECT_PRODUCTION) +
                   (wonder_holder(g, W_FOUNDRY) == c->owner ? FOUNDRY_PERCENT : 0);
     int made = c->production * percent / 100;
     return made < 1 ? 1 : made;
@@ -543,7 +545,7 @@ int city_turns_to_make(const Game *g, int city, int item)
 {
     const City *c = &g->cities[city];
     int missing = city_item_cost(g, city, item) - c->build_store, made = city_production(g, c);
-    return missing <= 0 ? 1 : (missing + made - 1) / made;
+    return government_unrest_turns(g, c->owner) + (missing <= 0 ? 1 : (missing + made - 1) / made);
 }
 
 void city_set_item(Game *g, int city, int item)
@@ -610,6 +612,7 @@ void city_produce(Game *g, int city)
         c->item = better != ITEM_NONE && city_can_make(g, city, better) ? better : ITEM_NONE;
         cost = city_item_cost(g, city, c->item);
     }
+    if (government_unrest(g, c->owner)) return;
     if (c->item == ITEM_WEALTH) {
         Player_State *p = &g->players[c->owner];
         p->gold += (city_production(g, c) * WEALTH_PERCENT + 99) / 100;
@@ -635,7 +638,7 @@ void city_produce(Game *g, int city)
         }
         g->units[unit].veteran = type > U_SCOUT && (city_has(c, B_BARRACKS) || wonder_holder(g, W_ACADEMY) == c->owner);
         if (type == U_SETTLER) for (int i = 0; i < SETTLER_PEOPLE; i++) city_shrink(g, city, false);
-    } else if (ITEM_IS_WONDER(made)) g->wonders[made - ITEM_WONDER(0)] = 1 + city;
+    } else if (ITEM_IS_WONDER(made)) wonder_place(g, made - ITEM_WONDER(0), city);
     else c->buildings |= 1 << (made - 32);
     c->build_store -= cost;
     if (c->build_store > cost / 2) c->build_store = cost / 2;
