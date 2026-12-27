@@ -4,7 +4,7 @@ A turn-based strategy game for the **Nintendo 64**, in the spirit of the first t
 Civilizations. Found cities, watch them spread along rivers and coasts, and hold
 the land against up to three rivals who have plans of their own.
 
-![Turn 90: a red army marches through Oakheart, between towns, forest and mountains](docs/demo/shots/hero.png)
+![Turn 86: red Oakheart among forest and towns, with soldiers on the roads](docs/demo/shots/hero.png)
 
 It is written in C with [libdragon](https://github.com/DragonMinded/libdragon) and
 runs as an ordinary N64 ROM, tried in the Ares emulator and on a real console with a
@@ -47,7 +47,7 @@ There are four ways to win:
 
 | | |
 |---|---|
-| ![Red cities grown together around a forest](docs/demo/shots/rise.png) | ![Red and teal soldiers fight beside purple Alderford](docs/demo/shots/war.png) |
+| ![Two red cities grown together by the sea](docs/demo/shots/rise.png) | ![Red soldiers and catapults attack blue Highstone](docs/demo/shots/war.png) |
 | ![An island full of fields and houses, with surf along its shore](docs/demo/shots/sea.png) | ![The city screen, with units and buildings to make](docs/demo/shots/city.png) |
 | ![A great person in a long robe stands in Icewater, under a yellow arrow](docs/demo/shots/great.png) | ![A stone fort guards the fields between red and blue towns](docs/demo/shots/fort.png) |
 | ![The title screen, with gold letters and a cartridge sticker](docs/demo/shots/title.png) | ![The setup screen: players, rivals, peoples, difficulty, world and map](docs/demo/shots/setup.png) |

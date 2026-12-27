@@ -12,25 +12,23 @@
 #include "../rules/map.h"
 #include "../rules/rules.h"
 
-#define FONT_ID 1
 #define MARGIN 16           // TVs can hide the edges of the picture
 #define LETTER 6
 #define LINE 10
 #define RGB(pal) RGBA32((pal) >> 16 & 255, (pal) >> 8 & 255, (pal) & 255, 255)
 
-enum { STYLE_PLAIN, STYLE_FAINT, STYLE_GOLD, STYLE_FOOD, STYLE_PRODUCTION, STYLE_TRADE, STYLES };
+enum { STYLE_PLAIN, STYLE_FAINT, STYLE_GOLD, STYLE_FOOD, STYLE_PRODUCTION, STYLE_TRADE, STYLE_INK };
+static const uint32_t STYLE[] = {PAL_SNOW, PAL_FAINT, PAL_CURSOR, PAL_FOOD, PAL_PRODUCTION, PAL_TRADE, PAL_INK};
 static const uint32_t TEAM[] = {PAL_TEAM0, PAL_TEAM1, PAL_TEAM2, PAL_TEAM3};
 static const uint32_t TEAM_DARK[] = {PAL_TEAM0_DK, PAL_TEAM1_DK, PAL_TEAM2_DK, PAL_TEAM3_DK};
 
+static sprite_t *hud_letters, *hud_cloth;                       // art/make_hud.py draws these
 static sprite_t *title_logo, *title_letters, *title_corner, *title_side, *title_sticker;
 
 void hud_init(void)
 {
-    static const uint32_t COLORS[] = {PAL_SNOW, PAL_FAINT, PAL_CURSOR, PAL_FOOD, PAL_PRODUCTION, PAL_TRADE};
-    rdpq_font_t *font = rdpq_font_load_builtin(FONT_BUILTIN_DEBUG_MONO);
-    for (int i = 0; i < STYLES; i++)
-        rdpq_font_style(font, i, &(rdpq_fontstyle_t){.color = RGB(COLORS[i]), .outline_color = RGB(PAL_INK)});
-    rdpq_text_register_font(FONT_ID, font);
+    hud_letters = sprite_load("rom:/hud_letters.ia4.sprite");
+    hud_cloth = sprite_load("rom:/hud_cloth.ia4.sprite");
     title_logo = sprite_load("rom:/title_logo.ci4.sprite");
     title_letters = sprite_load("rom:/title_letters.ci4.sprite");
     title_corner = sprite_load("rom:/title_corner.ci4.sprite");
@@ -38,14 +36,61 @@ void hud_init(void)
     title_sticker = sprite_load("rom:/title_sticker.ci8.sprite");
 }
 
-// Laying out letters is slow, and most frames say the same as the last. So the boxes and
-// words of a frame are listed first, and only drawn anew if something in the list changed.
-#define ITEMS 160
+// Most frames say the same as the last. So the shapes and words of a frame are listed
+// first, and only drawn anew if something in the list changed.
+#define ITEMS 320
 #define WORDS 4096
-typedef struct { int16_t x0, y0, x1, y1, words; uint8_t style; color_t color; } Item;     // words: place in `said`, or -1 for a box
+enum { FLAT, CLOTH, LETTERS };                                  // cloth: ribbed, like the border of the title
+enum { TOP_LEFT = 1, TOP_RIGHT = 2, BOTTOM_LEFT = 4, BOTTOM_RIGHT = 8, ALL_ROUND = 15, INWARD = 16 };
+typedef struct {
+    int16_t x0, y0, x1, y1;
+    uint8_t kind, corners, round;                               // which corners are rounded, and how much
+    int16_t words;                                              // place in `said`
+    uint32_t pal;
+} Item;
 static Item items[ITEMS];
 static char said[WORDS];
 static int item_count, said_count;
+
+// How far in each row starts, from the corner on, for each amount of rounding.
+#define ROUND_MOST 6
+static const uint8_t INSET[ROUND_MOST + 1][ROUND_MOST] = {{0}, {1}, {2, 1}, {3, 1, 1}, {4, 2, 1, 1}, {5, 3, 2, 1, 1}, {6, 4, 3, 2, 1, 1}};
+
+static void fill(const Item *t, int x0, int y0, int x1, int y1)
+{
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > 320) x1 = 320;
+    if (y1 > 240) y1 = 240;
+    if (x0 >= x1 || y0 >= y1) return;
+    if (t->kind == CLOTH) rdpq_texture_rectangle(TILE1, x0, y0, x1, y1, x0 & 15, y0 & 15);
+    else rdpq_fill_rectangle(x0, y0, x1, y1);
+}
+
+static void draw_shape(const Item *t)
+{
+    int r = t->round;
+    const uint8_t *inset = INSET[r];
+    if (t->corners & INWARD) {                                  // fills the angle between two edges
+        for (int i = 0; i < r; i++) fill(t, t->x1 - inset[i], t->y1 - 1 - i, t->x1, t->y1 - i);
+        return;
+    }
+    for (int i = 0; i < r; i++) {
+        fill(t, t->x0 + (t->corners & TOP_LEFT ? inset[i] : 0), t->y0 + i, t->x1 - (t->corners & TOP_RIGHT ? inset[i] : 0), t->y0 + i + 1);
+        fill(t, t->x0 + (t->corners & BOTTOM_LEFT ? inset[i] : 0), t->y1 - 1 - i, t->x1 - (t->corners & BOTTOM_RIGHT ? inset[i] : 0), t->y1 - i);
+    }
+    fill(t, t->x0, t->y0 + r, t->x1, t->y1 - r);
+}
+
+static void draw_letters(const Item *t)
+{
+    int x = t->x0, y = t->y0 - 7;
+    for (const char *c = &said[t->words]; *c; c++, x += LETTER) {
+        int at = *c - ' ';
+        if (at > 0 && at < 96 && x >= 0 && x <= 320 - LETTER && y >= 0 && y <= 230)
+            rdpq_texture_rectangle(TILE0, x, y, x + LETTER, y + 10, at % 16 * 8, at / 16 * 10);
+    }
+}
 
 static void show_items(void)
 {
@@ -54,37 +99,143 @@ static void show_items(void)
     uint32_t key = item_count;
     for (int i = 0; i < item_count; i++) {
         const Item *t = &items[i];
-        key = replay_mix(replay_mix(key, (uint32_t)t->x0 << 16 | (uint16_t)t->y0), t->style);
-        if (t->words < 0) key = replay_mix(replay_mix(key, (uint32_t)t->x1 << 16 | (uint16_t)t->y1), color_to_packed32(t->color));
-        else for (const char *c = &said[t->words]; *c; c++) key = replay_mix(key, *c);
+        key = replay_mix(replay_mix(key, (uint32_t)t->x0 << 16 | (uint16_t)t->y0), t->pal);
+        if (t->kind == LETTERS) for (const char *c = &said[t->words]; *c; c++) key = replay_mix(key, *c);
+        else key = replay_mix(replay_mix(key, (uint32_t)t->x1 << 16 | (uint16_t)t->y1), t->kind << 16 | t->corners << 8 | t->round);
     }
     if (!replay_run(&replay, key)) {
+        // Both pictures fit in texture memory together, so they are loaded once.
+        rdpq_tex_multi_begin();
+        rdpq_sprite_upload(TILE0, hud_letters, NULL);
+        rdpq_sprite_upload(TILE1, hud_cloth, &(rdpq_texparms_t){.s.repeats = REPEAT_INFINITE, .t.repeats = REPEAT_INFINITE});
+        rdpq_tex_multi_end();
+        int mode = -1;
         for (int i = 0; i < item_count; i++) {
             const Item *t = &items[i];
-            if (t->words < 0) {
-                rdpq_set_mode_fill(t->color);
-                rdpq_fill_rectangle(t->x0, t->y0, t->x1, t->y1);
-            } else rdpq_text_printn(&(rdpq_textparms_t){.style_id = t->style}, FONT_ID, t->x0, t->y0, &said[t->words], strlen(&said[t->words]));
+            bool flat = t->kind == FLAT;
+            if (flat) rdpq_set_mode_fill(RGB(t->pal));
+            else if (mode != 1) {
+                rdpq_set_mode_standard();
+                rdpq_mode_combiner(RDPQ_COMBINER_TEX_FLAT);
+                rdpq_mode_alphacompare(1);
+            }
+            mode = !flat;
+            if (!flat) rdpq_set_prim_color(RGB(t->pal));
+            if (t->kind == LETTERS) draw_letters(t);
+            else draw_shape(t);
         }
         replay_end(&replay);
     }
     item_count = said_count = 0;
 }
 
-static void box(int x0, int y0, int x1, int y1, color_t color)
+static void shape(int kind, int x0, int y0, int x1, int y1, int corners, int round, uint32_t pal)
 {
     if (item_count == ITEMS) show_items();
-    items[item_count++] = (Item){x0 < 0 ? 0 : x0, y0 < 0 ? 0 : y0, x1 > 320 ? 320 : x1, y1 > 240 ? 240 : y1, -1, 0, color};
+    if (x1 > x0 && y1 > y0) items[item_count++] = (Item){x0, y0, x1, y1, kind, corners, round, 0, pal};
 }
 
+static void box(int x0, int y0, int x1, int y1, uint32_t pal) { shape(FLAT, x0, y0, x1, y1, 0, 0, pal); }
+
+static void letters(int x, int y, int style, const char *words, int count)
+{
+    if (count <= 0 || count >= WORDS) return;
+    if (item_count == ITEMS || said_count + count + 1 > WORDS) show_items();
+    memcpy(&said[said_count], words, count);
+    said[said_count + count] = 0;
+    items[item_count++] = (Item){.x0 = x, .y0 = y, .kind = LETTERS, .words = said_count, .pal = STYLE[style]};
+    said_count += count + 1;
+}
+
+// "A:" and the like stand for a button of the controller. Returns its letters, or 0.
+static int button(const char *words, uint32_t *pal)
+{
+    static const struct { const char *name; uint32_t pal; } BUTTONS[] = {
+        {"A:", PAL_BUTTON_A}, {"B:", PAL_BUTTON_B}, {"C:", PAL_BUTTON_C}, {"START:", PAL_BUTTON_START},
+        {"L:", PAL_BUTTON_GRAY}, {"R:", PAL_BUTTON_GRAY}, {"Z:", PAL_BUTTON_GRAY},
+    };
+    for (int i = 0; i < 7; i++) {
+        int n = strlen(BUTTONS[i].name);
+        if (!strncmp(words, BUTTONS[i].name, n)) { *pal = BUTTONS[i].pal; return n - 1; }
+    }
+    return 0;
+}
+
+// Words, with the buttons in them drawn in the colors they have on the controller. y: the
+// line the letters stand on. Every letter takes the same room, buttons and all.
 static void text(int x, int y, int style, const char *words)
 {
-    int bytes = strlen(words) + 1;
-    if (item_count == ITEMS || said_count + bytes > WORDS) show_items();
-    if (bytes > WORDS) return;
-    memcpy(&said[said_count], words, bytes);
-    items[item_count++] = (Item){.x0 = x, .y0 = y, .words = said_count, .style = style};
-    said_count += bytes;
+    int from = 0, i = 0;
+    while (words[i]) {
+        uint32_t pal;
+        int n = i == 0 || words[i - 1] == ' ' ? button(&words[i], &pal) : 0;
+        if (!n) { i++; continue; }
+        letters(x + from * LETTER, y, style, &words[from], i - from);
+        int left = x + i * LETTER, right = left + n * LETTER + 3;
+        shape(FLAT, left - 1, y - 9, right + 1, y + 3, ALL_ROUND, 3, PAL_INK);
+        shape(FLAT, left, y - 8, right, y + 2, ALL_ROUND, 2, pal);
+        letters(left + 2, y, pal == PAL_BUTTON_C ? STYLE_INK : STYLE_PLAIN, &words[i], n);
+        i += n + 1;
+        from = i;
+    }
+    letters(x + from * LETTER, y, style, &words[from], i - from);
+}
+
+// --- Frames: dark, gold, dark and a lit edge around cloth, like the border of the title ---
+
+static uint32_t team(const uint32_t colors[], int player) { return colors[player % MAX_PLAYERS]; }
+
+static void frame(int x0, int y0, int x1, int y1, int corners, uint32_t lit, uint32_t cloth)
+{
+    const uint32_t EDGES[] = {PAL_INK, PAL_MARK, PAL_INK, lit};
+    for (int i = 0; i < 4; i++) shape(FLAT, x0 + i, y0 + i, x1 - i, y1 - i, corners, 6 - i, EDGES[i]);
+    shape(CLOTH, x0 + 4, y0 + 4, x1 - 4, y1 - 4, corners, 2, cloth);
+}
+
+// The heading inside a frame, in the player's color.
+static void heading(int x0, int y0, int x1, int y1, int player, const char *words)
+{
+    shape(FLAT, x0 + 3, y0 + 3, x1 - 3, y1, TOP_LEFT | TOP_RIGHT, 3, team(TEAM, player));
+    shape(CLOTH, x0 + 4, y0 + 4, x1 - 4, y1, TOP_LEFT | TOP_RIGHT, 2, team(TEAM_DARK, player));
+    box(x0 + 3, y1, x1 - 3, y1 + 1, PAL_INK);
+    box(x0 + 3, y1 + 1, x1 - 3, y1 + 2, PAL_MARK);
+    box(x0 + 3, y1 + 2, x1 - 3, y1 + 3, PAL_INK);
+    if (words) text(x0 + 9, y1 - 3, STYLE_GOLD, words);
+}
+
+#define TOP_END 27
+static void top_bar(int player)
+{
+    shape(CLOTH, 0, 0, 320, 23, 0, 0, team(TEAM_DARK, player));
+    box(0, 23, 320, 24, PAL_INK);
+    box(0, 24, 320, 26, PAL_MARK);
+    box(0, 26, 320, TOP_END, PAL_INK);
+}
+
+// The bar along the bottom. Its edge sweeps up and around a box in the corner, if there is one.
+static void bottom_bar(int y, int card_x, int card_y)
+{
+    static const struct { uint8_t in; uint32_t pal; } EDGES[] = {{0, PAL_INK}, {1, PAL_MARK}, {3, PAL_INK}, {4, PAL_FOG_LT}, {5, PAL_FOG}};
+    for (int i = 0; i < 5; i++) {
+        int in = EDGES[i].in, kind = i == 4 ? CLOTH : FLAT;
+        shape(kind, 0, y + in, 320, 240, 0, 0, EDGES[i].pal);
+        if (card_x >= 320) continue;
+        shape(kind, card_x + in, card_y + in, 320, y + in, TOP_LEFT, 6 - in, EDGES[i].pal);
+        shape(kind, card_x + in - ROUND_MOST, y + in - ROUND_MOST, card_x + in, y + in, INWARD, in + 1, EDGES[i].pal);
+    }
+}
+
+// The line of a list that is chosen.
+static void chosen_line(int x0, int y, int x1)
+{
+    shape(FLAT, x0, y, x1, y + LINE + 1, ALL_ROUND, 2, PAL_CHOSEN_LT);
+    shape(FLAT, x0 + 1, y + 1, x1 - 1, y + LINE, ALL_ROUND, 1, PAL_CHOSEN);
+}
+
+static void progress(int x, int y, int width, int percent, uint32_t pal)
+{
+    box(x - 1, y, x + width + 1, y + 3, PAL_INK);
+    box(x, y + 1, x + width * percent / 100, y + 2, pal);
 }
 
 static void text_right(int y, int style, const char *words) { text(320 - MARGIN - (int)strlen(words) * LETTER, y, style, words); }
@@ -100,8 +251,13 @@ void hud_draw_cities(const Game *g, Camera cam)
         map_view_place(cam, c->center.x, c->center.y, &x, &y);
         x += 16 - width / 2;
         y += 15;
-        box(x - 3, y, x + width + 3, y + 10, RGB(TEAM_DARK[c->owner]));
-        if (c->damage) box(x - 3, y + 10, x - 3 + (width + 6) * (HEALTH - c->damage) / HEALTH, y + 12, RGB(PAL_BANNER));
+        shape(FLAT, x - 5, y - 2, x + width + 4, y + 12, ALL_ROUND, 3, PAL_INK);
+        shape(FLAT, x - 4, y - 1, x + width + 3, y + 11, ALL_ROUND, 2, team(TEAM, c->owner));
+        shape(FLAT, x - 4, y, x + width + 3, y + 11, ALL_ROUND, 2, team(TEAM_DARK, c->owner));
+        if (c->damage) {
+            box(x - 3, y + 11, x + width + 2, y + 14, PAL_INK);
+            box(x - 2, y + 11, x - 2 + (width + 3) * (HEALTH - c->damage) / HEALTH, y + 13, PAL_BANNER);
+        }
         text(x, y + 8, STYLE_PLAIN, label);
     }
 }
@@ -111,15 +267,13 @@ static void draw_menu(const Menu *m)
     int infos = (m->info[0][0] != 0) + (m->info[1][0] != 0), rows = m->count < MENU_ROWS ? m->count : MENU_ROWS;
     int height = 17 + (infos ? infos * LINE + 3 : 0) + rows * LINE + (m->note[0] ? LINE + 3 : 0) + 16;
     int y = 116 - height / 2, x0 = MARGIN + 2, x1 = 320 - MARGIN - 2, x = x0 + 7;
-    box(x0 - 2, y - 2, x1 + 2, y + height + 2, RGB(PAL_INK));
-    box(x0, y, x1, y + height, RGB(PAL_FOG));
-    box(x0, y, x1, y + 14, RGB(TEAM_DARK[m->team % MAX_PLAYERS]));
-    box(x0, y + 14, x1, y + 15, RGB(TEAM[m->team % MAX_PLAYERS]));
-    text(x, y + 10, STYLE_PLAIN, m->title);
+    frame(x0 - 4, y - 4, x1 + 4, y + height + 4, ALL_ROUND, PAL_FOG_LT, PAL_FOG);
+    heading(x0 - 4, y - 4, x1 + 4, y + 13, m->team, NULL);
+    text(x, y + 9, STYLE_GOLD, m->title);
     y += 17;
     for (int i = 0; i < 2; i++) if (m->info[i][0]) text(x, (y += LINE) - 2, STYLE_PLAIN, m->info[i]);
     if (infos) y += 3;
-    if (m->at >= 0 && m->count) box(x0 + 2, y + (m->at - m->top) * LINE, x1 - 2, y + (m->at - m->top + 1) * LINE, RGB(PAL_FOREST_DK));
+    if (m->at >= 0 && m->count) chosen_line(x0 + 2, y + (m->at - m->top) * LINE - 1, x1 - 2);
     int top = m->at < 0 ? 0 : m->top;
     for (int i = top; i < m->count && i < top + MENU_ROWS; i++)
         text(x, y + (i - top) * LINE + 8, m->at < 0 ? STYLE_PLAIN : !m->lines[i].on ? STYLE_FAINT : i == m->at ? STYLE_GOLD : STYLE_PLAIN, m->lines[i].text);
@@ -146,7 +300,7 @@ static void tree_fill(int x0, int y0, int x1, int y1, uint32_t pal)
 {
     if (x0 < TREE_LEFT) x0 = TREE_LEFT;
     if (x1 > TREE_RIGHT) x1 = TREE_RIGHT;
-    if (x1 > x0) box(x0, y0, x1, y1, RGB(pal));
+    if (x1 > x0) box(x0, y0, x1, y1, pal);
 }
 
 // Along the row of what is needed, then up or down just before the box it leads to.
@@ -164,10 +318,9 @@ static void draw_tree(const Menu *m, const Game *g)
     int at = m->at < 0 ? 0 : m->at, scroll = tree_place(at).column * TREE_WIDE - TREE_WIDE;
     int most = 6 + TREE_COLUMNS * TREE_WIDE - (TREE_RIGHT - TREE_LEFT) - 6;
     scroll = scroll < 0 ? 0 : scroll > most ? most : scroll;
-    box(TREE_LEFT - 2, 25, TREE_RIGHT + 2, 235, RGB(PAL_INK));
-    box(TREE_LEFT, 27, TREE_RIGHT, 233, RGB(PAL_FOG));
-    box(TREE_LEFT, 27, TREE_RIGHT, 40, RGB(TEAM_DARK[g->now]));
-    text(TREE_LEFT + 7, 37, STYLE_PLAIN, m->title);
+    frame(TREE_LEFT - 4, 26, TREE_RIGHT + 4, 237, ALL_ROUND, PAL_FOG_LT, PAL_FOG);
+    heading(TREE_LEFT - 4, 26, TREE_RIGHT + 4, 39, g->now, NULL);
+    text(TREE_LEFT + 7, 37, STYLE_GOLD, m->title);
     for (int chosen = 0; chosen < 2; chosen++)                  // the lines of the chosen one on top
         for (int t = 0; t < TECHS; t++)
             for (int n = 0; n < 2; n++) {
@@ -180,6 +333,7 @@ static void draw_tree(const Menu *m, const Game *g)
         if (x + TREE_BOX <= TREE_LEFT || x >= TREE_RIGHT) continue;
         bool known = tech_known(g, g->now, t), open = tech_available(g, g->now, t), now = g->players[g->now].researching == t;
         if (t == at) tree_fill(x - 2, y - 2, x + TREE_BOX + 2, y + 15, PAL_CURSOR);
+        else tree_fill(x - 1, y - 1, x + TREE_BOX + 1, y + 14, known || open ? PAL_STONE_DK : PAL_INK);
         tree_fill(x, y, x + TREE_BOX, y + 13, now ? PAL_WOOD_DK : known ? PAL_FOREST_DK : open ? PAL_TEAM1_DK : PAL_INK);
         // A name that would run over the edge is left out; the box still shows there is more.
         if (x >= TREE_LEFT && x + TREE_BOX <= TREE_RIGHT + 3) text(x + 3, y + 9, now ? STYLE_GOLD : known || open ? STYLE_PLAIN : STYLE_FAINT, TECHNOLOGIES[t].name);
@@ -187,28 +341,28 @@ static void draw_tree(const Menu *m, const Game *g)
     TreeText words;
     tree_describe(&words, g, at);
     int y = TREE_TOP + TREE_ROWS * TREE_HIGH;
-    box(TREE_LEFT, y, TREE_RIGHT, y + 1, RGB(PAL_STONE_DK));
+    box(TREE_LEFT, y, TREE_RIGHT, y + 1, PAL_MARK);
     for (int i = 0; i < TREE_LINES; i++) text(TREE_LEFT + 5, y + 12 + i * LINE, i ? STYLE_PLAIN : STYLE_GOLD, words.lines[i]);
     text(TREE_LEFT + 5, 229, STYLE_FAINT, m->foot);
 }
 
+#define BAR_TOP 201
+
 // The land under the cursor, in the corner above the bottom bar. The colors are
 // those of the dots on the map.
-static void draw_card(const TileCard *c, uint32_t edge)
+static void draw_card(const TileCard *c)
 {
     const struct { int amount; const char *name; } PARTS[] = {{c->gives.food, "food"}, {c->gives.production, "prod"}, {c->gives.trade, "trade"}};
     char parts[3][12] = {"", "", ""}, cover[20] = "";
-    int yields = 0, letters = strlen(c->name), rows = 1;
+    int yields = 0, wide = strlen(c->name), rows = 1;
     for (int i = 0; i < 3; i++) if (PARTS[i].amount) yields += snprintf(parts[i], sizeof parts[i], "%d %s", PARTS[i].amount, PARTS[i].name) + 1;
     if (c->cover) snprintf(cover, sizeof cover, "Defense +%d%%", c->cover);
-    if ((int)strlen(c->built) > letters) letters = strlen(c->built);
-    if (yields - 1 > letters) letters = yields - 1;
-    if ((int)strlen(cover) > letters) letters = strlen(cover);
+    if ((int)strlen(c->built) > wide) wide = strlen(c->built);
+    if (yields - 1 > wide) wide = yields - 1;
+    if ((int)strlen(cover) > wide) wide = strlen(cover);
     rows += (c->built[0] != 0) + (yields > 0) + (cover[0] != 0);
-    int x = 320 - MARGIN - letters * LETTER, y = 203 - 4 - rows * LINE;
-    box(x - 6, y - 1, 320, y, RGB(edge));
-    box(x - 6, y, x - 5, 203, RGB(edge));
-    box(x - 5, y, 320, 203, RGB(PAL_FOG));
+    int x = 320 - MARGIN - wide * LETTER, y = BAR_TOP - 1 - rows * LINE;
+    bottom_bar(BAR_TOP, x - 11, y - 5);
     text(x, y += LINE, STYLE_GOLD, c->name);
     if (c->built[0]) text(x, y += LINE, STYLE_PLAIN, c->built);
     if (yields) {
@@ -222,21 +376,19 @@ static void draw_top(const Game *g)
 {
     char words[MENU_WIDTH + 2];
     const Player_State *p = &g->players[g->now];
-    box(0, 0, 320, 24, RGB(PAL_FOG));
-    box(0, 24, 320, 25, RGB(TEAM_DARK[g->now % MAX_PLAYERS]));
+    top_bar(g->now);
     snprintf(words, sizeof words, "Turn %d", g->turn);
-    text(MARGIN, 19, STYLE_PLAIN, words);
+    text(MARGIN, 18, STYLE_PLAIN, words);
     if (g->player_count < 1) return;
     snprintf(words, sizeof words, "Gold %d (%+d)", p->gold, p->gold_rate);
-    text(MARGIN + 66, 19, STYLE_GOLD, words);
+    text(MARGIN + 66, 18, STYLE_GOLD, words);
     bool learning = p->researching < TECHS;
     if (!research_words(g, words, sizeof words)) snprintf(words, sizeof words, "Land %d%%", p->land * 100 / (g->land ? g->land : 1));
     else if (learning) {                                        // how far along it is
         int width = (int)strlen(words) * LETTER, x = 320 - MARGIN - width;
-        box(x, 22, x + width, 23, RGB(PAL_STONE_DK));
-        box(x, 22, x + width * tech_progress(g, g->now) / 100, 23, RGB(PAL_CURSOR));
+        progress(x, 20, width, tech_progress(g, g->now), PAL_MARK);
     }
-    text_right(19, learning ? STYLE_PLAIN : STYLE_GOLD, words);
+    text_right(18, learning ? STYLE_PLAIN : STYLE_GOLD, words);
 }
 
 // --- The city screen: its land on the left, what to make on the right ---
@@ -246,8 +398,8 @@ static void draw_top(const Game *g)
 
 static void draw_tab(int x, bool on, const char *words)
 {
-    if (on) box(x, 28, x + 62, 40, RGB(PAL_MARK));
-    if (on) box(x + 1, 29, x + 61, 39, RGB(PAL_TEAM0_DK));
+    shape(FLAT, x, 28, x + 62, 41, ALL_ROUND, 3, on ? PAL_MARK : PAL_INK);
+    shape(FLAT, x + 1, 29, x + 61, 40, ALL_ROUND, 2, on ? PAL_CHOSEN : PAL_FOG_LT);
     text(x + 31 - (int)strlen(words) * LETTER / 2, 37, on ? STYLE_GOLD : STYLE_FAINT, words);
 }
 
@@ -255,31 +407,31 @@ static void draw_city(const Menu *m, const Game *g, int city)
 {
     const City *c = &g->cities[city];
     const Player_State *p = &g->players[g->now];
-    uint32_t dark = TEAM_DARK[m->team % MAX_PLAYERS];
     char words[CITY_LINE + 2];
     CityCard card;
     city_card(g, city, &card);
 
-    box(0, 0, 320, 24, RGB(dark));
-    box(0, 24, 320, 25, RGB(TEAM[m->team % MAX_PLAYERS]));
-    text(MARGIN, 19, STYLE_PLAIN, card.name);
+    top_bar(m->team);
+    text(MARGIN, 18, STYLE_PLAIN, card.name);
     snprintf(words, sizeof words, "Turn %d  Gold %d (%+d)", g->turn, p->gold, p->gold_rate);
-    text_right(19, STYLE_GOLD, words);
+    text_right(18, STYLE_GOLD, words);
 
-    box(LIST_X, 25, LIST_X + 1, LAND_END, RGB(dark));
-    box(LIST_X + 1, 25, 320, LAND_END, RGB(PAL_FOG));
+    box(LIST_X - 2, TOP_END, LIST_X - 1, LAND_END, PAL_INK);
+    box(LIST_X - 1, TOP_END, LIST_X, LAND_END, PAL_MARK);
+    box(LIST_X, TOP_END, LIST_X + 1, LAND_END, PAL_INK);
+    shape(CLOTH, LIST_X + 1, TOP_END, 320, LAND_END, 0, 0, PAL_FOG);
     text(LIST_X + 4, 37, STYLE_GOLD, "<");
     draw_tab(LIST_X + 11, !c->tall, "Wide");
     draw_tab(LIST_X + 74, c->tall, "Up");
     text(LIST_X + 138, 37, STYLE_GOLD, ">");
     int x = LIST_X + 6, y = 53;
     text(x + LETTER, 51, STYLE_FAINT, "To make       turns");
-    box(LIST_X + 3, y + (m->at - m->top) * LINE, 317 - 13, y + (m->at - m->top + 1) * LINE, RGB(PAL_FOREST_DK));
+    chosen_line(LIST_X + 3, y + (m->at - m->top) * LINE - 1, 317 - 13);
     for (int i = m->top; i < m->count && i < m->top + MENU_ROWS; i++)
         text(x, y + (i - m->top) * LINE + 8, !m->lines[i].on ? STYLE_FAINT : i == m->at ? STYLE_GOLD : STYLE_PLAIN, m->lines[i].text);
     if (m->top > 0) text(308, y + 8, STYLE_FAINT, "^");
     if (m->top + MENU_ROWS < m->count) text(308, y + (MENU_ROWS - 1) * LINE + 8, STYLE_FAINT, "v");
-    y = 154;
+    y = 152;
     const char *rest = m->note;
     for (int row = 0; row < 2 && *rest; row++) {
         int n = wrap_words(rest, CITY_LIST_WIDTH);
@@ -288,8 +440,7 @@ static void draw_city(const Menu *m, const Game *g, int city)
         rest += n + (rest[n] == ' ');
     }
 
-    box(0, LAND_END, 320, LAND_END + 1, RGB(dark));
-    box(0, LAND_END + 1, 320, 240, RGB(PAL_FOG));
+    bottom_bar(LAND_END - 1, 320, 0);
     snprintf(words, sizeof words, "Food %+d", card.food);
     text(MARGIN, 188, STYLE_FOOD, words);
     snprintf(words, sizeof words, "Production %d", card.production);
@@ -300,9 +451,8 @@ static void draw_city(const Menu *m, const Game *g, int city)
     text(MARGIN, 210, card.stuck ? STYLE_PRODUCTION : STYLE_PLAIN, card.growth);
     text_right(210, STYLE_GOLD, "C:where");
     int width = (int)strlen(card.growth) * LETTER;
-    box(MARGIN, 212, MARGIN + width, 213, RGB(PAL_STONE_DK));
-    box(MARGIN, 212, MARGIN + width * card.grown / 100, 213, RGB(PAL_FOOD));
-    text(MARGIN, 224, STYLE_GOLD, card.buttons);
+    progress(MARGIN, 212, width, card.grown, PAL_FOOD);
+    text(MARGIN, 226, STYLE_GOLD, card.buttons);
 }
 
 static void draw_screen(const Game *shown, const Player *p, const Game *now, Camera cam, const char *busy)
@@ -311,29 +461,30 @@ static void draw_screen(const Game *shown, const Player *p, const Game *now, Cam
     if (!busy && p->screen == SCREEN_CITY && player_menu(p)) { draw_city(player_menu(p), now, p->city); return; }
     hud_draw_cities(shown, cam);
     draw_top(shown);
-    box(0, 203, 320, 204, RGB(TEAM_DARK[shown->now % MAX_PLAYERS]));
-    box(0, 204, 320, 240, RGB(PAL_FOG));
-    if (busy) text(MARGIN, 214, STYLE_PLAIN, busy);
+    const Menu *menu = busy ? NULL : player_menu(p);
+    TileCard card;
+    if (!busy && !menu && player_card(p, now, &card)) draw_card(&card);
+    else bottom_bar(BAR_TOP, 320, 0);
+    if (busy) text(MARGIN, 215, STYLE_PLAIN, busy);
     else {
         player_info(p, now, words, sizeof words);
-        text(MARGIN, 214, STYLE_PLAIN, words);
-        if (!player_menu(p)) text(MARGIN, 225, STYLE_GOLD, player_hint(p, now));
+        text(MARGIN, 215, STYLE_PLAIN, words);
+        if (!menu) text(MARGIN, 227, STYLE_GOLD, player_hint(p, now));
     }
-    const Menu *menu = busy ? NULL : player_menu(p);
     if (menu && p->screen == SCREEN_RESEARCH) { draw_tree(menu, now); return; }
     if (menu) { draw_menu(menu); return; }
-    TileCard card;
-    if (!busy && player_card(p, now, &card)) draw_card(&card, TEAM_DARK[now->now % MAX_PLAYERS]);
     int more = p->news_count - NEWS_SHOWN;
     for (int i = 0; i < p->news_count && i < NEWS_SHOWN; i++) {
         int width = (int)strlen(p->news[i]) * LETTER;
-        box(MARGIN - 4, 28 + i * 12, MARGIN + width + 4, 39 + i * 12, RGB(PAL_INK));
-        text(MARGIN, 37 + i * 12, STYLE_PLAIN, p->news[i]);
-        if (i < NEWS_SHOWN - 1 || more <= 0) continue;
+        bool last = i == NEWS_SHOWN - 1 && more > 0;
+        int right = MARGIN + width + (last ? 8 + 2 * LETTER : 4), y = 29 + i * 13;
+        shape(FLAT, MARGIN - 8, y, right, y + 13, ALL_ROUND, 3, PAL_INK);
+        shape(FLAT, MARGIN - 7, y + 1, MARGIN - 4, y + 12, TOP_LEFT | BOTTOM_LEFT, 2, team(TEAM, shown->now));
+        text(MARGIN, y + 9, STYLE_PLAIN, p->news[i]);
+        if (!last) continue;
         char rest[12];
         snprintf(rest, sizeof rest, "+%d", more);
-        box(MARGIN + width + 4, 28 + i * 12, MARGIN + width + 8 + 2 * LETTER, 39 + i * 12, RGB(PAL_INK));
-        text(MARGIN + width + 6, 37 + i * 12, STYLE_GOLD, rest);
+        text(MARGIN + width + 6, y + 9, STYLE_GOLD, rest);
     }
 }
 
@@ -345,12 +496,11 @@ void hud_draw_pass(const Game *g, bool working, bool own_controller)
     if (own_controller && g->now) snprintf(what, sizeof what, "Controller %d or 1: press A when ready", g->now + 1);
     else if (own_controller) snprintf(what, sizeof what, "Controller 1: press A when ready");
     else snprintf(what, sizeof what, "Pass the controller, then press A");
-    box(0, 0, 320, 240, RGB(PAL_INK));
-    if (working) { text(160 - 18 * LETTER / 2, 122, STYLE_PLAIN, "The world moves..."); return; }
-    box(24, 84, 296, 156, RGB(TEAM[g->now]));
-    box(26, 86, 294, 154, RGB(PAL_FOG));
-    box(26, 86, 294, 104, RGB(TEAM_DARK[g->now]));
-    text(160 - (int)strlen(title) * LETTER / 2, 98, STYLE_PLAIN, title);
+    shape(CLOTH, 0, 0, 320, 240, 0, 0, team(TEAM_DARK, g->now));
+    if (working) { text(160 - 18 * LETTER / 2, 122, STYLE_PLAIN, "The world moves..."); show_items(); return; }
+    frame(22, 80, 298, 158, ALL_ROUND, PAL_FOG_LT, PAL_FOG);
+    heading(22, 80, 298, 101, g->now, NULL);
+    text(160 - (int)strlen(title) * LETTER / 2, 96, STYLE_GOLD, title);
     text(160 - (int)strlen(turn) * LETTER / 2, 122, STYLE_PLAIN, turn);
     text(160 - (int)strlen(what) * LETTER / 2, 142, STYLE_GOLD, what);
     show_items();
@@ -389,10 +539,8 @@ void hud_draw_title(const Title *t)
     picture(title_side, 320 - title_side->width, title_corner->height);
     picture(title_logo, TITLE_MIDDLE - 14 - title_logo->width / 2, 18);
     if (!setup) picture(title_sticker, TITLE_MIDDLE - 14 - title_sticker->width / 2, 54);
-    box(left - 10, y - 6, right + 10, bottom + 4, RGB(PAL_INK));
-    box(left - 9, y - 5, right + 9, bottom + 3, RGB(PAL_MARK));
-    box(left - 8, y - 4, right + 8, bottom + 2, RGB(PAL_FOG));
-    box(left - 6, y + t->menu.at * TITLE_LINE - 2, right + 6, y + t->menu.at * TITLE_LINE + 10, RGB(PAL_TEAM0_DK));
+    frame(left - 12, y - 8, right + 12, bottom + 6, ALL_ROUND, PAL_FOG_LT, PAL_FOG);
+    shape(CLOTH, left - 6, y + t->menu.at * TITLE_LINE - 2, right + 6, y + t->menu.at * TITLE_LINE + 11, ALL_ROUND, 2, PAL_TEAM0_DK);
     show_items();
     rdpq_set_mode_standard();
     rdpq_mode_combiner(RDPQ_COMBINER_TEX_FLAT);

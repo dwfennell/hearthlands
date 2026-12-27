@@ -17,7 +17,10 @@ N64_CFLAGS += -Wno-format-truncation
 
 $(BUILD_DIR)/main.o: CFLAGS += $(if $(AUTOPLAY),-DAUTOPLAY $(if $(ISLANDS),-DAUTO_ISLANDS) $(if $(PEOPLE),-DAUTO_PEOPLE) $(if $(TOUR),-DAUTO_TOUR) $(if $(LARGE),-DAUTO_LARGE) $(if $(SIGHTS),-DAUTO_SIGHTS) $(if $(BENCH),-DAUTO_BENCH))
 
-OBJS = $(patsubst src/%.c,$(BUILD_DIR)/%.o,$(wildcard src/*.c src/*/*.c))
+# Code that runs for every tile comes first and together. The processor remembers code by its
+# address, so pieces 16 KB apart push each other out: that made the map 40% slower once.
+HOT = src/view/map_view.c src/n64/drawlist.c
+OBJS = $(patsubst src/%.c,$(BUILD_DIR)/%.o,$(HOT) $(filter-out $(HOT),$(wildcard src/*.c src/*/*.c)))
 N64_MKDFS_ROOT = $(BUILD_DIR)/fs
 SOUNDS = $(patsubst assets/%.wav,$(N64_MKDFS_ROOT)/%.wav64,$(wildcard assets/*.wav))
 SPRITES = $(patsubst assets/%.png,$(N64_MKDFS_ROOT)/%.sprite,$(wildcard assets/*.png))
@@ -27,6 +30,11 @@ $(BUILD_DIR)/$(ROM).elf: $(OBJS)
 $(N64_MKDFS_ROOT)/%.sprite: assets/%.png
 	@mkdir -p $(dir $@)
 	$(N64_MKSPRITE) --format CI4 -o $(dir $@) $<
+
+# Shades of gray, colored in the game.
+$(N64_MKDFS_ROOT)/%.ia4.sprite: assets/%.ia4.png
+	@mkdir -p $(dir $@)
+	$(N64_MKSPRITE) --format IA4 -o $(dir $@) $<
 
 # Pictures that need more than 16 colors.
 $(N64_MKDFS_ROOT)/%.ci8.sprite: assets/%.ci8.png

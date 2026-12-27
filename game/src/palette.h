@@ -72,5 +72,14 @@
 #define PAL_TRADE      0xE6D28C
 #define PAL_BANNER     0xD8412F
 #define PAL_FAINT      0xA29C90
+// The line of a list that is chosen, and its edge.
+#define PAL_CHOSEN     0x5A3A1A
+#define PAL_CHOSEN_LT  0xB07A2C
+// The buttons of the controller.
+#define PAL_BUTTON_A   0x2F5FD0
+#define PAL_BUTTON_B   0x26833C
+#define PAL_BUTTON_C   0xF2C230
+#define PAL_BUTTON_START 0xC22E22
+#define PAL_BUTTON_GRAY 0x6C6A72
 
 #endif
