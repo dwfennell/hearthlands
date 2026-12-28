@@ -298,9 +298,10 @@ def border():
     return out
 
 
-# --- The sticker, as on a cartridge ---
+# --- The sticker, in the shape of a real N64 label: 54.9 by 62 mm, with a low arch on top ---
 
-WIDE, HIGH = 148, 104
+WIDE, HIGH = 94, 106
+ARCH, CORNER = 4.5, 6.5         # how far the arch falls at the sides, and how round the corners are
 BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 
 
@@ -314,7 +315,7 @@ def scene():
     img = Image.new("RGBA", (WIDE, HIGH), INK)
     d = ImageDraw.Draw(img)
     sky = [rgb(c) for c in ("1E2448", "3A2C5C", "74365E", "B84A4A", "E87838", "FFB048", "FFE08A")]
-    horizon, sun = 50, (70, 47)
+    horizon, sun = 50, (38, 46)
     for y in range(horizon + 2):
         for x in range(WIDE):
             glow = max(0, 1 - math.hypot((x - sun[0]) * .8, (y - sun[1]) * 1.5) / 40) * .35
@@ -329,10 +330,12 @@ def scene():
         for x in range(WIDE): img.putpixel((x, y), ramp(land, (y - horizon) / (HIGH - horizon), x, y))
     for y in range(horizon + 2, HIGH):          # the river takes the light of the sky, and is wide enough for ships
         t = (y - horizon) / (HIGH - horizon)
-        mid, half = 68 + 9 * math.sin(t * 4.2) + t * 4, 1 + 17 * math.sin(min(1, t * 1.5) * math.pi / 2)
+        mid, half = 40 + 9 * math.sin(t * 4.2) + t * 34, 1 + 34 * math.sin(min(1, t * 1.5) * math.pi / 2)
         for x in range(int(mid - half), int(mid + half) + 1):
             if not 0 <= x < WIDE: continue
             img.putpixel((x, y), rgb("B9783C") if abs(x - mid) > half - 1 else ramp([rgb("FFE08A"), rgb("E89848"), rgb("8A7C88"), rgb("4A6A8C"), rgb("34506E")], t * 1.3, x, y))
+    whole, img = img, Image.new("RGBA", (148, HIGH), CLEAR)      # the city, set in place below
+    d = ImageDraw.Draw(img)
     # The newest part of the city stands against the sky: chimneys and a hall of glass.
     brick, shade, glow = rgb("8A4038"), rgb("5C2A30"), rgb("E08848")
     for x, top, wide in ((92, 25, 4), (101, 20, 5), (119, 23, 5)):
@@ -340,7 +343,7 @@ def scene():
             sx, sy, r = x + 2 - i * .8, top - 2 - 5 * math.sin(i / 11), 1.4 + i * .13
             for py in range(int(sy - r), int(sy + r) + 1):
                 for px in range(int(sx - r), int(sx + r) + 1):
-                    if 0 <= px < WIDE and py >= 14 and math.hypot(px - sx, py - sy) <= r and BAYER[py % 4][px % 4] > i * .5 - 3: img.putpixel((px, py), rgb("9A6470") if py < sy else rgb("5C4460"))
+                    if 0 <= px < 148 and py >= 17 and math.hypot(px - sx, py - sy) <= r and BAYER[py % 4][px % 4] > i * .5 - 3: img.putpixel((px, py), rgb("9A6470") if py < sy else rgb("5C4460"))
         d.rectangle([x, top, x + wide - 1, 56], fill=brick); d.rectangle([x + wide - 2, top, x + wide - 1, 56], fill=shade)
         d.line([(x, top), (x, 56)], fill=glow); d.rectangle([x - 1, top, x + wide, top + 1], fill=shade)
     d.rectangle([84, 44, 127, 58], fill=shade)
@@ -349,16 +352,17 @@ def scene():
     for x in range(101, 124, 4): d.line([(x, 42), (x, 52)], fill=rgb("8A5A48"))
     d.arc([103, 32, 121, 52], 180, 360, fill=rgb("8A5A48")); d.arc([108, 32, 116, 52], 180, 360, fill=rgb("8A5A48"))
     d.line([(101, 42), (123, 42)], fill=rgb("FFF0C0")); d.line([(112, 29), (112, 32)], fill=rgb("FFF0C0"))
-    img.alpha_composite(Image.open(OUT / "ironclad.ci4.png").convert("RGBA"), (69, 46))
     # Below it the older ages, from the sprites of the game: the first huts are nearest.
-    spots = [(84, 37, "dense0"), (101, 39, "dense1"), (92, 44, "castle"), (113, 45, "dense3"), (108, 52, "dense2"), (84, 56, "houses0"),
-             (99, 59, "houses1"), (115, 61, "houses2"), (90, 67, "houses3"), (107, 70, "huts0"), (93, 77, "huts1"), (112, 80, "huts2"), (78, 74, "huts3")]
-    for x, y, name in spots:
-        s = Image.open(OUT / f"{name}.ci4.png").convert("RGBA")
-        img.alpha_composite(s, (x, y)) if x + 32 <= WIDE else img.alpha_composite(s.crop((0, 0, WIDE - x, 32)), (x, y))
+    spots = [(84, 34, "dense0"), (103, 36, "dense1"), (93, 40, "castle"), (112, 42, "dense3"), (84, 48, "houses0"),
+             (101, 50, "houses1"), (114, 54, "houses2"), (92, 57, "huts0"), (107, 59, "huts1")]
+    for x, y, name in spots: img.alpha_composite(Image.open(OUT / f"{name}.ci4.png").convert("RGBA"), (x, y))
+    whole.alpha_composite(img.crop((36, 0, 36 + WIDE, HIGH)))
+    whole.alpha_composite(Image.open(OUT / "ironclad.ci4.png").convert("RGBA").crop((0, 0, 32, 32)), (59, 73))
+    img = Image.new("RGBA", (148, 120), CLEAR)                  # and the people
+    d = ImageDraw.Draw(img)
     # A rock in front, and the leader showing a child what became of it all.
-    d.polygon([(0, 82), (10, 78), (26, 80), (44, 79), (58, 85), (70, 92), (82, 103), (0, 103)], fill=rgb("3A3038"))
-    for a, b in (((0, 82), (10, 78)), ((10, 78), (26, 80)), ((26, 80), (44, 79)), ((44, 79), (58, 85)), ((58, 85), (70, 92))): d.line([a, b], fill=rgb("9A6A50"))
+    d.polygon([(0, 82), (10, 78), (26, 80), (44, 79), (58, 85), (66, 91), (72, 99), (72, 119), (0, 119)], fill=rgb("3A3038"))
+    for a, b in (((0, 82), (10, 78)), ((10, 78), (26, 80)), ((26, 80), (44, 79)), ((44, 79), (58, 85)), ((58, 85), (66, 91)), ((66, 91), (72, 99))): d.line([a, b], fill=rgb("9A6A50"))
     d.polygon([(8, 86), (30, 84), (22, 94), (4, 96)], fill=rgb("4C3E42")); d.polygon([(36, 88), (56, 90), (48, 98), (32, 96)], fill=rgb("4C3E42"))
     red, dark, deep, lit = (rgb(c) for c in ("B0342A", "7C201E", "501418", "F07838"))
     d.rectangle([29, 62, 32, 79], fill=rgb("6A4630")); d.rectangle([36, 62, 39, 79], fill=rgb("A87048"))        # legs
@@ -382,42 +386,32 @@ def scene():
     d.line([(59, 76), (66, 76)], fill=red)
     d.line([(65, 71), (72, 67)], fill=rgb("E0A070"), width=2)
     d.ellipse([59, 60, 66, 68], fill=rgb("5A3420")); d.rectangle([65, 63, 66, 67], fill=rgb("E8A870"))
-    return img
+    whole.alpha_composite(img.crop((5, 0, 5 + WIDE, HIGH - 10)), (0, 10))
+    return whole
 
 
 def sticker():
     img = scene()
-    d = ImageDraw.Draw(img)
-    # The brand side of the label: the band and emblem of the border again.
-    for y in range(HIGH):
-        edge = WIDE - 22 + 14 * (y / HIGH) ** 2
-        for x in range(int(edge), WIDE):
-            away = x - int(edge)
-            img.putpixel((x, y), INK if away == 0 or away == 3 else GOLD if away < 3 else rgb("A8322A"))
-    emblem(img, WIDE - 18, 8)
-    write(img, 44, 5, "POSTERITY", [METAL[i] for i in (0, 1, 2, 4, 5, 6, 8)])
-    # Cut out: arched on top, a cream rim, and one corner coming loose.
-    out = Image.new("RGBA", (WIDE + 3, HIGH + 3), CLEAR)
+    write(img, (WIDE - 9 * 7) // 2, 8, "POSTERITY", [METAL[i] for i in (0, 1, 2, 4, 5, 6, 8)])
+    out = Image.new("RGBA", (WIDE + 2, HIGH + 2), CLEAR)
 
     def inside(x, y, rim):
-        x0, y0, x1, y1 = rim, rim, WIDE - 1 - rim, HIGH - 1 - rim
-        if not (x0 <= x <= x1 and y0 <= y <= y1): return False
-        r = 9 - rim
-        cx, cy = min(max(x, x0 + r), x1 - r), min(max(y, y0 + r), y1 - r)
+        """How the label is cut. The rim is the white paper that shows around the picture."""
+        middle = (WIDE - 1) / 2
+        top = lambda at: rim + ARCH * ((at - middle) / middle) ** 2
+        r = CORNER - rim
+        left, right, bottom = rim, WIDE - 1 - rim, HIGH - 1 - rim
+        if not (left <= x <= right and top(x) <= y <= bottom): return False
+        cx = min(max(x, left + r), right - r)
+        cy = min(max(y, top(cx) + r), bottom - r)
         return math.hypot(x - cx, y - cy) <= r + .3
 
-    fold = lambda x, y: x + y - (WIDE + HIGH - 26)      # past 0 the paper is folded over
     for y in range(HIGH):
         for x in range(WIDE):
-            if inside(x, y, 0) and fold(x, y) <= 0: out.putpixel((x + 3, y + 3), rgb("171310"))
+            if inside(x, y, 0): out.putpixel((x + 2, y + 2), rgb("171310"))
     for y in range(HIGH):
         for x in range(WIDE):
-            if not inside(x, y, 0) or fold(x, y) > 0: continue
-            color = img.getpixel((x, y)) if inside(x, y, 3) else CREAM if inside(x, y, 1) else INK
-            back = -fold(x, y)
-            if back < 16 and x < WIDE - 6 - 0 and y < HIGH - 5 and x > WIDE - 23 and y > HIGH - 23:
-                color = INK if back in (0, 15) else rgb("FFFFFF") if back < 4 else rgb("E8DCC4") if back < 9 else rgb("C4B494")
-            out.putpixel((x, y), color)
+            if inside(x, y, 0): out.putpixel((x, y), img.getpixel((x, y)) if inside(x, y, 2) else CREAM if inside(x, y, 1) else INK)
     return out
 
 
