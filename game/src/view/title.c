@@ -1,25 +1,31 @@
 #include "title.h"
 
+#include <stdio.h>
 #include <string.h>
 #include "../rules/rules.h"
 
 // The lines with a number after them come once for each slot or player.
 enum {
     LINE_NEW, LINE_START, LINE_HUMANS, LINE_RIVALS, LINE_DIFFICULTY, LINE_WORLD, LINE_MAP, LINE_KEEP, LINE_ABOUT,
-    LINE_GAME = 12, LINE_REPLACE = 20, LINE_PEOPLE = 30
+    LINE_GAME = 12, LINE_REPLACE = 20, LINE_DELETE = 24, LINE_PEOPLE = 30
 };
 
 static const char *LEVELS[] = {"Gentle", "Fair", "Hard"};
 static const char *WORLD_NAMES[WORLDS][2] = {[WORLD_LAND] = {"One land", "Large land"}, [WORLD_ISLANDS] = {"Islands", "Large islands"}};
 
 // Games from before peoples could be chosen say how hard they are instead.
-static void add_game(Menu *m, int slot, const SlotInfo *s, bool replace)
+static void add_game(Menu *m, int slot, const SlotInfo *s)
 {
     const char *world = s->world == WORLD_ISLANDS ? "islands" : "one land", *people = s->people && s->people <= PEOPLES ? PEOPLE[s->people - 1].name : NULL;
-    if (replace && people) menu_add(m, LINE_REPLACE + slot, true, "Replace %d: %s, turn %d", slot + 1, people, s->turn);
-    else if (replace) menu_add(m, LINE_REPLACE + slot, true, "Replace %d: Turn %d, %s", slot + 1, s->turn, world);
-    else if (people) menu_add(m, LINE_GAME + slot, true, "%d: %s, turn %d, %s", slot + 1, people, s->turn, s->ended ? "ended" : world);
+    if (people) menu_add(m, LINE_GAME + slot, true, "%d: %s, turn %d, %s", slot + 1, people, s->turn, s->ended ? "ended" : world);
     else menu_add(m, LINE_GAME + slot, true, "%d: Turn %d, %s, %s", slot + 1, s->turn, world, s->ended ? "ended" : LEVELS[s->difficulty % 3]);
+}
+
+// The same game, on a line that would lose it. line: LINE_REPLACE or LINE_DELETE
+static void add_loss(Menu *m, int line, const char *verb, int slot, const SlotInfo *s)
+{
+    if (s->people && s->people <= PEOPLES) menu_add(m, line + slot, true, "%s %d: %s, turn %d", verb, slot + 1, PEOPLE[s->people - 1].name, s->turn);
+    else menu_add(m, line + slot, true, "%s %d: Turn %d, %s", verb, slot + 1, s->turn, s->world == WORLD_ISLANDS ? "islands" : "one land");
 }
 
 static void write_setup(Title *t)
@@ -49,12 +55,26 @@ static void write_menu(Title *t)
     menu_clear(m, "");
     if (t->page == PAGE_SETUP) write_setup(t);
     if (t->page == PAGE_REPLACE) menu_add(m, LINE_KEEP, true, "Keep all my saved games");
+    if (t->page == PAGE_DELETE) menu_add(m, LINE_KEEP, true, "Keep this game");
+    if (t->page == PAGE_DELETE) add_loss(m, LINE_DELETE, "Delete", t->slot, &t->saved[t->slot]);
     for (int i = 0; i < SLOTS; i++) {
-        if (t->page == PAGE_REPLACE) add_game(m, i, &t->saved[i], true);
-        if (t->page == PAGE_GAMES && t->saved[i].used) add_game(m, i, &t->saved[i], false);
+        if (t->page == PAGE_REPLACE) add_loss(m, LINE_REPLACE, "Replace", i, &t->saved[i]);
+        if (t->page == PAGE_GAMES && t->saved[i].used) add_game(m, i, &t->saved[i]);
     }
     if (t->page == PAGE_GAMES) menu_add(m, LINE_NEW, true, "New game");
     menu_move(m, 0);
+}
+
+static void write_foot(Title *t)
+{
+    bool game = t->page == PAGE_GAMES && menu_value(&t->menu) >= LINE_GAME;
+    snprintf(t->menu.foot, sizeof t->menu.foot, "%s", game ? "A:play  Z:delete" : "");
+}
+
+static void point_at(Title *t, int slot)
+{
+    for (int i = 0; i < t->menu.count; i++) if (t->menu.lines[i].value == LINE_GAME + slot) t->menu.at = i;
+    write_foot(t);
 }
 
 // The list starts on the game played last.
@@ -63,14 +83,21 @@ void title_open(Title *t, TitlePage page)
     t->page = page;
     t->menu.at = t->menu.top = 0;
     write_menu(t);
-    for (int i = 0; i < t->menu.count && t->page == PAGE_GAMES && t->newest >= 0; i++) if (t->menu.lines[i].value == LINE_GAME + t->newest) t->menu.at = i;
+    if (page == PAGE_GAMES && t->newest >= 0) point_at(t, t->newest);
+    else write_foot(t);
+}
+
+void title_saves(Title *t, const SlotInfo saved[SLOTS], int newest)
+{
+    memcpy(t->saved, saved, sizeof t->saved);
+    t->newest = newest;
+    title_open(t, PAGE_GAMES);
 }
 
 void title_start(Title *t, const SlotInfo saved[SLOTS], int newest, uint32_t map)
 {
-    *t = (Title){.humans = 1, .rivals = 3, .difficulty = 1, .map = map, .newest = newest, .people = {map % PEOPLES, ANYONE, ANYONE, ANYONE}};
-    memcpy(t->saved, saved, sizeof t->saved);
-    title_open(t, PAGE_GAMES);
+    *t = (Title){.humans = 1, .rivals = 3, .difficulty = 1, .map = map, .people = {map % PEOPLES, ANYONE, ANYONE, ANYONE}};
+    title_saves(t, saved, newest);
 }
 
 // Nobody plays the same people as someone else. Only rivals can be left open.
@@ -115,6 +142,7 @@ TitleChoice title_update(Title *t, Input in, uint32_t random, float dt)
 {
     Point step = stepper_update(&t->stepper, in.dir, dt);
     if (step.y) menu_move(&t->menu, step.y);
+    write_foot(t);
     int line = menu_value(&t->menu), by = in.a ? 1 : step.x;
     bool pressed = in.a || in.start;
     if (t->page == PAGE_REPLACE) {
@@ -123,7 +151,13 @@ TitleChoice title_update(Title *t, Input in, uint32_t random, float dt)
         else if (in.b) title_open(t, PAGE_SETUP);
         return TITLE_WAITING;
     }
+    if (t->page == PAGE_DELETE) {                   // only A deletes, and the list starts on keeping it
+        if (in.a && line >= LINE_DELETE) return TITLE_DELETE;
+        if (in.a || in.b) { title_open(t, PAGE_GAMES); point_at(t, t->slot); }
+        return TITLE_WAITING;
+    }
     if (t->page == PAGE_GAMES) {
+        if (in.z && line >= LINE_GAME) { t->slot = line - LINE_GAME; title_open(t, PAGE_DELETE); return TITLE_WAITING; }
         if (pressed && line >= LINE_GAME) { t->slot = line - LINE_GAME; return TITLE_CONTINUE; }
         if (pressed) title_open(t, PAGE_SETUP);
         return TITLE_WAITING;

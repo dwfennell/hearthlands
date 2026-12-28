@@ -183,6 +183,30 @@ static void the_title_fits(void)
     }
 }
 
+static void a_saved_game_can_be_deleted(void)
+{
+    title_start(&t, TWO, 2, 7);
+    CHECK(strstr(t.menu.foot, "Z:delete") && title_update(&t, (Input){.z = true}, 0, 0.1f) == TITLE_WAITING);
+    CHECK(t.page == PAGE_DELETE && t.menu.count == 2 && row_with("Keep") == 0 && t.menu.at == 0 && row_with("Delete 3: Turn 117") == 1);
+    for (int i = 0; i < t.menu.count; i++) CHECK(strlen(t.menu.lines[i].text) <= TITLE_WIDTH);
+    CHECK(title_update(&t, (Input){.z = true}, 0, 0.1f) == TITLE_WAITING && t.page == PAGE_DELETE);          // a second press does nothing
+    CHECK(title_update(&t, (Input){.a = true}, 0, 0.1f) == TITLE_WAITING && t.page == PAGE_GAMES && row_with("3: Turn 117") == t.menu.at);
+    title_update(&t, (Input){.z = true}, 0, 0.1f);
+    CHECK(title_update(&t, (Input){.b = true}, 0, 0.1f) == TITLE_WAITING && t.page == PAGE_GAMES);
+    CHECK(press("1:", (Input){.z = true}) == TITLE_WAITING && t.page == PAGE_DELETE);
+    CHECK(press("Delete 1:", (Input){.start = true}) == TITLE_WAITING && t.page == PAGE_DELETE);             // only A deletes
+    CHECK(press("Delete 1:", (Input){.a = true}) == TITLE_DELETE && t.slot == 0);
+    SlotInfo left[SLOTS] = {[2] = TWO[2]};
+    t.humans = 2;
+    title_saves(&t, left, 2);
+    CHECK(t.page == PAGE_GAMES && row_with("1:") < 0 && row_with("3:") == t.menu.at && t.humans == 2);       // the setup is kept
+    CHECK(press("New game", (Input){.z = true}) == TITLE_WAITING && t.page == PAGE_GAMES && !t.menu.foot[0]);
+    title_saves(&t, NONE, -1);
+    CHECK(t.menu.count == 1 && row_with("New game") == 0);
+    title_update(&t, (Input){.z = true}, 0, 0.1f);
+    CHECK(t.page == PAGE_GAMES);
+}
+
 static void title_lists_the_saved_games(void)
 {
     title_start(&t, TWO, 2, 7);
@@ -246,6 +270,6 @@ int main(void)
     RUN(older_saves_still_open); RUN(a_saved_game_is_not_replaced_by_accident);
     RUN(a_saved_game_goes_on_the_same); RUN(units_slide_and_jumps_snap);
     RUN(only_visible_fights_show); RUN(title_sets_up_a_game);
-    RUN(title_lists_the_saved_games); RUN(the_setup_can_be_left); RUN(peoples_can_be_chosen); RUN(friends_can_join); RUN(the_title_fits);
+    RUN(a_saved_game_can_be_deleted); RUN(title_lists_the_saved_games); RUN(the_setup_can_be_left); RUN(peoples_can_be_chosen); RUN(friends_can_join); RUN(the_title_fits);
     return FINISH();
 }

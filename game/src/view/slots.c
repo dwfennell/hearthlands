@@ -127,6 +127,20 @@ bool slots_read(Slots *s, int slot, Game *g)
     return false;
 }
 
+// The older copy goes first, so if the power is cut an earlier turn cannot come back.
+bool slots_delete(Slots *s, int slot)
+{
+    int first = pick_copy(s, slot, false), both = slot * SLOT_COPIES * 2 + 1;
+    for (int i = 0; i < SLOT_COPIES; i++) {
+        int copy = i ? both - first : first;
+        SlotHeader none = {0};
+        s->memory.write(&none, copy_at(copy), sizeof none);
+        s->copies[copy] = none;
+        if (load_copy(s, copy)) return false;
+    }
+    return true;
+}
+
 SlotInfo slots_info(const Slots *s, int slot) { return s->copies[pick_copy(s, slot, true)].info; }
 
 int slots_newest(const Slots *s)

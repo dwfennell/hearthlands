@@ -243,8 +243,60 @@ static void saves_that_fail_are_noticed(void)
     CHECK(slots_read(&slots, 0, &copy) && copy.turn == g.turn);
 }
 
+static void a_deleted_game_stays_gone(void)
+{
+    empty();
+    for (int s = 0; s < SLOTS; s++) { a_game(&g, 80 + s, 5 + s, 0); CHECK(slots_write(&slots, s, &g) && slots_write(&slots, s, &g)); }
+    CHECK(slots_delete(&slots, 2) && !slots_info(&slots, 2).used && slots_newest(&slots) == 1);
+    switch_on();                                                // neither copy comes back
+    CHECK(!slots_info(&slots, 2).used && !slots_read(&slots, 2, &copy) && slots_newest(&slots) == 1);
+    for (int s = 0; s < 2; s++) CHECK(slots_read(&slots, s, &copy) && copy.seed == 80u + s);
+    CHECK(slots_write(&slots, 2, &g) && slots_newest(&slots) == 2);         // and the slot can be used again
+    CHECK(slots_delete(&slots, 0) && slots_delete(&slots, 1) && slots_delete(&slots, 2) && slots_newest(&slots) == -1);
+    put_old_save((before_all_that(&g), &g));                    // nor does one from before there were slots
+    switch_on();
+    CHECK(slots_info(&slots, 0).used && slots_delete(&slots, 0));
+    switch_on();
+    CHECK(slots_newest(&slots) == -1);
+}
+
+// If the power goes, the game is still there as it was last saved, or it is gone. An older turn must not come back.
+static void deleting_cut_short_does_no_harm(void)
+{
+    static uint8_t start[SAVE_SPACE];
+    empty();
+    a_game(&g, 85, 9, 0);
+    CHECK(slots_write(&slots, 1, &g));
+    a_game(&g, 84, 20, 0);
+    for (int again = 0; again < 2; again++) {                   // with the newer copy in either place
+        game_end_turn(&g);
+        CHECK(slots_write(&slots, 0, &g));
+        game_end_turn(&g);
+        CHECK(slots_write(&slots, 0, &g));
+        if (again) { game_end_turn(&g); CHECK(slots_write(&slots, 0, &g)); }
+        int kept = 0, gone = 0;
+        memcpy(start, memory, sizeof start);
+        for (int cut = 0; cut <= 2 * (int)sizeof(SlotHeader); cut++) {
+            memcpy(memory, start, sizeof start);
+            switch_on();
+            power = cut;
+            bool deleted = slots_delete(&slots, 0);
+            switch_on();
+            bool there = slots_read(&slots, 0, &copy);
+            CHECK(!there || copy.turn == g.turn);
+            CHECK(!deleted || !there);
+            there ? kept++ : gone++;
+            CHECK(slots_read(&slots, 1, &copy) && copy.seed == 85);
+        }
+        CHECK(kept > 10 && gone > 0);
+        memcpy(memory, start, sizeof start);
+        switch_on();
+    }
+}
+
 int main(void)
 {
+    RUN(a_deleted_game_stays_gone); RUN(deleting_cut_short_does_no_harm);
     RUN(saves_that_fail_are_noticed);
     RUN(saves_from_before_governments_open); RUN(governments_and_late_wonders_are_kept);
     RUN(records_can_grow); RUN(a_loaded_game_goes_on_the_same); RUN(slots_are_apart); RUN(a_save_cut_short_does_no_harm);

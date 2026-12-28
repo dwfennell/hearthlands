@@ -528,13 +528,16 @@ static void title_text(int x, int y, uint32_t color, const char *words)
 void hud_draw_title(const Title *t)
 {
     bool setup = t->page == PAGE_SETUP;             // a long list, with no room for the sticker
-    int y = 222 - t->menu.count * TITLE_LINE;
+    int rows = t->menu.count + (t->page == PAGE_GAMES && t->newest >= 0);       // one more for what the buttons do
+    int y = 222 - rows * TITLE_LINE;
     if (setup && y > 116) y = 116;
-    int left = TITLE_MIDDLE - TITLE_WIDTH * TITLE_LETTER / 2, right = left + TITLE_WIDTH * TITLE_LETTER, bottom = y + t->menu.count * TITLE_LINE;
+    int left = TITLE_MIDDLE - TITLE_WIDTH * TITLE_LETTER / 2, right = left + TITLE_WIDTH * TITLE_LETTER, bottom = y + rows * TITLE_LINE;
     picture(title_corner, 320 - title_corner->width, 0);
     picture(title_side, 320 - title_side->width, title_corner->height);
     picture(title_logo, TITLE_MIDDLE - 14 - title_logo->width / 2, 18);
-    if (!setup) picture(title_sticker, TITLE_MIDDLE - 14 - title_sticker->width / 2, 54);
+    int sticker = y - 8 - title_sticker->height;    // three saved games push it up, as far as the logo
+    sticker = sticker > 54 ? 54 : sticker < 47 ? 47 : sticker;
+    if (!setup) picture(title_sticker, TITLE_MIDDLE - 14 - title_sticker->width / 2, sticker);
     frame(left - 12, y - 8, right + 12, bottom + 6, ALL_ROUND, PAL_FOG_LT, PAL_FOG);
     shape(CLOTH, left - 6, y + t->menu.at * TITLE_LINE - 2, right + 6, y + t->menu.at * TITLE_LINE + 11, ALL_ROUND, 2, PAL_TEAM0_DK);
     show_items();
@@ -543,6 +546,7 @@ void hud_draw_title(const Title *t)
     rdpq_mode_alphacompare(1);
     for (int i = 0; i < t->menu.count; i++)
         title_text(left, y + i * TITLE_LINE, !t->menu.lines[i].on ? PAL_STONE : i == t->menu.at ? PAL_CURSOR : PAL_SNOW, t->menu.lines[i].text);
+    title_text(left, bottom - TITLE_LINE + 1, PAL_STONE, rows > t->menu.count ? t->menu.foot : "");
 }
 
 void hud_draw(const Game *shown, const Player *p, const Game *now, Camera cam, const char *busy)

@@ -20,7 +20,7 @@ In Posterity you lead one people from their first huts to the age of steam. Your
 
 {contents}
 
-> The game saves by itself when your turn begins, in one of three slots. To stop in the middle of a turn, choose *Leave to title* in the menu. That saves too.
+> The game saves by itself when your turn begins, in one of three slots. To stop in the middle of a turn, choose *Leave to title* in the menu. That saves too. To delete a saved game, choose it on the title screen and press Z.
 
 # How to win
 

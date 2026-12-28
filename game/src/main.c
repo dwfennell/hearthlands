@@ -143,11 +143,16 @@ static void start_world(void)
     turn_start(&game, &work);
 }
 
+static void list_saves(SlotInfo saved[SLOTS])
+{
+    for (int i = 0; i < SLOTS; i++) saved[i] = slots_info(&slots, i);
+}
+
 static void title_screen(void)
 {
     Title title;
     SlotInfo saved[SLOTS];
-    for (int i = 0; i < SLOTS; i++) saved[i] = slots_info(&slots, i);
+    list_saves(saved);
     title_start(&title, saved, slots_newest(&slots), TICKS_READ() / 1000 % MAP_NUMBERS + 1);
     start_world();
     Camera cam = {map_size / 2, map_size / 2}, goal = cam;
@@ -165,6 +170,11 @@ static void title_screen(void)
         if (choice == TITLE_NEW || title.page == PAGE_REPLACE) choice = TITLE_NEW, title.slot = 0;
 #endif
         if (choice != TITLE_WAITING) slot = title.slot;
+        if (choice == TITLE_DELETE) {
+            slots_delete(&slots, title.slot);       // if that fails, the game is still in the list
+            list_saves(saved);
+            title_saves(&title, saved, slots_newest(&slots));
+        }
         if (choice == TITLE_CONTINUE && slots_read(&slots, slot, &game)) return;
 #ifdef AUTOPLAY
         title.map = AUTO_MAP, title.difficulty = 0, title.world = AUTO_WORLD, title.size = AUTO_SIZE, title.people[0] = ANYONE;

@@ -41,7 +41,7 @@ SummerCart64.
   A marker shows where the next houses go, and you can move it. People work the land around
   them, or make things in town when there is none left. Covered farms move further out.
 - **Six peoples, each good at something**, from harder attacks to faster learning.
-- **Three save slots**, saved after every turn.
+- **Three save slots**, saved after every turn. Z on the title screen deletes a saved game.
 
 There are four ways to win:
 
