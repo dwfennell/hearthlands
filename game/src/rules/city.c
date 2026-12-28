@@ -350,6 +350,8 @@ static const Point NOWHERE = {-1, -1};
 
 Point city_spot(const City *c) { return (Point){c->spot_x, c->spot_y}; }
 
+bool city_can_rise(const Game *g, int city) { Point at; return pick_denser(g, city, UP_SIDES, &at); }
+
 bool city_can_build_at(const Game *g, int city, Point at)
 {
     if (!map_buildable(g, at.x, at.y)) return false;

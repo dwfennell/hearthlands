@@ -50,8 +50,12 @@ static void a_city_shows_the_land_it_works(void)
 {
     town();
     p.selected = -1;
+    CHECK(player_land(&p, &g).mode == LAND_PLAIN);          // under the cursor it is not picked yet
+    p.screen = SCREEN_CITY;
+    p.city = 0;
     LandView v = player_land(&p, &g);
     CHECK(v.mode == LAND_CITY && v.city == 0 && count(v, MARK_WORKED) == 5 && !count(v, MARK_TO_DO));
+    p.screen = SCREEN_MAP;
     p.focus.cursor = (Point){40, 40};
     CHECK(player_land(&p, &g).mode == LAND_PLAIN);
 }
@@ -290,6 +294,23 @@ static void the_city_screen_says_what_comes_next(void)
     CHECK(card.stuck && strstr(card.growth, "Starving"));
 }
 
+static void up_says_when_it_must_wait(void)
+{
+    CityCard card;
+    int c = city_of(1, true);                               // one house: nothing is closed in yet
+    g.cities[c].food = 3;
+    city_card(&g, c, &card);
+    CHECK(!city_can_rise(&g, c) && strstr(card.growth, "No house can go up yet. New houses in"));
+    city_set_tall(&g, c, false);
+    city_card(&g, c, &card);
+    CHECK(!strstr(card.growth, "No house"));                // going wide, that does not matter
+    c = city_of(6, false);
+    city_set_tall(&g, c, true);
+    g.cities[c].food = 3;
+    city_card(&g, c, &card);
+    CHECK(city_can_rise(&g, c) && !strstr(card.growth, "No house"));
+}
+
 static void the_city_screen_fits(void)
 {
     static Menu m;
@@ -308,7 +329,7 @@ static void the_city_screen_fits(void)
                 int n = wrap_words(m.note, CITY_LIST_WIDTH);            // two lines at most
                 CHECK_MSG(strlen(m.note + n) <= CITY_LIST_WIDTH + 1, "%s", m.note);
             }
-            CHECK_MSG(strlen(card.people) <= CITY_LINE && strlen(card.growth) <= 38 && strlen(card.buttons) <= CITY_LINE, "%s|%s", card.people, card.buttons);
+            CHECK_MSG(strlen(card.people) <= CITY_LINE && strlen(card.growth) <= CITY_LINE && strlen(card.buttons) <= CITY_LINE, "%s|%s", card.people, card.buttons);
             CHECK(card.grown >= 0 && card.grown <= 100);
         }
     }
@@ -680,7 +701,7 @@ int main(void)
     RUN(tall_cities_take_less_land); RUN(it_grows_where_the_marker_is); RUN(the_marker_can_be_moved);
     RUN(someone_in_the_way_does_not_move_the_marker); RUN(the_choice_moves_the_marker); RUN(sideways_picks_up_or_wide);
     RUN(the_c_buttons_move_the_marker); RUN(rivals_go_up_and_wide);
-    RUN(the_city_screen_says_what_comes_next); RUN(the_city_screen_fits); RUN(long_words_wrap); RUN(the_camera_makes_room_for_the_list); RUN(after_the_farms_come_roads);
+    RUN(the_city_screen_says_what_comes_next); RUN(up_says_when_it_must_wait); RUN(the_city_screen_fits); RUN(long_words_wrap); RUN(the_camera_makes_room_for_the_list); RUN(after_the_farms_come_roads);
     RUN(workers_in_town_help); RUN(the_menu_offers_to_help); RUN(idle_workers_go_and_help);
     RUN(nobody_is_sent_to_farm_the_middle); RUN(a_worker_among_houses_is_told_why);
     RUN(a_worker_on_worked_land_can_build); RUN(a_worker_offers_a_road_to_the_next_town); RUN(the_card_describes_the_land);

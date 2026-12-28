@@ -212,19 +212,19 @@ static void start_ends_early(void)
     CHECK(hint_has("R:next unit") && press((Input){.start = true}));
 }
 
-static void only_r_moves_on(void)
+static void only_r_moves_on(void)               // with the setting off
 {
-    meadow();                                               // out of moves
+    meadow(); g.players[0].by_hand = 1;                                               // out of moves
     g.units[0].type = U_SCOUT;
     g.units[0].moves = 1;
     press((Input){.dir = {-1, -1}});
     wait_a_moment();
     CHECK(!g.units[0].moves && p.selected == 0 && hint_has("R:next unit"));
-    meadow();                                               // after an order
+    meadow(); g.players[0].by_hand = 1;                                               // after an order
     press((Input){.z = true});
     wait_a_moment();
     CHECK(p.selected == -1 && cursor_at(20, 20) && hint_has("R:next unit"));
-    meadow();                                               // after a city's choice
+    meadow(); g.players[0].by_hand = 1;                                               // after a city's choice
     for (int i = 0; i < 3; i++) press((Input){.a = true});
     CHECK(g.city_count == 1 && p.screen == SCREEN_MAP && p.selected == -1 && cursor_at(20, 20));
     game_end_turn(&g);                                      // at the start of a turn
@@ -534,8 +534,133 @@ static void capitals_are_told(void)
     CHECK(told);
 }
 
+static void hold_stick(Point dir, int frames) { for (int i = 0; i < frames; i++) player_update(&p, &g, (Input){.dir = dir}, 1 / 60.0f); }
+
+static void the_next_unit_comes_by_itself(void)
+{
+    meadow();
+    press((Input){.dir = {1, 1}});
+    wait_a_moment();
+    CHECK(p.selected == 0 && g.units[0].moves);                                     // it can still move
+    g.units[0].moves = 1;
+    hold_stick((Point){1, 1}, 120);                                                 // the last step, and the stick is still held
+    CHECK(p.selected == 0 && !g.units[0].moves && g.units[1].at.x == 30 && !hint_has("Too few moves"));
+    press((Input){0});
+    CHECK(p.selected == 0);                                                         // time to see where it went
+    wait_a_moment();
+    CHECK(p.selected == 1 && cursor_at(30, 20) && g.units[1].at.x == 30);
+    press((Input){.z = true});
+    wait_a_moment();
+    CHECK(p.selected == -1 && hint_has("START:end turn"));                          // nobody is left, and the turn is still yours
+}
+
+static void orders_bring_the_next_unit_too(void)
+{
+    meadow();
+    press((Input){.z = true});
+    wait_a_moment();
+    CHECK(p.selected == 1);
+    meadow();
+    press((Input){.a = true});
+    press((Input){.a = true});                                                      // a city, and what it should make
+    wait_a_moment();
+    CHECK(p.screen == SCREEN_CITY && p.selected == -1);
+    press((Input){.b = true});
+    wait_a_moment();
+    CHECK(p.screen == SCREEN_MAP && p.selected == 1);
+}
+
+// Whoever looks around or picks for themselves is left alone.
+static void picking_yourself_comes_first(void)
+{
+    static const Input OTHER[] = {{.dir = {1, 1}}, {.pan = {1, 0}}, {.b = true}, {.l = true}};
+    for (int i = 0; i < 4; i++) {
+        meadow();
+        press((Input){.z = true});
+        press(OTHER[i]);
+        if (p.screen != SCREEN_MAP) press((Input){.b = true});
+        wait_a_moment();
+        CHECK_MSG(p.selected == -1, "input %d", i);
+    }
+    meadow();
+    g.units[g.unit_count++] = (Unit){{10, 10}, SETTLER_MOVES, true};
+    press((Input){.r = true});                                                      // the first was passed over on purpose
+    press((Input){.z = true});
+    wait_a_moment();
+    CHECK(p.selected == 2);
+    press((Input){.z = true});
+    wait_a_moment();
+    CHECK(p.selected == -1 && !press((Input){0}));
+}
+
+static void a_new_turn_starts_with_someone(void)
+{
+    meadow();
+    p.selected = -1;
+    player_news(&p, &g);
+    wait_a_moment();
+    CHECK(p.selected == 0);
+    g.players[0].by_hand = 1;
+    p.selected = -1;
+    player_news(&p, &g);
+    wait_a_moment();
+    CHECK(p.selected == -1);
+}
+
+static void cities_come_before_units(void)
+{
+    meadow();
+    g.player_count = 1;
+    g.players[0].human = g.players[0].alive = 1;
+    int busy = unit_found(&g, 0);
+    g.units[g.unit_count++] = (Unit){{40, 20}, SETTLER_MOVES, true};
+    int idle = unit_found(&g, g.unit_count - 1);
+    g.cities[busy].item = ITEM_UNIT(U_SCOUT);
+    p.selected = 1;                                         // left from the turn before
+    p.focus.cursor = g.cities[busy].center;
+    player_news(&p, &g);
+    strcpy(p.learned, "Learned: Pottery");
+    wait_a_moment();
+    CHECK(p.screen == SCREEN_RESEARCH);                     // first what to study
+    press((Input){.b = true});
+    wait_a_moment();
+    CHECK(p.screen == SCREEN_CITY && p.city == idle);       // then the city with nothing to do, not the busy one
+    press((Input){.b = true});
+    wait_a_moment();
+    CHECK(p.screen == SCREEN_MAP && p.selected == 1);       // then the units, and the city does not ask twice
+}
+
+static void a_busy_city_does_not_ask(void)
+{
+    meadow();
+    int busy = unit_found(&g, 0);
+    g.units[1].active = false;
+    g.cities[busy].item = ITEM_UNIT(U_SCOUT);
+    p.selected = -1;
+    p.focus.cursor = g.cities[busy].center;
+    player_news(&p, &g);
+    p.learned[0] = 0;
+    wait_a_moment();
+    CHECK(p.screen == SCREEN_MAP && p.selected == -1 && !strncmp(player_hint(&p, &g), "START:end turn", 14));
+}
+
+static void the_menu_turns_it_off(void)
+{
+    meadow();
+    press((Input){.l = true});
+    int row = 0;
+    while (row < p.menu.count - 1 && p.menu.lines[row].value != GAME_NEXT) row++;
+    CHECK(strstr(p.menu.lines[row].text, "by itself") && p.menu.count <= MENU_ROWS);
+    p.menu.at = row;
+    press((Input){.a = true});
+    CHECK(g.players[0].by_hand == 1 && p.screen == SCREEN_GAME && strstr(p.menu.lines[row].text, "press R"));
+    press((Input){.a = true});
+    CHECK(g.players[0].by_hand == 0);
+}
+
 int main(void)
 {
+    RUN(the_next_unit_comes_by_itself); RUN(orders_bring_the_next_unit_too); RUN(picking_yourself_comes_first); RUN(a_new_turn_starts_with_someone); RUN(a_busy_city_does_not_ask); RUN(cities_come_before_units); RUN(the_menu_turns_it_off);
     RUN(r_visits_everyone); RUN(r_visits_idle_cities_too); RUN(start_ends_early); RUN(capitals_are_told); RUN(disbanding_a_boat_mentions_who_is_aboard); RUN(walking_onto_a_boat_boards_it); RUN(pushing_at_the_shore_lands_them); RUN(passengers_can_be_picked_from_the_menu); RUN(hold_lasts_and_wait_does_not); RUN(only_r_moves_on);
     RUN(a_seized_unit_is_let_go); RUN(refusing_peace_lasts_a_while); RUN(disbanding_asks_first);
     RUN(shots_and_meetings_are_told); RUN(the_defeated_still_see_the_ending); RUN(small_cities_cannot_pick_settlers);

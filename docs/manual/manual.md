@@ -45,7 +45,7 @@ If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each pe
 | **Stick, D‑pad** | Moves the cursor, or the unit you selected |
 | **A** | Selects. Press again for a unit's orders. On a city, opens it |
 | **B** | Lets go, or goes back. Hold it to hurry your rivals |
-| **R** | Goes to the next unit that needs orders, then the next idle city |
+| **R** | Goes to the next idle city, then the next unit that needs orders |
 | **Z** | Soldiers hold and dig in. Others wait this turn |
 | **C buttons** | Look around the map |
 | **L** | Opens the menu: learning, trade, government, rivals and more |
@@ -62,6 +62,8 @@ If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each pe
 | **C buttons** | Move the marker for the next houses |
 
 > Not sure what to do? Press R. It finds whoever is waiting for you.
+
+A turn asks you by itself: what to study, then each idle city, then each unit. To use R instead, press L and change *Next city or unit*.
 
 # The screen
 
@@ -142,7 +144,9 @@ Food that nobody eats is stored. When there is enough, someone new moves in and 
 - **Wide**: new houses go on new land. You hold more land, and reach more of it.
 - **Up**: houses grow taller on the land you have. Your farms stay where they are.
 
-A marker shows where the next houses go. Move it with the C buttons. Left alone, cities follow rivers, roads and good land.
+On the city screen, **white outlines** show the land its people work, and **gold plus signs** show where houses can go. Pick one with the C buttons. Left alone, cities follow rivers, roads and good land.
+
+A house can go up once two of its sides are built up, so a new city builds out first, even on Up. Later, Up still builds out one time in {TALL_OUT}.
 
 ## Room for people
 

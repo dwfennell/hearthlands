@@ -20,6 +20,7 @@
 
 #define SAY(where, ...) snprintf(where, sizeof where, __VA_ARGS__)
 
+#define MOVE_ON_WAIT 0.4f           // to see what the last unit did
 #define ASIDE_TIME 0.2f
 #define ASIDE_X 3.25f               // in tiles: 76 pixels to the left and 14 up
 #define ASIDE_Y -1.5f
@@ -43,6 +44,8 @@ static void select_unit(Player *p, const Game *g, int unit)
     p->selected = unit;
     focus_move(&p->focus, g->units[unit].at);
 }
+
+static void move_on(Player *p, const Game *g) { p->moving_on = g->players[g->now].by_hand ? 0 : MOVE_ON_WAIT; }
 
 static void open_screen(Player *p, Screen screen)
 {
@@ -84,12 +87,13 @@ static int next_city(const Player *p, const Game *g)
 
 static const char *next_hint(const Player *p, const Game *g)
 {
-    return next_unit(p, g) >= 0 ? "R:next unit" : next_city(p, g) >= 0 ? "R:next city" : "START:end turn";
+    return next_city(p, g) >= 0 ? "R:next city" : next_unit(p, g) >= 0 ? "R:next unit" : "START:end turn";
 }
 
 void player_start(Player *p, const Game *g)
 {
     *p = (Player){.selected = -1, .offer = -1};
+    if (next_city(p, g) >= 0) move_on(p, g);
     int unit = unit_next_waiting(g, -1);
     if (unit >= 0) {
         p->selected = unit;
@@ -131,6 +135,7 @@ static void open_city(Player *p, const Game *g, int city)
 {
     p->city = city;
     p->selected = -1;
+    p->passed_cities |= 1ull << city;
     focus_move(&p->focus, g->cities[city].center);
     open_screen(p, SCREEN_CITY);
     menu_city(&p->menu, g, city);
@@ -140,17 +145,35 @@ static void open_city(Player *p, const Game *g, int city)
     menu_move(&p->menu, row);
 }
 
-// On to the next one that needs the player. After the last, round again.
+// On to the next one that needs the player: cities, then units. After the last, round again.
 static void go_around(Player *p, const Game *g)
 {
     if (p->selected >= 0) p->passed_units[p->selected / 32] |= 1u << p->selected % 32;
-    int unit = next_unit(p, g), city = unit < 0 ? next_city(p, g) : -1;
+    int city = next_city(p, g), unit = city < 0 ? next_unit(p, g) : -1;
     if (unit < 0 && city < 0) {
         unit = unit_next_waiting(g, p->selected);
         if (unit < 0) city = next_idle_city(g, p->city);
     }
     if (unit >= 0) select_unit(p, g, unit);
-    else if (city >= 0) { p->passed_cities |= 1ull << city; open_city(p, g, city); }
+    else if (city >= 0) { open_city(p, g, city); move_on(p, g); }
+}
+
+// --- The next city or unit by itself, unless the player turned that off ---
+
+// Waits until the stick is let go, or the next unit would walk off with it. Whoever
+// does something else first is left alone. True: the stick is still held from before.
+static bool wait_to_move_on(Player *p, const Game *g, Input in, float dt)
+{
+    if (p->moving_on <= 0) return false;
+    bool held = in.dir.x || in.dir.y, fresh = p->moving_on == MOVE_ON_WAIT;
+    if (in.a || in.b || in.r || in.l || in.z || in.start || in.pan.x || in.pan.y || (held && !fresh)) { p->moving_on = 0; return false; }
+    if (held) return true;
+    if ((p->moving_on -= dt) > 0) return false;
+    p->moving_on = 0;
+    int city = next_city(p, g);
+    if (city >= 0) { open_city(p, g, city); move_on(p, g); }            // and on again when its screen closes
+    else if (p->selected < 0 || !g->units[p->selected].moves) select_unit(p, g, next_unit(p, g));
+    return false;
 }
 
 static void after_order(Player *p, const Game *g)
@@ -160,7 +183,8 @@ static void after_order(Player *p, const Game *g)
     const Unit *u = &g->units[p->selected];
     if (!u->active || !u->moves || u->order != ORDER_NONE) {
         focus_move(&p->focus, u->at);
-        p->selected = -1;                       // R goes to the next one
+        p->selected = -1;                       // R goes to the next one, if it does not come by itself
+        move_on(p, g);
     } else focus_move(&p->focus, u->at);
 }
 
@@ -196,6 +220,7 @@ static void attack(Player *p, Game *g, Point at)
     }
     if (!g->units[unit].active || g->units[unit].owner != g->now) p->selected = -1;
     else focus_move(&p->focus, g->units[unit].at);
+    if (p->selected < 0 || !g->units[unit].moves) move_on(p, g);
 }
 
 static void obey(Player *p, Game *g, int action)
@@ -219,7 +244,7 @@ static void obey(Player *p, Game *g, int action)
         return;
     }
     switch ((UnitAction)action) {
-    case DO_FOUND: { int city = unit_found(g, unit); if (city >= 0) { open_city(p, g, city); return; } break; }
+    case DO_FOUND: { int city = unit_found(g, unit); if (city >= 0) { open_city(p, g, city); move_on(p, g); return; } break; }
     case DO_IMPROVE: unit_order(g, unit, ORDER_IMPROVE); break;
     case DO_FORT: unit_order(g, unit, ORDER_FORT); break;
     case DO_ROAD: unit_order(g, unit, ORDER_ROAD); break;
@@ -292,7 +317,8 @@ static void step_unit(Player *p, Game *g, Point step)
         p->news_count = 0;
         tell(p, "%s aboard, %d of %d.", UNITS[u->type].name, unit_cargo_count(g, boat), unit_capacity(g->units[boat].type));
         p->selected = -1;
-    }
+        move_on(p, g);
+    } else if (!u->moves) move_on(p, g);
 }
 
 // --- Screens ---
@@ -384,6 +410,7 @@ static void choose(Player *p, Game *g)
     case SCREEN_CITIES: if (value >= 0) open_city(p, g, value); break;
     case SCREEN_GAME:
         if (value == GAME_FOCUS) g->players[g->now].focus = (g->players[g->now].focus + 1) % 3;
+        if (value == GAME_NEXT) g->players[g->now].by_hand = !g->players[g->now].by_hand;
         if (value == GAME_RESEARCH) open_research(p, g);
         if (value == GAME_RIVALS) open_screen(p, SCREEN_RIVALS);
         if (value == GAME_GOVERNMENT) open_screen(p, SCREEN_GOVERNMENT);
@@ -559,8 +586,9 @@ bool player_update(Player *p, Game *g, Input in, float dt)
     if (p->screen == SCREEN_GOTO) return update_goto(p, g, in, dt);
     if (p->screen != SCREEN_MAP) return update_screen(p, g, in, dt);
 
+    bool held_over = wait_to_move_on(p, g, in, dt);
     Point step = screen_to_map(stepper_update(&p->stepper, in.dir, dt));
-    if (step.x || step.y) {
+    if ((step.x || step.y) && !held_over) {
         if (p->selected >= 0) step_unit(p, g, step);
         else focus_move(&p->focus, (Point){p->focus.cursor.x + step.x, p->focus.cursor.y + step.y});
     }
@@ -609,6 +637,8 @@ void player_news(Player *p, const Game *g)
     memset(p->passed_units, 0, sizeof p->passed_units);
     p->passed_cities = 0;
     if (p->selected >= 0 && g->units[p->selected].order != ORDER_NONE) p->selected = -1;
+    p->moving_on = 0;
+    move_on(p, g);                          // what to study comes before that: see raise_matters
     if (g->player_count < 1) { p->heard_count = 0; return; }
     uint8_t building = 0;
     for (int i = 0; i < g->city_count; i++) {
@@ -726,7 +756,10 @@ const char *player_hint(const Player *p, const Game *g)
         int unit = my_unit_at(g, p->focus.cursor);
         bool waiting = unit >= 0 && g->units[unit].moves && g->units[unit].order == ORDER_NONE;
         if (waiting) does = g->units[unit].type == U_SETTLER ? "A:move settler  " : "A:select  ";
-        else if (my_city_at(g, p->focus.cursor) >= 0) does = "A:city  ";
+        else if (my_city_at(g, p->focus.cursor) >= 0) {             // the cursor may only have stayed here
+            SAY(hint, "%s  A:city", next);
+            return hint;
+        }
         else if (unit >= 0) does = "A:select  ";
     }
     SAY(hint, "%s%s", does, next);
@@ -775,7 +808,7 @@ void player_info(const Player *p, const Game *g, char *out, int size)
 LandView player_land(const Player *p, const Game *g)
 {
     if (p->selected >= 0) return (LandView){.mode = g->units[p->selected].type == U_WORKER ? LAND_WORK : LAND_PLAIN};
-    int city = p->screen == SCREEN_CITY ? p->city : p->screen == SCREEN_MAP ? my_city_at(g, p->focus.cursor) : -1;
+    int city = p->screen == SCREEN_CITY ? p->city : -1;
     return city >= 0 ? (LandView){.mode = LAND_CITY, .city = city} : (LandView){0};
 }
 

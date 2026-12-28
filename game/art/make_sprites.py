@@ -157,6 +157,28 @@ def mark(color, width=2):
     return img
 
 
+def shade():
+    """Every other pixel dark, over land that the city on show has nothing to do with."""
+    img = Image.new("RGBA", (32, 16), CLEAR)
+    for py in range(16):
+        half = 2 * (py + 1) if py < 8 else 2 * (16 - py)
+        for px in range(16 - half, 16 + half):
+            if (px + py) % 2:
+                img.putpixel((px, py), PAL["INK"])
+    return img
+
+
+def plus():
+    """Land where a city's next houses could go."""
+    img = Image.new("RGBA", (32, 16), CLEAR)
+    d = ImageDraw.Draw(img)
+    d.rectangle([13, 6, 19, 8], fill=PAL["INK"])
+    d.rectangle([15, 4, 17, 10], fill=PAL["INK"])
+    d.line([(14, 7), (18, 7)], fill=PAL["MARK"])
+    d.line([(16, 5), (16, 9)], fill=PAL["MARK"])
+    return img
+
+
 class Obj:
     """A 32x32 sprite drawn from boxes and roofs placed on the tile."""
 
@@ -1218,7 +1240,7 @@ def main():
         "field0": ground(field(True)), "field1": ground(field(False)),
         "scaffold": scaffold(),
         "cursor": cursor("CURSOR"), "cursor_holding": cursor("BANNER"),
-        "mark_worked": mark("SAND", 1), "mark_to_do": mark("MARK"), "ruins": ruins(), "fort": outlined(fort()), "castle": outlined(castle()), "camp": camp(), "village": village(),
+        "mark_worked": mark("SNOW"), "shade": shade(), "plus": plus(), "mark_to_do": mark("MARK"), "ruins": ruins(), "fort": outlined(fort()), "castle": outlined(castle()), "camp": camp(), "village": village(),
         "farm": farm(), "mine0": mine(0), "mine1": mine(1), "lumber0": lumber(0), "lumber1": lumber(1), "fishery": fishery(), "clash": clash(),
     }
     for mask in range(16):

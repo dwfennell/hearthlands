@@ -32,7 +32,7 @@ enum {
     SPR_ROAD = SPR_RIVER + PATH_PIECES,             // 16, by connected sides
     SPR_FOG_EDGE = SPR_ROAD + PATH_PIECES,          // 16, by sides nobody has seen
     SPR_CURSOR = SPR_FOG_EDGE + PATH_PIECES, SPR_CURSOR_HOLDING,
-    SPR_MARK_WORKED, SPR_MARK_TO_DO,
+    SPR_MARK_WORKED, SPR_MARK_TO_DO, SPR_SHADE, SPR_PLUS,
     SPR_GROUND_END,
     SPR_SCAFFOLD = SPR_GROUND_END, SPR_RUINS, SPR_FARM, SPR_FISHERY, SPR_FORT, SPR_CASTLE,
     SPR_FOREST, SPR_HILLS = SPR_FOREST + VARIANTS, SPR_MOUNTAIN = SPR_HILLS + VARIANTS,
@@ -135,7 +135,7 @@ void map_view_init(void)
         "swordsman", "catapult", "pikeman", "knight", "musketeer", "cannon", "cavalry", "galley", "war_galley", "frigate", "great", "galleon", "ironclad", "caravan"};
     static const struct { uint16_t sprite; const char *name; } ONE[] = {
         {SPR_COAST, "coast"}, {SPR_FOREST_FLOOR, "forest"}, {SPR_HILL_FLOOR, "hills"}, {SPR_MOUNTAIN_FLOOR, "mountain"},
-        {SPR_CURSOR, "cursor"}, {SPR_CURSOR_HOLDING, "cursor_holding"}, {SPR_MARK_WORKED, "mark_worked"}, {SPR_MARK_TO_DO, "mark_to_do"},
+        {SPR_CURSOR, "cursor"}, {SPR_CURSOR_HOLDING, "cursor_holding"}, {SPR_MARK_WORKED, "mark_worked"}, {SPR_MARK_TO_DO, "mark_to_do"}, {SPR_SHADE, "shade"}, {SPR_PLUS, "plus"},
         {SPR_SCAFFOLD, "scaffold"}, {SPR_RUINS, "ruins"}, {SPR_FARM, "farm"}, {SPR_FISHERY, "fishery"}, {SPR_FORT, "fort"}, {SPR_CASTLE, "castle"}, {SPR_CAMP, "camp"}, {SPR_VILLAGE, "village"}, {SPR_CLASH, "clash"}};
     static const struct { uint16_t sprite; uint8_t from, to; const char *name; } SET[] = {
         {SPR_OCEAN, 0, 4, "ocean"}, {SPR_GRASS, 0, 2, "grass"}, {SPR_PLAINS, 0, 2, "plains"}, {SPR_FIELD, 0, 2, "field"},
@@ -293,6 +293,7 @@ static void find_units(const MapPicture *p, int row0, int row1)
     memset(crowd, 0, sizeof crowd);
     memset(in_row, 0, sizeof in_row);
     standing_count = 0;
+    if (p->planning) return;                // they would hide the city's land
     for (int i = 0; i < g->unit_count; i++) if (g->units[i].active && !unit_aboard(g, i)) crowd[g->units[i].at.y][g->units[i].at.x]++;
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
@@ -395,6 +396,30 @@ static void draw_yields(const MapPicture *p, int row0, int row1, int col0, int c
     }
 }
 
+// The land a city works, over any trees and hills. On its own screen the rest is
+// dimmed, and marks show where the next houses go and where else they could.
+static void draw_city_land(const MapPicture *p, int row0, int row1, int col0, int col1, int origin_x, int origin_y)
+{
+    const Game *g = p->game;
+    int city = p->land.city;
+    Point spot = city_spot(&g->cities[city]);
+    enum { DIMMED, WORKED, COULD, NEXT };
+    for (int pass = p->planning ? DIMMED : WORKED; pass <= (p->planning ? NEXT : WORKED); pass++) {
+        for (int row = row0; row <= row1; row++)
+            EACH_COLUMN(row, x, y) {
+                if (!map_inside(x, y) || !(g->tiles[y][x].seen & eye)) continue;
+                const Tile *t = &g->tiles[y][x];
+                bool worked = land_mark(g, p->land, x, y), could = pass != WORKED && city_can_build_at(g, city, (Point){x, y});
+                bool next = could && x == spot.x && y == spot.y;
+                if (pass == DIMMED && !worked && !could && !(t->density && t->city == city)) add(SPR_SHADE, SCREEN_X, SCREEN_Y, false);
+                if (pass == WORKED && worked) add(SPR_MARK_WORKED, SCREEN_X, SCREEN_Y, false);
+                if (pass == COULD && could && !next) add(SPR_PLUS, SCREEN_X, SCREEN_Y - (t->density ? 8 : 0), false);
+                if (pass == NEXT && next) add(SPR_MARK_TO_DO, SCREEN_X, SCREEN_Y, false);
+            }
+        flush();
+    }
+}
+
 void map_view_draw(const MapPicture *p)
 {
     const Game *g = p->game;
@@ -461,25 +486,16 @@ void map_view_draw(const MapPicture *p)
     drawlist_begin();
     flush();
 
-    if (p->land.mode != LAND_PLAIN) {
+    if (p->land.mode == LAND_WORK) {
         for (int row = row0; row <= row1; row++)
             EACH_COLUMN(row, x, y) {
-                int mark = map_inside(x, y) ? land_mark(g, p->land, x, y) : MARK_NONE;
-                if (mark) add(mark == MARK_TO_DO ? SPR_MARK_TO_DO : SPR_MARK_WORKED, SCREEN_X, SCREEN_Y, false);
+                if (map_inside(x, y) && land_mark(g, p->land, x, y)) add(SPR_MARK_TO_DO, SCREEN_X, SCREEN_Y, false);
             }
         flush();
     }
 
-    if (p->planning) {
-        Point spot = city_spot(&g->cities[p->planning - 1]);
-        int x, y;
-        map_view_place(p->cam, spot.x, spot.y, &x, &y);
-        if (city_can_build_at(g, p->planning - 1, spot)) add(SPR_MARK_TO_DO, x, y, false);
-        flush();
-    }
-
     // The cursor lies on the ground, so whatever is there stands on top of it.
-    if (!p->hide_cursor) {
+    if (!p->hide_cursor && !p->planning) {
         int x, y;
         map_view_place(p->cam, p->cursor.x, p->cursor.y, &x, &y);
         add(p->selected >= 0 ? SPR_CURSOR_HOLDING : SPR_CURSOR, x, y, false);
@@ -496,6 +512,7 @@ void map_view_draw(const MapPicture *p)
         }
         flush();
     }
+    if (p->land.mode == LAND_CITY) draw_city_land(p, row0, row1, col0, col1, origin_x, origin_y);
     // Whoever waits for orders must not be lost behind a tower.
     for (int i = 0; i < standing_count && p->selected >= 0; i++) {
         const Unit *u = &g->units[p->selected];

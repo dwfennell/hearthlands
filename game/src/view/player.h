@@ -29,6 +29,7 @@ typedef struct {
     uint32_t passed_units[(MAX_UNITS + 31) / 32];       // visited this turn, as bits
     uint64_t passed_cities;
     int selected;               // unit, or -1
+    float moving_on;            // seconds until the next city or unit comes, or 0
     bool too_far;               // the last step needed more moves than were left
     bool blocked_by_peace;
     bool quit;                  // back to the title

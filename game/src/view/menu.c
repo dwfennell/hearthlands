@@ -322,6 +322,7 @@ void menu_game(Menu *m, const Game *g)
     menu_add(m, GAME_CITIES, true, "Your cities");
     menu_add(m, GAME_RIVALS, true, "Rivals");
     menu_add(m, GAME_WONDERS, true, "Wonders");
+    menu_add(m, GAME_NEXT, true, "Next city or unit: %s", p->by_hand ? "press R" : "by itself");
     menu_add(m, GAME_HELP, true, "How to play");
     menu_add(m, GAME_TITLE, true, "Leave to title (the game is saved)");
     SAY(m->foot, "A:choose  B:back");

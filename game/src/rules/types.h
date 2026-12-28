@@ -126,6 +126,7 @@ typedef struct {
     uint8_t greats;                             // great people born so far
     uint16_t renown;                            // toward the next
     uint8_t government, becoming, changing;     // becoming: the next one, after `changing` more turns
+    uint8_t by_hand;                            // a person who goes to the next city or unit with R; else it comes by itself
 } Player_State;
 
 typedef enum { CHANGE_BUILD, CHANGE_SHRINK, CHANGE_ROAD, CHANGE_FARM } ChangeKind;

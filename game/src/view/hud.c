@@ -436,6 +436,8 @@ static void draw_city(const Menu *m, const Game *g, int city)
         rest += n + (rest[n] == ' ');
     }
 
+    shape(FLAT, 0, LAND_END - 14, LIST_X - 2, LAND_END, 0, 0, PAL_INK);
+    text(MARGIN, LAND_END - 4, STYLE_GOLD, "C:pick where to grow");
     bottom_bar(LAND_END - 1, 320, 0);
     snprintf(words, sizeof words, "Food %+d", card.food);
     text(MARGIN, 188, STYLE_FOOD, words);
@@ -445,7 +447,6 @@ static void draw_city(const Menu *m, const Game *g, int city)
     text(MARGIN + 168, 188, STYLE_TRADE, words);
     text(MARGIN, 199, STYLE_PLAIN, card.people);
     text(MARGIN, 210, card.stuck ? STYLE_PRODUCTION : STYLE_PLAIN, card.growth);
-    text_right(210, STYLE_GOLD, "C:where");
     int width = (int)strlen(card.growth) * LETTER;
     progress(MARGIN, 212, width, card.grown, PAL_FOOD);
     text(MARGIN, 226, STYLE_GOLD, card.buttons);
