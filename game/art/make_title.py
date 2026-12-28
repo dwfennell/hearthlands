@@ -327,19 +327,36 @@ def scene():
     land = [rgb(c) for c in ("8A7A3C", "6B7A3A", "4E6A38", "355230", "24392A")]
     for y in range(horizon + 3, HIGH):
         for x in range(WIDE): img.putpixel((x, y), ramp(land, (y - horizon) / (HIGH - horizon), x, y))
-    for y in range(horizon + 3, HIGH):          # the river takes the light of the sky
+    for y in range(horizon + 2, HIGH):          # the river takes the light of the sky, and is wide enough for ships
         t = (y - horizon) / (HIGH - horizon)
-        mid, half = 71 + 10 * math.sin(t * 5.2) + t * 8, 1 + t * 8
+        mid, half = 68 + 9 * math.sin(t * 4.2) + t * 4, 1 + 17 * math.sin(min(1, t * 1.5) * math.pi / 2)
         for x in range(int(mid - half), int(mid + half) + 1):
-            if 0 <= x < WIDE: img.putpixel((x, y), rgb("B9783C") if abs(x - mid) > half - 1 else ramp([rgb("FFE08A"), rgb("E89848"), rgb("5A7C98"), rgb("3C5A78")], t * 1.2, x, y))
-    # The city climbs the right bank, back to front, from the sprites of the game.
-    spots = [(104, 30, "dense1"), (90, 35, "dense2"), (116, 36, "dense0"), (102, 40, "dense3"), (78, 41, "houses1"), (90, 46, "dense0"),
-             (114, 47, "dense1"), (102, 52, "dense2"), (82, 56, "houses0"), (116, 58, "dense3"), (94, 60, "dense1"), (106, 66, "dense0"),
-             (86, 69, "houses2"), (118, 70, "houses3"), (98, 75, "houses1"), (110, 80, "houses0")]
+            if not 0 <= x < WIDE: continue
+            img.putpixel((x, y), rgb("B9783C") if abs(x - mid) > half - 1 else ramp([rgb("FFE08A"), rgb("E89848"), rgb("8A7C88"), rgb("4A6A8C"), rgb("34506E")], t * 1.3, x, y))
+    # The newest part of the city stands against the sky: chimneys and a hall of glass.
+    brick, shade, glow = rgb("8A4038"), rgb("5C2A30"), rgb("E08848")
+    for x, top, wide in ((92, 25, 4), (101, 20, 5), (119, 23, 5)):
+        for i in range(26):                                     # smoke, thinner as it drifts
+            sx, sy, r = x + 2 - i * .8, top - 2 - 5 * math.sin(i / 11), 1.4 + i * .13
+            for py in range(int(sy - r), int(sy + r) + 1):
+                for px in range(int(sx - r), int(sx + r) + 1):
+                    if 0 <= px < WIDE and py >= 14 and math.hypot(px - sx, py - sy) <= r and BAYER[py % 4][px % 4] > i * .5 - 3: img.putpixel((px, py), rgb("9A6470") if py < sy else rgb("5C4460"))
+        d.rectangle([x, top, x + wide - 1, 56], fill=brick); d.rectangle([x + wide - 2, top, x + wide - 1, 56], fill=shade)
+        d.line([(x, top), (x, 56)], fill=glow); d.rectangle([x - 1, top, x + wide, top + 1], fill=shade)
+    d.rectangle([84, 44, 127, 58], fill=shade)
+    for x in range(84, 127, 6): d.polygon([(x, 44), (x, 41), (x + 5, 44)], fill=brick)                              # saw-tooth roofs
+    d.pieslice([103, 32, 121, 52], 180, 360, fill=rgb("F6C878")); d.rectangle([101, 42, 123, 52], fill=rgb("E8A858"))
+    for x in range(101, 124, 4): d.line([(x, 42), (x, 52)], fill=rgb("8A5A48"))
+    d.arc([103, 32, 121, 52], 180, 360, fill=rgb("8A5A48")); d.arc([108, 32, 116, 52], 180, 360, fill=rgb("8A5A48"))
+    d.line([(101, 42), (123, 42)], fill=rgb("FFF0C0")); d.line([(112, 29), (112, 32)], fill=rgb("FFF0C0"))
+    img.alpha_composite(Image.open(OUT / "ironclad.ci4.png").convert("RGBA"), (69, 46))
+    # Below it the older ages, from the sprites of the game: the first huts are nearest.
+    spots = [(84, 37, "dense0"), (101, 39, "dense1"), (92, 44, "castle"), (113, 45, "dense3"), (108, 52, "dense2"), (84, 56, "houses0"),
+             (99, 59, "houses1"), (115, 61, "houses2"), (90, 67, "houses3"), (107, 70, "huts0"), (93, 77, "huts1"), (112, 80, "huts2"), (78, 74, "huts3")]
     for x, y, name in spots:
         s = Image.open(OUT / f"{name}.ci4.png").convert("RGBA")
         img.alpha_composite(s, (x, y)) if x + 32 <= WIDE else img.alpha_composite(s.crop((0, 0, WIDE - x, 32)), (x, y))
-    # A rock in front, the fire, and the leader looking out over it all.
+    # A rock in front, and the leader showing a child what became of it all.
     d.polygon([(0, 82), (10, 78), (26, 80), (44, 79), (58, 85), (70, 92), (82, 103), (0, 103)], fill=rgb("3A3038"))
     for a, b in (((0, 82), (10, 78)), ((10, 78), (26, 80)), ((26, 80), (44, 79)), ((44, 79), (58, 85)), ((58, 85), (70, 92))): d.line([a, b], fill=rgb("9A6A50"))
     d.polygon([(8, 86), (30, 84), (22, 94), (4, 96)], fill=rgb("4C3E42")); d.polygon([(36, 88), (56, 90), (48, 98), (32, 96)], fill=rgb("4C3E42"))
@@ -359,11 +376,12 @@ def scene():
     d.rectangle([31, 31, 36, 36], fill=rgb("A86C44"))
     d.ellipse([28, 22, 38, 33], fill=rgb("3A2018")); d.rectangle([36, 26, 39, 31], fill=rgb("E0A070"))            # head
     d.line([(28, 26), (31, 25), (36, 25)], fill=GOLD)
-    for x, h in ((60, 7), (63, 12), (66, 17), (69, 13), (72, 8)):                                                 # fire
-        d.polygon([(x - 4, 90), (x + 4, 90), (x + 1, 90 - h)], fill=rgb("E85A24"))
-    for x, h in ((63, 7), (66, 11), (69, 7)): d.polygon([(x - 3, 90), (x + 3, 90), (x, 90 - h)], fill=rgb("FFB838"))
-    d.polygon([(63, 90), (69, 90), (66, 83)], fill=rgb("FFF6C0"))
-    d.line([(58, 92), (74, 89)], fill=rgb("5A3420"), width=2); d.line([(58, 89), (74, 92)], fill=rgb("7A4A2A"), width=2)
+    # The child, a little to the right, pointing.
+    d.rectangle([60, 80, 61, 87], fill=rgb("6A4630")); d.rectangle([64, 80, 65, 87], fill=rgb("A87048"))
+    d.polygon([(60, 69), (65, 69), (67, 81), (58, 81)], fill=rgb("E8D8A8")); d.polygon([(60, 69), (61, 69), (60, 81), (58, 81)], fill=rgb("A88C68"))
+    d.line([(59, 76), (66, 76)], fill=red)
+    d.line([(65, 71), (72, 67)], fill=rgb("E0A070"), width=2)
+    d.ellipse([59, 60, 66, 68], fill=rgb("5A3420")); d.rectangle([65, 63, 66, 67], fill=rgb("E8A870"))
     return img
 
 
