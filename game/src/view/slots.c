@@ -102,8 +102,10 @@ bool slots_write(Slots *s, int slot, const Game *g)
     // The header goes last: until then the sum does not match, and the other copy counts.
     s->memory.write(packed, copy_at(copy) + sizeof h, (bytes + 1) & ~1u);
     s->memory.write(&h, copy_at(copy), sizeof h);
-    s->copies[copy] = h;
-    return true;
+    // Read it back. If it is not there, the next save must try here again and leave the good copy alone.
+    SlotHeader wrote = h;
+    s->copies[copy] = (SlotHeader){0};
+    return load_copy(s, copy) && !memcmp(&s->copies[copy], &wrote, sizeof wrote);
 }
 
 bool slots_read(Slots *s, int slot, Game *g)

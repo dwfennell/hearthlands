@@ -223,8 +223,29 @@ static void governments_and_late_wonders_are_kept(void)
     CHECK(wonder_here(&copy, 1, W_CHARTER) && wonder_here(&copy, 0, W_WALL) && copy.size == g.size);
 }
 
+// Memory that takes nothing for a while must not cost the last good save, and the player is told.
+static void saves_that_fail_are_noticed(void)
+{
+    empty();
+    a_game(&g, 14, 20, 0);
+    CHECK(slots_write(&slots, 0, &g));
+    int good = g.turn;
+    for (int i = 0; i < 3; i++) {
+        game_end_turn(&g);
+        power = i * 700;                                    // nothing at all, or a part
+        CHECK(!slots_write(&slots, 0, &g));
+        CHECK(slots_info(&slots, 0).turn == good);
+    }
+    switch_on();
+    CHECK(slots_read(&slots, 0, &copy) && copy.turn == good);
+    CHECK(slots_write(&slots, 0, &g));
+    switch_on();
+    CHECK(slots_read(&slots, 0, &copy) && copy.turn == g.turn);
+}
+
 int main(void)
 {
+    RUN(saves_that_fail_are_noticed);
     RUN(saves_from_before_governments_open); RUN(governments_and_late_wonders_are_kept);
     RUN(records_can_grow); RUN(a_loaded_game_goes_on_the_same); RUN(slots_are_apart); RUN(a_save_cut_short_does_no_harm);
     RUN(a_game_from_before_slots_becomes_the_first); RUN(damaged_saves_are_refused);

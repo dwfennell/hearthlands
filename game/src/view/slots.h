@@ -32,7 +32,7 @@ typedef struct {
 } Slots;
 
 void slots_open(Slots *s, SaveMemory memory, Game *scratch);    // moves a game from before there were slots to the first
-bool slots_write(Slots *s, int slot, const Game *g);            // false: it did not fit, and the last save is still there
+bool slots_write(Slots *s, int slot, const Game *g);            // false: it did not fit or did not arrive, and the last save is still there
 bool slots_read(Slots *s, int slot, Game *g);                   // false, with g cleared, if there is no good save
 SlotInfo slots_info(const Slots *s, int slot);
 int slots_newest(const Slots *s);                               // -1 if all are empty

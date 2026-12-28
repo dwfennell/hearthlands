@@ -239,7 +239,7 @@ static void look_at_trouble(Focus *focus, float dt)
 static void save(void)
 {
     uint32_t start = TICKS_READ();
-    if (!slots_write(&slots, slot, &game)) player_tell(&seats.people[game.now], "No room to save. Your last save is kept.");
+    if (!slots_write(&slots, slot, &game)) player_tell(&seats.people[game.now], "Could not save. Your last save is kept.");
     autoplay_save(TICKS_SINCE(start));
 }
 
