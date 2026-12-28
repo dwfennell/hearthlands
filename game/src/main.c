@@ -1,4 +1,4 @@
-// Hearthlands: found a city, watch it spread, and hold it against your rivals.
+// Posterity: found a city, watch it spread, and hold it against your rivals.
 #include <libdragon.h>
 
 #include "n64/save.h"

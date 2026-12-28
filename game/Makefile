@@ -56,7 +56,7 @@ $(if $(LEFTOVERS),$(shell rm -f $(LEFTOVERS)))
 
 $(BUILD_DIR)/$(ROM).dfs: $(SPRITES) $(SOUNDS)
 $(ROM).z64: $(BUILD_DIR)/$(ROM).dfs
-$(ROM).z64: N64_ROM_TITLE = "Hearthlands"
+$(ROM).z64: N64_ROM_TITLE = "Posterity"
 $(ROM).z64: N64_ROM_SAVETYPE = sram256k
 
 -include $(patsubst %.o,%.d,$(OBJS))

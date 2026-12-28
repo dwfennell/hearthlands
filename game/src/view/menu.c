@@ -311,7 +311,7 @@ void menu_game(Menu *m, const Game *g)
 {
     static const char *FOCUS[] = {"balanced", "gold", "science"};
     const Player_State *p = &g->players[g->now];
-    menu_clear(m, "Hearthlands");
+    menu_clear(m, "Posterity");
     SAY(m->info[0], "Turn %d of %d   Map %lu%s", g->turn, LAST_TURN, (unsigned long)g->seed, g->size > MAP_SIZE ? g->world == WORLD_ISLANDS ? "  Large islands" : "  Large land" : g->world == WORLD_ISLANDS ? "  Islands" : "");
     SAY(m->info[1], "Gold %d (%+d)   Science %d a turn", p->gold, p->gold_rate, p->science_rate);
     if (p->researching < TECHS) menu_add(m, GAME_RESEARCH, true, "Learning: %s", TECHNOLOGIES[p->researching].name);

@@ -26,7 +26,7 @@ THIN = 3            # thin strokes
 
 def letter(name):
     """Return a mask of one capital, CAP high."""
-    width = {"H": 22, "E": 18, "A": 23, "R": 22, "T": 20, "L": 18, "N": 23, "D": 21, "S": 17}[name]
+    width = {"H": 22, "E": 18, "A": 23, "R": 22, "T": 20, "L": 18, "N": 23, "D": 21, "S": 17, "P": 20, "O": 24, "I": 10, "Y": 23, "F": 17}[name]
     img = Image.new("1", (width, CAP))
     d = ImageDraw.Draw(img)
     end = CAP - 1
@@ -76,6 +76,25 @@ def letter(name):
     elif name == "R":
         stem(2); bowl(8, 0, 19, 13, 5)
         d.polygon([(9, 12), (14, 12), (21, end), (15, end)], fill=1); box(15, CAP - 2, 22, CAP)
+    elif name == "P":
+        stem(2); bowl(8, 0, 20, 14, 5)
+    elif name == "I":
+        stem(2)
+    elif name == "F":
+        stem(2)
+        box(8, 0, 16, THIN); d.polygon([(16, 0), (16, 6), (14, 6), (11, 2)], fill=1)
+        box(8, 10, 12, 13); box(12, 8, 14, 15)
+    elif name == "O":
+        for y in range(CAP):
+            for x in range(width):
+                u, v = (x + .5 - 12) / 12, (y + .5 - 12) / 12
+                iu, iv = (x + .5 - 12) / 6, (y + .5 - 12) / 9.4
+                if u * u + v * v <= 1 and iu * iu + iv * iv >= 1: img.putpixel((x, y), 1)
+    elif name == "Y":
+        d.polygon([(2, 0), (9, 0), (14, 11), (14, 14), (8, 14), (8, 12)], fill=1)
+        d.polygon([(17, 0), (20, 0), (14, 13), (12, 11)], fill=1)
+        box(8, 12, 14, CAP); box(7, CAP - 3, 15, CAP - 2); box(5, CAP - 2, 17, CAP)
+        box(0, 0, 11, 2); box(14, 0, 23, 2)
     elif name == "S":
         points = []
         for i in range(61):         # two arcs, thick in the middle
@@ -91,13 +110,13 @@ def letter(name):
 
 def logo():
     """Gold letters with a light edge, a dark side below them and an outline."""
-    masks = [letter(c) for c in "HEARTHLANDS"]
-    width = sum(m.width for m in masks) + 10
+    masks = [letter(c) for c in "POSTERITY"]
+    width = sum(m.width for m in masks) + 3 * (len(masks) - 1)
     flat = Image.new("1", (width, CAP))
     x = 0
     for m in masks:
         flat.paste(m, (x, 0))
-        x += m.width + 1
+        x += m.width + 3
     on = lambda x, y: 0 <= x < width and 0 <= y < CAP and flat.getpixel((x, y))
     out = Image.new("RGBA", (width + 4, CAP + 7), CLEAR)
     side = rgb("7A2A18")
@@ -358,7 +377,7 @@ def sticker():
             away = x - int(edge)
             img.putpixel((x, y), INK if away == 0 or away == 3 else GOLD if away < 3 else rgb("A8322A"))
     emblem(img, WIDE - 18, 8)
-    write(img, 36, 5, "HEARTHLANDS", [METAL[i] for i in (0, 1, 2, 4, 5, 6, 8)])
+    write(img, 44, 5, "POSTERITY", [METAL[i] for i in (0, 1, 2, 4, 5, 6, 8)])
     # Cut out: arched on top, a cream rim, and one corner coming loose.
     out = Image.new("RGBA", (WIDE + 3, HIGH + 3), CLEAR)
 

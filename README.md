@@ -1,4 +1,4 @@
-# Hearthlands
+# Posterity
 
 A turn-based strategy game for the **Nintendo 64**, in the spirit of the first two
 Civilizations. Found cities, watch them spread along rivers and coasts, and hold
