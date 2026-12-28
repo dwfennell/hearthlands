@@ -354,9 +354,10 @@ static void draw_card(const TileCard *c)
     for (int i = 0; i < 3; i++) if (PARTS[i].amount) yields += snprintf(parts[i], sizeof parts[i], "%d %s", PARTS[i].amount, PARTS[i].name) + 1;
     if (c->cover) snprintf(cover, sizeof cover, "Defense +%d%%", c->cover);
     if ((int)strlen(c->built) > wide) wide = strlen(c->built);
+    if ((int)strlen(c->user) > wide) wide = strlen(c->user);
     if (yields - 1 > wide) wide = yields - 1;
     if ((int)strlen(cover) > wide) wide = strlen(cover);
-    rows += (c->built[0] != 0) + (yields > 0) + (cover[0] != 0);
+    rows += (c->built[0] != 0) + (c->user[0] != 0) + (yields > 0) + (cover[0] != 0);
     int x = 320 - MARGIN - wide * LETTER, y = BAR_TOP - 1 - rows * LINE;
     bottom_bar(BAR_TOP, x - 11, y - 5);
     text(x, y += LINE, STYLE_GOLD, c->name);
@@ -365,7 +366,8 @@ static void draw_card(const TileCard *c)
         y += LINE;
         for (int i = 0, at = x; i < 3; i++) if (parts[i][0]) { text(at, y, STYLE_FOOD + i, parts[i]); at += ((int)strlen(parts[i]) + 1) * LETTER; }
     }
-    if (cover[0]) text(x, y + LINE, STYLE_PLAIN, cover);
+    if (cover[0]) text(x, y += LINE, STYLE_PLAIN, cover);
+    if (c->user[0]) text(x, y + LINE, STYLE_PLAIN, c->user);
 }
 
 static void draw_top(const Game *g)

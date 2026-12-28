@@ -27,6 +27,12 @@ LandMark land_mark(const Game *g, LandView v, int x, int y)
     return v.mode == LAND_WORK && land_needs_work(g, (Point){x, y}) ? MARK_TO_DO : MARK_NONE;
 }
 
+int land_user(const Game *g, Point at)
+{
+    const Tile *t = &g->tiles[at.y][at.x];
+    return (t->seen >> g->now & 1) && t->worked && !t->density && t->city != NO_CITY ? t->city : -1;
+}
+
 bool land_card(const Game *g, Point at, TileCard *out)
 {
     const Tile *t = &g->tiles[at.y][at.x];
@@ -36,6 +42,7 @@ bool land_card(const Game *g, Point at, TileCard *out)
     const char *built = t->density ? "houses" : t->castle ? "castle" : t->fort ? "fort" : t->camp ? "raider camp" : t->hut ? "village" : t->improved ? improve_name(t) : "";
     snprintf(out->built, sizeof out->built, "%s%s%s", built, built[0] && t->road ? ", " : "", t->road ? "road" : "");
     out->built[0] = toupper((unsigned char)out->built[0]);
+    if (land_user(g, at) >= 0) snprintf(out->user, sizeof out->user, "Worked by %s", city_name(g, t->city));
     if (!t->density && (map_buildable(g, at.x, at.y) || t->terrain == T_COAST)) out->gives = tile_yield(t);
     if (!t->sea) out->cover = combat_cover(t) + (t->density ? HOUSES_PERCENT : 0);
     return true;

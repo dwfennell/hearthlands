@@ -105,7 +105,7 @@ Choose **New game**, then set it up. Left and right change a line, and START beg
 
 # The land
 
-People in a city work the land around its houses. Each works one tile, and eats 1 food.
+People in a city work the land around its houses. Each works one tile, and eats 1 food. Put the cursor on a tile and the card in the corner says which city works it.
 
 {table land}
 

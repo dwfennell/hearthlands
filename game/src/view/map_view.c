@@ -513,6 +513,13 @@ void map_view_draw(const MapPicture *p)
         flush();
     }
     if (p->land.mode == LAND_CITY) draw_city_land(p, row0, row1, col0, col1, origin_x, origin_y);
+    int user = p->hide_cursor || p->planning ? -1 : land_user(g, p->cursor);
+    if (user >= 0) {                        // the city that works the land under the cursor
+        int x, y;
+        map_view_place(p->cam, g->cities[user].center.x, g->cities[user].center.y, &x, &y);
+        if (x > -TILE_W && x < 320 && y > -TILE_H && y < 240) add(SPR_MARK_WORKED, x, y, false);
+        flush();
+    }
     // Whoever waits for orders must not be lost behind a tower.
     for (int i = 0; i < standing_count && p->selected >= 0; i++) {
         const Unit *u = &g->units[p->selected];

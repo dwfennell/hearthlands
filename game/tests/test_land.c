@@ -499,6 +499,21 @@ static void a_worker_offers_a_road_to_the_next_town(void)
     CHECK(g.cities[b].links == 1);
 }
 
+static void the_card_names_the_city_that_works_it(void)
+{
+    town();
+    TileCard c;
+    int named = 0;
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) {
+        const Tile *t = &g.tiles[y][x];
+        if (!land_card(&g, (Point){x, y}, &c)) continue;
+        bool worked = t->worked && !t->density;
+        CHECK(worked == (land_user(&g, (Point){x, y}) == 0) && worked == (c.user[0] != 0));
+        if (worked) { named++; CHECK(strstr(c.user, city_name(&g, 0)) != NULL); }
+    }
+    CHECK_MSG(named == 5, "%d", named);
+}
+
 static void the_card_describes_the_land(void)
 {
     town();
@@ -704,7 +719,7 @@ int main(void)
     RUN(the_city_screen_says_what_comes_next); RUN(up_says_when_it_must_wait); RUN(the_city_screen_fits); RUN(long_words_wrap); RUN(the_camera_makes_room_for_the_list); RUN(after_the_farms_come_roads);
     RUN(workers_in_town_help); RUN(the_menu_offers_to_help); RUN(idle_workers_go_and_help);
     RUN(nobody_is_sent_to_farm_the_middle); RUN(a_worker_among_houses_is_told_why);
-    RUN(a_worker_on_worked_land_can_build); RUN(a_worker_offers_a_road_to_the_next_town); RUN(the_card_describes_the_land);
+    RUN(a_worker_on_worked_land_can_build); RUN(a_worker_offers_a_road_to_the_next_town); RUN(the_card_describes_the_land); RUN(the_card_names_the_city_that_works_it);
     RUN(the_card_shows_only_over_the_map); RUN(the_line_below_adds_to_the_card); RUN(research_is_never_a_mystery);
     RUN(the_tree_is_drawn_soundly); RUN(the_lines_of_the_tree_can_be_told_apart); RUN(the_stick_reaches_every_technology); RUN(technologies_say_what_they_do);
     RUN(picking_a_far_idea_starts_with_what_it_needs); RUN(turns_left_are_counted);
