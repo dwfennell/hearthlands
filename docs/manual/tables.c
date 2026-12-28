@@ -1,0 +1,63 @@
+// Prints the numbers in rules.h for make_manual.py, as JSON.
+#include <stdio.h>
+#include "../../game/src/rules/city.h"
+#include "../../game/src/rules/rules.h"
+
+#define COUNT(a) (int)(sizeof (a) / sizeof (a)[0])
+#define N(name) printf(",\n\"" #name "\": %d", name)
+
+static const UnitInfo units[] = UNIT_TABLE;
+static const BuildingInfo buildings[] = BUILDING_TABLE, wonders[] = WONDER_TABLE;
+static const TechInfo techs[] = TECH_TABLE;
+static const PeopleInfo peoples[] = PEOPLE_TABLE;
+static const GovernmentInfo governments[] = GOVERNMENT_TABLE;
+static const Yield land[] = YIELD_TABLE, better[] = IMPROVE_TABLE, center = YIELD_CENTER, river = YIELD_RIVER;
+static const uint8_t dominion[WORLDS][2] = DOMINION_TABLE, quiet[] = RAID_QUIET, grace[] = GRACE_TURNS, gold[] = GOLD_SHARE;
+
+static const char *tech(int t) { return t == NO_TECH ? "" : techs[t].name; }
+static void yield(Yield y) { printf("[%d, %d, %d]", y.food, y.production, y.trade); }
+
+static void things(const char *name, const BuildingInfo *list, int count)
+{
+    printf(",\n\"%s\": [", name);
+    for (int i = 0; i < count; i++)
+        printf("%s{\"name\": \"%s\", \"cost\": %d, \"tech\": \"%s\", \"upkeep\": %d, \"help\": \"%s\"}", i ? ", " : "", list[i].name, list[i].cost, tech(list[i].tech), list[i].upkeep, list[i].help);
+    printf("]");
+}
+
+int main(void)
+{
+    printf("{\"units\": [");
+    for (int i = 0; i < COUNT(units); i++) {
+        const UnitInfo *u = &units[i];
+        printf("%s{\"name\": \"%s\", \"attack\": %d, \"defense\": %d, \"moves\": %d, \"range\": %d, \"cost\": %d, \"tech\": \"%s\", \"becomes\": \"%s\"}", i ? ", " : "",
+               u->name, u->attack, u->defense, u->moves, u->range, u->cost, tech(u->tech), u->becomes == i ? "" : units[u->becomes].name);
+    }
+    printf("]");
+    things("buildings", buildings, COUNT(buildings));
+    things("wonders", wonders, COUNT(wonders));
+    printf(",\n\"techs\": [");
+    for (int i = 0; i < COUNT(techs); i++) {
+        int cost = techs[i].cost;                   // as in tech_cost
+        printf("%s{\"name\": \"%s\", \"cost\": %d, \"needs\": [\"%s\", \"%s\"]}", i ? ", " : "", techs[i].name, cost * (100 + cost * TECH_SLOPE / 100) / 100, tech(techs[i].needs[0]), tech(techs[i].needs[1]));
+    }
+    printf("],\n\"peoples\": [");
+    for (int i = 0; i < COUNT(peoples); i++) printf("%s{\"name\": \"%s\", \"amount\": %d, \"good_at\": \"%s\"}", i ? ", " : "", peoples[i].name, peoples[i].amount, peoples[i].good_at);
+    printf("],\n\"governments\": [");
+    for (int i = 0; i < COUNT(governments); i++) printf("%s{\"name\": \"%s\", \"tech\": \"%s\", \"good\": \"%s\", \"bad\": \"%s\"}", i ? ", " : "", governments[i].name, tech(governments[i].tech), governments[i].good, governments[i].bad);
+    printf("],\n\"land\": [");
+    for (int i = 0; i <= T_MOUNTAIN; i++) { printf(i ? ", [" : "["); yield(land[i]); printf(", "); yield(i < COUNT(better) ? better[i] : (Yield){0}); printf("]"); }
+    printf("],\n\"center\": "); yield(center);
+    printf(",\n\"river\": "); yield(river);
+    printf(",\n\"DOM_LAND\": %d, \"DOM_LAND_LARGE\": %d, \"DOM_ISLANDS\": %d, \"DOM_ISLANDS_LARGE\": %d", dominion[0][0], dominion[0][1], dominion[1][0], dominion[1][1]);
+    for (int i = 0; i < 3; i++) printf(", \"QUIET%d\": %d, \"GRACE%d\": %d, \"GOLD%d\": %d", i, quiet[i], i, grace[i], i, gold[i]);
+    N(LAST_TURN); N(CITY_SPACING); N(FIELD_RANGE); N(CONTENT_BASE); N(CONTENT_TEMPLE); N(CONTENT_LANDMARK); N(CONTENT_LINK); N(LINKS_MAX);
+    N(DRY_POPULATION); N(SETTLER_PEOPLE); N(SETTLER_CITY_MIN); N(BUY_GOLD); N(BUY_WONDER); N(BUY_FEE); N(WEALTH_PERCENT); N(IMPROVE_TURNS);
+    N(ROAD_TURNS); N(FORT_TURNS); N(ROAD_TRADE); N(GOODS_SAVE); N(HELP_PRODUCTION); N(TOUCHING_TRADE); N(FREE_UNITS); N(UNIT_LIMIT); N(START_GOLD);
+    N(HEALTH); N(WOUND); N(HURT_PERCENT); N(COVER_PERCENT); N(RIVER_PERCENT); N(HOUSES_PERCENT); N(WALLS_PERCENT); N(FORT_PERCENT); N(CASTLE_PERCENT);
+    N(FORTIFY_PERCENT); N(VETERAN_PERCENT); N(SPEAR_PERCENT); N(SIEGE_PERCENT); N(HEAL_CITY); N(HEAL_FIELD); N(PLUNDER_GOLD); N(CAPTURE_KEEPS);
+    N(VILLAGE_GOLD); N(VILLAGE_SCIENCE); N(CAMP_GOLD); N(TRUCE_TURNS); N(TECH_SCORE); N(EXHIBITION_COST); N(CARAVAN_COST); N(TRADE_BASE); N(TRADE_STEP);
+    N(TRADE_FAR); N(TRADE_ABROAD); N(GALLEY_ROOM); N(GALLEON_ROOM); N(WONDER_RENOWN); N(GREAT_FIRST); N(GREAT_STEP); N(GREAT_BASE); N(GREAT_GROWTH);
+    N(GREAT_SCIENCE); N(UNREST_TURNS); N(CRAFT_PRODUCTION); N(CRAFT_TRADE); N(SACK_PEOPLE);
+    printf("}\n");
+}

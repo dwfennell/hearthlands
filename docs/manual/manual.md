@@ -1,0 +1,326 @@
+<!--
+The words of the Posterity manual. Edit this file, then run: python3 docs/manual/make_manual.py
+
+# Heading          starts a new page
+{LAST_TURN}        a number from game/src/rules/rules.h (see tables.c for the names)
+{table soldiers}   a table made from the rules: soldiers, helpers, boats, buildings, wonders,
+                   techs-early, techs-late, peoples, governments, land
+{sprites a b c}    a row of pictures from game/assets
+{contents}         the list of pages
+{screen}           the picture of the screen with numbers on it
+![words](x.png)    a picture from docs/demo/shots
+> words            a tip
+-->
+
+# Welcome
+
+It starts with a fire on a hill and two families of settlers. Everything after that is up to you.
+
+In Posterity you lead one people from their first huts to the age of steam. Your cities spread along rivers and coasts by themselves. You choose where they stand, what they make, what your people learn, and whom they trust.
+
+{contents}
+
+> The game saves by itself when your turn begins, in one of three slots. To stop in the middle of a turn, choose *Leave to title* in the menu. That saves too.
+
+# How to win
+
+There are four ways to win. Watch for rivals who are close to one of them.
+
+## Dominion
+Hold enough of all the land: {DOM_LAND}% of one land, or {DOM_LAND_LARGE}% of a large one. Among islands it is {DOM_ISLANDS}%, or {DOM_ISLANDS_LARGE}% when they are large. Houses count, and so does the land your people work.
+
+## Conquest
+Hold every capital, your own included. A capital is the first city a people founded, and has a star by its name.
+
+## The Great Exhibition
+Learn Industry, then build the Great Exhibition in one of your cities. It takes {EXHIBITION_COST} production, and neither gold nor a great person can hurry it. Expect visitors with cannons.
+
+## Score
+If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each person, 1 for each tile of land and {TECH_SCORE} for each technology.
+
+# The controller
+
+| Button | What it does |
+|---|---|
+| **Stick, D‑pad** | Moves the cursor, or the unit you selected |
+| **A** | Selects. Press again for a unit's orders. On a city, opens it |
+| **B** | Lets go, or goes back. Hold it to hurry your rivals |
+| **R** | Goes to the next unit that needs orders, then the next idle city |
+| **Z** | Soldiers hold and dig in. Others wait this turn |
+| **C buttons** | Look around the map |
+| **L** | Opens the menu: learning, trade, government, rivals and more |
+| **START** | Ends the turn, at any time |
+
+## In a city
+
+| Button | What it does |
+|---|---|
+| **A** | Makes the thing you chose |
+| **R** | Buys it with gold |
+| **Z** | Lets the city choose for itself, or stops that |
+| **Left, right** | Builds Wide or Up |
+| **C buttons** | Move the marker for the next houses |
+
+> Not sure what to do? Press R. It finds whoever is waiting for you.
+
+# The screen
+
+{screen}
+
+1. **The turn**, out of {LAST_TURN}.
+2. **Your gold**, and how much comes in each turn.
+3. **What you are learning**, and how long it will take.
+4. **News** from the last turn.
+5. **A city** and how many people live there. A star marks a capital.
+6. **The land under the cursor**: what it is, what it gives and how well it protects.
+7. **What you can do now.** The buttons have the colors of the controller.
+
+# Starting a game
+
+Choose **New game**, then set it up. Left and right change a line, and START begins.
+
+- **Players** and **Rivals**: up to four in all.
+- **Your people**: each is good at something. See *Peoples and governments*.
+- **Difficulty**: Gentle, Fair or Hard. Rivals earn less on Gentle and more on Hard. None will attack you before turn {GRACE0} on Gentle, {GRACE1} on Fair and {GRACE2} on Hard.
+- **World**: one land or islands, in the usual size or large.
+- **Map**: every number is a different world. Play a good one again, or press A for a surprise.
+
+![The setup screen](setup.png)
+
+# Your first turns
+
+1. **Found a city at once.** Select settlers, press A and choose *Found a city*. Beside a river or the sea is best.
+2. **Walk your other settlers a little way** and found a second one. City centers must be {CITY_SPACING} tiles apart, but more room is better.
+3. **Choose what to learn.** Pottery and Bronze lead to a lot.
+4. **Make a scout and some warriors.** The scout can explore by itself. The warriors stay home.
+5. **Make workers.** Take them to marked land and press A.
+6. **Make more settlers** as soon as a city has {SETTLER_CITY_MIN} people. They take {SETTLER_PEOPLE} of them along.
+7. **Visit villages.** Each has a gift for the first to come.
+
+> A city with no soldiers still defends itself, but not well. Keep at least one in each.
+
+![Workers know what the land is good for](land.png)
+
+# The land
+
+People in a city work the land around its houses. Each works one tile, and eats 1 food.
+
+{table land}
+
+**A river** adds {RIVER_FOOD} food and {RIVER_TRADE} trade to any land. **A road** adds {ROAD_TRADE} trade to land that people work.
+
+## Things worth finding
+
+{sprites good0:Wheat good1:Horses good2:Iron}
+
+- **Wheat** gives 2 more food.
+- **Horses** make all your riders {GOODS_SAVE}% cheaper.
+- **Iron** makes swordsmen, and all later soldiers on foot and siege engines, {GOODS_SAVE}% cheaper.
+
+They are yours when your people work the tile, or when your soldier stands in a fort on it.
+
+# Workers
+
+{sprites worker:Workers field0:Farm lumber0:Lumber mine0:Mine fishery:Fishery}
+
+- **Improve the land.** It takes {IMPROVE_TURNS} turns. Do it where people work: a marker shows the way.
+- **Lay roads.** One tile takes {ROAD_TURNS} turn. Everyone goes twice as far along roads, and cities joined by road have room for more people.
+- **Build forts.** A fort takes {FORT_TURNS} turns and needs Masonry. With Feudalism it is a castle.
+- **Help in town.** One team in each city can add {HELP_PRODUCTION} production.
+- **Work by themselves.** Choose this and they find their own jobs.
+
+> Houses will cover land close to a city. Farm a little further out. If houses do cover a farm, it moves to other land when it can.
+
+![The orders for workers](orders.png)
+
+# How cities grow
+
+{sprites huts0:Huts houses0:Houses dense0:Town}
+
+Food that nobody eats is stored. When there is enough, someone new moves in and the city builds.
+
+- **Wide**: new houses go on new land. You hold more land, and reach more of it.
+- **Up**: houses grow taller on the land you have. Your farms stay where they are.
+
+A marker shows where the next houses go. Move it with the C buttons. Left alone, cities follow rivers, roads and good land.
+
+## Room for people
+
+A city has room for {CONTENT_BASE} people, and more with:
+
+- each point of trade: 1 more
+- each city joined to it by road: {CONTENT_LINK} more, for up to {LINKS_MAX} cities
+- a temple: {CONTENT_TEMPLE} more
+- walls or a monument: {CONTENT_LANDMARK} more each
+
+Past {DRY_POPULATION} people it also needs an aqueduct.
+
+# What cities make
+
+A city makes one thing at a time. Open it, choose, and it tells you how many turns that takes.
+
+- **In a hurry?** Buy it: {BUY_FEE} gold, and {BUY_GOLD} more for each production still missing. For wonders it is {BUY_WONDER}.
+- **Nothing to make?** Choose *Wealth*. Half of what the city makes becomes gold.
+- **No land left to work?** People make things in town instead: {CRAFT_PRODUCTION} production and {CRAFT_TRADE} trade each.
+- **Too many cities?** Press Z, and a city chooses for itself.
+
+![A city and what it can make](city.png)
+
+> Cities that touch trade with each other: {TOUCHING_TRADE} more trade for each neighbor.
+
+# Buildings
+
+Each city can have one of each. Some cost gold every turn.
+
+{table buildings}
+
+"Room" is for people. See *How cities grow*.
+
+# Gold and learning
+
+Trade becomes gold and science. In the menu, choose how much becomes gold: *balanced* is {GOLD0}%, *gold* is {GOLD1}% and *science* is {GOLD2}%. The rest is science.
+
+## What costs gold
+
+- Some buildings, each turn.
+- Soldiers, scouts and boats: 1 gold a turn for each one past {FREE_UNITS} for each city you have.
+
+When the gold runs out, your cheapest soldiers leave. With none left, a building is sold.
+
+## The technology tree
+
+Choose anything you like, even far away. The game shows what to learn first.
+
+![The tree shows what each idea gives](tree.png)
+
+> Each player can have up to {UNIT_LIMIT} units.
+
+# Technologies
+
+{table techs-early}
+
+# Later technologies
+
+{table techs-late}
+
+# Soldiers
+
+{table soldiers}
+
+**Range 2** units shoot from two tiles away and are not hurt when they do. **Older soldiers** can become newer ones for gold, inside one of your cities.
+
+# Boats and helpers
+
+{table boats}
+
+Walk onto a galley or galleon to board it. Push the boat at the shore to land. Boarding and landing take the rest of the turn. A galley has room for {GALLEY_ROOM} units and a galleon for {GALLEON_ROOM}. If it sinks, everyone aboard is lost.
+
+{table helpers}
+
+> Helpers cannot fight. An enemy who reaches them takes them.
+
+# Fighting
+
+Walk into an enemy to attack. The orders menu shows your chance to win before you decide.
+
+Everyone has {HEALTH} health. The two sides trade blows until one is gone. A hurt soldier is weaker: {HURT_PERCENT}% for each point lost. An attack ends that unit's turn.
+
+## What helps
+
+| | |
+|---|---|
+| Forest or hills | +{COVER_PERCENT}% defense |
+| River | +{RIVER_PERCENT}% defense |
+| Houses of your own city | +{HOUSES_PERCENT}% defense |
+| Digging in (Z) | +{FORTIFY_PERCENT}% defense |
+| Fort, or castle | +{FORT_PERCENT}%, or +{CASTLE_PERCENT}% defense |
+| City walls, at the center | +{WALLS_PERCENT}% defense |
+| Spearmen and pikemen against riders | +{SPEAR_PERCENT}% defense |
+| Catapults and cannons against a city center or fort | +{SIEGE_PERCENT}% attack |
+| Veterans, from a barracks | +{VETERAN_PERCENT}% both ways |
+
+**To heal**, stay still: {HEAL_CITY} health a turn in your city or a fort, {HEAL_FIELD} anywhere else.
+
+# Sieges and raiders
+
+**To take a city**, beat the soldiers at its center, then the townspeople, who fight too. Shooting wears them down, but someone has to walk in. The city loses its walls, a quarter of its people and perhaps some buildings.
+
+**Soldiers on enemy houses burn them down.** They bring home {PLUNDER_GOLD} gold for each. Meet your enemies outside the town.
+
+![War at the gates](war.png)
+
+## Villages and camps
+
+**A village** gives the first to come {VILLAGE_GOLD} gold, {VILLAGE_SCIENCE} science, a map of the land around it, or soldiers.
+
+**A camp** sends raiders, from turn {QUIET0} on Gentle, {QUIET1} on Fair and {QUIET2} on Hard. Beat its guard and walk in: that ends the camp, and earns {CAMP_GOLD} gold.
+
+# Peoples and governments
+
+{table peoples}
+
+These hold for you and for your rivals. 
+
+## Governments
+
+Everyone starts as a Chiefdom. Change from the menu, once you know how.
+
+{table governments}
+
+Each change brings {UNREST_TURNS} turns of unrest, when nothing is made or learned. The Hall of Laws and the Great Charter, two of the wonders, make governments easier.
+
+# Wonders
+
+There is one of each in the world, and a city can build only one. They work for whoever holds the city.
+
+{table wonders}
+
+If someone else finishes first, what you made becomes gold.
+
+# Great people and caravans
+
+## Great people
+
+Temples, monuments, libraries and universities each earn 1 renown a turn, and wonders {WONDER_RENOWN}. At {GREAT_FIRST} renown a great person is born. Each one after that needs {GREAT_STEP} more than the last.
+
+Bring them to one of your cities. They can do one great thing, once: **study**, **build** or **trade**. The later in the game, the more it is worth. They cannot work on the Great Exhibition.
+
+## Caravans
+
+Learn Currency, make a caravan and choose a city.
+
+- **Trade** pays {TRADE_BASE} gold and {TRADE_STEP} more for each tile from home, up to {TRADE_FAR} tiles. Cities of other peoples pay {TRADE_ABROAD}% more, but only in peace.
+- **Help a wonder**, and it adds {CARAVAN_COST} production to one that your city is building.
+
+![A caravan and where it could go](caravan.png)
+
+# Rivals and friends
+
+You are at peace with everyone you meet. For {TRUCE_TURNS} turns after meeting or making peace, nobody can declare war on the other.
+
+Open **Rivals** in the menu to see who is stronger, how much land they hold and how many capitals. There you can also declare war or offer peace.
+
+![Know your rivals](rivals.png)
+
+## Playing together
+
+Up to four people can play on one console, with rivals in the seats left over. Share one controller, or use one each.
+
+Everyone takes a turn in order. The screen hides the map in between, until the next player presses A. You get all the news you missed.
+
+> Peace between two players needs a yes from both.
+
+# Good advice
+
+- **Settle early.** Good land goes fast, and land is what most games are about.
+- **Join your cities by road.** They hold more people, and soldiers arrive in time.
+- **Mix your army.** Spearmen to stand, catapults to break walls, swordsmen to walk in.
+- **Hold a pass.** A fort on a hill with one good soldier in it can hold up an army.
+- **Keep some gold.** It buys walls on the day you need them.
+- **Look at the Rivals screen** every ten turns. Someone may be close to winning.
+
+{sprites huts0 warrior galley houses0 knight castle ironclad}
+
+## About this game
+
+Posterity is an independent homebrew game, made with libdragon. It is not made, licensed or endorsed by Nintendo. Nintendo 64 is a trademark of Nintendo.

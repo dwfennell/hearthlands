@@ -6,6 +6,8 @@ the land against up to three rivals who have plans of their own.
 
 ![Turn 86: red Oakheart among forest and towns, with soldiers on the roads](docs/demo/shots/hero.png)
 
+**[Read the manual](docs/manual/posterity-manual.pdf)**: 24 pages, from your first turns to every unit and wonder.
+
 It is written in C with [libdragon](https://github.com/DragonMinded/libdragon) and
 runs as an ordinary N64 ROM, tried in the Ares emulator and on a real console with a
 SummerCart64.
@@ -119,6 +121,7 @@ village, a camp, a raider, a great person, a caravan, a wonder, the governments 
 | `game/tests/` | Tests for all of it |
 | `game/tools/` | The league, and `compare.sh` for trying several settings at once |
 | `game/art/`, `game/sound/` | Scripts that make every picture and sound (Pillow, NumPy) |
+| `docs/manual/` | The manual: `manual.md` has the words, `make_manual.py` makes the PDF |
 | `docs/superpowers/specs/` | How the game was designed, and what balancing found |
 
 Rivals think a little in every frame, so the picture keeps moving on their turn. The map
