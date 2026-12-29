@@ -8,7 +8,7 @@ the left. The red of the first player is changed to the others' in the game.
 """
 from collections import Counter
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 import make_sprites as ms
 import tech_pictures
@@ -103,7 +103,7 @@ def ashfolk():
     p.poly("FIRE", (13, 30), (12, 14), (10, 10), (15, 10), (16, 5), (21, 8), (24, 2), (26, 8), (27, 12), (16, 16), (16, 34))
     shoulders(p, "STONE_DK", "ROCK_DK", 21, 36)
     face(p, "PALE", brow="FIRE_DK")
-    p.box("ROCK_DK", 15.6, 24.4, 32.4, 26.4)                                            # ash paint
+    for a in (19.5, 28.5): p.box("ROCK_DK", a - 2.5, 25, a + 2.5, 27)                    # ash paint
     p.line("BANNER", 1, (17, 27), (17, 30)); p.line("BANNER", 1, (31, 27), (31, 30))
     p.poly("FIRE", (15, 19), (15, 11), (24, 9), (33, 11), (33, 18), (29, 13), (25, 16), (22, 13), (18, 16))
     for x in range(6, 44, 4): p.poly("STONE" if x < 26 else "STONE_DK", (x - 3, 40), (x, 35 + abs(x - 24) / 6), (x + 3, 40), (x, 46))
@@ -225,10 +225,11 @@ def shield(p, x, y, r, face_="TEAM0"):
 
 def settler():
     p = land(); tunic(p)
-    p.oval("THATCH_DK", 29, 26, 47, 46); p.oval("THATCH", 29, 26, 43, 43); p.line("WOOD_DK", 1.4, (30, 33), (46, 38))
+    p.poly("THATCH_DK", (36, 19), (44, 19), (41.6, 25), (47, 33), (45, 43), (33, 43), (31, 33), (38, 25)); p.poly("THATCH", (36, 19), (41, 19), (40, 25), (43, 33), (41, 41), (33, 41), (32, 33), (38, 25))
+    p.line("WOOD_DK", 1.6, (37, 24.6), (43, 24.6))
     face(p, "SKIN", stern=0); beard(p, "HORSE", "HORSE_DK", 36, 8.5)
-    p.poly("WOOD_DK", (9, 17), (15, 13), (17, 6), (31, 6), (33, 13), (39, 17), (24, 19)); p.poly("WOOD", (9, 17), (15, 13), (17, 6), (27, 6), (27, 18))
-    p.line("WOOD_DK", 2.2, (7, 14), (7, 48))
+    p.poly("WOOD_DK", (15, 14), (17, 5), (31, 5), (33, 14)); p.poly("WOOD", (15, 14), (17, 5), (27, 5), (27, 14)); p.oval("WOOD_DK", 8, 11.6, 40, 19); p.oval("WOOD", 8, 11, 36, 16.6); p.box("DARK_HAIR_DK", 15, 10.4, 33, 13)
+    p.line("WOOD_DK", 2.2, (6, 14), (6, 48))
     return p
 
 
@@ -251,9 +252,9 @@ def scout():
 
 def warrior():
     p = land(); tunic(p); face(p, "SKIN")
-    p.poly("WOOD_DK", (13, 26), (13, 12), (19, 5), (29, 5), (35, 12), (35, 26), (32, 18), (16, 18)); p.poly("WOOD", (13, 26), (13, 12), (19, 5), (26, 5), (26, 18), (16, 18))
+    p.poly("WOOD_DK", (13, 26), (13, 12), (19, 5), (28, 5), (33, 11), (33, 25), (31, 18), (16, 18)); p.poly("WOOD", (13, 26), (13, 12), (19, 5), (25, 5), (26, 18), (16, 18))
     beard(p, "HORSE", "HORSE_DK", 37, 8.5)
-    p.line("WOOD_DK", 2.8, (41, 10), (41, 48)); p.poly("STEEL_DK", (40, 8), (30, 5), (32, 19), (40, 16)); p.poly("STEEL", (38, 8.6), (30, 5), (31.4, 15), (38, 13))
+    p.line("WOOD_DK", 2.4, (38, 3), (38, 48)); p.poly("STEEL_DK", (38, 7), (41, 6.4), (44, 3), (46, 7), (46.4, 11), (46, 15), (44, 19), (41, 14.6), (38, 14)); p.poly("STEEL", (38, 7), (41, 6.4), (44, 3), (46, 7), (46.4, 11), (38, 10.6))
     return p
 
 
@@ -261,7 +262,9 @@ def archer():
     p = land(); tunic(p)
     p.line("WOOD_DK", 2.6, (36, 1), (43, 10), (45, 24), (43, 38), (36, 47)); p.line("SNOW", 0.9, (36, 1), (36, 47))
     p.line("WOOD", 1.4, (22, 40), (46, 24)); p.poly("STEEL", (48, 22.4), (43.4, 23.4), (45.6, 27))
-    face(p, "SKIN"); p.poly("TEAM0_DK", (12, 34), (13, 13), (20, 6), (28, 6), (35, 13), (35, 30), (32, 17), (24, 14), (16, 18), (16, 36)); p.poly("TEAM0", (12, 34), (13, 13), (20, 6), (26, 6), (16, 16), (15, 36))
+    face(p, "SKIN"); p.poly("WOOD_DK", (14, 28), (14, 14), (34, 14), (34, 26), (32, 18), (16, 18))
+    p.poly("LEAF_DK", (9, 18), (15, 9), (23, 5), (31, 8), (34, 13), (34, 17)); p.poly("LEAF", (9, 18), (15, 9), (23, 5), (27, 6.4), (26, 14)); p.line("LEAF_DK", 2, (8, 18), (22, 15.4), (34, 17))
+    p.poly("TEAM0", (17, 14), (13, 5), (6, 1), (8, 8), (14, 15))
     return p
 
 
@@ -288,13 +291,14 @@ def pikeman():
     return p
 
 
-def horse(p, light="HORSE", dark="HORSE_DK", armor=None):
+def horse(p, light="HORSE", dark="HORSE_DK", armor=None, bridle="TEAM0"):
     """The head of the horse, in front."""
     mane = armor or "INK"
-    p.poly(dark, (48, 48), (44, 32), (36, 25), (34, 20), (31, 25), (23, 31), (15, 39), (16, 44), (21, 46), (29, 41), (30, 48))
-    p.poly(light, (36, 48), (38, 34), (34, 27), (31, 25), (23, 31), (15, 39), (16, 44), (21, 46), (29, 41), (30, 48))
-    p.line(mane, 2.6, (35, 24), (42, 31), (46, 44)); p.box("INK", 28, 31, 30.4, 33); p.box("INK", 17, 40, 18.6, 41.6)
-    p.line("TEAM0", 1.5, (24, 31), (26.6, 41)); p.line("TEAM0", 1.5, (26, 41), (38, 44))
+    p.line("INK", 2.6, (36, 27), (34, 21), (31, 26), (23, 32), (15, 40), (16, 45), (21, 47), (29, 42), (30, 48))
+    p.poly(dark, (48, 48), (44, 33), (36, 26), (34, 21), (31, 26), (23, 32), (15, 40), (16, 45), (21, 47), (29, 42), (30, 48))
+    p.poly(light, (36, 48), (38, 35), (34, 28), (31, 26), (23, 32), (15, 40), (16, 45), (21, 47), (29, 42), (30, 48))
+    p.line(mane, 2.6, (35, 25), (42, 32), (46, 45)); p.box("INK", 29, 32, 31.4, 34); p.box("INK", 17, 41, 18.6, 42.6)
+    p.line(bridle, 1.5, (23, 32), (26, 43)); p.line(bridle, 1.5, (26, 42), (38, 45))
 
 
 def horseman():
@@ -310,7 +314,8 @@ def knight():
     p.box("INK", 15, 20, 33, 23); p.box("STEEL_DK", 23, 18, 25.4, 34)
     for y in (27, 30, 33): p.box("INK", 27, y, 31, y + 1)
     p.poly("TEAM0", (23, 7), (17, 0), (28, 0), (39, 5), (40, 14), (35, 9), (28, 7)); p.poly("TEAM0_DK", (28, 0), (39, 5), (40, 14), (35, 9))
-    horse(p, "TEAM0", "TEAM0_DK", "STEEL_DK")
+    horse(p, "TEAM0", "TEAM0_DK", "STEEL_DK", "MARK")
+    p.poly("HORSE", (23, 32), (15, 40), (16, 45), (21, 47), (26, 43.6)); p.line("MARK", 1.5, (23, 32), (26, 43)); p.box("INK", 17, 41, 18.6, 42.6)
     return p
 
 
@@ -319,7 +324,7 @@ def cavalry():
     p.line("HORSE_DK", 1.6, (19, 29), (24, 28), (29, 29))
     p.poly("INK", (14, 17), (16, 2), (32, 2), (34, 17)); p.box("TEAM0", 15.6, 3, 21, 14); p.box("MARK", 14, 14, 34, 16.4); p.oval("MARK", 21, 5, 27, 11)
     p.line("STEEL_DK", 3, (3, 2), (5, 18), (10, 33)); p.line("STEEL", 1.4, (3, 2), (5, 18), (10, 33)); p.oval("MARK", 6, 31, 14, 37)
-    horse(p)
+    horse(p, "SNOW", "STONE_DK")
     return p
 
 
@@ -357,17 +362,47 @@ def caravan():
     return p
 
 
-# --- Boats and machines: the same drawing as on the map, but larger ---
+def wheel(p, x, y, r):
+    p.oval("DARK_HAIR_DK", x - r, y - r, x + r, y + r); p.oval("WOOD", x - r + 1.4, y - r + 1.4, x + r - 1.4, y + r - 1.4); p.oval("DARK_HAIR", x - r + 2.8, y - r + 2.8, x + r - 2.8, y + r - 2.8)
+    p.line("THATCH", 1.4, (x - r + 2, y), (x + r - 2, y)); p.line("THATCH", 1.4, (x, y - r + 2), (x, y + r - 2)); p.oval("THATCH", x - 2, y - 2, x + 2, y + 2)
+
+
+def catapult():
+    """The arm at rest after a throw, with the next stone in the spoon."""
+    p = land()
+    p.poly("WOOD_DK", (3, 34), (45, 34), (45, 39), (3, 39)); p.poly("WOOD", (3, 34), (45, 34), (45, 36), (3, 36))
+    p.line("WOOD_DK", 3, (17, 35), (27, 17), (37, 35)); p.line("WOOD", 1.4, (16.4, 34), (26.4, 17))
+    p.line("DARK_HAIR_DK", 5.4, (41, 34), (13, 11)); p.line("THATCH", 3.2, (41, 34), (13, 11))
+    p.oval("STONE_DK", 4, 0.6, 15, 11); p.oval("STONE", 4, 0.6, 12.4, 8.6)
+    p.poly("DARK_HAIR_DK", (2, 6), (8, 10), (15, 6), (17, 12), (11, 16), (4, 13)); p.poly("THATCH_DK", (3.4, 8), (8, 11.6), (14.4, 8), (15.4, 11.6), (10.6, 14.6), (5, 12))
+    p.box("TEAM0", 19, 34, 24, 39); p.box("TEAM0_DK", 24, 34, 29, 39)
+    wheel(p, 11, 39, 7); wheel(p, 37, 39, 7)
+    return p
+
+
+def cannon():
+    p = land()
+    p.poly("WOOD_DK", (22, 25), (31, 24), (47, 39), (47, 45), (40, 45)); p.poly("WOOD", (24, 25), (31, 24), (47, 39), (46, 41))
+    p.poly("STEEL_DK", (5, 15), (11, 6), (38, 22), (39, 29), (33, 33)); p.poly("STEEL", (8, 11), (11, 6), (38, 22), (38, 25))
+    p.oval("STEEL_DK", 34, 23, 42, 31); p.line("ROCK_DK", 2, (17, 9.6), (12, 19)); p.line("ROCK_DK", 2, (28, 16), (23, 26))
+    p.oval("STEEL", 2.6, 4.6, 13.4, 16.6); p.oval("INK", 4.6, 6.6, 11.6, 14.8)
+    p.poly("TEAM0_DK", (27, 24), (36, 24), (43, 33), (40, 38)); p.poly("TEAM0", (27, 24), (33, 24), (41, 34), (39, 37))
+    wheel(p, 24, 34, 11)
+    for x, y in ((4.5, 42), (10.5, 42), (7.5, 37)): p.oval("ROCK_DK", x - 3, y - 3, x + 3, y + 3); p.box("STEEL", x - 1.6, y - 1.8, x, y - 0.4)
+    return p
+
+
+# --- Boats: the same drawing as on the map, but larger ---
 
 class Larger:
     """Draws on a Picture what was meant for a sprite of 32x32."""
 
-    def __init__(self, p, times, dx, dy):
-        self.p, self.times, self.dx, self.dy, self.names = p, times, dx, dy, {rgb: name for name, rgb in reversed(ms.PAL.items())}
+    def __init__(self, p, times):
+        self.p, self.times, self.names = p, times, {rgb: name for name, rgb in reversed(ms.PAL.items())}
 
     def _points(self, points):
         flat = [v for q in points for v in (q if isinstance(q, tuple) else (q,))]
-        return [((flat[i] + 0.5) * self.times + self.dx, (flat[i + 1] + 0.5) * self.times + self.dy) for i in range(0, len(flat), 2)]
+        return [((flat[i] + 0.5) * self.times, (flat[i + 1] + 0.5) * self.times) for i in range(0, len(flat), 2)]
 
     def polygon(self, points, fill): self.p.poly(self.names[fill], *self._points(points)); self.p.line(self.names[fill], 0.8, *self._points(points + points[:1]))
     def line(self, points, fill, width=1): self.p.line(self.names[fill], width * self.times * 0.95, *self._points(points))
@@ -377,13 +412,13 @@ class Larger:
         for x, y in points: self.rectangle([x, y, x, y], fill)
 
 
-def enlarged(make, sea, times=1.45, dx=0.0, dy=0.0):
-    p = Picture("ICE", "OCEAN") if sea else land()
+def enlarged(make, times=1.45):
+    p = Picture("ICE", "OCEAN")
 
     class Obj(ms.Obj):
         def __init__(self):
             super().__init__()
-            self.draw = Larger(p, times, dx, dy)
+            self.draw = Larger(p, times)
 
     kept = ms.Obj, ms.paint, ms.outlined
     ms.Obj, ms.paint, ms.outlined = Obj, lambda *a: None, lambda img: img
@@ -392,10 +427,27 @@ def enlarged(make, sea, times=1.45, dx=0.0, dy=0.0):
     return p
 
 
+def war_galley():
+    """Longer oars and a larger ram, to tell it from the galley."""
+    p = enlarged(ms.war_galley)
+    for i in range(5):
+        x, y = 13.5 + 4.6 * i, 32.5 + 2.3 * i
+        p.line("DARK_HAIR_DK", 3.2, (x, y), (x - 6, y + 7)); p.line("THATCH", 1.7, (x, y), (x - 6, y + 7))
+    p.poly("STEEL_DK", (39, 36), (47.6, 42), (38, 43)); p.poly("STEEL", (39, 36), (47.6, 42), (39, 40))
+    return p
+
+
+def frigate():
+    """Sails the other way than the galleon."""
+    p = enlarged(ms.frigate)
+    p.img, p.mask = ImageOps.mirror(p.img), ImageOps.mirror(p.mask)
+    return p
+
+
 LEADERS = [ashfolk, tidewardens, oakholders, stonekin, sunfielders, frostmere, anyone]
-UNITS = [settler, worker, scout, warrior, archer, spearman, horseman, swordsman, lambda: enlarged(ms.catapult, False, 1.6, -1, -3), pikeman, knight, musketeer,
-         lambda: enlarged(ms.cannon, False, 1.9, -7, -12), cavalry, lambda: enlarged(ms.galley, True), lambda: enlarged(ms.war_galley, True), lambda: enlarged(ms.frigate, True),
-         great, lambda: enlarged(ms.galleon, True), lambda: enlarged(ms.ironclad, True), caravan]
+UNITS = [settler, worker, scout, warrior, archer, spearman, horseman, swordsman, catapult, pikeman, knight, musketeer,
+         cannon, cavalry, lambda: enlarged(ms.galley), war_galley, frigate,
+         great, lambda: enlarged(ms.galleon), lambda: enlarged(ms.ironclad), caravan]
 
 
 def fewer(img, most=15):
