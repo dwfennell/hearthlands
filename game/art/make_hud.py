@@ -94,22 +94,132 @@ glyph("^", "..... ..#.. .###. ##### ..... ..... .....")
 glyph("_", "..... ..... ..... ..... ..... ..... #####")
 glyph("|", ".##.. .##.. .##.. .##.. .##.. .##.. .##..")
 
+# The small letters, for what lies on the map: city names, news and the card about the land.
+# Each is as wide as it is drawn. Row 0 is the top of a capital, 5 the line, 6 and 7 hang below.
+SMALL = {}
+
+
+def small(words):
+    for line in words.strip().split("\n"):
+        name, *rows = line.split()
+        SMALL[name] = rows
+
+
+small("""
+A .##. #..# #..# #### #..# #..#
+B ###. #..# ###. #..# #..# ###.
+C .### #... #... #... #... .###
+D ###. #..# #..# #..# #..# ###.
+E #### #... ###. #... #... ####
+F #### #... ###. #... #... #...
+G .### #... #.## #..# #..# .###
+H #..# #..# #### #..# #..# #..#
+I ### .#. .#. .#. .#. ###
+J ..## ...# ...# ...# #..# .##.
+K #..# #.#. ##.. ##.. #.#. #..#
+L #... #... #... #... #... ####
+M #...# ##.## #.#.# #.#.# #...# #...#
+N #..# ##.# ##.# #.## #.## #..#
+O .##. #..# #..# #..# #..# .##.
+P ###. #..# #..# ###. #... #...
+Q .##. #..# #..# #..# #.#. .#.#
+R ###. #..# #..# ###. #.#. #..#
+S .### #... .##. ...# ...# ###.
+T ##### ..#.. ..#.. ..#.. ..#.. ..#..
+U #..# #..# #..# #..# #..# .##.
+V #...# #...# #...# .#.#. .#.#. ..#..
+W #...# #...# #.#.# #.#.# ##.## #...#
+X #...# .#.#. ..#.. ..#.. .#.#. #...#
+Y #...# .#.#. ..#.. ..#.. ..#.. ..#..
+Z #### ...# ..#. .#.. #... ####
+a .... .... .### #..# #..# .###
+b #... #... ###. #..# #..# ###.
+c ... ... .## #.. #.. .##
+d ...# ...# .### #..# #..# .###
+e .... .... .##. #### #... .###
+f .## #.. ##. #.. #.. #..
+g .... .... .### #..# #..# .### ...# .##.
+h #... #... ###. #..# #..# #..#
+i # . # # # #
+j .# .. .# .# .# .# .# #.
+k #... #... #.#. ##.. #.#. #..#
+l #. #. #. #. #. .#
+m ..... ..... ####. #.#.# #.#.# #.#.#
+n .... .... ###. #..# #..# #..#
+o .... .... .##. #..# #..# .##.
+p .... .... ###. #..# #..# ###. #... #...
+q .... .... .### #..# #..# .### ...# ...#
+r ... ... #.# ##. #.. #..
+s ... ... .## #.. ..# ##.
+t .#. .#. ### .#. .#. ..#
+u .... .... #..# #..# #..# .###
+v ... ... #.# #.# #.# .#.
+w ..... ..... #.#.# #.#.# #.#.# .#.#.
+x ... ... #.# .#. .#. #.#
+y .... .... #..# #..# #..# .### ...# .##.
+z .... .... #### ..#. .#.. ####
+0 .##. #..# #..# #..# #..# .##.
+1 .#. ##. .#. .#. .#. ###
+2 ###. ...# ..#. .#.. #... ####
+3 ###. ...# .##. ...# ...# ###.
+4 ..#. .##. #.#. #### ..#. ..#.
+5 #### #... ###. ...# ...# ###.
+6 .##. #... ###. #..# #..# .##.
+7 #### ...# ..#. ..#. .#.. .#..
+8 .##. #..# .##. #..# #..# .##.
+9 .##. #..# #..# .### ...# .##.
+: . # . . # .
+; .. .# .. .. .# .# #.
+! # # # # . #
+( .# #. #. #. #. .#
+) #. .# .# .# .# #.
+[ ## #. #. #. #. ##
+] ## .# .# .# .# ##
++ ... ... .#. ### .#. ...
+- ... ... ... ### ... ...
+= ... ... ### ... ### ...
+. . . . . . #
+, .. .. .. .. .# .# #.
+' # # . . . .
+/ ..# ..# .#. .#. #.. #..
+% #..# ...# ..#. .#.. #... #..#
+& .#.. #.#. .#.. #.## #.#. .#.#
+< ..# .#. #.. #.. .#. ..#
+> #.. .#. ..# ..# .#. #..
+? ##. ..# .#. .#. ... .#.
+* ..#.. ..#.. ##### .###. .###. #...#
+# .#.#. ##### .#.#. .#.#. ##### .#.#.
+^ .#. #.# ... ... ... ...
+_ .... .... .... .... .... ####
+| # # # # # #
+""")
+SMALL_HIGH = 9
+SPACE = 3
+
 WIDE, HIGH = 8, 10                  # a cell; the last row and column hold the drop
 SHADES = (255, 255, 255, 255, 219, 219, 182, 182, 182)      # lit from above. The N64 format has 8 grays.
 
 
-def letters():
+def sheet(glyphs, high, shades):
     """All of ASCII from space on, 16 to a row, over a dark drop."""
-    out = Image.new("RGBA", (16 * WIDE, 6 * HIGH), CLEAR)
-    for name, rows in GLYPHS.items():
-        assert len(name) == 1 and len(rows) <= HIGH - 1, name
+    out = Image.new("RGBA", (16 * WIDE, 6 * high), CLEAR)
+    for name, rows in glyphs.items():
+        assert len(name) == 1 and len(rows) <= high - 1, name
         code = ord(name) - 32
-        x0, y0 = code % 16 * WIDE, code // 16 * HIGH
+        x0, y0 = code % 16 * WIDE, code // 16 * high
         dots = [(x, y) for y, row in enumerate(rows) for x, c in enumerate(row) if c == "#"]
         for x, y in dots:
             for dx, dy in (1, 0), (0, 1), (1, 1): out.putpixel((x0 + x + dx, y0 + y + dy), (0, 0, 0, 255))
-        for x, y in dots: out.putpixel((x0 + x, y0 + y), (SHADES[y],) * 3 + (255,))
+        for x, y in dots: out.putpixel((x0 + x, y0 + y), (shades[y],) * 3 + (255,))
     return out
+
+
+def widths():
+    """How far to go on after each small letter, for the game."""
+    steps = [SPACE] + [len(SMALL[chr(c)][0]) + 1 if chr(c) in SMALL else SPACE for c in range(33, 128)]
+    rows = [", ".join(map(str, steps[i:i + 16])) for i in range(0, 96, 16)]
+    return ("// Made by art/make_hud.py: how wide each small letter is, from space on, with the gap after it.\n"
+            "static const unsigned char SMALL_WIDE[96] = {\n    " + ",\n    ".join(rows) + ",\n};\n")
 
 
 def cloth():
@@ -120,7 +230,9 @@ def cloth():
 
 
 def main():
-    letters().save(OUT / "hud_letters.ia4.png")
+    sheet(GLYPHS, HIGH, SHADES).save(OUT / "hud_letters.ia4.png")
+    sheet(SMALL, SMALL_HIGH, (255, 255, 255, 255, 219, 219, 219, 219)).save(OUT / "hud_small.ia4.png")
+    (OUT.parent / "src" / "view" / "small_letters.h").write_text(widths())
     cloth().save(OUT / "hud_cloth.ia4.png")
 
 

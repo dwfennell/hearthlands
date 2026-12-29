@@ -6,6 +6,7 @@
 #include "help.h"
 #include "map_view.h"
 #include "names.h"
+#include "small_letters.h"
 #include "tree.h"
 #include "../n64/replay.h"
 #include "../rules/players.h"
@@ -13,10 +14,13 @@
 #include "../rules/map.h"
 #include "../rules/rules.h"
 
-#define BAR_TOP 201         // where the bar along the bottom starts
+#define BAR_TOP 207         // where the bar along the bottom starts
 #define MARGIN 16           // TVs can hide the edges of the picture
 #define LETTER 6
 #define LINE 10
+#define SMALL_LINE 9        // between lines of small letters
+#define TOP_WORDS 15        // the line the words in the top bar stand on
+#define BOTTOM_WORDS 221    // and the first of the two in the bottom one
 #define RGB(pal) RGBA32((pal) >> 16 & 255, (pal) >> 8 & 255, (pal) & 255, 255)
 
 enum { STYLE_PLAIN, STYLE_FAINT, STYLE_GOLD, STYLE_FOOD, STYLE_PRODUCTION, STYLE_TRADE, STYLE_INK, STYLE_SOFT };
@@ -24,12 +28,13 @@ static const uint32_t STYLE[] = {PAL_SNOW, PAL_FAINT, PAL_CURSOR, PAL_FOOD, PAL_
 static const uint32_t TEAM[] = {PAL_TEAM0, PAL_TEAM1, PAL_TEAM2, PAL_TEAM3};
 static const uint32_t TEAM_DARK[] = {PAL_TEAM0_DK, PAL_TEAM1_DK, PAL_TEAM2_DK, PAL_TEAM3_DK};
 
-static sprite_t *hud_letters, *hud_cloth;                       // art/make_hud.py draws these
+static sprite_t *hud_letters, *hud_small, *hud_cloth;                     // art/make_hud.py draws these
 static sprite_t *title_logo, *title_letters, *title_corner, *title_side, *title_sticker;
 
 void hud_init(void)
 {
     hud_letters = sprite_load("rom:/hud_letters.ia4.sprite");
+    hud_small = sprite_load("rom:/hud_small.ia4.sprite");
     hud_cloth = sprite_load("rom:/hud_cloth.ia4.sprite");
     title_logo = sprite_load("rom:/title_logo.ci4.sprite");
     title_letters = sprite_load("rom:/title_letters.ci4.sprite");
@@ -42,7 +47,7 @@ void hud_init(void)
 // first, and only drawn anew if something in the list changed.
 #define ITEMS 320
 #define WORDS 4096
-enum { FLAT, CLOTH, LETTERS };                                  // cloth: ribbed, like the border of the title
+enum { FLAT, CLOTH, LETTERS, SMALL };                                // cloth: ribbed, like the border of the title
 enum { TOP_LEFT = 1, TOP_RIGHT = 2, BOTTOM_LEFT = 4, BOTTOM_RIGHT = 8, ALL_ROUND = 15, INWARD = 16 };
 typedef struct {
     int16_t x0, y0, x1, y1;
@@ -94,6 +99,26 @@ static void draw_letters(const Item *t)
     }
 }
 
+static void draw_small(const Item *t)
+{
+    int x = t->x0, y = t->y0 - 6;
+    for (const char *c = &said[t->words]; *c; c++) {
+        int at = *c - ' ';
+        if (at < 0 || at >= 96) continue;
+        if (at && x >= 0 && x <= 320 - 6 && y >= 0 && y <= 231) rdpq_texture_rectangle(TILE0, x, y, x + 6, y + 9, at % 16 * 8, at / 16 * 9);
+        x += SMALL_WIDE[at];
+    }
+}
+
+// Letters and cloth fit in texture memory together, but only one size of letters does.
+static void load_letters(int kind)
+{
+    rdpq_tex_multi_begin();
+    rdpq_sprite_upload(TILE0, kind == SMALL ? hud_small : hud_letters, NULL);
+    rdpq_sprite_upload(TILE1, hud_cloth, &(rdpq_texparms_t){.s.repeats = REPEAT_INFINITE, .t.repeats = REPEAT_INFINITE});
+    rdpq_tex_multi_end();
+}
+
 static void show_items(void)
 {
     static Replay replay;
@@ -101,20 +126,17 @@ static void show_items(void)
     uint32_t key = item_count;
     for (int i = 0; i < item_count; i++) {
         const Item *t = &items[i];
-        key = replay_mix(replay_mix(key, (uint32_t)t->x0 << 16 | (uint16_t)t->y0), t->pal);
-        if (t->kind == LETTERS) for (const char *c = &said[t->words]; *c; c++) key = replay_mix(key, *c);
+        key = replay_mix(replay_mix(key, (uint32_t)t->x0 << 16 | (uint16_t)t->y0), t->pal ^ t->kind);
+        if (t->kind >= LETTERS) for (const char *c = &said[t->words]; *c; c++) key = replay_mix(key, *c);
         else key = replay_mix(replay_mix(key, (uint32_t)t->x1 << 16 | (uint16_t)t->y1), t->kind << 16 | t->corners << 8 | t->round);
     }
     if (!replay_run(&replay, key)) {
-        // Both pictures fit in texture memory together, so they are loaded once.
-        rdpq_tex_multi_begin();
-        rdpq_sprite_upload(TILE0, hud_letters, NULL);
-        rdpq_sprite_upload(TILE1, hud_cloth, &(rdpq_texparms_t){.s.repeats = REPEAT_INFINITE, .t.repeats = REPEAT_INFINITE});
-        rdpq_tex_multi_end();
-        int mode = -1;
+        int mode = -1, loaded = LETTERS;
+        load_letters(loaded);
         for (int i = 0; i < item_count; i++) {
             const Item *t = &items[i];
             bool flat = t->kind == FLAT;
+            if (t->kind >= LETTERS && t->kind != loaded) load_letters(loaded = t->kind);
             if (flat) rdpq_set_mode_fill(RGB(t->pal));
             else if (mode != 1) {
                 rdpq_set_mode_standard();
@@ -124,6 +146,7 @@ static void show_items(void)
             mode = !flat;
             if (!flat) rdpq_set_prim_color(RGB(t->pal));
             if (t->kind == LETTERS) draw_letters(t);
+            else if (t->kind == SMALL) draw_small(t);
             else draw_shape(t);
         }
         replay_end(&replay);
@@ -139,14 +162,26 @@ static void shape(int kind, int x0, int y0, int x1, int y1, int corners, int rou
 
 static void box(int x0, int y0, int x1, int y1, uint32_t pal) { shape(FLAT, x0, y0, x1, y1, 0, 0, pal); }
 
-static void letters(int x, int y, int style, const char *words, int count)
+static void say(int kind, int x, int y, int style, const char *words, int count)
 {
     if (count <= 0 || count >= WORDS) return;
     if (item_count == ITEMS || said_count + count + 1 > WORDS) show_items();
     memcpy(&said[said_count], words, count);
     said[said_count + count] = 0;
-    items[item_count++] = (Item){.x0 = x, .y0 = y, .kind = LETTERS, .words = said_count, .pal = STYLE[style]};
+    items[item_count++] = (Item){.x0 = x, .y0 = y, .kind = kind, .words = said_count, .pal = STYLE[style]};
     said_count += count + 1;
+}
+
+static void letters(int x, int y, int style, const char *words, int count) { say(LETTERS, x, y, style, words, count); }
+
+// Small letters, for what lies on the map. No buttons in these.
+static void small(int x, int y, int style, const char *words) { say(SMALL, x, y, style, words, strlen(words)); }
+
+static int small_width(const char *words)
+{
+    int wide = -1;                                              // no gap after the last
+    for (; *words; words++) if (*words >= ' ' && *words < 127) wide += SMALL_WIDE[*words - ' '];
+    return wide < 0 ? 0 : wide;
 }
 
 // "A:" and the like stand for a button of the controller. Returns its letters, or 0.
@@ -205,13 +240,13 @@ static void heading(int x0, int y0, int x1, int y1, int player, const char *word
     if (words) text(x0 + 9, y1 - 3, STYLE_GOLD, words);
 }
 
-#define TOP_END 27
+#define TOP_END 21
 static void top_bar(int player)
 {
-    shape(CLOTH, 0, 0, 320, 23, 0, 0, team(TEAM_DARK, player));
-    box(0, 23, 320, 24, PAL_INK);
-    box(0, 24, 320, 26, PAL_MARK);
-    box(0, 26, 320, TOP_END, PAL_INK);
+    shape(CLOTH, 0, 0, 320, TOP_END - 4, 0, 0, team(TEAM_DARK, player));
+    box(0, TOP_END - 4, 320, TOP_END - 3, PAL_INK);
+    box(0, TOP_END - 3, 320, TOP_END - 1, PAL_MARK);
+    box(0, TOP_END - 1, 320, TOP_END, PAL_INK);
 }
 
 // The bar along the bottom. Its edge sweeps up and around a box in the corner, if there is one.
@@ -249,18 +284,20 @@ void hud_draw_cities(const Game *g, Camera cam)
         if (!(g->tiles[c->center.y][c->center.x].seen >> g->now & 1) || !motion_in_view(cam, c->center.x, c->center.y)) continue;
         if (g->tiles[c->center.y][c->center.x].density == 0) continue;
         char label[32];
-        int x, y, width = snprintf(label, sizeof label, "%s%s %d", player_capital(g, c->name / 16) == i ? "*" : "", city_name(g, i), c->population) * LETTER;
+        int x, y;
+        snprintf(label, sizeof label, "%s%s %d", player_capital(g, c->name / 16) == i ? "*" : "", city_name(g, i), c->population);
+        int width = small_width(label);
         map_view_place(cam, c->center.x, c->center.y, &x, &y);
         x += 16 - width / 2;
         y += 15;
-        shape(FLAT, x - 5, y - 2, x + width + 4, y + 12, ALL_ROUND, 3, PAL_INK);
-        shape(FLAT, x - 4, y - 1, x + width + 3, y + 11, ALL_ROUND, 2, team(TEAM, c->owner));
-        shape(FLAT, x - 4, y, x + width + 3, y + 11, ALL_ROUND, 2, team(TEAM_DARK, c->owner));
+        shape(FLAT, x - 4, y - 1, x + width + 4, y + 11, ALL_ROUND, 3, PAL_INK);
+        shape(FLAT, x - 3, y, x + width + 3, y + 10, ALL_ROUND, 2, team(TEAM, c->owner));
+        shape(FLAT, x - 3, y + 1, x + width + 3, y + 10, ALL_ROUND, 2, team(TEAM_DARK, c->owner));
         if (c->damage) {
-            box(x - 3, y + 11, x + width + 2, y + 14, PAL_INK);
-            box(x - 2, y + 11, x - 2 + (width + 3) * (HEALTH - c->damage) / HEALTH, y + 13, PAL_BANNER);
+            box(x - 2, y + 10, x + width + 2, y + 13, PAL_INK);
+            box(x - 1, y + 10, x - 1 + (width + 2) * (HEALTH - c->damage) / HEALTH, y + 12, PAL_BANNER);
         }
-        text(x, y + 8, STYLE_PLAIN, label);
+        small(x, y + 8, STYLE_PLAIN, label);
     }
 }
 
@@ -340,9 +377,9 @@ static void draw_book(const Menu *m, const Game *g)
     }
     if (help) draw_help(m, g);
     bottom_bar(BAR_TOP, 320, 0);
-    text(MARGIN, 215, STYLE_PLAIN, m->note);
-    text(MARGIN, 227, STYLE_GOLD, m->foot);
-    text_right(227, STYLE_FAINT, "Left, right: turn page");
+    text(MARGIN, BOTTOM_WORDS, STYLE_PLAIN, m->note);
+    text(MARGIN, BOTTOM_WORDS + 11, STYLE_GOLD, m->foot);
+    text_right(BOTTOM_WORDS + 11, STYLE_FAINT, "Left, right: turn page");
 }
 
 static void draw_menu(const Menu *m)
@@ -431,24 +468,25 @@ static void draw_card(const TileCard *c)
 {
     const struct { int amount; const char *name; } PARTS[] = {{c->gives.food, "food"}, {c->gives.production, "prod"}, {c->gives.trade, "trade"}};
     char parts[3][12] = {"", "", ""}, cover[20] = "";
-    int yields = 0, wide = strlen(c->name), rows = 1;
-    for (int i = 0; i < 3; i++) if (PARTS[i].amount) yields += snprintf(parts[i], sizeof parts[i], "%d %s", PARTS[i].amount, PARTS[i].name) + 1;
-    if (c->cover) snprintf(cover, sizeof cover, "Defense +%d%%", c->cover);
-    if ((int)strlen(c->built) > wide) wide = strlen(c->built);
-    if ((int)strlen(c->user) > wide) wide = strlen(c->user);
-    if (yields - 1 > wide) wide = yields - 1;
-    if ((int)strlen(cover) > wide) wide = strlen(cover);
-    rows += (c->built[0] != 0) + (c->user[0] != 0) + (yields > 0) + (cover[0] != 0);
-    int x = 320 - MARGIN - wide * LETTER, y = BAR_TOP - 1 - rows * LINE;
-    bottom_bar(BAR_TOP, x - 11, y - 5);
-    text(x, y += LINE, STYLE_GOLD, c->name);
-    if (c->built[0]) text(x, y += LINE, STYLE_PLAIN, c->built);
-    if (yields) {
-        y += LINE;
-        for (int i = 0, at = x; i < 3; i++) if (parts[i][0]) { text(at, y, STYLE_FOOD + i, parts[i]); at += ((int)strlen(parts[i]) + 1) * LETTER; }
+    int yields = 0, wide = small_width(c->name), rows = 1;
+    for (int i = 0; i < 3; i++) if (PARTS[i].amount) {
+        snprintf(parts[i], sizeof parts[i], "%d %s", PARTS[i].amount, PARTS[i].name);
+        yields += small_width(parts[i]) + 5;
     }
-    if (cover[0]) text(x, y += LINE, STYLE_PLAIN, cover);
-    if (c->user[0]) text(x, y + LINE, STYLE_PLAIN, c->user);
+    if (c->cover) snprintf(cover, sizeof cover, "Defense +%d%%", c->cover);
+    const int others[] = {small_width(c->built), small_width(c->user), yields - 5, small_width(cover)};
+    for (int i = 0; i < 4; i++) if (others[i] > wide) wide = others[i];
+    rows += (c->built[0] != 0) + (c->user[0] != 0) + (yields > 0) + (cover[0] != 0);
+    int x = 320 - MARGIN - wide, y = BAR_TOP - rows * SMALL_LINE;
+    bottom_bar(BAR_TOP, x - 10, y - 4);
+    small(x, y += SMALL_LINE, STYLE_GOLD, c->name);
+    if (c->built[0]) small(x, y += SMALL_LINE, STYLE_PLAIN, c->built);
+    if (yields) {
+        y += SMALL_LINE;
+        for (int i = 0, at = x; i < 3; i++) if (parts[i][0]) { small(at, y, STYLE_FOOD + i, parts[i]); at += small_width(parts[i]) + 5; }
+    }
+    if (cover[0]) small(x, y += SMALL_LINE, STYLE_PLAIN, cover);
+    if (c->user[0]) small(x, y + SMALL_LINE, STYLE_PLAIN, c->user);
 }
 
 static void draw_top(const Game *g)
@@ -457,17 +495,17 @@ static void draw_top(const Game *g)
     const Player_State *p = &g->players[g->now];
     top_bar(g->now);
     snprintf(words, sizeof words, "Turn %d", g->turn);
-    text(MARGIN, 18, STYLE_PLAIN, words);
+    text(MARGIN, TOP_WORDS, STYLE_PLAIN, words);
     if (g->player_count < 1) return;
     snprintf(words, sizeof words, "Gold %d (%+d)", p->gold, p->gold_rate);
-    text(MARGIN + 66, 18, STYLE_GOLD, words);
+    text(MARGIN + 66, TOP_WORDS, STYLE_GOLD, words);
     bool learning = p->researching < TECHS;
     if (!research_words(g, words, sizeof words)) snprintf(words, sizeof words, "Land %d%%", p->land * 100 / (g->land ? g->land : 1));
     else if (learning) {                                        // how far along it is
         int width = (int)strlen(words) * LETTER, x = 320 - MARGIN - width;
-        progress(x, 20, width, tech_progress(g, g->now), PAL_MARK);
+        progress(x, TOP_END - 5, width, tech_progress(g, g->now), PAL_MARK);
     }
-    text_right(18, learning ? STYLE_PLAIN : STYLE_GOLD, words);
+    text_right(TOP_WORDS, learning ? STYLE_PLAIN : STYLE_GOLD, words);
 }
 
 // --- The city screen: its land on the left, what to make on the right ---
@@ -483,16 +521,16 @@ static void draw_city(const Menu *m, const Game *g, int city)
     city_card(g, city, &card);
 
     top_bar(m->team);
-    text(MARGIN, 18, STYLE_PLAIN, card.name);
+    text(MARGIN, TOP_WORDS, STYLE_PLAIN, card.name);
     snprintf(words, sizeof words, "Turn %d  Gold %d (%+d)", g->turn, p->gold, p->gold_rate);
-    text_right(18, STYLE_GOLD, words);
+    text_right(TOP_WORDS, STYLE_GOLD, words);
 
     box(LIST_X - 2, TOP_END, LIST_X - 1, LAND_END, PAL_INK);
     box(LIST_X - 1, TOP_END, LIST_X, LAND_END, PAL_MARK);
     box(LIST_X, TOP_END, LIST_X + 1, LAND_END, PAL_INK);
     shape(CLOTH, LIST_X + 1, TOP_END, 320, LAND_END, 0, 0, PAL_FOG);
     int x = LIST_X + 6, y = 41;
-    text(x + LETTER, 38, STYLE_FAINT, "To make       turns");
+    text(x + LETTER, TOP_END + 11, STYLE_FAINT, "To make       turns");
     chosen_line(LIST_X + 3, y + (m->at - m->top) * LINE - 1, 317 - 13);
     for (int i = m->top; i < m->count && i < m->top + MENU_ROWS; i++)
         text(x, y + (i - m->top) * LINE + 8, !m->lines[i].on ? STYLE_FAINT : i == m->at ? STYLE_GOLD : STYLE_PLAIN, m->lines[i].text);
@@ -534,26 +572,26 @@ static void draw_screen(const Game *shown, const Player *p, const Game *now, Cam
     TileCard card;
     if (!busy && !menu && player_card(p, now, &card)) draw_card(&card);
     else bottom_bar(BAR_TOP, 320, 0);
-    if (busy) text(MARGIN, 215, STYLE_PLAIN, busy);
+    if (busy) text(MARGIN, BOTTOM_WORDS, STYLE_PLAIN, busy);
     else {
         player_info(p, now, words, sizeof words);
-        text(MARGIN, 215, STYLE_PLAIN, words);
-        if (!menu) text(MARGIN, 227, STYLE_GOLD, player_hint(p, now));
+        text(MARGIN, BOTTOM_WORDS, STYLE_PLAIN, words);
+        if (!menu) text(MARGIN, BOTTOM_WORDS + 11, STYLE_GOLD, player_hint(p, now));
     }
     if (menu && p->screen == SCREEN_RESEARCH) { draw_tree(menu, now); return; }
     if (menu) { draw_menu(menu); return; }
     int more = p->news_count - NEWS_SHOWN;
     for (int i = 0; i < p->news_count && i < NEWS_SHOWN; i++) {
-        int width = (int)strlen(p->news[i]) * LETTER;
+        int width = small_width(p->news[i]);
         bool last = i == NEWS_SHOWN - 1 && more > 0;
-        int right = MARGIN + width + (last ? 8 + 2 * LETTER : 4), y = 29 + i * 13;
-        shape(FLAT, MARGIN - 8, y, right, y + 13, ALL_ROUND, 3, PAL_INK);
-        shape(FLAT, MARGIN - 7, y + 1, MARGIN - 4, y + 12, TOP_LEFT | BOTTOM_LEFT, 2, team(TEAM, shown->now));
-        text(MARGIN, y + 9, STYLE_PLAIN, p->news[i]);
+        int right = MARGIN + width + (last ? 18 : 4), y = TOP_END + 2 + i * 11;
+        shape(FLAT, MARGIN - 8, y, right, y + 11, ALL_ROUND, 3, PAL_INK);
+        shape(FLAT, MARGIN - 7, y + 1, MARGIN - 4, y + 10, TOP_LEFT | BOTTOM_LEFT, 2, team(TEAM, shown->now));
+        small(MARGIN, y + 8, STYLE_PLAIN, p->news[i]);
         if (!last) continue;
         char rest[12];
         snprintf(rest, sizeof rest, "+%d", more);
-        text(MARGIN + width + 6, y + 9, STYLE_GOLD, rest);
+        small(MARGIN + width + 6, y + 8, STYLE_GOLD, rest);
     }
 }
 

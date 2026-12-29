@@ -688,7 +688,7 @@ void player_news(Player *p, const Game *g)
                 }
                 if (e->kind == EVENT_GOVERNMENT && mine) tell(p, "Your people are a %s now.", GOVERNMENT[e->what].name);
                 for (int i = 0; i < GOVERNMENTS && e->kind == EVENT_TECH && mine; i++)
-                    if (GOVERNMENT[i].tech == e->what) tell(p, "You can become a %s: L:menu", GOVERNMENT[i].name);
+                    if (GOVERNMENT[i].tech == e->what) tell(p, "You can now be a %s: see the menu", GOVERNMENT[i].name);
                 if (e->kind == EVENT_TECH && mine) SAY(p->learned, "Learned: %s", TECHNOLOGIES[e->what].name);
             } else {
                 if (e->kind == EVENT_CAPTURE && !mine && known && is_capital(g, e->what)) {
