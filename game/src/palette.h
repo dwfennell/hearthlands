@@ -71,6 +71,7 @@
 #define PAL_PRODUCTION 0xDDA272
 #define PAL_TRADE      0xE6D28C
 #define PAL_BANNER     0xD8412F
+#define PAL_SOFT       0xE8D9B0   // the second part of a line in a list
 #define PAL_FAINT      0xA29C90
 // The line of a list that is chosen, and its edge.
 #define PAL_CHOSEN     0x5A3A1A

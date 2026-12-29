@@ -77,7 +77,7 @@ On other systems, open `game/game.z64` in Ares.
 | R | R | Next idle city, then the next unit that needs you; in a city, buy |
 | C-buttons, in a city | W A S D | Pick where to grow: new land, or a house that can go taller |
 | Z | Z | Soldiers hold and dig in, others wait this turn; in a city, let it choose for itself |
-| L | Q | Menu: research, taxes, cities, rivals, help |
+| L | Q | Menu: your realm, cities, rivals, wonders, rule and help |
 | Start | Return | End the turn, at any time |
 
 With several players, the next one presses A when they are ready, on their own
@@ -105,7 +105,7 @@ plays the same three worlds every time and writes its timings to the log:
     ./n64 make -C game AUTOPLAY=1 BENCH=1
     ./play game-auto-bench
 
-`SIGHTS=1` instead of `BENCH=1` makes one that plays itself and stops to photograph a
+`SIGHTS=1` instead of `BENCH=1` (with `MENUS=1` for only the menu) makes one that plays itself and stops to photograph a
 village, a camp, a raider, a great person, a caravan, a wonder, the governments and a fort. With
 `ISLANDS=1` as well, it also looks for a galleon and an ironclad.
 

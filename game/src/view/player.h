@@ -29,6 +29,7 @@ typedef struct {
     uint32_t passed_units[(MAX_UNITS + 31) / 32];       // visited this turn, as bits
     uint64_t passed_cities;
     int selected;               // unit, or -1
+    bool from_book;             // the tree was opened from the menu, and goes back there
     float moving_on;            // seconds until the next city or unit comes, or 0
     bool too_far;               // the last step needed more moves than were left
     bool blocked_by_peace;
@@ -60,6 +61,8 @@ Camera player_camera(const Player *p);                              // where the
 void player_hear(Player *p, const Game *g, int player);              // notes the events that concern a player
 void player_news(Player *p, const Game *g);                         // before a turn: hears, then tells what happened
 void player_tell(Player *p, const char *message);                   // adds a line to the news
+#define BOOK_TABS 6
+const char *book_tab(int tab);                                      // the names along the top of the menu
 const Menu *player_menu(const Player *p);                           // NULL if only the map is open
 
 #endif

@@ -3,6 +3,7 @@
 #include <libdragon.h>
 #include <string.h>
 #include "city_card.h"
+#include "help.h"
 #include "map_view.h"
 #include "names.h"
 #include "tree.h"
@@ -12,13 +13,14 @@
 #include "../rules/map.h"
 #include "../rules/rules.h"
 
+#define BAR_TOP 201         // where the bar along the bottom starts
 #define MARGIN 16           // TVs can hide the edges of the picture
 #define LETTER 6
 #define LINE 10
 #define RGB(pal) RGBA32((pal) >> 16 & 255, (pal) >> 8 & 255, (pal) & 255, 255)
 
-enum { STYLE_PLAIN, STYLE_FAINT, STYLE_GOLD, STYLE_FOOD, STYLE_PRODUCTION, STYLE_TRADE, STYLE_INK };
-static const uint32_t STYLE[] = {PAL_SNOW, PAL_FAINT, PAL_CURSOR, PAL_FOOD, PAL_PRODUCTION, PAL_TRADE, PAL_INK};
+enum { STYLE_PLAIN, STYLE_FAINT, STYLE_GOLD, STYLE_FOOD, STYLE_PRODUCTION, STYLE_TRADE, STYLE_INK, STYLE_SOFT };
+static const uint32_t STYLE[] = {PAL_SNOW, PAL_FAINT, PAL_CURSOR, PAL_FOOD, PAL_PRODUCTION, PAL_TRADE, PAL_INK, PAL_SOFT};
 static const uint32_t TEAM[] = {PAL_TEAM0, PAL_TEAM1, PAL_TEAM2, PAL_TEAM3};
 static const uint32_t TEAM_DARK[] = {PAL_TEAM0_DK, PAL_TEAM1_DK, PAL_TEAM2_DK, PAL_TEAM3_DK};
 
@@ -262,6 +264,81 @@ void hud_draw_cities(const Game *g, Camera cam)
     }
 }
 
+// One line of a list, whose second part may stand in a column of its own.
+static void list_line(const Menu *m, int i, int x, int y)
+{
+    const MenuLine *l = &m->lines[i];
+    const char *second = strchr(l->text, '\t');
+    int style = !l->on ? STYLE_FAINT : i == m->at ? STYLE_GOLD : STYLE_PLAIN;
+    if (!second) { text(x, y, style, l->text); return; }
+    letters(x, y, style, l->text, second - l->text);
+    text(x + m->column * LETTER, y, !l->on || i == m->at ? style : STYLE_SOFT, second + 1);
+}
+
+// --- The book that L opens: always the same size, with its tabs along the top ---
+
+#define BOOK_LEFT 14
+#define BOOK_RIGHT 306
+#define BOOK_TOP 30
+#define BOOK_PAGE 50                // where the tabs end
+#define BOOK_END 200
+#define TOPICS_WIDE 84
+
+static void draw_tabs(const Menu *m, int player)
+{
+    heading(BOOK_LEFT, BOOK_TOP, BOOK_RIGHT, BOOK_PAGE - 3, player, NULL);
+    int wide = 0;
+    for (int i = 0; i < BOOK_TABS; i++) wide += strlen(book_tab(i)) * LETTER;
+    int apart = (BOOK_RIGHT - BOOK_LEFT - 12 - wide) / BOOK_TABS, x = BOOK_LEFT + 6;
+    for (int i = 0; i < BOOK_TABS; i++) {
+        int next = x + (int)strlen(book_tab(i)) * LETTER + apart;
+        bool open = i == m->tab - 1;
+        if (open) {                                             // it opens onto the page below
+            shape(FLAT, x, BOOK_TOP + 4, next, BOOK_PAGE, TOP_LEFT | TOP_RIGHT, 3, PAL_INK);
+            shape(FLAT, x + 1, BOOK_TOP + 5, next - 1, BOOK_PAGE, TOP_LEFT | TOP_RIGHT, 2, PAL_MARK);
+            shape(CLOTH, x + 2, BOOK_TOP + 6, next - 2, BOOK_PAGE, TOP_LEFT | TOP_RIGHT, 1, PAL_FOG);
+        }
+        text(x + apart / 2, BOOK_TOP + 15, open ? STYLE_GOLD : STYLE_PLAIN, book_tab(i));
+        x = next;
+    }
+}
+
+static void draw_help(const Menu *m, const Game *g)
+{
+    HelpPage page;
+    help_page(&page, g, m->at);
+    int split = BOOK_LEFT + 4 + TOPICS_WIDE, x = split + 8, y = BOOK_PAGE + 10;
+    box(split, BOOK_PAGE + 2, split + 1, BOOK_END - 6, PAL_STONE_DK);
+    text(x, y, STYLE_GOLD, page.title);
+    y += 4;
+    for (int i = 0; i < page.count; i++) {
+        if (i && page.lines[i][0] == '-') y += 2;               // a little room between one thing and the next
+        text(x, y += LINE, STYLE_PLAIN, page.lines[i]);
+    }
+}
+
+static void draw_book(const Menu *m, const Game *g)
+{
+    bool help = m->tab == BOOK_TABS;
+    int x = BOOK_LEFT + 10, y = BOOK_PAGE + 2, right = help ? BOOK_LEFT + 2 + TOPICS_WIDE : BOOK_RIGHT - 6;
+    frame(BOOK_LEFT, BOOK_TOP, BOOK_RIGHT, BOOK_END, ALL_ROUND, PAL_FOG_LT, PAL_FOG);
+    draw_tabs(m, g->now);
+    for (int i = 0; i < 2; i++) if (m->info[i][0]) text(x, (y += LINE) - 2, STYLE_PLAIN, m->info[i]);
+    if (m->info[0][0] || m->info[1][0]) {
+        box(x, y + 3, BOOK_RIGHT - 10, y + 4, PAL_STONE_DK);
+        y += 8;
+    }
+    if (m->count) chosen_line(BOOK_LEFT + 6, y + (m->at - m->top) * LINE - 1, right);
+    for (int i = m->top; i < m->count && i < m->top + MENU_ROWS; i++) list_line(m, i, x, y + (i - m->top) * LINE + 8);
+    if (m->top > 0) text(right - 9, y + 8, STYLE_FAINT, "^");
+    if (m->top + MENU_ROWS < m->count) text(right - 9, y + (MENU_ROWS - 1) * LINE + 8, STYLE_FAINT, "v");
+    if (help) draw_help(m, g);
+    bottom_bar(BAR_TOP, 320, 0);
+    text(MARGIN, 215, STYLE_PLAIN, m->note);
+    text(MARGIN, 227, STYLE_GOLD, m->foot);
+    text_right(227, STYLE_FAINT, "Left, right: turn page");
+}
+
 static void draw_menu(const Menu *m)
 {
     int infos = (m->info[0][0] != 0) + (m->info[1][0] != 0), rows = m->count < MENU_ROWS ? m->count : MENU_ROWS;
@@ -341,8 +418,6 @@ static void draw_tree(const Menu *m, const Game *g)
     for (int i = 0; i < TREE_LINES; i++) text(TREE_LEFT + 5, y + 12 + i * LINE, i ? STYLE_PLAIN : STYLE_GOLD, words.lines[i]);
     text(TREE_LEFT + 5, 229, STYLE_FAINT, m->foot);
 }
-
-#define BAR_TOP 201
 
 // The land under the cursor, in the corner above the bottom bar. The colors are
 // those of the dots on the map.
@@ -449,6 +524,7 @@ static void draw_screen(const Game *shown, const Player *p, const Game *now, Cam
     hud_draw_cities(shown, cam);
     draw_top(shown);
     const Menu *menu = busy ? NULL : player_menu(p);
+    if (menu && menu->tab) { draw_book(menu, now); return; }
     TileCard card;
     if (!busy && !menu && player_card(p, now, &card)) draw_card(&card);
     else bottom_bar(BAR_TOP, 320, 0);

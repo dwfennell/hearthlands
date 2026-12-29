@@ -644,6 +644,42 @@ static void a_busy_city_does_not_ask(void)
     CHECK(p.screen == SCREEN_MAP && p.selected == -1 && !strncmp(player_hint(&p, &g), "START:end turn", 14));
 }
 
+// L opens a book. Sideways turns its pages, round and round, and B or L closes it from any of them.
+static void the_menu_is_a_book(void)
+{
+    static const int PAGES[] = {SCREEN_CITIES, SCREEN_RIVALS, SCREEN_WONDERS, SCREEN_GOVERNMENT, SCREEN_HELP, SCREEN_GAME};
+    meadow();
+    press((Input){.l = true});
+    CHECK(p.screen == SCREEN_GAME && p.menu.tab == 1);
+    for (int i = 0; i < BOOK_TABS; i++) {
+        press((Input){.dir = {1, 0}});
+        press((Input){0});
+        CHECK_MSG(p.screen == PAGES[i] && p.menu.tab == (i + 1) % BOOK_TABS + 1 && p.menu.at == 0, "page %d", i);
+        CHECK(strlen(p.menu.note) <= MENU_WIDTH && strstr(p.menu.foot, "B:close"));
+    }
+    press((Input){.dir = {-1, 0}});
+    press((Input){0});
+    CHECK(p.screen == SCREEN_HELP);
+    press((Input){.dir = {1, 1}});                  // a stick held down, but not straight
+    press((Input){0});
+    CHECK(p.screen == SCREEN_HELP && p.menu.at == 1);
+    press((Input){.b = true});
+    CHECK(p.screen == SCREEN_MAP);
+}
+
+// The tree goes back to where it was opened from.
+static void the_tree_goes_back_to_the_book(void)
+{
+    meadow();
+    press((Input){.l = true});
+    press((Input){.a = true});
+    CHECK(p.screen == SCREEN_RESEARCH);
+    press((Input){.b = true});
+    CHECK(p.screen == SCREEN_GAME);
+    press((Input){.b = true});
+    CHECK(p.screen == SCREEN_MAP);
+}
+
 static void the_menu_turns_it_off(void)
 {
     meadow();
@@ -660,6 +696,7 @@ static void the_menu_turns_it_off(void)
 
 int main(void)
 {
+    RUN(the_menu_is_a_book); RUN(the_tree_goes_back_to_the_book);
     RUN(the_next_unit_comes_by_itself); RUN(orders_bring_the_next_unit_too); RUN(picking_yourself_comes_first); RUN(a_new_turn_starts_with_someone); RUN(a_busy_city_does_not_ask); RUN(cities_come_before_units); RUN(the_menu_turns_it_off);
     RUN(r_visits_everyone); RUN(r_visits_idle_cities_too); RUN(start_ends_early); RUN(capitals_are_told); RUN(disbanding_a_boat_mentions_who_is_aboard); RUN(walking_onto_a_boat_boards_it); RUN(pushing_at_the_shore_lands_them); RUN(passengers_can_be_picked_from_the_menu); RUN(hold_lasts_and_wait_does_not); RUN(only_r_moves_on);
     RUN(a_seized_unit_is_let_go); RUN(refusing_peace_lasts_a_while); RUN(disbanding_asks_first);

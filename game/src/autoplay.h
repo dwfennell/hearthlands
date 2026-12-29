@@ -84,13 +84,22 @@ static const AutoStep AUTO_STEPS[] = {
 // "make AUTOPLAY=1 SIGHTS=1" plays on and stops to look at things.
 #define REST(t, what, name) {0.2f, name, .turn = t, .await = what, .robot = -1}, {0.8f, "close", .b = true}, {0.3f, "close", .b = true}, {0.3f, "close", .b = true}
 #define LOOK(what, name) {0.3f, "look", .find = what}, {1.2f, name, .shot = true}, {1.5f, "looked"}
+#define RIGHT {0.2f, "right", .dir = {1, 0}}, {0.08f, "stop"}
 #define DOWN {0.2f, "down", .dir = {0, 1}}, {0.08f, "stop"}
+// Through every page of the menu, from the first.
+#define PAGES RIGHT, {0.6f, "city-list", .shot = true}, {0.4f, "still"}, RIGHT, {0.6f, "rival-list", .shot = true}, {0.4f, "still"}, \
+    RIGHT, {0.6f, "wonder-list", .shot = true}, {0.4f, "still"}, RIGHT, {0.6f, "rule", .shot = true}, {0.4f, "still"}, RIGHT, {0.6f, "help", .shot = true}, {0.4f, "still"}, \
+    DOWN, {0.6f, "help-winning", .shot = true}, {0.4f, "still"}, DOWN, DOWN, DOWN, {0.6f, "help-land", .shot = true}, {0.4f, "still"}, \
+    DOWN, DOWN, DOWN, DOWN, DOWN, {0.6f, "help-buttons", .shot = true}
 #define PLAY {0.3f, "play", .robot = 1, .mash = true}
 static const AutoStep AUTO_STEPS[] = {
     {12, "title", .shot = true},
     {3, "setup", .shot = true},
     {2, "begin", .start = true},
     {1.5f, "robot", .robot = 1, .mash = true},
+#ifdef AUTO_MENUS                       // "MENUS=1" as well: only the menu
+    REST(40, 0, "menus"), {0.5f, "menu", .l = true}, {0.6f, "game-menu", .shot = true}, {1, "still"}, PAGES, {0.5f, "done"},
+#else
     REST(1, SIGHT_VILLAGE, "early"), LOOK(SIGHT_VILLAGE, "village"), PLAY,
     REST(5, SIGHT_CAMP, "camps"), LOOK(SIGHT_CAMP, "camp"), PLAY,
     REST(40, SIGHT_RAIDER, "raids"), LOOK(SIGHT_RAIDER, "raider"), LOOK(SIGHT_GOOD, "good"), PLAY,
@@ -100,13 +109,14 @@ static const AutoStep AUTO_STEPS[] = {
     {0.5f, "menu", .l = true}, DOWN, DOWN, {0.4f, "government", .a = true}, DOWN, DOWN, {0.6f, "governments", .shot = true},
     {1.2f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true},
     {0.5f, "menu", .l = true}, {0.6f, "game-menu", .shot = true}, {1, "still"},
-    DOWN, DOWN, DOWN, DOWN, DOWN, {0.4f, "wonders", .a = true}, {0.6f, "wonder-list", .shot = true},
+    PAGES,
     {1.2f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true}, PLAY,
     REST(82, SIGHT_FORT, "castles"), LOOK(SIGHT_FORT, "fort"),
 #ifdef AUTO_ISLANDS
     PLAY, REST(110, SIGHT_GALLEON, "fleet"), LOOK(SIGHT_GALLEON, "galleon"), PLAY, REST(130, SIGHT_IRONCLAD, "iron"), LOOK(SIGHT_IRONCLAD, "ironclad"),
 #endif
     {0.5f, "done"},
+#endif
 };
 #elif defined(AUTO_TOUR)
 // "make AUTOPLAY=1 TOUR=1" shows the land, a worker's orders and the tree.
@@ -193,15 +203,10 @@ static const AutoStep AUTO_STEPS[] = {
     {115, "middle", .shot = true},
     {117, "menu", .l = true},
     {117.5f, "menu-shot", .shot = true},
-    {119.5f, "down", .dir = {0, 1}},
-    {119.6f, "up", .dir = {0, 0}},
-    {119.8f, "down", .dir = {0, 1}},
-    {119.9f, "up", .dir = {0, 0}},
-    {120.1f, "down", .dir = {0, 1}},
-    {120.2f, "up", .dir = {0, 0}},
-    {120.35f, "down", .dir = {0, 1}},
-    {120.45f, "up", .dir = {0, 0}},
-    {120.5f, "rivals", .a = true},
+    {119.5f, "right", .dir = {1, 0}},
+    {119.6f, "stop", .dir = {0, 0}},
+    {119.8f, "right", .dir = {1, 0}},
+    {119.9f, "stop", .dir = {0, 0}},
     {121, "rivals-shot", .shot = true},
     {123, "back", .b = true},
     {123.5f, "back", .b = true},

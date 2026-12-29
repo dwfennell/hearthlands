@@ -47,8 +47,21 @@ static void select_unit(Player *p, const Game *g, int unit)
 
 static void move_on(Player *p, const Game *g) { p->moving_on = g->players[g->now].by_hand ? 0 : MOVE_ON_WAIT; }
 
+// The menu is a book: one screen for each tab, in this order.
+static const struct { uint8_t screen; const char *name; } BOOK[BOOK_TABS] = {
+    {SCREEN_GAME, "Realm"}, {SCREEN_CITIES, "Cities"}, {SCREEN_RIVALS, "Rivals"}, {SCREEN_WONDERS, "Wonders"}, {SCREEN_GOVERNMENT, "Rule"}, {SCREEN_HELP, "Help"}};
+
+const char *book_tab(int tab) { return BOOK[tab].name; }
+
+static int book_place(int screen)       // or -1 for the other screens
+{
+    for (int i = 0; i < BOOK_TABS; i++) if (BOOK[i].screen == screen) return i;
+    return -1;
+}
+
 static void open_screen(Player *p, Screen screen)
 {
+    p->from_book = p->screen == SCREEN_GAME && screen == SCREEN_RESEARCH;
     p->screen = screen;
     p->menu.at = p->menu.top = 0;
 }
@@ -327,6 +340,7 @@ static void update_menu(Player *p, Game *g)
 {
     Menu *m = &p->menu;
     m->team = g->now;
+    m->tab = book_place(p->screen) + 1;
     switch ((Screen)p->screen) {
     case SCREEN_ORDERS: menu_orders(m, g, p->selected); break;
     case SCREEN_CITY: menu_city(m, g, p->city); break;
@@ -336,7 +350,7 @@ static void update_menu(Player *p, Game *g)
     case SCREEN_CITIES: menu_cities(m, g); break;
     case SCREEN_WONDERS: menu_wonders(m, g); break;
     case SCREEN_GOVERNMENT: menu_government(m, g); break;
-    case SCREEN_HELP: menu_help(m, g); break;
+    case SCREEN_HELP: menu_help(m); break;
     case SCREEN_ENDING: menu_ending(m, g); break;
     case SCREEN_ATTACK: {
         int soldier = unit_soldier_at(g, p->target), odds = combat_odds(g, p->selected, p->target);
@@ -412,11 +426,7 @@ static void choose(Player *p, Game *g)
         if (value == GAME_FOCUS) g->players[g->now].focus = (g->players[g->now].focus + 1) % 3;
         if (value == GAME_NEXT) g->players[g->now].by_hand = !g->players[g->now].by_hand;
         if (value == GAME_RESEARCH) open_research(p, g);
-        if (value == GAME_RIVALS) open_screen(p, SCREEN_RIVALS);
         if (value == GAME_GOVERNMENT) open_screen(p, SCREEN_GOVERNMENT);
-        if (value == GAME_WONDERS) open_screen(p, SCREEN_WONDERS);
-        if (value == GAME_CITIES) open_screen(p, SCREEN_CITIES);
-        if (value == GAME_HELP) open_screen(p, SCREEN_HELP);
         if (value == GAME_TITLE) p->quit = true;
         break;
     case SCREEN_GOVERNMENT:
@@ -448,10 +458,9 @@ static void back(Player *p, Game *g)
         g->players[p->offer].offers &= ~(1 << g->now);
         g->players[p->offer].patience = PATIENCE_TURNS;
     }
-    bool nested = p->screen == SCREEN_HELP || p->screen == SCREEN_RIVALS || p->screen == SCREEN_CITIES || p->screen == SCREEN_GOVERNMENT;
     p->offer = -1;
     p->learned[0] = 0;
-    if (nested) open_screen(p, SCREEN_GAME);
+    if (p->screen == SCREEN_RESEARCH && p->from_book) open_screen(p, SCREEN_GAME);
     else p->screen = SCREEN_MAP;
 }
 
@@ -494,9 +503,11 @@ static void hop_marker(Game *g, int city, Point way)
 
 static bool update_screen(Player *p, Game *g, Input in, float dt)
 {
-    // Sideways does nothing in a list; diagonals still count as up or down.
+    // Sideways turns to the next tab, or does nothing in a list; diagonals still count as up or down.
     bool tree = p->screen == SCREEN_RESEARCH;
-    Point step = stepper_update(&p->stepper, (Point){tree ? in.dir.x : 0, in.dir.y}, dt);
+    int tab = book_place(p->screen);
+    Point step = stepper_update(&p->stepper, (Point){tree || (tab >= 0 && !in.dir.y) ? in.dir.x : 0, in.dir.y}, dt);
+    if (tab >= 0 && step.x) open_screen(p, BOOK[(tab + step.x + BOOK_TABS) % BOOK_TABS].screen);
     update_menu(p, g);
     if (tree && (step.x || step.y)) p->menu.at = tree_move(p->menu.at, step);
     else if (step.y && p->menu.at >= 0) menu_move(&p->menu, step.y);

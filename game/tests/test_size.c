@@ -1,4 +1,5 @@
 // Maps of two sizes.
+#include "../src/view/help.h"
 #include "world.h"
 #include "../src/view/slots.h"
 #include "../src/view/title.h"
@@ -115,11 +116,17 @@ static void help_tells_what_wins_here(void)
     char words[24];
     for (int kind = 0; kind < 4; kind++) {
         begin(&g, 3, kind % 2, kind > 1 ? MAP_LARGE : 0);
-        menu_help(&m, &g);
-        snprintf(words, sizeof words, "Win with %d%%", players_dominion(&g));
+        menu_help(&m);
+        CHECK(m.count == HELP_TOPICS && m.count <= MENU_ROWS);
+        snprintf(words, sizeof words, "hold %d%%", players_dominion(&g));
         bool said = false, raiders = false;
-        for (int i = 0; i < m.count; i++) said |= strstr(m.lines[i].text, words) != NULL, raiders |= strstr(m.lines[i].text, "aider") != NULL;
-        CHECK_MSG(said && raiders && m.count <= MENU_ROWS, "%s, %d lines", words, m.count);
+        for (int topic = 0; topic < HELP_TOPICS; topic++) {
+            HelpPage page;
+            help_page(&page, &g, topic);
+            CHECK_MSG(page.count && !page.cut && page.title[0] && strlen(m.lines[topic].text) <= 11, "%s", page.title);
+            for (int i = 0; i < page.count; i++) said |= topic == HELP_WINNING && strstr(page.lines[i], words), raiders |= strstr(page.lines[i], "Raiders") != NULL;
+        }
+        CHECK_MSG(said && raiders, "%s", words);
     }
 }
 

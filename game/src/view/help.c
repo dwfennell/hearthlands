@@ -1,0 +1,117 @@
+#include "help.h"
+
+#include <stdarg.h>
+#include <stdio.h>
+#include "city_card.h"
+#include "../rules/players.h"
+#include "../rules/rules.h"
+
+static const char *TOPICS[HELP_TOPICS] = {"First turns", "Winning", "Cities", "Growing", "Land", "Units", "War", "At sea", "Learning", "Buttons"};
+
+const char *help_topic(int topic) { return TOPICS[topic]; }
+
+static void line(HelpPage *p, const char *start, const char *words, int count)
+{
+    if (p->count == HELP_LINES) { p->cut = true; return; }
+    snprintf(p->lines[p->count++], sizeof p->lines[0], "%s%.*s", start, count, words);
+}
+
+// One thing worth knowing, with a dash before it and the rest of it set in.
+static void say(HelpPage *p, const char *format, ...)
+{
+    char words[160];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(words, sizeof words, format, args);
+    va_end(args);
+    const char *rest = words;
+    for (bool first = true; *rest; first = false) {
+        int n = wrap_words(rest, HELP_WIDTH - 2);
+        line(p, first ? "- " : "  ", rest, n);
+        rest += n + (rest[n] == ' ');
+    }
+}
+
+static void button(HelpPage *p, const char *words) { line(p, "", words, HELP_WIDTH); }
+
+void help_page(HelpPage *p, const Game *g, int topic)
+{
+    static const char *TITLES[HELP_TOPICS] = {"Your first turns", "Four ways to win", "What a city makes", "How a city grows", "Working the land",
+                                              "Moving around", "Fighting", "Boats and islands", "Ideas and rule", "The controller"};
+    *p = (HelpPage){0};
+    snprintf(p->title, sizeof p->title, "%s", TITLES[topic]);
+    switch ((HelpTopic)topic) {
+    case HELP_START:
+        say(p, "Found a city at once, best by a river or the sea.");
+        say(p, "Found the second a little way off.");
+        say(p, "Make a scout, warriors to stay home, then workers.");
+        say(p, "Make settlers when a city has %d people. %d go along.", SETTLER_CITY_MIN, SETTLER_PEOPLE);
+        say(p, "Visit villages first: each has a gift.");
+        break;
+    case HELP_WINNING:
+        say(p, "Dominion: hold %d%% of the land.", players_dominion(g));
+        say(p, "Conquest: hold every capital. They have a star (*).");
+        say(p, "Exhibition: learn Industry and build the Great Exhibition.");
+        say(p, "Score: the best on turn %d wins. People, land and ideas count.", LAST_TURN);
+        say(p, "Rivals can win too. Watch them!");
+        break;
+    case HELP_CITIES:
+        say(p, "A city makes one thing at a time. Put the cursor on it and press A.");
+        say(p, "In a hurry? Buy it with gold.");
+        say(p, "Wealth turns half of what it makes into gold.");
+        say(p, "Trade becomes gold and science. Realm sets how much of each.");
+        say(p, "Each city can build one wonder.");
+        break;
+    case HELP_GROWING:
+        say(p, "Spare food is stored. When there is enough, someone moves in.");
+        say(p, "In a city, C picks where: a plus is new land, an arrow is a taller house.");
+        say(p, "It goes on that way, out or up, until you pick again.");
+        say(p, "More trade, roads to other cities and temples make room for more people.");
+        break;
+    case HELP_LAND:
+        say(p, "People work land near their houses. The card in the corner says whose it is.");
+        say(p, "Workers build farms, mines and more. A marker shows where.");
+        say(p, "Everyone goes twice as far along roads.");
+        say(p, "Each city joined by road brings %d trade, up to %d cities.", LINK_TRADE, LINKS_MAX);
+        break;
+    case HELP_UNITS:
+        say(p, "Pick one with A, then move it. A again shows its orders.");
+        say(p, "R finds whoever still waits for you.");
+        say(p, "Z: soldiers hold and dig in, others wait a turn.");
+        say(p, "Go to... walks there by itself, over many turns.");
+        say(p, "Scouts and workers can be left to run themselves.");
+        break;
+    case HELP_WAR:
+        say(p, "Walk into an enemy to attack. You see your chances first.");
+        say(p, "Hills, forests and forts protect. Digging in adds %d%%.", FORTIFY_PERCENT);
+        say(p, "Enemies on your houses burn them down!");
+        say(p, "Raiders come from camps. Clear them for gold.");
+        say(p, "Rivals lets you declare war or offer peace.");
+        break;
+    case HELP_SEA:
+        say(p, "Learn Sailing. Cities by the sea can then make galleys.");
+        say(p, "Walk units onto a galley to go aboard.");
+        say(p, "Push the galley against the shore to land them.");
+        say(p, "Settlers can go too, and found cities on other land.");
+        break;
+    case HELP_LEARNING:
+        say(p, "Pick any idea, even far away. What it needs comes first.");
+        say(p, "Some ideas bring new ways to rule. A change takes %d turns of unrest.", UNREST_TURNS);
+        say(p, "Wonders, temples and libraries help great people be born.");
+        break;
+    case HELP_BUTTONS:
+        button(p, "A:pick, orders, open a city");
+        button(p, "B:let go or go back");
+        button(p, "R:next city or unit");
+        button(p, "Z:hold, or wait a turn");
+        button(p, "C:look around the map");
+        button(p, "L:this menu");
+        button(p, "START:end the turn");
+        button(p, "");
+        button(p, "In a city");
+        button(p, "R:buy   Z:it chooses by itself");
+        button(p, "C:pick where to grow");
+        break;
+    case HELP_TOPICS: break;
+    }
+}

@@ -20,7 +20,7 @@ In Posterity you lead one people from their first huts to the age of steam. Your
 
 {contents}
 
-> The game saves by itself when your turn begins, in one of three slots. To stop in the middle of a turn, choose *Leave to title* in the menu. That saves too. To delete a saved game, choose it on the title screen and press Z.
+> The game saves by itself when your turn begins, in one of three slots. To stop in the middle of a turn, press L and choose *Save and leave*. To delete a saved game, choose it on the title screen and press Z.
 
 # How to win
 
@@ -48,7 +48,7 @@ If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each pe
 | **R** | Goes to the next idle city, then the next unit that needs orders |
 | **Z** | Soldiers hold and dig in. Others wait this turn |
 | **C buttons** | Look around the map |
-| **L** | Opens the menu: learning, trade, government, rivals and more |
+| **L** | Opens the menu: your realm, cities, rivals, wonders and help |
 | **START** | Ends the turn, at any time |
 
 ## In a city
@@ -62,7 +62,7 @@ If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each pe
 
 > Not sure what to do? Press R. It finds whoever is waiting for you.
 
-A turn asks you by itself: what to study, then each idle city, then each unit. To use R instead, press L and change *Next city or unit*.
+A turn asks you by itself: what to study, then each idle city, then each unit. To use R instead, press L and change *Next to act*.
 
 # The screen
 
@@ -76,7 +76,7 @@ A turn asks you by itself: what to study, then each idle city, then each unit. T
 6. **The land under the cursor**: what it is, what it gives and how well it protects.
 7. **What you can do now.** The buttons have the colors of the controller.
 
-# Starting a game
+# Setup and the menu
 
 Choose **New game**, then set it up. Left and right change a line, and START begins.
 
@@ -84,9 +84,13 @@ Choose **New game**, then set it up. Left and right change a line, and START beg
 - **Your people**: each is good at something. See *Peoples and governments*.
 - **Difficulty**: Gentle, Fair or Hard. Rivals earn less on Gentle and more on Hard. None will attack you before turn {GRACE0} on Gentle, {GRACE1} on Fair and {GRACE2} on Hard.
 - **World**: one land or islands, in the usual size or large.
-- **Map**: every number is a different world. Play a good one again, or press A for a surprise.
+- **Map**: every number is a different world. Press A for a surprise.
 
-![The setup screen](setup.png)
+## The menu
+
+Press L to open it. Left and right turn its pages. **Realm** has what you learn, where trade goes, how you rule, and *Save and leave*. **Cities**, **Rivals**, **Wonders** and **Rule** each have a page, and **Help** has the best of this book.
+
+![Help on every part of the game](help.png)
 
 # Your first turns
 
@@ -185,7 +189,7 @@ Each city can have one of each. Some cost gold every turn.
 
 # Gold and learning
 
-Trade becomes gold and science. In the menu, choose how much becomes gold: *balanced* is {GOLD0}%, *gold* is {GOLD1}% and *science* is {GOLD2}%. The rest is science.
+Trade becomes gold and science. Press L and change *Trade* to choose how much becomes gold: *balanced* is {GOLD0}%, *gold* is {GOLD1}% and *science* is {GOLD2}%. The rest is science.
 
 ## What costs gold
 
@@ -270,7 +274,7 @@ These hold for you and for your rivals.
 
 ## Governments
 
-Everyone starts as a Chiefdom. Change from the menu, once you know how.
+Everyone starts as a Chiefdom. Change on the **Rule** page of the menu, once you know how.
 
 {table governments}
 
