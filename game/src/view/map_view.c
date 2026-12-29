@@ -189,12 +189,23 @@ static uint8_t eye = 1;                 // the bit in a tile of whoever is looki
 
 static bool river_joins(const Tile *t) { return t->river || t->terrain == T_OCEAN; }
 static bool road_joins(const Tile *t) { return t->road || t->density; }
+static bool is_river(const Tile *t) { return t->river; }
 
 // Side order matches SIDES in make_sprites.py: +x, -x, +y, -y.
 static int path_mask(const Game *g, int x, int y, bool (*joins)(const Tile *))
 {
     return joins(tile_at(g, x + 1, y)) | joins(tile_at(g, x - 1, y)) << 1 |
            joins(tile_at(g, x, y + 1)) << 2 | joins(tile_at(g, x, y - 1)) << 3;
+}
+
+// A road goes on to the next road or house. Where it would end beside a river it reaches the
+// water, but one that only runs along a river does not.
+static int road_mask(const Game *g, int x, int y)
+{
+    int mask = path_mask(g, x, y, road_joins);
+    if (mask & (mask - 1)) return mask;
+    int water = path_mask(g, x, y, is_river) & ~mask, across = (mask & 5) << 1 | (mask & 10) >> 1;
+    return mask | (water & across ? across : water & -water);
 }
 
 // The land never changes shape, so where the water meets it is worked out once.
@@ -503,7 +514,7 @@ void map_view_draw(const MapPicture *p)
             add(ground_sprite(t, x, y, waves), sx, sy, dim);
             if (shores[y][x]) add(SPR_SHORE + shores[y][x], sx, sy, dim);
             if (t->river) add(SPR_RIVER + path_mask(g, x, y, river_joins), sx, sy, dim);
-            if (t->road && !t->density) add(SPR_ROAD + path_mask(g, x, y, road_joins), sx, sy, dim);
+            if (t->road && !t->density) add(SPR_ROAD + road_mask(g, x, y), sx, sy, dim);
             int hidden = (x == map_size - 1 || !(t[1].seen & eye)) | (x == 0 || !(t[-1].seen & eye)) << 1 |
                          (y == map_size - 1 || !(t[MAP_MAX].seen & eye)) << 2 | (y == 0 || !(t[-MAP_MAX].seen & eye)) << 3;
             if (hidden) add(SPR_FOG_EDGE + hidden, sx, sy, false);

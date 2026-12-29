@@ -102,10 +102,10 @@ static void it_is_chosen_before_the_game(void)
     title_start(&t, NONE, -1, 7);
     title_open(&t, PAGE_SETUP);
     static const struct { const char *words; int world, size; } CHOICES[] = {
-        {"\tOne land", WORLD_LAND, 0}, {"\tLarge land", WORLD_LAND, MAP_LARGE}, {"\tIslands", WORLD_ISLANDS, 0}, {"\tLarge islands", WORLD_ISLANDS, MAP_LARGE}};
+        {"\tOne land", WORLD_LAND, 0}, {"\tLarge land", WORLD_LAND, MAP_LARGE}, {"\tContinents", WORLD_CONTINENTS, 0}, {"\tBig continents", WORLD_CONTINENTS, MAP_LARGE}, {"\tIslands", WORLD_ISLANDS, 0}, {"\tLarge islands", WORLD_ISLANDS, MAP_LARGE}};
     t.menu.at = row_with(&t, "World");
-    for (int i = 0; i < 5; i++) {
-        CHECK(title_game(&t).size == CHOICES[i % 4].size && title_game(&t).world == CHOICES[i % 4].world && row_with(&t, CHOICES[i % 4].words) >= 0);
+    for (int i = 0; i < 7; i++) {
+        CHECK(title_game(&t).size == CHOICES[i % 6].size && title_game(&t).world == CHOICES[i % 6].world && row_with(&t, CHOICES[i % 6].words) >= 0);
         title_update(&t, (Input){.a = true}, 0, 0.1f);
     }
 }
@@ -114,8 +114,8 @@ static void help_tells_what_wins_here(void)
 {
     static Menu m;
     char words[24];
-    for (int kind = 0; kind < 4; kind++) {
-        begin(&g, 3, kind % 2, kind > 1 ? MAP_LARGE : 0);
+    for (int kind = 0; kind < 2 * WORLDS; kind++) {
+        begin(&g, 3, kind % WORLDS, kind >= WORLDS ? MAP_LARGE : 0);
         menu_help(&m);
         CHECK(m.count == HELP_TOPICS && m.count <= MENU_ROWS);
         snprintf(words, sizeof words, "hold %d%%", players_dominion(&g));

@@ -66,13 +66,13 @@ void help_page(HelpPage *p, const Game *g, int topic)
         say(p, "Spare food is stored. When there is enough, someone moves in.");
         say(p, "In a city, C picks where: a plus is new land, an arrow is a taller house.");
         say(p, "It goes on that way, out or up, until you pick again.");
-        say(p, "More trade, roads to other cities and temples make room for more people.");
+        say(p, "More trade, ways to other cities and temples make room for more people.");
         break;
     case HELP_LAND:
         say(p, "People work land near their houses. The card in the corner says whose it is.");
         say(p, "Workers build farms, mines and more. A marker shows where.");
         say(p, "Everyone goes twice as far along roads and rivers.");
-        say(p, "Each city joined by road brings %d trade, up to %d cities.", LINK_TRADE, LINKS_MAX);
+        say(p, "Each city joined by road or river brings %d trade, up to %d cities.", LINK_TRADE, LINKS_MAX);
         break;
     case HELP_UNITS:
         say(p, "Point with the stick, then A goes there. B takes it back.");

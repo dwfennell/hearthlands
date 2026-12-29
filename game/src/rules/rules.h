@@ -27,6 +27,11 @@
 #define ISLAND_RIVER_MIN 4
 #define CHANNEL_WIDTH 3             // sea kept between them
 
+// Continents: two big lands with a strait between them.
+#define CONTINENT_LAND_PERCENT 48
+#define CONTINENT_MIN 330           // tiles, enough for two peoples
+#define STRAIT_WIDTH 4
+
 
 // Units.
 #define SETTLER_MOVES 2
@@ -69,7 +74,7 @@
 #define IMPROVE_TABLE { \
     [T_COAST] = {2, 0, 0}, [T_GRASS] = {2, 0, 0}, [T_PLAINS] = {2, 0, 0}, \
     [T_FOREST] = {0, 2, 0}, [T_HILLS] = {0, 3, 0} }
-#define LINK_TRADE 2                // in a city, for each one joined to it by road, up to LINKS_MAX
+#define LINK_TRADE 2                // in a city, for each one joined to it by road or river, up to LINKS_MAX
 
 // Found here and there on the map. A city that works the tile holds what is there, and
 // so does a soldier in a fort on it.
@@ -91,8 +96,11 @@
 #define CONTENT_BASE 12             // plus trade
 #endif
 #define CONTENT_TEMPLE 6
+#ifndef TEMPLE_TRADE
+#define TEMPLE_TRADE 3              // pilgrims; with less, a temple costs more than it brings
+#endif
 #define CONTENT_LANDMARK 12         // walls, monument
-#define CONTENT_LINK 6              // for each city joined by road, up to three
+#define CONTENT_LINK 6              // for each city joined by road or river, up to three
 #define LINKS_MAX 3
 #define DRY_POPULATION 20           // more needs an aqueduct
 
@@ -126,10 +134,10 @@ typedef enum { BONUS_NONE, BONUS_ATTACK, BONUS_GOLD, BONUS_SETTLING, BONUS_PRODU
 typedef struct { const char *name; uint8_t bonus, amount; const char *good_at, *way; } PeopleInfo;       // way: how they play as rivals; see Habit
 extern const PeopleInfo PEOPLE[PEOPLES];
 #define PEOPLE_TABLE { \
-    [ASHFOLK]     = {"Ashfolk", BONUS_ATTACK, 20, "Soldiers attack harder", "Raids early, and burns houses"}, \
+    [ASHFOLK]     = {"Ashfolk", BONUS_ATTACK, 15, "Soldiers attack harder", "Raids early, and burns houses"}, \
     [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 30, "Cities earn more gold", "Would rather trade than fight"}, \
-    [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 4, "Cities learn faster", "Races to learn everything"}, \
-    [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 4, "Cities make things faster", "A few tall cities, and wonders"}, \
+    [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 10, "Cities learn faster", "Races to learn everything"}, \
+    [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 6, "Cities make things faster", "A few tall cities, and wonders"}, \
     [SUNFIELDERS] = {"Sunfielders", BONUS_SETTLING, 25, "Settlers and workers cost less", "Settles every open place"}, \
     [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 40, "Soldiers defend harder", "Slow to anger, slow to forgive"} }
 
@@ -224,6 +232,9 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 #ifndef ISLAND_INCOME
 #define ISLAND_INCOME {50, 90, 115}
 #endif
+#ifndef CONTINENT_INCOME
+#define CONTINENT_INCOME {65, 95, 122}
+#endif
 #ifndef TECH_SCORE
 #define TECH_SCORE 16               // points for each discovery; 2 a person, 1 a tile
 #endif
@@ -236,7 +247,7 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 // Percent of the land that wins, by world: the usual size, and large. It is harder to hold
 // much of a land that is wide, or that lies across the sea.
 #ifndef DOMINION_TABLE
-#define DOMINION_TABLE {[WORLD_LAND] = {40, 32}, [WORLD_ISLANDS] = {30, 24}}
+#define DOMINION_TABLE {[WORLD_LAND] = {45, 36}, [WORLD_ISLANDS] = {32, 25}, [WORLD_CONTINENTS] = {45, 36}}
 #endif
 #ifndef EXHIBITION_COST
 #define EXHIBITION_COST 2100
@@ -294,13 +305,13 @@ typedef struct {
 typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; } BuildingInfo;
 #define BUILDING_TABLE { \
     [B_GRANARY]    = {40, K_POTTERY, 1, "Granary", "Keeps half the food"}, \
-    [B_TEMPLE]     = {30, NO_TECH, 1, "Temple", "Room for 6 more"}, \
+    [B_TEMPLE]     = {30, K_PHILOSOPHY, 1, "Temple", "+3 trade, room for 6"}, \
     [B_BARRACKS]   = {40, K_BRONZE, 1, "Barracks", "Soldiers fight 25% better"}, \
     [B_WALLS]      = {50, K_MASONRY, 0, "Walls", "Defense, room for 12"}, \
     [B_LIBRARY]    = {55, K_WRITING, 1, "Library", "+50% science"}, \
     [B_MARKET]     = {60, K_CURRENCY, 0, "Market", "+50% gold"}, \
     [B_WORKSHOP]   = {140, K_GUILDS, 1, "Workshop", "+50% production"}, \
-    [B_MONUMENT]   = {50, K_PHILOSOPHY, 0, "Monument", "Room for 12 more"}, \
+    [B_MONUMENT]   = {50, K_LEARNING, 0, "Monument", "Room for 12 more"}, \
     [B_AQUEDUCT]   = {80, K_MATHEMATICS, 1, "Aqueduct", "Needed past 20 people"}, \
     [B_UNIVERSITY] = {300, K_LEARNING, 2, "University", "+75% science"}, \
     [B_BANK]       = {300, K_BANKING, 0, "Bank", "+50% gold"}, \

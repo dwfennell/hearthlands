@@ -368,7 +368,7 @@ static void city_screen_sets_and_buys(void)
     player_start(&p, &g);
     press((Input){.a = true});
     press((Input){.a = true});
-    CHECK(p.screen == SCREEN_CITY && p.menu.count == 6 && p.menu.at == 1);        // settler, worker, scout, warrior, temple, wealth
+    CHECK(p.screen == SCREEN_CITY && p.menu.count == 5 && p.menu.at == 1);        // settler, worker, scout, warrior, wealth
     press((Input){.a = true});
     CHECK(g.cities[0].item == ITEM_UNIT(U_WORKER) && p.screen == SCREEN_MAP);
     press((Input){.a = true});

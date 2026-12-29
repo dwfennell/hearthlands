@@ -284,8 +284,52 @@ static void rivals_improve_their_land(void)
     CHECK_MSG(done * 100 >= worked * 48, "%d of %d", done, worked);
 }
 
+// Soldiers who start behind one another still reach the front, round those who wait there.
+static void an_army_does_not_get_stuck_behind_itself(void)
+{
+    world();
+    settle_at(1, 10, 20);
+    int city = settle_at(0, 28, 20), first = g.unit_count, front = 0;
+    g.players[1].nature = OAKHOLDERS;
+    g.cities[city].buildings |= 1 << B_WALLS;
+    unit_order(&g, put(U_MUSKETEER, 0, 28, 20), ORDER_FORTIFY);
+    // A long pass, three tiles wide.
+    for (int x = 13; x < 25; x++) for (int y = 0; y < MAP_SIZE; y++) if (y < 19 || y > 21) g.tiles[y][x].terrain = T_MOUNTAIN;
+    for (int i = 0; i < 18; i++) put(U_SWORDSMAN, 1, 11 + i / 3, 19 + i % 3);
+    unit_reveal(&g, 1, (Point){20, 20}, 12);
+    units_see(&g);
+    for (int turn = 0; turn < 8; turn++) game_end_turn(&g);
+    for (int i = first; i < g.unit_count; i++) front += !g.units[i].active || g.units[i].at.x >= 24;
+    CHECK_MSG(front >= 14, "%d of 18 came through", front);
+}
+
+// They bring something against walls, each people in its own measure, and do not sit on their gold.
+static void rivals_bring_engines_and_spend_their_gold(void)
+{
+    int soldiers[PEOPLES] = {0}, shooters[PEOPLES] = {0}, all = 0, shoot = 0, gold = 0, players = 0;
+    for (int seed = 1; seed <= 10; seed++) {
+        game_setup(&g, seed, 4, 1);
+        g.players[0].human = 0;
+        while (g.turn < 100 && !g.win_kind) game_end_turn(&g);
+        for (int i = 0; i < g.unit_count; i++) {
+            const Unit *u = &g.units[i];
+            if (!u->active || u->owner == WILD || !unit_is_soldier(u->type)) continue;
+            int people = g.players[u->owner].nature % PEOPLES;
+            soldiers[people]++; all++;
+            if (UNITS[u->type].range > 1) shooters[people]++, shoot++;
+        }
+        for (int p = 0; p < 4; p++) if (g.players[p].alive) players++, gold += g.players[p].gold;
+    }
+    CHECK_MSG(shoot * 100 >= all * 15, "%d of %d shoot", shoot, all);
+    CHECK_MSG(shooters[STONEKIN] * soldiers[ASHFOLK] > shooters[ASHFOLK] * soldiers[STONEKIN], "Stonekin %d of %d, Ashfolk %d of %d",
+              shooters[STONEKIN], soldiers[STONEKIN], shooters[ASHFOLK], soldiers[ASHFOLK]);
+    CHECK_MSG(gold < players * 900, "%d gold each", gold / players);
+}
+
 int main(void)
 {
+    RUN(an_army_does_not_get_stuck_behind_itself);
+    RUN(rivals_bring_engines_and_spend_their_gold);
     RUN(an_army_at_the_border_makes_a_rival_wary);
     RUN(peoples_have_their_own_ways);
     RUN(rivals_improve_their_land);

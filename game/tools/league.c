@@ -1,4 +1,4 @@
-// Rivals play each other on the Mac, for balancing. Usage: league [games] [first seed] [players] [1 for islands]
+// Rivals play each other on the Mac, for balancing. Usage: league [games] [first seed] [players] [world: see below]
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,8 +29,8 @@ int main(int argc, char **argv)
     static int forts[20000], castles[20000];
     int big = 0, tech_turn[TECHS] = {0}, tech_count[TECHS] = {0};
     for (int n = 0; n < games; n++) {
-        // world: 0 one land, 1 islands; and 2 more for the large ones
-        game_setup_with(&g, &(GameSetup){first + n, players, 1, world % 2, {ANYONE, ANYONE, ANYONE, ANYONE}, 1, world > 1 ? MAP_LARGE : 0});
+        // world: 0 one land, 1 islands, 2 and 3 the same but large, 4 continents, 5 large continents
+        game_setup_with(&g, &(GameSetup){first + n, players, 1, world > 3 ? WORLD_CONTINENTS : world % 2, {ANYONE, ANYONE, ANYONE, ANYONE}, 1, world == 2 || world == 3 || world == 5 ? MAP_LARGE : 0});
         map_regions(&g, true, land);
         g.players[0].human = 0;
         while (!g.win_kind) {

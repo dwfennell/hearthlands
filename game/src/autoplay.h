@@ -14,9 +14,12 @@
 #include "view/player.h"
 #include "view/timing.h"
 
-// "make AUTOPLAY=1 ISLANDS=1" plays on islands instead.
+// "make AUTOPLAY=1 ISLANDS=1" plays on islands instead, and CONTINENTS=1 on continents.
 #ifdef AUTO_ISLANDS
 #define AUTO_WORLD WORLD_ISLANDS
+#define AUTO_MAP 3
+#elif defined(AUTO_CONTINENTS)
+#define AUTO_WORLD WORLD_CONTINENTS
 #define AUTO_MAP 3
 #else
 #define AUTO_WORLD WORLD_LAND

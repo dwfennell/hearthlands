@@ -184,7 +184,7 @@ static void they_cost_no_upkeep(void)
 
 static void rivals_trade_and_help(void)
 {
-    int gold = 0, helped = 0, idle = 0;
+    int gold = 0, helped = 0, idle = 0, all = 0;
     for (int map = 1; map <= 4; map++) {
         game_setup(&g, map, 4, 1);
         g.players[0].human = 0;
@@ -193,9 +193,13 @@ static void rivals_trade_and_help(void)
             for (int i = 0; i < g.event_count; i++)
                 if (g.events[i].kind == EVENT_CARAVAN) { if (g.events[i].foe == NOBODY) gold++; else helped++; }
         }
-        for (int i = 0; i < g.unit_count; i++) idle += g.units[i].active && g.units[i].type == U_CARAVAN && g.units[i].order == ORDER_NONE;
+        for (int i = 0; i < g.unit_count; i++) {
+            if (!g.units[i].active || g.units[i].type != U_CARAVAN) continue;
+            all++;
+            idle += g.units[i].order == ORDER_NONE;             // just made, or home from danger
+        }
     }
-    CHECK_MSG(gold >= 20 && helped >= 10 && idle <= 8, "%d trades, %d helped, %d idle", gold, helped, idle);
+    CHECK_MSG(gold >= 20 && helped >= 10 && idle * 3 <= all, "%d trades, %d helped, %d of %d idle", gold, helped, idle, all);
 }
 
 static void the_screens_tell(void)

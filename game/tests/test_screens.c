@@ -266,6 +266,9 @@ static void the_world_can_be_islands(void)
     CHECK(t.world == WORLD_LAND);
     press("World", (Input){.a = true});
     press("World", (Input){.a = true});                      // past the large land
+    CHECK(t.world == WORLD_CONTINENTS && row_with("Continents") >= 0);
+    press("World", (Input){.a = true});
+    press("World", (Input){.a = true});
     CHECK(t.world == WORLD_ISLANDS && row_with("Islands") >= 0);
 }
 

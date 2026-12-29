@@ -139,7 +139,7 @@ void workers_city(Game *g, int city)
     }
 
     int food = CENTER_YIELD.food - c->population, production = CENTER_YIELD.production + (helped[city] ? HELP_PRODUCTION : 0);
-    int trade = CENTER_YIELD.trade + TOUCHING_TRADE * touching[city] + LINK_TRADE * links_used(c);
+    int trade = CENTER_YIELD.trade + TOUCHING_TRADE * touching[city] + LINK_TRADE * links_used(c) + (city_has(c, B_TEMPLE) ? TEMPLE_TRADE : 0);
     Point dock;
     if (wonder_holder(g, W_GARDENS) == c->owner) food += GARDEN_FOOD;
     if (wonder_holder(g, W_LIGHTHOUSE) == c->owner && city_dock(g, city, false, &dock)) trade += HARBOR_TRADE;

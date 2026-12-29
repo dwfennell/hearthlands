@@ -49,7 +49,7 @@ int main(void)
     for (int i = 0; i <= T_MOUNTAIN; i++) { printf(i ? ", [" : "["); yield(land[i]); printf(", "); yield(i < COUNT(better) ? better[i] : (Yield){0}); printf("]"); }
     printf("],\n\"center\": "); yield(center);
     printf(",\n\"river\": "); yield(river);
-    printf(",\n\"DOM_LAND\": %d, \"DOM_LAND_LARGE\": %d, \"DOM_ISLANDS\": %d, \"DOM_ISLANDS_LARGE\": %d", dominion[0][0], dominion[0][1], dominion[1][0], dominion[1][1]);
+    printf(",\n\"DOM_LAND\": %d, \"DOM_LAND_LARGE\": %d, \"DOM_ISLANDS\": %d, \"DOM_ISLANDS_LARGE\": %d, \"DOM_CONTINENTS\": %d, \"DOM_CONTINENTS_LARGE\": %d", dominion[0][0], dominion[0][1], dominion[1][0], dominion[1][1], dominion[2][0], dominion[2][1]);
     for (int i = 0; i < 3; i++) printf(", \"QUIET%d\": %d, \"GRACE%d\": %d, \"GOLD%d\": %d", i, quiet[i], i, grace[i], i, gold[i]);
     N(LAST_TURN); N(CITY_SPACING); N(FIELD_RANGE); N(CONTENT_BASE); N(CONTENT_TEMPLE); N(CONTENT_LANDMARK); N(CONTENT_LINK); N(LINKS_MAX);
     N(DRY_POPULATION); N(SETTLER_PEOPLE); N(SETTLER_CITY_MIN); N(BUY_GOLD); N(BUY_WONDER); N(BUY_FEE); N(WEALTH_PERCENT); N(IMPROVE_TURNS);

@@ -11,12 +11,14 @@ enum {
 };
 
 static const char *LEVELS[] = {"Gentle", "Fair", "Hard"};
-static const char *WORLD_NAMES[WORLDS][2] = {[WORLD_LAND] = {"One land", "Large land"}, [WORLD_ISLANDS] = {"Islands", "Large islands"}};
+static const char *WORLD_NAMES[WORLDS][2] = {[WORLD_LAND] = {"One land", "Large land"}, [WORLD_ISLANDS] = {"Islands", "Large islands"}, [WORLD_CONTINENTS] = {"Continents", "Big continents"}};
+static const char *PLAYED_ON[WORLDS] = {[WORLD_LAND] = "one land", [WORLD_ISLANDS] = "islands", [WORLD_CONTINENTS] = "continents"};
+static const uint8_t WORLD_ORDER[WORLDS] = {WORLD_LAND, WORLD_CONTINENTS, WORLD_ISLANDS};       // from the most land to the most sea
 
 // Games from before peoples could be chosen say how hard they are instead.
 static void add_game(Menu *m, int slot, const SlotInfo *s)
 {
-    const char *world = s->world == WORLD_ISLANDS ? "islands" : "one land", *people = s->people && s->people <= PEOPLES ? PEOPLE[s->people - 1].name : NULL;
+    const char *world = PLAYED_ON[s->world % WORLDS], *people = s->people && s->people <= PEOPLES ? PEOPLE[s->people - 1].name : NULL;
     if (people) menu_add(m, LINE_GAME + slot, true, "%d: %s, turn %d, %s", slot + 1, people, s->turn, s->ended ? "ended" : world);
     else menu_add(m, LINE_GAME + slot, true, "%d: Turn %d, %s, %s", slot + 1, s->turn, world, s->ended ? "ended" : LEVELS[s->difficulty % 3]);
 }
@@ -25,7 +27,7 @@ static void add_game(Menu *m, int slot, const SlotInfo *s)
 static void add_loss(Menu *m, int line, const char *verb, int slot, const SlotInfo *s)
 {
     if (s->people && s->people <= PEOPLES) menu_add(m, line + slot, true, "%s %d: %s, turn %d", verb, slot + 1, PEOPLE[s->people - 1].name, s->turn);
-    else menu_add(m, line + slot, true, "%s %d: Turn %d, %s", verb, slot + 1, s->turn, s->world == WORLD_ISLANDS ? "islands" : "one land");
+    else menu_add(m, line + slot, true, "%s %d: Turn %d, %s", verb, slot + 1, s->turn, PLAYED_ON[s->world % WORLDS]);
 }
 
 const Leader LEADERS[PEOPLES] = {
@@ -50,7 +52,8 @@ int title_shown(const Title *t)
 static void write_about(Title *t)
 {
     static const char *WHERE[WORLDS][2] = {[WORLD_LAND] = {"Everyone shares one land.", "Everyone shares one land, with room to spread."},
-                                           [WORLD_ISLANDS] = {"Each people has an island. Learn to sail.", "Big islands, far apart. Learn to sail."}};
+                                           [WORLD_ISLANDS] = {"Each people has an island. Learn to sail.", "Big islands, far apart. Learn to sail."},
+                                           [WORLD_CONTINENTS] = {"Two lands. Some rivals live over the sea.", "Two wide lands, with a sea between them."}};
     static const uint8_t GRACE[] = GRACE_TURNS;
     static const char *RIVALS[] = {"Rivals earn less than you.", "Rivals earn about as much as you.", "Rivals earn more than you."};
     Menu *m = &t->menu;
@@ -233,8 +236,10 @@ TitleChoice title_update(Title *t, Input in, uint32_t random, float dt)
     if (line == LINE_RIVALS) change_rivals(t, by);
     if (line == LINE_DIFFICULTY) t->difficulty = (t->difficulty + by + 3) % 3;
     if (line == LINE_WORLD) {                       // each world, usual and then large
-        int choice = (t->world * 2 + (t->size != 0) + by + WORLDS * 2) % (WORLDS * 2);
-        t->world = choice / 2;
+        int place = 0;
+        while (WORLD_ORDER[place] != t->world) place++;
+        int choice = (place * 2 + (t->size != 0) + by + WORLDS * 2) % (WORLDS * 2);
+        t->world = WORLD_ORDER[choice / 2];
         t->size = choice % 2 ? MAP_LARGE : 0;
     }
     if (line == LINE_MAP && in.a) t->map = random % MAP_NUMBERS + 1;

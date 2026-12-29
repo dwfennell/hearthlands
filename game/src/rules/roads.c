@@ -24,7 +24,9 @@ static int far(Point a, Point b)
     return dx * dx + dy * dy;
 }
 
-// Numbers the groups of cities that are joined: by roads and streets, or with
+static bool carries(const Tile *t) { return t->road || t->river || t->density; }
+
+// Numbers the groups of cities that are joined: by roads, rivers and streets, or with
 // a player, by any land where that player could lay a road.
 static void find_groups(const Game *g, int player, uint8_t group[MAX_CITIES])
 {
@@ -45,7 +47,7 @@ static void find_groups(const Game *g, int player, uint8_t group[MAX_CITIES])
                 for (int u = -1; u <= 1; u++) {
                     int x = list[i].x + u, y = list[i].y + v;
                     if (x < 0 || y < 0 || x >= map_size || y >= map_size || seen[y][x]) continue;
-                    if (player == NOBODY ? !(g->tiles[y][x].road || g->tiles[y][x].density) : (u && v) || !path_open(g, player, x, y)) continue;
+                    if (player == NOBODY ? !carries(&g->tiles[y][x]) : (u && v) || !path_open(g, player, x, y)) continue;
                     seen[y][x] = true;
                     list[n++] = (Point){x, y};
                 }
@@ -99,8 +101,8 @@ int road_partner(const Game *g, int player, Point from)
 
 static int road_effort(const Tile *t)
 {
-    if (t->density || t->road) return 1;
-    return t->terrain == T_FOREST || t->terrain == T_HILLS ? 6 : t->river ? 5 : 3;
+    if (carries(t)) return 1;
+    return t->terrain == T_FOREST || t->terrain == T_HILLS ? 6 : 3;
 }
 
 // Works out the easiest road from `goal` to everywhere near the two points.
@@ -175,5 +177,5 @@ void roads_plan(const Game *g, int player)
     search(g, player, goal, at);
     if (cost[at.y][at.x] == FAR_AWAY) return;
     for (; at.x != goal.x || at.y != goal.y; at = toward_goal(at))
-        wanted[at.y][at.x] = !g->tiles[at.y][at.x].road && !g->tiles[at.y][at.x].density;
+        wanted[at.y][at.x] = !carries(&g->tiles[at.y][at.x]);
 }

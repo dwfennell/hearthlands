@@ -52,7 +52,15 @@ static bool habit(const Game *g, int player, Habit h) { return nature_of(g, play
 #define TALL_ENOUGH 9
 #define SETTLERS 2
 #define HOLD_WALLS 20
-#define FEW_CITIES 6
+#define FEW_CITIES 6                // enough for the builders, and more on a large map
+#define FEW_CITIES_LARGE 10
+#define SIEGE_ONE_IN 3              // of its soldiers, how many shoot
+#define SIEGE_BUILDS 2              // the builders bring more engines to a siege
+#define SIEGE_RAIDS 5               // and the raiders would rather ride
+
+// Units move in rounds: those who shoot, so the others find the enemy hurt, and then the
+// others. On a march, soldiers who found their own people in the way try again, twice.
+typedef enum { ROUND_SHOOT, ROUND_MOVE, ROUND_AGAIN, ROUND_LAST } Round;
 
 typedef enum { AI_LOOK, AI_GUARD, AI_SITES, AI_PLAN, AI_ROUTE, AI_CITIES, AI_ROADS, AI_FORTS, AI_UNITS, AI_DONE } AiPhase;
 
@@ -83,6 +91,7 @@ static struct {
     int eyed;                               // whom it would like to attack, or -1
     bool overseas, sea_foes;                // the target needs boats; enemy boats in sight
     int boats;
+    int round;                      // of the units: see Round
     Point forts[MAX_CITIES];                // where workers should build one, or a castle
     int fort_count;
     PathField *seeking;                     // the field being worked out, a piece at a time
@@ -428,7 +437,7 @@ static void talk(Game *g)
     p->stance = STANCE_PREPARE;
     ai.eyed = target;
     int ready = player_strength(g, me) * 100 / (player_strength(g, target) + 10);
-    int enough = g->world == WORLD_ISLANDS ? SEA_READY : 110;
+    int enough = g->world == WORLD_ISLANDS || (g->world == WORLD_CONTINENTS && !within_walking(g, target)) ? SEA_READY : 110;
     if (habit(g, me, RAIDS)) enough -= 25;
     if (most >= 60 && ready >= enough && player_strength(g, me) >= (habit(g, me, RAIDS) ? 25 : 40)) war_declare(g, me, target);
 }
@@ -447,7 +456,7 @@ static int choose_target(const Game *g)
         for (int j = 0; j < g->city_count; j++)
             if (mine(g, j) && far(g->cities[j].center, c->center) < gap) gap = far(g->cities[j].center, c->center);
         if (by_sea) gap = gap / 2 + 6;
-        int score = c->population + 10 - gap * 3 - center_defense(g, i) + (i == g->players[ai.player].target_city ? 12 : 0)
+        int score = c->population + 10 - gap * 3 - center_defense(g, i) * 2 + (i == g->players[ai.player].target_city ? 12 : 0)
                     + (is_capital(g, i) ? CAPITAL_PRIZE : 0) + (exhibition_at(g, i) ? EXHIBITION_ALARM : 0);
         if (i == g->players[ai.player].target_city && g->players[ai.player].marching > MARCH_LONG) score -= 40;       // try another
         if (score > best_score) { best_score = score; best = i; }
@@ -572,6 +581,7 @@ static void set_sail(Game *g)
     if (p->marching && !aboard && !landed) p->marching = 0;
 }
 
+#define MARCH_WITH 150              // percent of a city's defense that it gathers before it goes
 #define FRONT_REACH 6
 #define FRONT_WAIT 5
 #define FRONT_ENOUGH 80
@@ -590,7 +600,7 @@ static void set_out(Game *g)
         total += strength;
         if (far(g->units[i].at, p->rally) <= NEAR) gathered += strength;
     }
-    int need = p->target_city == NO_CITY ? 0 : center_defense(g, p->target_city) * 2;
+    int need = p->target_city == NO_CITY ? 0 : center_defense(g, p->target_city) * MARCH_WITH / 100;
     if (raiding(g)) need = need * RAID_NEED / 100;
     if (need < 12) need = 12;
     if (p->target_city == NO_CITY) { p->marching = 0; return; }
@@ -634,7 +644,7 @@ static void assign_guards(const Game *g)
         for (int i = 0; i < g->city_count; i++) {
             Point c = g->cities[i].center;
             if (!mine(g, i) || (round == 2 && ai.worry[i] <= center_defense(g, i) * 2)) continue;
-            if (round && !ai.worry[i] && ai.danger[c.y][c.x] <= center_defense(g, i) && !is_capital(g, i)) continue;      // two for a capital
+            if (round && !ai.worry[i] && ai.danger[c.y][c.x] <= (is_capital(g, i) ? 0 : center_defense(g, i))) continue;      // two for a capital in danger
             int best = NO_UNIT, best_score = -1000;
             for (int n = 0; n < g->unit_count; n++) {
                 const Unit *u = &g->units[n];
@@ -714,7 +724,7 @@ static int plain_worth(const Game *g, int city, int b)
     bool best = true;
     switch ((BuildingType)b) {
     case B_GRANARY: return c->food > 0 ? 58 - c->population : 10;
-    case B_TEMPLE: return room <= 3 ? 86 : 20;
+    case B_TEMPLE: return room <= 3 ? 86 : 40;
     case B_MONUMENT: return room <= 4 ? 90 : 18;
     case B_WALLS: return (room <= 4 ? 84 : 16) + (ai.player == c->owner && ai.threatened == city ? 20 : 0) + (ai.player == c->owner && ai.worry[city] ? 30 : 0);
     case B_BARRACKS: return c->production >= 6 ? 14 + n->war * 3 : 5;
@@ -738,7 +748,7 @@ static int building_worth(const Game *g, int city, int b)
 {
     int owner = g->cities[city].owner, worth = plain_worth(g, city, b);
     if (habit(g, owner, TRADES) && (b == B_MARKET || b == B_BANK)) worth += 25;
-    if (habit(g, owner, LEARNS) && (b == B_LIBRARY || b == B_UNIVERSITY)) worth += 25;
+    if (habit(g, owner, LEARNS) && (b == B_LIBRARY || b == B_UNIVERSITY)) worth += 8;
     if (habit(g, owner, BUILDS) && (b == B_WORKSHOP || b == B_WALLS || b == B_MONUMENT || b == B_TEMPLE)) worth += 15;
     if (habit(g, owner, HOLDS) && b == B_WALLS) worth += HOLD_WALLS;
     return worth;
@@ -757,7 +767,7 @@ static int wonder_worth(const Game *g, int city, int wonder)
     int worth = WONDER_WORTH + (habit(g, c->owner, BUILDS) ? 14 : 0);
     switch ((Wonder)wonder) {
     case W_WALL: return worth - n->war;
-    case W_LIGHTHOUSE: return g->world == WORLD_ISLANDS ? worth : worth - 25;
+    case W_LIGHTHOUSE: return g->world != WORLD_LAND ? worth : worth - 25;
     case W_LIBRARY: return worth + n->science * 2;
     case W_GARDENS: return worth + n->expand;
     case W_ACADEMY: return worth - 8 + n->war * 2;
@@ -776,14 +786,15 @@ static int wonder_worth(const Game *g, int city, int wonder)
     return 0;
 }
 
-#define FLEET 4                     // most galleys at once
+#define FLEET 8                     // most galleys at once
+#define FLEET_LEAST 4               // for a war, and one more for each two cities
 #define ESCORTS 50                  // warships for each hundred galleys, and one more
 // How many galleys it could use now.
 static int galleys_wanted(const Game *g, const Player_State *p, int cities)
 {
     bool sea_war = ai.overseas || (p->stance == STANCE_PREPARE && ai.eyed >= 0 && !within_walking(g, ai.eyed));
-    if (sea_war) return cities / 2 + 2 > FLEET ? FLEET : cities / 2 + 2;
-    return ai.far_sites || (g->world == WORLD_ISLANDS && g->turn < 120);          // to settle, or to find someone
+    if (sea_war) return cities / 2 + FLEET_LEAST > FLEET ? FLEET : cities / 2 + FLEET_LEAST;
+    return ai.far_sites || (g->world != WORLD_LAND && g->turn < 120);          // to settle, or to find someone
 }
 
 #define CARAVAN_HELP 74             // against the scores in ai_pick_item, when there is a wonder to help with
@@ -812,8 +823,11 @@ static int caravan_worth(const Game *g, int city)
     return others > player_cities(g, ai.player) / (habit(g, ai.player, TRADES) ? 2 : 4) || gold < CARAVAN_LEAST ? 0 : gold * CARAVAN_TRADE / 10 + (habit(g, ai.player, TRADES) ? 15 : 0);
 }
 
+#define LEAST_WORTH 12              // below this, a city saves up instead
 #define TEAMS 7                     // of workers, for each six cities
 #define TEAMS_MOST 12
+#define IDLE_GOLD 300               // with this much and nothing left to build, a city makes soldiers
+#define IDLE_ARMY 70                // until there are so many
 int ai_pick_item(const Game *g, int city, bool soldiers)
 {
     const City *c = &g->cities[city];
@@ -841,8 +855,8 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
             OFFER(ITEM_UNIT(U_IRONCLAD), 84);
         }
         bool room = ai.sites || (ai.far_sites && galleys);
-        if (habit(g, c->owner, BUILDS) && cities >= FEW_CITIES) room = false;
-        if (room && settlers < SETTLERS + (ai.sites && g->world == WORLD_LAND ? cities / 3 : 0) && c->population >= SETTLER_CITY_MIN - 1 && !danger)
+        if (habit(g, c->owner, BUILDS) && cities >= (map_size > MAP_SIZE ? FEW_CITIES_LARGE : FEW_CITIES)) room = false;
+        if (room && settlers < SETTLERS + (ai.sites && g->world != WORLD_ISLANDS ? cities / 3 : 0) && c->population >= SETTLER_CITY_MIN - 1 && !danger)
             OFFER(ITEM_UNIT(U_SETTLER), 78 + n->expand * 2 + (cities < 3 ? 15 : 0));
         if (g->turn < 40 && !count_making(g, c->owner, ITEM_UNIT(U_SCOUT))) OFFER(ITEM_UNIT(U_SCOUT), 45);
         if (!ai.guards[city]) OFFER(best_soldier(g, city, false, false), danger ? 140 : can_afford(g, c->owner) ? 70 : 20);
@@ -850,7 +864,12 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
         else if (ai.worry[city] && ai.guards[city] < 3) OFFER(best_soldier(g, city, false, false), 92);
         if (!danger) OFFER(ITEM_UNIT(U_CARAVAN), caravan_worth(g, city));
         int count = soldier_count(g, c->owner), army = count - cities;
-        bool siege = count % 3 == 2;
+        int shooters = 0, one_in = habit(g, c->owner, BUILDS) ? SIEGE_BUILDS : habit(g, c->owner, RAIDS) ? SIEGE_RAIDS : SIEGE_ONE_IN;
+        for (int i = 0; i < g->unit_count; i++) {
+            const Unit *u = &g->units[i];
+            shooters += u->active && u->owner == c->owner && unit_is_soldier(u->type) && UNITS[u->type].range > 1;
+        }
+        bool siege = shooters * one_in < count;
         int push = p->stance == STANCE_ATTACK ? 74 + n->war : p->stance == STANCE_PREPARE ? 66 + n->war * 2 :
                    p->stance == STANCE_DEFEND ? 84 : 34 + n->war * 3;
         push -= army * (p->stance == STANCE_ATTACK || p->stance == STANCE_PREPARE ? 3 : 10);
@@ -858,10 +877,12 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
         if (ai.outarmed) push += KEEP_UP;
         if (!can_afford(g, c->owner)) push -= 60;
         int soldier = best_soldier(g, city, p->stance != STANCE_DEFEND, siege);
-        OFFER(soldier != ITEM_NONE ? soldier : best_soldier(g, city, true, false), push);
+        if (soldier == ITEM_NONE) soldier = best_soldier(g, city, true, false);
+        OFFER(soldier, push);
+        if (best_score < LEAST_WORTH && soldier != ITEM_NONE && p->gold > IDLE_GOLD && count < IDLE_ARMY) return soldier;
     }
 #undef OFFER
-    return best_score >= 12 ? best : ITEM_WEALTH;
+    return best_score >= LEAST_WORTH ? best : ITEM_WEALTH;
 }
 
 static void run_city(Game *g, int city)
@@ -880,6 +901,7 @@ static void run_city(Game *g, int city)
 }
 
 #define TECH_PATIENCE 200
+#define LATE_TURN 65                // from here on it heads for the Great Exhibition
 int ai_pick_tech(const Game *g, int player)
 {
     // How much each helps in war, for growth and for learning.
@@ -890,7 +912,7 @@ int ai_pick_tech(const Game *g, int player)
         [K_CHIVALRY] = {8, 0, 0}, [K_LEARNING] = {1, 3, 9}, [K_BANKING] = {1, 6, 5}, [K_GUNPOWDER] = {9, 1, 3},
         [K_METALLURGY] = {8, 1, 3}, [K_TACTICS] = {8, 0, 0}, [K_INDUSTRY] = {0, 6, 12},
         [K_SAILING] = {1, 1, 0}, [K_NAVIGATION] = {1, 0, 0}};
-    static const uint8_t AT_SEA[TECHS][3] = {[K_SAILING] = {7, 12, 5}, [K_NAVIGATION] = {6, 0, 0}};      // more, among islands
+    static const uint8_t AT_SEA[TECHS][3] = {[K_SAILING] = {7, 12, 5}, [K_NAVIGATION] = {6, 0, 0}};      // more, where there is a sea to cross
     const Player_State *p = &g->players[player];
     const Nature *nature = nature_of(g, player);
     int best = NO_TECH, best_score = -1;
@@ -905,12 +927,13 @@ int ai_pick_tech(const Game *g, int player)
         int total = 0, cost = 0, first = NO_TECH, first_score = -1;
         for (int n = 0; n < TECHS; n++) {
             if (!(needs >> n & 1)) continue;
-            const uint8_t *helps = g->world == WORLD_ISLANDS && AT_SEA[n][0] ? AT_SEA[n] : HELPS[n];
+            const uint8_t *helps = g->world != WORLD_LAND && AT_SEA[n][0] ? AT_SEA[n] : HELPS[n];
             int worth = helps[0] * war + helps[1] * (nature->expand + 3) + helps[2] * (nature->science + 4), score = worth * 1000 / (tech_cost(g, n) + TECH_PATIENCE);
             total += worth; cost += tech_cost(g, n);
             if (tech_available(g, player, n) && score > first_score) first_score = score, first = n;
         }
         int score = total * 1000 / (cost + TECH_PATIENCE);
+        if (g->turn >= LATE_TURN && t == K_INDUSTRY) return first;
         if (score > best_score) { best_score = score; best = first; }
     }
     return best;
@@ -923,6 +946,24 @@ static bool walk(Game *g, int unit, PathField field)
     Point step;
     Unit *u = &g->units[unit];
     return path_next(g, unit, field, &step) && unit_move(g, unit, step.x - u->at.x, step.y - u->at.y);
+}
+
+// Someone stands in the way: a step to the side, if the way goes on from there.
+static void walk_around(Game *g, int unit, PathField field)
+{
+    const Unit *u = &g->units[unit];
+    int here = field[u->at.y][u->at.x], best = 0, bx = 0, by = 0;
+    for (int v = -1; v <= 1; v++)
+        for (int w = -1; w <= 1; w++) {
+            Point to = {u->at.x + w, u->at.y + v};
+            if ((!v && !w) || !map_inside(to.x, to.y) || field[to.y][to.x] > here + 1 || !unit_can_step(g, unit, to)) continue;
+            int open = 0;
+            for (int b = to.y - 1; b <= to.y + 1; b++)
+                for (int a = to.x - 1; a <= to.x + 1; a++)
+                    open += map_inside(a, b) && field[b][a] < here && unit_soldier_at(g, (Point){a, b}) < 0;
+            if (open > best) best = open, bx = w, by = v;
+        }
+    if (best) unit_move(g, unit, bx, by);
 }
 
 static bool enemy_near(const Game *g, int player, Point at, int range)
@@ -1538,7 +1579,10 @@ static bool fight(Game *g, int unit)
         if (p->stance == STANCE_ATTACK && p->marching && !ai.overseas && !ai.charge && !raiding(g) && ai.route[u->at.y][u->at.x] <= FRONT_WAIT * PATH_MOVE) return false;
         // Shooters stop at range rather than walking up to the walls.
         bool in_place = (p->marching || ai.overseas) && UNITS[u->type].range > 1 && ai.route[u->at.y][u->at.x] <= 2 * PATH_MOVE;
-        return !gathering && !in_place && walk(g, unit, ai.route);
+        if (gathering || in_place) return false;
+        if (walk(g, unit, ai.route)) return true;
+        if (ai.round >= ROUND_AGAIN) walk_around(g, unit, ai.route);
+        return false;
     }
     if (ai.wary >= 0 && ai.route[u->at.y][u->at.x] > 2 * PATH_MOVE) return walk(g, unit, ai.route);       // to where strangers gather
     if (u->damage < 3 && (go_find(g, unit, false, 6) || go_find(g, unit, true, 8))) return true;
@@ -1587,6 +1631,22 @@ static bool run_unit(Game *g, int unit)
 
 // --- One turn ---
 
+static bool in_round(const Game *g, int unit)
+{
+    const Unit *u = &g->units[unit];
+    if (!u->active || u->owner != ai.player) return false;
+    if (ai.round <= ROUND_MOVE) return (UNITS[u->type].range > 1) == (ai.round == ROUND_SHOOT);
+    return u->moves && is_army(g, unit) && ai.route[u->at.y][u->at.x] != PATH_FAR;
+}
+
+static bool next_round(const Game *g)
+{
+    if (ai.round == ROUND_LAST || (ai.round == ROUND_MOVE && (!g->players[ai.player].marching || ai.overseas))) return false;
+    ai.round++;
+    ai.index = ai.steps = 0;
+    return true;
+}
+
 void ai_start(Game *g, int player)
 {
     (void)g;
@@ -1594,6 +1654,7 @@ void ai_start(Game *g, int player)
     ai.phase = AI_LOOK;
     ai.index = ai.steps = ai.taken_count = ai.searchers = 0;
     ai.seeking = NULL;
+    ai.round = ROUND_SHOOT;
 }
 
 static void next_phase(void) { ai.phase++; ai.index = ai.steps = 0; }
@@ -1628,8 +1689,8 @@ bool ai_step(Game *g)
     case AI_ROADS: roads_plan(g, ai.player); next_phase(); return true;
     case AI_FORTS: plan_forts(g); next_phase(); return true;
     case AI_UNITS:
-        while (ai.index < g->unit_count && (!g->units[ai.index].active || g->units[ai.index].owner != ai.player)) ai.index++;
-        if (ai.index >= g->unit_count) { next_phase(); return true; }
+        while (ai.index < g->unit_count && !in_round(g, ai.index)) ai.index++;
+        if (ai.index >= g->unit_count) { if (!next_round(g)) next_phase(); return true; }
         if (!run_unit(g, ai.index) || ++ai.steps >= UNIT_STEPS) { ai.index++; ai.steps = 0; }
         return true;
     case AI_DONE: break;

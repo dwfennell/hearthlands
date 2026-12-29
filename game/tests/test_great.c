@@ -53,6 +53,7 @@ static void only_at_home(void)
     g.units[u].at = (Point){20, 20};
     CHECK(great_can(&g, u, GREAT_TRADE) && !great_can(&g, u, GREAT_STUDY) && !great_can(&g, u, GREAT_BUILD));     // nothing to study or build
     g.players[0].researching = K_POTTERY;
+    g.players[0].techs = 1 << K_PHILOSOPHY;
     city_set_item(&g, c, ITEM_BUILDING(B_TEMPLE));
     CHECK(great_can(&g, u, GREAT_STUDY) && great_can(&g, u, GREAT_BUILD));
     city_set_item(&g, c, ITEM_WEALTH);
@@ -123,6 +124,7 @@ static void the_screens_tell(void)
     world();
     int c = settle_at(0, 20, 20), u = great_at(0, 20, 20);
     g.players[0].researching = K_POTTERY;
+    g.players[0].techs = 1 << K_PHILOSOPHY;
     city_set_item(&g, c, ITEM_BUILDING(B_TEMPLE));
     menu_orders(&m, &g, u);
     const char *WORDS[] = {"Study", "Build", "Trade"};

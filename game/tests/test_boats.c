@@ -139,6 +139,22 @@ static void every_island_world_is_fair(void)
         }
 }
 
+static void half_of_them_share_each_continent(void)
+{
+    static uint8_t land[MAP_MAX][MAP_MAX];
+    for (int seed = 1; seed <= 100; seed++)
+        for (int players = 2; players <= 4; players++) {
+            game_setup_with(&g, &(GameSetup){seed, players, 1, WORLD_CONTINENTS, {ANYONE, ANYONE, ANYONE, ANYONE}, 1, seed % 2 ? MAP_LARGE : 0});
+            map_regions(&g, false, land);
+            int size[256] = {0}, homes[256] = {0}, big = 0;
+            for (int y = 0; y < map_size; y++) for (int x = 0; x < map_size; x++) if (land[y][x]) size[land[y][x]]++;
+            for (int i = 1; i < 256; i++) big += size[i] >= CONTINENT_MIN;
+            for (int i = 0; i < g.unit_count; i++) if (g.units[i].owner != WILD && g.units[i].type == U_SCOUT) homes[land[g.units[i].at.y][g.units[i].at.x]]++;
+            CHECK_MSG(big == 2, "map %d has %d continents", seed, big);
+            for (int i = 1; i < 256; i++) CHECK_MSG(homes[i] <= (players + 1) / 2 && (!homes[i] || size[i] >= CONTINENT_MIN), "map %d: %d of %d on one land", seed, homes[i], players);
+        }
+}
+
 static void rivals_cross_the_sea(void)
 {
     int met = 0, abroad = 0, captures = 0, landings = 0;
@@ -312,7 +328,7 @@ int main(void)
 {
     RUN(galleons_take_over_from_galleys); RUN(warships_are_refitted_in_port); RUN(ironclads_rule_the_late_sea); RUN(rivals_use_the_new_boats);
     RUN(a_loaded_galley_is_never_let_go_for_gold); RUN(boarding_ends_standing_orders); RUN(a_long_walk_can_start_aboard);
-    RUN(rivals_earn_less_among_islands);
+    RUN(rivals_earn_less_among_islands); RUN(half_of_them_share_each_continent);
     RUN(the_army_at_home_is_not_forgotten);
     RUN(boats_keep_to_the_sea); RUN(a_galley_carries_units_across); RUN(a_galley_has_room_for_four); RUN(passengers_go_down_with_the_boat);
     RUN(nobody_digs_or_settles_aboard); RUN(who_can_fight_whom); RUN(only_ports_make_boats); RUN(boats_go_a_long_way); RUN(every_island_world_is_fair); RUN(rivals_cross_the_sea);

@@ -63,26 +63,27 @@ void game_new(Game *g, uint32_t seed)
 }
 
 // Picks starts one by one, each good and far from the ones before.
-// Among islands, each on one of its own.
+// Among islands, each on one of its own; of two continents, half of them on each.
 static void pick_starts(const Game *g, int count, Point *starts)
 {
     static uint8_t land[MAP_MAX][MAP_MAX];
-    bool islands = g->world == WORLD_ISLANDS;
+    bool apart = g->world != WORLD_LAND, islands = g->world == WORLD_ISLANDS;
+    int share = islands ? 1 : (count + 1) / 2, least = islands ? ISLAND_HOME_MIN : CONTINENT_MIN;
     int size[256] = {0};
-    if (islands) {
+    if (apart) {
         map_regions(g, false, land);
         for (int y = 0; y < map_size; y++) for (int x = 0; x < map_size; x++) size[land[y][x]]++;
     } else starts[0] = map_start(g);
-    for (int n = islands ? 0 : 1; n < count; n++) {
+    for (int n = apart ? 0 : 1; n < count; n++) {
         int best = -1;
         starts[n] = n ? starts[0] : map_start(g);
         for (int y = 0; y < map_size; y++)
             for (int x = 0; x < map_size; x++) {
                 int site = map_site_score(g, x, y), nearest = map_size;
                 if (site < 0) continue;
-                bool taken = islands && size[land[y][x]] < ISLAND_HOME_MIN;
-                for (int i = 0; i < n && islands; i++) taken |= land[starts[i].y][starts[i].x] == land[y][x];
-                if (taken) continue;
+                int there = 0;
+                for (int i = 0; i < n && apart; i++) there += land[starts[i].y][starts[i].x] == land[y][x];
+                if (apart && (size[land[y][x]] < least || there >= share)) continue;
                 for (int i = 0; i < n; i++) {
                     int dx = abs(x - starts[i].x), dy = abs(y - starts[i].y), d = dx > dy ? dx : dy;
                     if (d < nearest) nearest = d;

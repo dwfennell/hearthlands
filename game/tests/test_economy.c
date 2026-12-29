@@ -40,6 +40,7 @@ static void buying_finishes_it(void)
 {
     world();
     int c = settle_at(0, 20, 20);
+    g.players[0].techs = 1 << K_PHILOSOPHY;
     city_set_item(&g, c, ITEM_BUILDING(B_TEMPLE));
     int cost = city_buy_cost(&g, c);
     CHECK(cost == BUY_FEE + 30 * BUY_GOLD && city_buy(&g, c) && g.players[0].gold == 100 - cost);
@@ -107,6 +108,21 @@ static void trade_becomes_gold_and_science(void)
     int gold = g.players[0].gold;
     player_take_turn(&g, 0);
     CHECK(g.players[0].gold == gold + 16);
+}
+
+static void a_temple_comes_later_and_brings_trade(void)
+{
+    world();
+    int c = settle_at(0, 20, 20);
+    CHECK(!city_can_make(&g, c, ITEM_BUILDING(B_TEMPLE)));
+    g.players[0].techs = 1 << K_PHILOSOPHY;
+    CHECK(city_can_make(&g, c, ITEM_BUILDING(B_TEMPLE)));
+    city_assign_workers(&g);
+    int before = g.cities[c].trade, room = city_content_limit(&g, &g.cities[c]);
+    g.cities[c].buildings |= 1 << B_TEMPLE;
+    city_assign_workers(&g);
+    CHECK(g.cities[c].trade == before + TEMPLE_TRADE);
+    CHECK(city_content_limit(&g, &g.cities[c]) == room + CONTENT_TEMPLE + TEMPLE_TRADE);
 }
 
 static void what_a_turn_brings_is_known_before_it(void)
@@ -346,7 +362,7 @@ int main(void)
     RUN(big_armies_all_get_their_turn); RUN(the_unit_limit_is_the_same_for_everyone_always); RUN(no_player_can_use_up_all_the_units); RUN(debts_sell_buildings_when_no_soldiers_are_left);
     RUN(walks_survive_a_costly_step); RUN(only_what_cities_do_is_left_to_show);
     RUN(city_makes_a_unit); RUN(settlers_take_people_along); RUN(needs_the_technology); RUN(buying_finishes_it);
-    RUN(digging_improves_the_land); RUN(limits_pause_growth); RUN(trade_becomes_gold_and_science); RUN(what_a_turn_brings_is_known_before_it);
+    RUN(digging_improves_the_land); RUN(limits_pause_growth); RUN(trade_becomes_gold_and_science); RUN(a_temple_comes_later_and_brings_trade); RUN(what_a_turn_brings_is_known_before_it);
     RUN(every_technology_can_be_learned); RUN(playing_alone_still_has_an_end); RUN(broke_players_lose_soldiers);
     RUN(paths_go_around); RUN(holding_the_land_wins);
     RUN(a_quick_route_is_the_same_route);

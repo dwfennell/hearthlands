@@ -81,7 +81,7 @@ static void worker_orders(Menu *m, const Game *g, int unit)
         menu_add(m, DO_IMPROVE, unit_can_improve(g, unit) && u->moves, "Build a %s", improve_name(here));
     if (here->density && g->cities[here->city].owner == u->owner) menu_add(m, DO_HELP, true, "Help %s", city_name(g, here->city));
     if (m->road_to) menu_add(m, DO_ROUTE, u->moves, "Road to %s", city_name(g, m->road_to - 1));
-    if (!here->density && !here->road && !unit_aboard(g, unit)) menu_add(m, DO_ROAD, unit_can_road(g, unit) && u->moves, "Build a road here");
+    if (!here->density && !here->road && !here->river && !unit_aboard(g, unit)) menu_add(m, DO_ROAD, unit_can_road(g, unit) && u->moves, "Build a road here");
 }
 
 static void great_orders(Menu *m, const Game *g, int unit)
@@ -137,7 +137,7 @@ static void describe_trip(Menu *m, const Game *g, int unit, const Trip *t)
     int owner = g->cities[t->city].owner;
     if (t->turns) SAY(when, "%d turn%s", t->turns, t->turns == 1 ? "" : "s");
     if (t->help) SAY(m->note, "%s: +%d, %s", item_name(g->cities[t->city].item), t->amount, when);
-    else if (owner != g->units[unit].owner) SAY(m->note, "+%d gold, %s. The %s pay 50%% more.", t->amount, when, player_name(g, owner));
+    else if (owner != g->units[unit].owner) SAY(m->note, "+%d gold, %s. 50%% more from abroad.", t->amount, when);
     else SAY(m->note, "+%d gold, %s. Other peoples pay more.", t->amount, when);
 }
 
@@ -376,10 +376,11 @@ void menu_game(Menu *m, const Game *g)
 {
     static const char *FOCUS[] = {"Balanced", "Gold", "Science"};
     static const char *FOCUS_HELP[] = {"Trade becomes some gold and some science.", "More of your trade becomes gold.", "More of your trade becomes science."};
+    static const char *WHERE[WORLDS][2] = {[WORLD_LAND] = {"", "  Large land"}, [WORLD_ISLANDS] = {"  Islands", "  Large islands"}, [WORLD_CONTINENTS] = {"  Continents", "  Big continents"}};
     const Player_State *p = &g->players[g->now];
     menu_clear(m, "Realm");
     m->column = 14;
-    SAY(m->info[0], "Turn %d of %d   Map %lu%s", g->turn, LAST_TURN, (unsigned long)g->seed, g->size > MAP_SIZE ? g->world == WORLD_ISLANDS ? "  Large islands" : "  Large land" : g->world == WORLD_ISLANDS ? "  Islands" : "");
+    SAY(m->info[0], "Turn %d of %d   Map %lu%s", g->turn, LAST_TURN, (unsigned long)g->seed, WHERE[g->world % WORLDS][g->size > MAP_SIZE]);
     SAY(m->info[1], "Gold %d (%+d)  Science %d  Land %d%%", p->gold, p->gold_rate, p->science_rate, p->land * 100 / (g->land ? g->land : 1));
     int turns = p->researching < TECHS ? tech_turns(g, g->now, p->researching) : -1;
     if (turns >= 0) menu_add(m, GAME_RESEARCH, true, "Learning\t%s (%d)", TECHNOLOGIES[p->researching].name, turns);

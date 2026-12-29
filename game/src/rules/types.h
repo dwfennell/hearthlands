@@ -19,7 +19,7 @@
 #define NOBODY 0xFF
 
 typedef enum { T_OCEAN, T_COAST, T_GRASS, T_PLAINS, T_FOREST, T_HILLS, T_MOUNTAIN } Terrain;
-typedef enum { WORLD_LAND, WORLD_ISLANDS, WORLDS } World;
+typedef enum { WORLD_LAND, WORLD_ISLANDS, WORLD_CONTINENTS, WORLDS } World;      // saved games keep these numbers
 typedef enum { GOOD_NONE, GOOD_WHEAT, GOOD_HORSES, GOOD_IRON, GOODS } Good;
 typedef struct { int8_t x, y; } Point;
 

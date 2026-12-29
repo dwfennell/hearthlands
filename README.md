@@ -18,7 +18,7 @@ SummerCart64.
   around hills and grow denser as people move in.
 - **20 kinds of unit, 12 buildings, 21 technologies.** Workers add farms, mines,
   lumber camps and fisheries, and lay roads. Everyone goes twice as far
-  along roads and rivers.
+  along roads and rivers, and cities joined by either trade with each other.
 - **Forts and castles** to hold a pass or a border, built by workers.
 - **Wheat, horses and iron** worth settling for: more food, or cheaper soldiers.
 - **Four governments.** Everyone starts as a Chiefdom. Monarchy fights harder, a Republic earns
@@ -32,8 +32,9 @@ SummerCart64.
 - **Villages with gifts, and raider camps** that send trouble until someone clears them.
 - **A technology tree** that shows what each idea gives you and where it leads.
 - **Rivals worth playing against.** Six peoples with different temperaments scout,
-  settle, gather armies, lay siege, make peace and land troops from the sea.
-- **One land or islands, usual or large.** Galleys carry four units and galleons six; war galleys,
+  settle, gather armies, lay siege, make peace and land troops from the sea. Stonekin bring
+  many siege engines, while Ashfolk ride in early.
+- **One land, two continents or islands, usual or large.** Galleys carry four units and galleons six; war galleys,
   frigates and ironclads hunt them. Every map number makes a different world.
 - **Up to four players on one console.** Take turns with one controller or one each,
   against each other and any rivals that fit in the four seats. The map stays hidden
@@ -48,7 +49,7 @@ There are four ways to win:
 
 | Victory | How |
 |---|---|
-| Dominion | Hold enough of all the land: 40%, or 32% on a large one, 30% among islands, 24% among large islands |
+| Dominion | Hold enough of all the land: 45% of one land or of continents, 36% when they are large, 32% among islands, 25% among large islands |
 | Conquest | Hold every people's first city, your own included |
 | Great Exhibition | Learn Industry and build it, while everyone comes to stop you |
 | Score | Have the best one at turn 200 |
@@ -110,7 +111,7 @@ plays the same three worlds every time and writes its timings to the log:
 
 `SIGHTS=1` instead of `BENCH=1` (with `MENUS=1` for only the menu) makes one that plays itself and stops to photograph a
 village, a camp, a raider, a great person, a caravan, a wonder, the governments and a fort. With
-`ISLANDS=1` as well, it also looks for a galleon and an ironclad.
+`ISLANDS=1` as well, it also looks for a galleon and an ironclad. `CONTINENTS=1` plays on continents.
 
 ## Find your way around
 

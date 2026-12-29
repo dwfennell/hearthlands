@@ -27,7 +27,7 @@ In Posterity you lead one people from their first huts to the age of steam. Your
 There are four ways to win. Watch for rivals who are close to one of them.
 
 ## Dominion
-Hold enough of all the land: {DOM_LAND}% of one land, or {DOM_LAND_LARGE}% of a large one. Among islands it is {DOM_ISLANDS}%, or {DOM_ISLANDS_LARGE}% when they are large. Houses count, and so does the land your people work.
+Hold enough of all the land: {DOM_LAND}% of one land and {DOM_CONTINENTS}% of continents, or {DOM_LAND_LARGE}% and {DOM_CONTINENTS_LARGE}% of large ones. Among islands it is {DOM_ISLANDS}%, or {DOM_ISLANDS_LARGE}% when they are large. Houses count, and so does the land your people work.
 
 ## Conquest
 Hold every capital, your own included. A capital is the first city a people founded, and has a star by its name.
@@ -83,7 +83,7 @@ Choose **New game**. Left and right change a line, and START begins.
 - **Players** and **Rivals**: up to four in all.
 - **You lead**: the card shows their leader and what they are good at. See *Peoples and governments*.
 - **Difficulty**: Gentle, Fair or Hard. Rivals earn less on Gentle and more on Hard. None will attack you before turn {GRACE0} on Gentle, {GRACE1} on Fair and {GRACE2} on Hard.
-- **World**: one land or islands, in the usual size or large.
+- **World**: one land, two continents or islands, in the usual size or large.
 - **Map**: every number is a different world. Press A for a surprise.
 
 ## The menu
@@ -131,7 +131,7 @@ They are yours when your people work the tile, or when your soldier stands in a 
 {sprites worker:Workers field0:Farm lumber0:Lumber mine0:Mine fishery:Fishery}
 
 - **Improve the land.** It takes {IMPROVE_TURNS} turns. Do it where people work: a marker shows the way.
-- **Lay roads.** One tile takes {ROAD_TURNS} turn. Everyone goes twice as far along them, and each city earns {LINK_TRADE} trade for every city joined to it by road, up to {LINKS_MAX}. A road to a farm brings nothing.
+- **Lay roads.** One tile takes {ROAD_TURNS} turn. Everyone goes twice as far along them, and each city earns {LINK_TRADE} trade for every city joined to it, up to {LINKS_MAX}. Rivers do the same by themselves.
 - **Build forts.** A fort takes {FORT_TURNS} turns and needs Masonry. With Feudalism it is a castle.
 - **Help in town.** One team in each city can add {HELP_PRODUCTION} production.
 - **Work by themselves.** Choose this and they find their own jobs.
@@ -160,7 +160,7 @@ The city goes on the same way, up or out, until you pick again. A house can go u
 A city has room for {CONTENT_BASE} people, and more with:
 
 - each point of trade: 1 more
-- each city joined to it by road: {CONTENT_LINK} more, for up to {LINKS_MAX} cities
+- each city joined to it by road or river: {CONTENT_LINK} more, for up to {LINKS_MAX} cities
 - a temple: {CONTENT_TEMPLE} more
 - walls or a monument: {CONTENT_LANDMARK} more each
 
@@ -311,7 +311,7 @@ You are at peace with everyone you meet. For {TRUCE_TURNS} turns after meeting o
 
 **Rivals** in the menu tells who is stronger and what they are like. There you can also declare war or offer peace.
 
-**Rivals watch their borders.** If they see an army near a city, even in peace, they call up guards and build walls.
+**Rivals watch their borders.** If they see an army near a city, even in peace, they call up guards and build walls. In a war they bring catapults.
 
 ![Know your rivals](rivals.png)
 
@@ -326,7 +326,7 @@ Everyone takes a turn in order. In between, the screen hides the map and shows t
 # Good advice
 
 - **Settle early.** Good land goes fast, and land is what most games are about.
-- **Join your cities by road.** They hold more people, and soldiers arrive in time.
+- **Join your cities by road or river.** They hold more people, and soldiers arrive in time.
 - **Mix your army.** Spearmen to stand, catapults to break walls, swordsmen to walk in.
 - **Hold a pass.** A fort on a hill with one good soldier in it can hold up an army.
 - **Keep some gold.** It buys walls on the day you need them.

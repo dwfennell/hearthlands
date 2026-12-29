@@ -134,6 +134,40 @@ static bool make_islands(Game *g, Field height)
     return homes >= 4;
 }
 
+// Two lands with a winding strait between them. False if either came out too small.
+static bool make_continents(Game *g, Field height)
+{
+    static Mask mask;
+    static Point list[TILES];
+    uint32_t *rng = &g->rng;
+    int mid = map_size / 2, lean = rng_between(rng, -3, 3), off = map_size / 4 + 1;
+    bool turned = rng_below(rng, 2);
+    make_noise(height, rng);
+    EACH_TILE(x, y) {
+        int across = (turned ? y : x) - mid, along = (turned ? x : y) - mid;
+        int strait = across + along * lean / 8 + (height[y][x] - TOP / 2) / 128;       // tiles from the middle of it
+        int u = (strait < 0 ? -strait : strait) - off, v = along;
+        int h = height[y][x] / 2 + TOP / 2 - USUAL(u * u * 2 + v * v) * 5 / 4;
+        height[y][x] = u + off < STRAIT_WIDTH / 2 || h < 1 ? 0 : h;
+        mask[y][x] = true;
+    }
+    int sea = cutoff(height, mask, CONTINENT_LAND_PERCENT);
+    if (sea < 1) sea = 1;
+    EACH_TILE(x, y) {
+        bool edge = x < 2 || y < 2 || x >= map_size - 2 || y >= map_size - 2;
+        g->tiles[y][x].terrain = !edge && height[y][x] >= sea ? T_GRASS : T_OCEAN;
+    }
+    memset(mask, 0, sizeof mask);
+    int big = 0;
+    EACH_TILE(x, y) {
+        int n = flood(g, mask, (Point){x, y}, list);
+        big += n >= CONTINENT_MIN;
+        if (n < ISLET_MIN)
+            while (n > 0) { n--; g->tiles[list[n].y][list[n].x].terrain = T_OCEAN; }
+    }
+    return big == 2;
+}
+
 // Land and sea. False if the land came out as the wrong number of islands.
 static bool make_land(Game *g, Field height)
 {
@@ -304,7 +338,7 @@ int map_site_score(const Game *g, int x, int y)
             near_river += t->river && range <= 1;
             sea |= t->terrain == T_OCEAN;
         }
-    if (room < START_ROOM_MIN || (!near_river && g->world != WORLD_ISLANDS)) return -1;
+    if (room < START_ROOM_MIN || (!near_river && g->world == WORLD_LAND)) return -1;
     return wide_room + 3 * river + START_SEA_BONUS * sea;
 }
 
@@ -402,7 +436,7 @@ void map_generate(Game *g, uint32_t seed)
     for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
         memset(g->tiles, 0, sizeof g->tiles);
         EACH_TILE(x, y) g->tiles[y][x].city = NO_CITY;
-        if (!(g->world == WORLD_ISLANDS ? make_islands(g, height) : make_land(g, height))) continue;
+        if (!(g->world == WORLD_ISLANDS ? make_islands(g, height) : g->world == WORLD_CONTINENTS ? make_continents(g, height) : make_land(g, height))) continue;
         make_terrain(g, height);
         Point start;
         if (every_terrain_present(g) && make_rivers(g, height) && find_start(g, &start)) break;

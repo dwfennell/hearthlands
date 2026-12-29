@@ -50,17 +50,47 @@ static void rivers_carry_like_roads(void)
     CHECK(run_east(put(U_HORSEMAN, 0, 12, 10)) == 8);       // from the water to a road and back
 }
 
-static void a_river_joins_no_cities(void)
+static void river(int x0, int x1, int y) { for (int x = x0; x <= x1; x++) g.tiles[y][x].river = 1; }
+
+static void a_river_joins_cities(void)
 {
     world();
-    int a = settle_at(0, 10, 20);
-    settle_at(0, 16, 20);
-    for (int x = 10; x <= 16; x++) g.tiles[20][x].river = 1;
+    int a = settle_at(0, 10, 20), b = settle_at(0, 16, 20), other = settle_at(1, 22, 20);
+    river(11, 14, 21);
     roads_update(&g);
-    CHECK(g.cities[a].links == 0);
-    road(10, 16, 20);
+    CHECK(g.cities[a].links == 0);                  // it ends too early
+    CHECK(road_partner(&g, 0, (Point){10, 20}) == b);
+    river(15, 21, 21);
     roads_update(&g);
-    CHECK(g.cities[a].links == 1);
+    CHECK(g.cities[a].links == 1 && g.cities[b].links == 1 && g.cities[other].links == 0);
+    CHECK(road_partner(&g, 0, (Point){10, 20}) < 0);        // no road is needed
+}
+
+// The first half of the way is a river, so only the rest needs a road.
+static void a_worker_lays_only_what_the_river_leaves(void)
+{
+    for (int by_itself = 0; by_itself < 2; by_itself++) {
+        world();
+        int a = settle_at(0, 20, 20), b = settle_at(0, 27, 20), w = put(U_WORKER, 0, 20, 20), turns = 0;
+        river(21, 23, 20);
+        g.units[w].goal = g.cities[b].center;
+        unit_order(&g, w, by_itself ? ORDER_AUTO : ORDER_ROUTE);
+        if (!by_itself) unit_route(&g, w);
+        while (g.cities[a].links == 0 && turns++ < 40) game_end_turn(&g);
+        CHECK_MSG(g.cities[a].links == 1 && g.cities[b].links == 1, "%d turns", turns);
+        int wet = 0, dry = 0;
+        for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) if (g.tiles[y][x].road) g.tiles[y][x].river ? wet++ : dry++;
+        CHECK_MSG(!wet && dry <= 3, "%d roads on water, %d on land", wet, dry);
+    }
+}
+
+static void nobody_paves_a_river(void)
+{
+    world();
+    int w = put(U_WORKER, 0, 20, 20);
+    CHECK(unit_can_road(&g, w));
+    river(20, 20, 20);
+    CHECK(!unit_can_road(&g, w));
 }
 
 static void streets_are_roads_for_their_owner(void)
@@ -187,7 +217,7 @@ static void rivals_build_roads(void)
 
 int main(void)
 {
-    RUN(roads_double_the_way); RUN(one_road_tile_is_no_road); RUN(rivers_carry_like_roads); RUN(a_river_joins_no_cities); RUN(streets_are_roads_for_their_owner); RUN(a_won_fight_still_ends_the_turn);
+    RUN(roads_double_the_way); RUN(one_road_tile_is_no_road); RUN(rivers_carry_like_roads); RUN(a_river_joins_cities); RUN(a_worker_lays_only_what_the_river_leaves); RUN(nobody_paves_a_river); RUN(streets_are_roads_for_their_owner); RUN(a_won_fight_still_ends_the_turn);
     RUN(the_way_uses_roads); RUN(cities_lay_no_roads); RUN(a_worker_joins_two_cities); RUN(no_road_to_an_island);
     RUN(a_road_across_enemies_is_given_up); RUN(automatic_workers_build_roads); RUN(rivals_build_roads);
     return FINISH();

@@ -299,7 +299,8 @@ bool unit_can_fort(const Game *g, int unit)
 
 bool unit_can_road(const Game *g, int unit)
 {
-    return can_dig(g, unit) && !g->tiles[g->units[unit].at.y][g->units[unit].at.x].road;
+    const Tile *t = &g->tiles[g->units[unit].at.y][g->units[unit].at.x];
+    return can_dig(g, unit) && !t->road && !t->river;           // a river is as good as a road
 }
 
 void unit_order(Game *g, int unit, Order order)
@@ -334,7 +335,7 @@ static void dig(Game *g, Unit *u)
     Tile *t = &g->tiles[u->at.y][u->at.x];
     bool fort = u->order == ORDER_FORT, road = !fort && u->order != ORDER_IMPROVE;
     Order after = u->order == ORDER_ROUTE ? ORDER_ROUTE : u->automatic ? ORDER_AUTO : ORDER_NONE;
-    if (t->density || (road && t->road)) { u->order = after; return; }
+    if (t->density || (road && (t->road || t->river))) { u->order = after; return; }
     if (++t->work < (road ? ROAD_TURNS : fort ? FORT_TURNS : IMPROVE_TURNS)) return;
     if (road) {
         t->road = 1;
