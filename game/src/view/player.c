@@ -156,7 +156,8 @@ static void open_city(Player *p, const Game *g, int city)
     p->city = city;
     let_go(p);
     p->passed_cities |= 1ull << city;
-    focus_move(&p->focus, g->cities[city].center);
+    focus_set(&p->focus, g->cities[city].center);       // at once: sliding there under a new screen only flickers
+    p->aside = 1;
     open_screen(p, SCREEN_CITY);
     menu_city(&p->menu, g, city);
     int row = 0;
@@ -454,7 +455,10 @@ static void choose(Player *p, Game *g)
     case SCREEN_RIVALS: if (value >= 0) choose_rival(p, g, value); break;
     case SCREEN_CITIES: if (value >= 0) open_city(p, g, value); break;
     case SCREEN_GAME:
-        if (value == GAME_FOCUS) g->players[g->now].focus = (g->players[g->now].focus + 1) % 3;
+        if (value == GAME_FOCUS) {
+            g->players[g->now].focus = (g->players[g->now].focus + 1) % 3;
+            player_count_income(g, g->now);         // so every screen shows it at once
+        }
         if (value == GAME_NEXT) g->players[g->now].by_hand = !g->players[g->now].by_hand;
         if (value == GAME_WORK) g->players[g->now].hide_work = !g->players[g->now].hide_work;
         if (value == GAME_RESEARCH) open_research(p, g);

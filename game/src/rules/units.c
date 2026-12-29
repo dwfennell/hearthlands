@@ -93,7 +93,7 @@ int unit_move_cost(const Game *g, Point to)
 {
     if (!map_buildable(g, to.x, to.y)) return 0;
     const Tile *t = &g->tiles[to.y][to.x];
-    if (t->density || t->road) return 1;
+    if (t->density || t->road || t->river) return 1;
     return t->terrain == T_FOREST || t->terrain == T_HILLS ? 2 : 1;
 }
 
@@ -197,7 +197,7 @@ bool unit_move(Game *g, int unit, int dx, int dy)
         next = unit_cargo(g, unit, i);
         g->units[i].at = to;
     }
-    // Along a road, every other step is free.
+    // Along a road or a river, every other step is free.
     if (!afloat && !unit_is_boat(u->type) && unit_on_road(g, unit, to)) {
         u->strode = !u->strode;
         if (u->strode) cost = 0;

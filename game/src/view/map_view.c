@@ -33,7 +33,7 @@ enum {
     SPR_ROAD = SPR_RIVER + PATH_PIECES,             // 16, by connected sides
     SPR_FOG_EDGE = SPR_ROAD + PATH_PIECES,          // 16, by sides nobody has seen
     SPR_CURSOR = SPR_FOG_EDGE + PATH_PIECES, SPR_CURSOR_HOLDING,
-    SPR_MARK_WORKED, SPR_MARK_TO_DO, SPR_SHADE, SPR_PLUS, SPR_RISE,
+    SPR_MARK_WORKED, SPR_MARK_TO_DO, SPR_SHADE, SPR_PLUS = SPR_SHADE + 2, SPR_RISE,
     SPR_GROUND_END,
     SPR_SCAFFOLD = SPR_GROUND_END, SPR_RUINS, SPR_FARM, SPR_FISHERY, SPR_FORT, SPR_CASTLE,
     SPR_FOREST, SPR_HILLS = SPR_FOREST + VARIANTS, SPR_MOUNTAIN = SPR_HILLS + VARIANTS,
@@ -117,7 +117,7 @@ void map_view_init(void)
         "swordsman", "catapult", "pikeman", "knight", "musketeer", "cannon", "cavalry", "galley", "war_galley", "frigate", "great", "galleon", "ironclad", "caravan"};
     static const struct { uint16_t sprite; const char *name; } ONE[] = {
         {SPR_COAST, "coast"}, {SPR_FOREST_FLOOR, "forest"}, {SPR_HILL_FLOOR, "hills"}, {SPR_MOUNTAIN_FLOOR, "mountain"},
-        {SPR_CURSOR, "cursor"}, {SPR_CURSOR_HOLDING, "cursor_holding"}, {SPR_MARK_WORKED, "mark_worked"}, {SPR_MARK_TO_DO, "mark_to_do"}, {SPR_SHADE, "shade"}, {SPR_PLUS, "plus"}, {SPR_RISE, "rise"},
+        {SPR_CURSOR, "cursor"}, {SPR_CURSOR_HOLDING, "cursor_holding"}, {SPR_MARK_WORKED, "mark_worked"}, {SPR_MARK_TO_DO, "mark_to_do"}, {SPR_SHADE, "shade0"}, {SPR_SHADE + 1, "shade1"}, {SPR_PLUS, "plus"}, {SPR_RISE, "rise"},
         {SPR_SCAFFOLD, "scaffold"}, {SPR_RUINS, "ruins"}, {SPR_FARM, "farm"}, {SPR_FISHERY, "fishery"}, {SPR_FORT, "fort"}, {SPR_CASTLE, "castle"}, {SPR_CAMP, "camp"}, {SPR_VILLAGE, "village"}, {SPR_CLASH, "clash"}};
     static const struct { uint16_t sprite; uint8_t from, to; const char *name; } SET[] = {
         {SPR_OCEAN, 0, 4, "ocean"}, {SPR_GRASS, 0, 2, "grass"}, {SPR_PLAINS, 0, 2, "plains"}, {SPR_FIELD, 0, 2, "field"},
@@ -437,6 +437,7 @@ static void draw_city_land(const MapPicture *p, int row0, int row1, int col0, in
     int city = p->land.city;
     Point spot = city_spot(&g->cities[city]);
     enum { DIMMED, WORKED, COULD, NEXT };
+    int shade = SPR_SHADE + ((origin_x + origin_y) & 1);        // its dots stay put on the screen when the land moves, or they would flicker
     for (int pass = p->planning ? DIMMED : WORKED; pass <= (p->planning ? NEXT : WORKED); pass++) {
         for (int row = row0; row <= row1; row++)
             EACH_COLUMN(row, x, y) {
@@ -444,7 +445,7 @@ static void draw_city_land(const MapPicture *p, int row0, int row1, int col0, in
                 const Tile *t = &g->tiles[y][x];
                 bool worked = land_mark(g, p->land, x, y), could = pass != WORKED && city_can_build_at(g, city, (Point){x, y});
                 bool next = could && x == spot.x && y == spot.y;
-                if (pass == DIMMED && !worked && !could && !(t->density && t->city == city) && !reached(g, city, x, y)) add(SPR_SHADE, SCREEN_X, SCREEN_Y, false);
+                if (pass == DIMMED && !worked && !could && !(t->density && t->city == city) && !reached(g, city, x, y)) add(shade, SCREEN_X, SCREEN_Y, false);
                 if (pass == WORKED && worked) add(SPR_MARK_WORKED, SCREEN_X, SCREEN_Y, false);
                 if (pass == COULD && could && !next) add(t->density ? SPR_RISE : SPR_PLUS, SCREEN_X, SCREEN_Y - (t->density ? 8 : 0), false);
                 if (pass == NEXT && next) add(SPR_MARK_TO_DO, SCREEN_X, SCREEN_Y, false);

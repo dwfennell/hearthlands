@@ -20,14 +20,14 @@ bool path_open(const Game *g, int player, int x, int y)
 bool path_fast(const Game *g, int player, int x, int y)
 {
     const Tile *t = &g->tiles[y][x];
-    return t->density ? g->cities[t->city].owner == player : t->road;
+    return t->density ? g->cities[t->city].owner == player : t->road || t->river;
 }
 
 // What it costs to enter each tile in half moves, or 0 where these units cannot go. There is a
 // closed border all around (past a smaller map everything is ocean that is not sea), so the search never has to ask where the map ends.
 #define WIDE (MAP_MAX + 2)
 #define AT(x, y) (((y) + 1) * WIDE + (x) + 1)
-#define FAST 8                      // added to that on roads and streets
+#define FAST 8                      // added to that on roads, rivers and streets
 #define UNKNOWN 0xFF                // not asked yet: most searches end long before they see the whole map
 static uint8_t enter[WIDE * WIDE];
 static uint8_t street[MAX_CITIES];  // what it costs to enter each city's houses
@@ -49,7 +49,7 @@ static int look_up(const Game *g, bool sea, int n)
     static const uint8_t COST[] = {[T_COAST] = 1, [T_GRASS] = 1, [T_PLAINS] = 1, [T_FOREST] = 2, [T_HILLS] = 2, [T_MOUNTAIN] = 0};
     const Tile *t = &g->tiles[n / WIDE - 1][n % WIDE - 1];
     return enter[n] = sea ? t->sea * PATH_MOVE : t->density ? street[t->city]
-                    : t->road && COST[t->terrain] ? PATH_MOVE + FAST : COST[t->terrain] * PATH_MOVE;
+                    : (t->road || t->river) && COST[t->terrain] ? PATH_MOVE + FAST : COST[t->terrain] * PATH_MOVE;
 }
 
 // A goal may be somewhere closed, such as a town at peace.

@@ -381,7 +381,9 @@ void menu_game(Menu *m, const Game *g)
     m->column = 14;
     SAY(m->info[0], "Turn %d of %d   Map %lu%s", g->turn, LAST_TURN, (unsigned long)g->seed, g->size > MAP_SIZE ? g->world == WORLD_ISLANDS ? "  Large islands" : "  Large land" : g->world == WORLD_ISLANDS ? "  Islands" : "");
     SAY(m->info[1], "Gold %d (%+d)  Science %d  Land %d%%", p->gold, p->gold_rate, p->science_rate, p->land * 100 / (g->land ? g->land : 1));
-    menu_add(m, GAME_RESEARCH, true, "Learning\t%s", p->researching < TECHS ? TECHNOLOGIES[p->researching].name : "Nothing yet");
+    int turns = p->researching < TECHS ? tech_turns(g, g->now, p->researching) : -1;
+    if (turns >= 0) menu_add(m, GAME_RESEARCH, true, "Learning\t%s (%d)", TECHNOLOGIES[p->researching].name, turns);
+    else menu_add(m, GAME_RESEARCH, true, "Learning\t%s", p->researching < TECHS ? TECHNOLOGIES[p->researching].name : "Nothing yet");
     menu_add(m, GAME_FOCUS, true, "Trade\t%s", FOCUS[p->focus % 3]);
     if (p->changing) menu_add(m, GAME_GOVERNMENT, true, "Government\t%s in %d turn%s", GOVERNMENT[p->becoming].name, p->changing, p->changing == 1 ? "" : "s");
     else menu_add(m, GAME_GOVERNMENT, true, "Government\t%s", GOVERNMENT[government_of(g, g->now)].name);

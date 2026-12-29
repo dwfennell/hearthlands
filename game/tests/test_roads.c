@@ -35,6 +35,34 @@ static void one_road_tile_is_no_road(void)
     CHECK(run_east(u) == 4);                        // even through a forest
 }
 
+static void rivers_carry_like_roads(void)
+{
+    world();
+    for (int x = 10; x <= 30; x++) g.tiles[10][x].river = 1, g.tiles[10][x].terrain = T_FOREST;
+    int u = put(U_WARRIOR, 0, 10, 10);
+    CHECK(run_east(u) == 4);                        // even through a forest
+    static PathField field;                         // whoever looks for a way knows it too
+    path_field(&g, 0, &(Point){20, 10}, 1, 40, field);
+    CHECK_MSG(field[10][10] == 10, "%d", field[10][10]);
+    road(15, 15, 10);
+    g.tiles[10][15].river = 0;
+    unit_remove(&g, u);
+    CHECK(run_east(put(U_HORSEMAN, 0, 12, 10)) == 8);       // from the water to a road and back
+}
+
+static void a_river_joins_no_cities(void)
+{
+    world();
+    int a = settle_at(0, 10, 20);
+    settle_at(0, 16, 20);
+    for (int x = 10; x <= 16; x++) g.tiles[20][x].river = 1;
+    roads_update(&g);
+    CHECK(g.cities[a].links == 0);
+    road(10, 16, 20);
+    roads_update(&g);
+    CHECK(g.cities[a].links == 1);
+}
+
 static void streets_are_roads_for_their_owner(void)
 {
     world();
@@ -159,7 +187,7 @@ static void rivals_build_roads(void)
 
 int main(void)
 {
-    RUN(roads_double_the_way); RUN(one_road_tile_is_no_road); RUN(streets_are_roads_for_their_owner); RUN(a_won_fight_still_ends_the_turn);
+    RUN(roads_double_the_way); RUN(one_road_tile_is_no_road); RUN(rivers_carry_like_roads); RUN(a_river_joins_no_cities); RUN(streets_are_roads_for_their_owner); RUN(a_won_fight_still_ends_the_turn);
     RUN(the_way_uses_roads); RUN(cities_lay_no_roads); RUN(a_worker_joins_two_cities); RUN(no_road_to_an_island);
     RUN(a_road_across_enemies_is_given_up); RUN(automatic_workers_build_roads); RUN(rivals_build_roads);
     return FINISH();

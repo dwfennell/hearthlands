@@ -256,7 +256,7 @@ static void disband_one(Game *g, int player)
     event_add(g, (Event){.kind = EVENT_BROKE, .who = player, .other = NOBODY, .what = g->units[worst].type, .at = g->units[worst].at});
 }
 
-void player_take_turn(Game *g, int player)
+void player_count_income(Game *g, int player)
 {
     static const uint8_t SHARE[] = GOLD_SHARE;
     Player_State *p = &g->players[player];
@@ -274,6 +274,12 @@ void player_take_turn(Game *g, int player)
     science = science * (100 + (wonder_holder(g, W_LIBRARY) == player ? GREAT_LIBRARY_PERCENT : 0) + government_percent(g, player, EFFECT_SCIENCE)) / 100;
     p->gold_rate = gold / 100 * (percent + player_bonus(g, player, BONUS_GOLD)) / 100 - upkeep(g, player);
     p->science_rate = (science + 50) / 100 * (percent + player_bonus(g, player, BONUS_SCIENCE)) / 100;
+}
+
+void player_take_turn(Game *g, int player)
+{
+    Player_State *p = &g->players[player];
+    player_count_income(g, player);
     int total = p->gold + p->gold_rate;
     if (total < 0) { disband_one(g, player); total = 0; }
     p->gold = total > 9999 ? 9999 : total;

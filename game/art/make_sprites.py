@@ -130,7 +130,7 @@ def path(mask, bands):
 
 
 RIVER = [(0.06, "RIVER_LT"), (0.17, "RIVER"), (0.22, "SAND_DK")]
-ROAD = [(0.07, "ROAD"), (0.10, "ROAD_DK")]
+ROAD = [(0.10, "ROAD"), (0.16, "ROAD_DK")]      # pale with dark edges, to show on grass, hills and plains alike
 
 
 def cursor(color):
@@ -157,13 +157,13 @@ def mark(color, width=2):
     return img
 
 
-def shade():
-    """Every other pixel dark, over land out of reach of the city on show."""
+def shade(odd):
+    """Every other pixel dark, over land out of reach of the city on show. One for each way the dots can fall."""
     img = Image.new("RGBA", (32, 16), CLEAR)
     for py in range(16):
         half = 2 * (py + 1) if py < 8 else 2 * (16 - py)
         for px in range(16 - half, 16 + half):
-            if (px + py) % 2:
+            if (px + py + odd) % 2:
                 img.putpixel((px, py), PAL["INK"])
     return img
 
@@ -1253,7 +1253,7 @@ def main():
         "field0": ground(field(True)), "field1": ground(field(False)),
         "scaffold": scaffold(),
         "cursor": cursor("CURSOR"), "cursor_holding": cursor("BANNER"),
-        "mark_worked": mark("SNOW"), "shade": shade(), "plus": plus(), "rise": rise(), "mark_to_do": mark("MARK"), "ruins": ruins(), "fort": outlined(fort()), "castle": outlined(castle()), "camp": camp(), "village": village(),
+        "mark_worked": mark("SNOW"), "shade0": shade(0), "shade1": shade(1), "plus": plus(), "rise": rise(), "mark_to_do": mark("MARK"), "ruins": ruins(), "fort": outlined(fort()), "castle": outlined(castle()), "camp": camp(), "village": village(),
         "farm": farm(), "mine0": mine(0), "mine1": mine(1), "lumber0": lumber(0), "lumber1": lumber(1), "fishery": fishery(), "clash": clash(),
     }
     for mask in range(16):

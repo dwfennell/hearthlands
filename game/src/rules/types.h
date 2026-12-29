@@ -96,7 +96,7 @@ typedef struct {
     bool active;
     uint8_t type, owner, damage, order;
     uint8_t veteran : 1, acted : 1, automatic : 1;     // automatic: a worker or scout that runs itself
-    uint8_t strode : 1;                 // the last road step was free, so the next one is not
+    uint8_t strode : 1;                 // the last step along a road or river was free, so the next one is not
     uint8_t wins : 4;                   // fights won; veteran: trained in a barracks, which counts as VETERAN_WINS of them
     Point goal;                         // for ORDER_GOTO and ORDER_ROUTE; for a caravan, the center of the city it goes to
     uint8_t home;                       // 1 + the city a caravan comes from, or 0
@@ -112,7 +112,7 @@ typedef enum { STANCE_EXPAND, STANCE_BUILD, STANCE_PREPARE, STANCE_ATTACK, STANC
 typedef struct {
     uint8_t alive, human, nature, focus;        // nature: which temperament a rival has
     int16_t gold, science;
-    int16_t gold_rate, science_rate;            // last turn's, for display
+    int16_t gold_rate, science_rate;            // what a turn brings
     uint32_t techs;
     uint8_t researching;
     uint8_t relation[MAX_PLAYERS], since[MAX_PLAYERS];      // since: turns, stops at 255

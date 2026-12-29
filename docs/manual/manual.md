@@ -114,7 +114,7 @@ Put the cursor on a tile, and the card in the corner says which city works it or
 
 {table land}
 
-**A river** adds {RIVER_FOOD} food and {RIVER_TRADE} trade to any land.
+**A river** adds {RIVER_FOOD} food and {RIVER_TRADE} trade. Everyone goes twice as far along it.
 
 ## Things worth finding
 
@@ -131,7 +131,7 @@ They are yours when your people work the tile, or when your soldier stands in a 
 {sprites worker:Workers field0:Farm lumber0:Lumber mine0:Mine fishery:Fishery}
 
 - **Improve the land.** It takes {IMPROVE_TURNS} turns. Do it where people work: a marker shows the way.
-- **Lay roads.** One tile takes {ROAD_TURNS} turn. Everyone goes twice as far along roads, and each city earns {LINK_TRADE} trade for every city joined to it by road, up to {LINKS_MAX}. A road to a farm brings nothing.
+- **Lay roads.** One tile takes {ROAD_TURNS} turn. Everyone goes twice as far along them, and each city earns {LINK_TRADE} trade for every city joined to it by road, up to {LINKS_MAX}. A road to a farm brings nothing.
 - **Build forts.** A fort takes {FORT_TURNS} turns and needs Masonry. With Feudalism it is a castle.
 - **Help in town.** One team in each city can add {HELP_PRODUCTION} production.
 - **Work by themselves.** Choose this and they find their own jobs.
@@ -189,7 +189,7 @@ Each city can have one of each. Some cost gold every turn.
 
 # Gold and learning
 
-Trade becomes gold and science. Press L and change *Trade* to choose how much becomes gold: *balanced* is {GOLD0}%, *gold* is {GOLD1}% and *science* is {GOLD2}%. The rest is science.
+Trade becomes gold and science. Press L and change *Trade* to choose how much becomes gold: *balanced* is {GOLD0}%, *gold* is {GOLD1}% and *science* is {GOLD2}%. The rest is science. The gold, the science and the turns left change at once, so you can compare before you decide.
 
 ## What costs gold
 

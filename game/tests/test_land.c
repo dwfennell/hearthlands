@@ -660,6 +660,44 @@ static void research_is_never_a_mystery(void)
     CHECK(!research_words(&g, words, sizeof words));
 }
 
+static void a_city_opens_in_its_place(void)
+{
+    town();
+    g.cities[0].item = ITEM_NONE;
+    g.cities[0].automatic = 0;
+    focus_set(&p.focus, (Point){2, 30});
+    p.selected = -1;
+    player_news(&p, &g);
+    for (int i = 0; i < 60 && p.screen != SCREEN_CITY; i++) player_update(&p, &g, (Input){0}, 1 / 60.0f);
+    CHECK(p.screen == SCREEN_CITY);
+    Camera first = player_camera(&p);
+    for (int i = 0; i < 30; i++) player_update(&p, &g, (Input){0}, 1 / 60.0f);
+    Camera last = player_camera(&p);
+    CHECK_MSG(fabsf(first.x - last.x) + fabsf(first.y - last.y) < 0.01f, "slid by %f, %f", last.x - first.x, last.y - first.y);
+}
+
+static void a_new_split_shows_at_once(void)
+{
+    town();
+    Player_State *me = &g.players[0];
+    g.cities[0].trade = 20;
+    player_count_income(&g, 0);
+    int gold = me->gold, gold_rate = me->gold_rate, science_rate = me->science_rate, turns = tech_turns(&g, 0, K_WRITING);
+    press((Input){.l = true});
+    CHECK(p.screen == SCREEN_GAME);
+    while (p.menu.lines[p.menu.at].value != GAME_FOCUS) press((Input){.dir = {0, 1}});
+    press((Input){.a = true});
+    press((Input){.a = true});
+    CHECK(me->focus == FOCUS_SCIENCE && strstr(p.menu.lines[p.menu.at].text, "Science"));
+    CHECK(me->science_rate > science_rate && me->gold_rate < gold_rate && me->gold == gold);
+    CHECK(tech_turns(&g, 0, K_WRITING) < turns);
+    char words[40];
+    snprintf(words, sizeof words, "Gold %d (%+d)", me->gold, me->gold_rate);
+    CHECK(strstr(p.menu.info[1], words));
+    snprintf(words, sizeof words, "Writing (%d)", tech_turns(&g, 0, K_WRITING));
+    CHECK_MSG(strstr(p.menu.lines[0].text, words), "%s", p.menu.lines[0].text);
+}
+
 // --- The tree of technologies ---
 
 static void the_tree_is_drawn_soundly(void)
@@ -835,6 +873,7 @@ int main(void)
     RUN(nobody_is_sent_to_farm_the_middle); RUN(a_worker_among_houses_is_told_why);
     RUN(a_worker_on_worked_land_can_build); RUN(a_worker_offers_a_road_to_the_next_town); RUN(the_card_describes_the_land); RUN(the_card_names_the_city_that_works_it);
     RUN(the_card_shows_only_over_the_map); RUN(the_line_below_adds_to_the_card); RUN(research_is_never_a_mystery);
+    RUN(a_new_split_shows_at_once); RUN(a_city_opens_in_its_place);
     RUN(the_tree_is_drawn_soundly); RUN(the_lines_of_the_tree_can_be_told_apart); RUN(the_stick_reaches_every_technology); RUN(technologies_say_what_they_do);
     RUN(picking_a_far_idea_starts_with_what_it_needs); RUN(turns_left_are_counted);
     return FINISH();

@@ -109,6 +109,22 @@ static void trade_becomes_gold_and_science(void)
     CHECK(g.players[0].gold == gold + 16);
 }
 
+static void what_a_turn_brings_is_known_before_it(void)
+{
+    world();
+    int c = settle_at(0, 20, 20);
+    g.cities[c].trade = 20;
+    for (int focus = 0; focus < 3; focus++) {
+        Player_State *p = &g.players[0];
+        p->focus = focus;
+        player_count_income(&g, 0);
+        int gold = p->gold, science = p->science, more = p->gold_rate, ideas = p->science_rate;
+        CHECK(gold == p->gold && science == p->science);
+        player_take_turn(&g, 0);
+        CHECK(p->gold == gold + more && p->science == science + ideas);
+    }
+}
+
 static void every_technology_can_be_learned(void)
 {
     world();
@@ -330,7 +346,8 @@ int main(void)
     RUN(big_armies_all_get_their_turn); RUN(the_unit_limit_is_the_same_for_everyone_always); RUN(no_player_can_use_up_all_the_units); RUN(debts_sell_buildings_when_no_soldiers_are_left);
     RUN(walks_survive_a_costly_step); RUN(only_what_cities_do_is_left_to_show);
     RUN(city_makes_a_unit); RUN(settlers_take_people_along); RUN(needs_the_technology); RUN(buying_finishes_it);
-    RUN(digging_improves_the_land); RUN(limits_pause_growth); RUN(trade_becomes_gold_and_science); RUN(every_technology_can_be_learned); RUN(playing_alone_still_has_an_end); RUN(broke_players_lose_soldiers);
+    RUN(digging_improves_the_land); RUN(limits_pause_growth); RUN(trade_becomes_gold_and_science); RUN(what_a_turn_brings_is_known_before_it);
+    RUN(every_technology_can_be_learned); RUN(playing_alone_still_has_an_end); RUN(broke_players_lose_soldiers);
     RUN(paths_go_around); RUN(holding_the_land_wins);
     RUN(a_quick_route_is_the_same_route);
     RUN(a_search_in_pieces_finds_the_same_ways);

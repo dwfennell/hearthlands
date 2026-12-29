@@ -34,8 +34,8 @@
 #define PAL_STONE_DK   0x837A6C
 #define PAL_FOG        0x2A2E38
 #define PAL_FOG_LT     0x343944
-#define PAL_ROAD       0xC8AE7E
-#define PAL_ROAD_DK    0x8C7450
+#define PAL_ROAD       0xEAD9AE
+#define PAL_ROAD_DK    0x5E4830
 // Each player's color, lit and in shade: bright for soldiers and flags...
 #define PAL_TEAM0      0xDC4630
 #define PAL_TEAM0_DK   0x96301F
