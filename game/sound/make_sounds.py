@@ -165,7 +165,9 @@ def music():
             at += beats
         assert at == len(song) * 3, at
         begin += len(song) * 3 * BEAT
-    loop = int(RATE * begin)
+    # The console unpacks the song in blocks of 1024. A song that ends inside one is cut there, and
+    # libdragon then plays the first block of the next round as loud noise. So it ends with a whole block.
+    loop = round(RATE * begin / 1024) * 1024
     out[:len(out) - loop] += out[loop:]             # the last notes ring into the start
     save("music", out[:loop], 0.65)
 
