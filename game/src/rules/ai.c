@@ -26,6 +26,12 @@
 #ifndef SITE_SPACING
 #define SITE_SPACING 7              // rivals leave their cities room to spread
 #endif
+#ifndef TIGHT_SPACING
+#define TIGHT_SPACING 5             // what settlers make do with when nothing roomier is left
+#endif
+#ifndef TIGHT_MIN
+#define TIGHT_MIN 16                // and how good such a place must be
+#endif
 #ifndef EXHIBITION_ALARM
 #define EXHIBITION_ALARM 80        // how much more a rival wants to fight whoever builds it
 #endif
@@ -50,6 +56,7 @@ static struct {
     int index, steps;
     int16_t danger[MAP_MAX][MAP_MAX];     // enemy attack strength that could land here
     int8_t site[MAP_MAX][MAP_MAX];        // worth as a city, or -1
+    int8_t tight[MAP_MAX][MAP_MAX];       // the same for places too near another city to be a site
     int best_site, sites;
     PathField route;                        // to the target city, or to the rally point
     uint8_t post[MAX_UNITS];                // the city this unit guards, or NO_CITY
@@ -127,12 +134,17 @@ static void look_at_lands(const Game *g)
     ai.home[0] = false;
 }
 
-static int site_worth(const Game *g, int x, int y)
+// tight: is it nearer to a city than a site should be?
+static int site_worth(const Game *g, int x, int y, bool *tight)
 {
     static const int8_t WORTH[] = {[T_OCEAN] = 0, [T_COAST] = 2, [T_GRASS] = 2, [T_PLAINS] = 2, [T_FOREST] = 2, [T_HILLS] = 1, [T_MOUNTAIN] = 0};
     if (!map_buildable(g, x, y) || !knows(g, ai.player, (Point){x, y}) || g->tiles[y][x].density) return -1;
-    for (int i = 0; i < g->city_count; i++)
-        if (far(g->cities[i].center, (Point){x, y}) < SITE_SPACING) return -1;
+    *tight = false;
+    for (int i = 0; i < g->city_count; i++) {
+        int d = far(g->cities[i].center, (Point){x, y});
+        if (d < TIGHT_SPACING) return -1;
+        *tight |= d < SITE_SPACING;
+    }
     int total = 0;
     for (int v = -3; v <= 3; v++)
         for (int u = -3; u <= 3; u++) {
@@ -154,8 +166,11 @@ static void weigh_sites(const Game *g, int row)
     int capital = player_capital(g, ai.player);
     for (int y = row; y < row + SITE_ROWS && y < map_size; y++)
         for (int x = 0; x < map_size; x++) {
-            int worth = ai.site[y][x] = site_worth(g, x, y);
-            if (worth < SITE_MIN) continue;
+            bool tight = false;
+            int worth = site_worth(g, x, y, &tight);
+            ai.site[y][x] = tight ? -1 : worth;
+            ai.tight[y][x] = tight ? worth : -1;
+            if (tight || worth < SITE_MIN) continue;
             int region = ai.region[y][x];
             if (ai.region_sites[region] < 255) ai.region_sites[region]++;
             if (!ai.home[region]) {
@@ -1172,6 +1187,24 @@ static bool run_warship(Game *g, int unit)
     return walk(g, unit, ai.dock);
 }
 
+static bool near_city(const Game *g, Point p, int range)
+{
+    for (int i = 0; i < ai.taken_count; i++) if (far(ai.taken[i], p) < range) return true;
+    for (int i = 0; i < g->city_count; i++) if (far(g->cities[i].center, p) < range) return true;
+    return false;
+}
+
+// Settlers that nobody has land for go back to live in the nearest city.
+static bool give_up(Game *g, int unit)
+{
+    const Unit *u = &g->units[unit];
+    if (!player_cities(g, ai.player)) { unit_found(g, unit); return false; }        // the first city may stand anywhere
+    if (ai.far_sites && count_making(g, ai.player, ITEM_UNIT(U_GALLEY)) + count_making(g, ai.player, ITEM_UNIT(U_GALLEON))) return false;   // a boat is coming
+    const Tile *t = &g->tiles[u->at.y][u->at.x];
+    if (t->density && mine(g, t->city)) { city_join(g, t->city, unit); return false; }
+    return go_home(g, unit) && u->moves;
+}
+
 static bool settle(Game *g, int unit)
 {
     static PathField field;
@@ -1182,21 +1215,15 @@ static bool settle(Game *g, int unit)
     Point best = u->at;
     for (int y = 0; y < map_size; y++)
         for (int x = 0; x < map_size; x++) {
-            int worth = ai.site[y][x];
-            if (worth < 0 || field[y][x] == PATH_FAR || ai.danger[y][x]) continue;
-            int score = worth * 2 - field[y][x] * 3 / PATH_MOVE - (worth < SITE_MIN ? 40 : 0);
-            if (score <= best_score) continue;
-            bool taken = false;
-            for (int i = 0; i < ai.taken_count; i++) taken |= far(ai.taken[i], (Point){x, y}) < SITE_SPACING;
-            for (int i = 0; i < g->city_count && !taken; i++) taken = far(g->cities[i].center, (Point){x, y}) < SITE_SPACING;
-            if (taken) continue;
+            bool tight = ai.site[y][x] < 0;
+            int worth = tight ? ai.tight[y][x] : ai.site[y][x];
+            if (worth < (tight ? TIGHT_MIN : 0) || field[y][x] == PATH_FAR || ai.danger[y][x]) continue;
+            int score = worth * 2 - field[y][x] * 3 / PATH_MOVE - (tight || worth < SITE_MIN ? 40 : 0);
+            if (score <= best_score || near_city(g, (Point){x, y}, tight ? TIGHT_SPACING : SITE_SPACING)) continue;
             best_score = score;
             best = (Point){x, y};
         }
-    if (best_score == -1000) {                      // no room left: any legal spot will do
-        if (unit_can_found(g, unit)) unit_found(g, unit);
-        return false;
-    }
+    if (best_score == -1000) return give_up(g, unit);
     if (best.x == u->at.x && best.y == u->at.y) { unit_found(g, unit); return false; }
     path_for(g, unit, &best, 1, 60, field);
     bool moved = walk(g, unit, field);

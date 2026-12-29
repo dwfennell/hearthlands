@@ -143,8 +143,63 @@ static void only_a_few_go_looking_for_an_enemy(void)
     CHECK_MSG(away >= 1 && away <= 8, "%d of %d went", away, added);
 }
 
+// Fills the map with rival cities, `apart` tiles from each other, and lets everyone see all of it.
+static void fill_with_cities(int apart)
+{
+    world();
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) {
+        g.tiles[y][x].seen = 3;
+        if (x > 30 || y > 30) g.tiles[y][x].terrain = T_MOUNTAIN;
+    }
+    g.players[0].relation[1] = g.players[1].relation[0] = PEACE;
+    g.tiles[42][42].terrain = T_GRASS;
+    settle_at(0, 42, 42);               // far off, so that the game goes on
+    for (int y = 3; y <= 27; y += apart) for (int x = 3; x <= 27; x += apart) settle_at(1, x, y);
+    city_assign_workers(&g);
+}
+
+// Someone new may have the number of settlers that are gone.
+static bool still_settlers(int unit) { return g.units[unit].active && g.units[unit].type == U_SETTLER; }
+
+// With no roomy place left, settlers make do with a closer one instead of standing about.
+static void settlers_with_little_room_settle_closer(void)
+{
+    fill_with_cities(12);
+    int before = g.city_count, unit = put(U_SETTLER, 1, 9, 10);
+    for (int turn = 0; turn < 12 && still_settlers(unit); turn++) game_end_turn(&g);
+    CHECK(!still_settlers(unit) && g.city_count > before);
+    for (int i = 0; i < g.city_count; i++) for (int j = 0; j < i; j++) {
+        int dx = abs(g.cities[i].center.x - g.cities[j].center.x), dy = abs(g.cities[i].center.y - g.cities[j].center.y);
+        CHECK_MSG((dx > dy ? dx : dy) >= 5, "%d apart", dx > dy ? dx : dy);
+    }
+}
+
+// With no place at all, they go back to live in a city.
+static void settlers_with_no_room_go_home(void)
+{
+    fill_with_cities(6);
+    int before = g.city_count, people = 0, after = 0, unit = put(U_SETTLER, 1, 6, 6);
+    for (int i = 0; i < g.city_count; i++) people += g.cities[i].population;
+    for (int turn = 0; turn < 12 && still_settlers(unit); turn++) game_end_turn(&g);
+    for (int i = 0; i < g.city_count; i++) after += g.cities[i].population;
+    CHECK(!still_settlers(unit) && g.city_count == before);
+    CHECK_MSG(after >= people + SETTLER_PEOPLE, "%d people, then %d", people, after);
+}
+
+static void joining_a_city_brings_its_people(void)
+{
+    world();
+    int city = settle_at(1, 20, 20), theirs = settle_at(0, 30, 20), away = put(U_SETTLER, 1, 24, 20), unit = put(U_SETTLER, 1, 20, 20);
+    CHECK(!city_join(&g, city, away) && g.units[away].active);
+    CHECK(!city_join(&g, theirs, unit) && g.units[unit].active);
+    CHECK(city_join(&g, city, unit) && !g.units[unit].active && g.cities[city].population == 1 + SETTLER_PEOPLE);
+}
+
 int main(void)
 {
+    RUN(joining_a_city_brings_its_people);
+    RUN(settlers_with_little_room_settle_closer);
+    RUN(settlers_with_no_room_go_home);
     RUN(only_a_few_go_looking_for_an_enemy);
     RUN(people_get_a_grace_period);
     RUN(rivals_play_sound_games); RUN(island_games_are_sound_too); RUN(rivals_defend_and_take_open_cities); RUN(automatic_workers_keep_going); RUN(same_seed_same_game);

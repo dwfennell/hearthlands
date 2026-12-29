@@ -27,6 +27,7 @@ void city_assign_workers(Game *g);              // every city; also refreshes th
 void workers_prepare(Game *g);                  // the same in parts: once, then each city
 void workers_city(Game *g, int city);
 void city_take_turn(Game *g, int city);         // eat, then grow or shrink
+bool city_join(Game *g, int city, int unit);                // settlers standing in it stay and live there; false if they cannot
 void city_shrink(Game *g, int city, bool ruins);            // the newest tile steps down
 void city_shrink_at(Game *g, int city, Point at, bool ruins);
 void change_add(Game *g, ChangeKind kind, Point at, int city);   // for showing the turn

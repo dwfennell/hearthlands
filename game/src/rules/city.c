@@ -413,6 +413,16 @@ static bool grow(Game *g, int city)
     return true;
 }
 
+bool city_join(Game *g, int city, int unit)
+{
+    Unit *u = &g->units[unit];
+    if (!u->active || u->type != U_SETTLER || u->owner != g->cities[city].owner || unit_aboard(g, unit) || !in_city(g, city, u->at.x, u->at.y)) return false;
+    if (!grow(g, city)) return false;
+    for (int i = 1; i < SETTLER_PEOPLE; i++) grow(g, city);
+    u->active = false;
+    return true;
+}
+
 void city_shrink_at(Game *g, int city, Point at, bool ruins)
 {
     Tile *t = &g->tiles[at.y][at.x];
