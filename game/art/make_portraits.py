@@ -8,9 +8,10 @@ the left. The red of the first player is changed to the others' in the game.
 """
 from collections import Counter
 
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw
 
 import make_sprites as ms
+import ship_pictures as ships
 import tech_pictures
 
 SIZE, BIG = 48, 4
@@ -45,14 +46,19 @@ class Picture:
     def box(self, color, x0, y0, x1, y1): self._both("rectangle", [(x0, y0), (x1 - 1 / BIG, y1 - 1 / BIG)], color)
     def line(self, color, wide, *points): self._both("line", points, color, width=round(wide * BIG), joint="curve")
 
+    def ground(self, color, x0, y0, x1, y1):
+        """Something behind the figure, and no part of it."""
+        self.draw.rectangle([x0 * BIG, y0 * BIG, x1 * BIG - 1, y1 * BIG - 1], fill=C[color])
+
     def finish(self):
         out, solid = Image.new("RGBA", (SIZE, SIZE)), set()
         for y in range(SIZE):
             for x in range(SIZE):
                 part = (x * BIG, y * BIG, (x + 1) * BIG, (y + 1) * BIG)
-                inside = sum(self.mask.crop(part).getdata()) > 0
+                covered = [bool(v) for v in self.mask.crop(part).getdata()]
+                inside = 2 * sum(covered) >= len(covered)       # half a pixel or more belongs to the figure, and none of the ground shows in it
                 if inside: solid.add((x, y))
-                votes = Counter(self.img.crop(part).getdata())
+                votes = Counter(c for c, v in zip(self.img.crop(part).getdata(), covered) if v == inside)
                 out.putpixel((x, y), max(sorted(votes), key=votes.get) + (255,))
         for y in range(SIZE):                           # a dark line around the figure
             for x in range(SIZE):
@@ -380,74 +386,13 @@ def catapult():
     return p
 
 
-def cannon():
-    p = land()
-    p.poly("WOOD_DK", (22, 25), (31, 24), (47, 39), (47, 45), (40, 45)); p.poly("WOOD", (24, 25), (31, 24), (47, 39), (46, 41))
-    p.poly("STEEL_DK", (5, 15), (11, 6), (38, 22), (39, 29), (33, 33)); p.poly("STEEL", (8, 11), (11, 6), (38, 22), (38, 25))
-    p.oval("STEEL_DK", 34, 23, 42, 31); p.line("ROCK_DK", 2, (17, 9.6), (12, 19)); p.line("ROCK_DK", 2, (28, 16), (23, 26))
-    p.oval("STEEL", 2.6, 4.6, 13.4, 16.6); p.oval("INK", 4.6, 6.6, 11.6, 14.8)
-    p.poly("TEAM0_DK", (27, 24), (36, 24), (43, 33), (40, 38)); p.poly("TEAM0", (27, 24), (33, 24), (41, 34), (39, 37))
-    wheel(p, 24, 34, 11)
-    for x, y in ((4.5, 42), (10.5, 42), (7.5, 37)): p.oval("ROCK_DK", x - 3, y - 3, x + 3, y + 3); p.box("STEEL", x - 1.6, y - 1.8, x, y - 0.4)
-    return p
-
-
-# --- Boats: the same drawing as on the map, but larger ---
-
-class Larger:
-    """Draws on a Picture what was meant for a sprite of 32x32."""
-
-    def __init__(self, p, times):
-        self.p, self.times, self.names = p, times, {rgb: name for name, rgb in reversed(ms.PAL.items())}
-
-    def _points(self, points):
-        flat = [v for q in points for v in (q if isinstance(q, tuple) else (q,))]
-        return [((flat[i] + 0.5) * self.times, (flat[i + 1] + 0.5) * self.times) for i in range(0, len(flat), 2)]
-
-    def polygon(self, points, fill): self.p.poly(self.names[fill], *self._points(points)); self.p.line(self.names[fill], 0.8, *self._points(points + points[:1]))
-    def line(self, points, fill, width=1): self.p.line(self.names[fill], width * self.times * 0.95, *self._points(points))
-    def rectangle(self, box, fill): (x0, y0), (x1, y1) = self._points(box); h = self.times / 2; self.p.box(self.names[fill], x0 - h, y0 - h, x1 + h, y1 + h)
-    def ellipse(self, box, fill): (x0, y0), (x1, y1) = self._points(box); h = self.times / 2; self.p.oval(self.names[fill], x0 - h, y0 - h, x1 + h, y1 + h)
-    def point(self, points, fill):
-        for x, y in points: self.rectangle([x, y, x, y], fill)
-
-
-def enlarged(make, times=1.45):
-    p = Picture("ICE", "OCEAN")
-
-    class Obj(ms.Obj):
-        def __init__(self):
-            super().__init__()
-            self.draw = Larger(p, times)
-
-    kept = ms.Obj, ms.paint, ms.outlined
-    ms.Obj, ms.paint, ms.outlined = Obj, lambda *a: None, lambda img: img
-    make(0)
-    ms.Obj, ms.paint, ms.outlined = kept
-    return p
-
-
-def war_galley():
-    """Longer oars and a larger ram, to tell it from the galley."""
-    p = enlarged(ms.war_galley)
-    for i in range(5):
-        x, y = 13.5 + 4.6 * i, 32.5 + 2.3 * i
-        p.line("DARK_HAIR_DK", 3.2, (x, y), (x - 6, y + 7)); p.line("THATCH", 1.7, (x, y), (x - 6, y + 7))
-    p.poly("STEEL_DK", (39, 36), (47.6, 42), (38, 43)); p.poly("STEEL", (39, 36), (47.6, 42), (39, 40))
-    return p
-
-
-def frigate():
-    """Sails the other way than the galleon."""
-    p = enlarged(ms.frigate)
-    p.img, p.mask = ImageOps.mirror(p.img), ImageOps.mirror(p.mask)
-    return p
+def ship(make): return lambda: make(Picture)
 
 
 LEADERS = [ashfolk, tidewardens, oakholders, stonekin, sunfielders, frostmere, anyone]
 UNITS = [settler, worker, scout, warrior, archer, spearman, horseman, swordsman, catapult, pikeman, knight, musketeer,
-         cannon, cavalry, lambda: enlarged(ms.galley), war_galley, frigate,
-         great, lambda: enlarged(ms.galleon), lambda: enlarged(ms.ironclad), caravan]
+         ship(ships.cannon), cavalry, ship(ships.galley), ship(ships.war_galley), ship(ships.frigate),
+         great, ship(ships.galleon), ship(ships.ironclad), caravan]
 
 
 def fewer(img, most=15):
