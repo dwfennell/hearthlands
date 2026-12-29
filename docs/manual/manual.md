@@ -218,13 +218,13 @@ Choose anything you like, even far away. The game shows what to learn first.
 
 {table soldiers}
 
-**Range 2** units shoot from two tiles away and are not hurt when they do. **Older soldiers** can become newer ones for gold, inside one of your cities and before they move. They keep their experience. Their orders list what they can become, and what is missing. Warriors can choose: spearmen to stand, or swordsmen to attack.
+**Range 2** units shoot from two tiles away and are not hurt when they do. **Older soldiers** can become newer ones for gold, inside one of your cities. It takes the rest of their turn, and they keep their experience. Their orders list what they can become, and what is missing. Warriors can choose: spearmen to stand, or swordsmen to attack.
 
 # Boats and helpers
 
 {table boats}
 
-Walk onto a galley or galleon to board it. To land, point the boat at the shore and press A. Boarding and landing take the rest of the turn. A galley has room for {GALLEY_ROOM} units and a galleon for {GALLEON_ROOM}. If it sinks, everyone aboard is lost.
+Walk onto a galley or galleon to board it. To land, point the boat at the shore and press A. Boarding and landing take the rest of the turn. A galley has room for {GALLEY_ROOM} units and a galleon for {GALLEON_ROOM}. If it sinks, everyone aboard is lost. **Beside one of your cities**, boats can become newer ones for gold: galleys galleons, and war galleys frigates, then ironclads.
 
 {table helpers}
 
@@ -319,7 +319,7 @@ You are at peace with everyone you meet. For {TRUCE_TURNS} turns after meeting o
 
 Up to four people can play on one console, with rivals in the seats left over. Share one controller, or use one each.
 
-Everyone takes a turn in order. The screen hides the map in between, until the next player presses A. You get all the news you missed.
+Everyone takes a turn in order. In between, the screen hides the map and shows the next leader, until that player presses A. You get all the news you missed.
 
 > Peace between two players needs a yes from both.
 

@@ -96,6 +96,7 @@ void help_page(HelpPage *p, const Game *g, int topic)
         say(p, "Walk units onto a galley to go aboard.");
         say(p, "Point the galley at the shore, then A lands them.");
         say(p, "Settlers can go too, and found cities on other land.");
+        say(p, "Better boats: in their orders, beside your cities.");
         break;
     case HELP_LEARNING:
         say(p, "Pick any idea, even far away. What it needs comes first.");

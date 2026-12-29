@@ -10,6 +10,8 @@
 #define TREE_WIDE 90                // pixels from one column to the next
 #define TREE_HIGH 17
 #define TREE_BOX 70
+#define TREE_WORDS 36               // letters in a line, beside the picture
+#define TREE_ROOM 7                 // lines of that length there is room for
 
 typedef struct { uint8_t column, row, lane; } TreePlace;
 typedef struct { int x0, y0, turn, x1, y1; } TreePath;          // along at y0, up or down at turn, along at y1

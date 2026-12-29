@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the leaders and the portraits of the units, 48x48 in 16 colors each.
+"""Draws the leaders, the portraits of the units and the pictures of the technologies, 48x48 in 16 colors each.
 Run: python3 make_portraits.py
 
 Shapes are drawn four times as large, and each pixel then takes the color that
@@ -11,6 +11,7 @@ from collections import Counter
 from PIL import Image, ImageDraw
 
 import make_sprites as ms
+import tech_pictures
 
 SIZE, BIG = 48, 4
 EXTRA = {                                               # skin, hair and cloth that the map has no use for
@@ -410,11 +411,12 @@ def fewer(img, most=15):
 
 def main():
     pictures = {f"face{i}": make() for i, make in enumerate(LEADERS)} | {f"person{i}": make() for i, make in enumerate(UNITS)}
+    pictures |= {f"idea{i}": make(Picture) for i, make in enumerate(tech_pictures.TECHS)}
     out = {}
     for name, p in pictures.items():
         out[name] = fewer(p.finish())
         ms.save(out[name], name)
-    print(f"{len(out)} portraits")
+    print(f"{len(out)} pictures")
     return out
 
 

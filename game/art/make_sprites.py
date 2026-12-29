@@ -1277,7 +1277,7 @@ def main():
         sprites[name] = make(0)
     for old in OUT.glob("*.ci4.png"):               # pictures nothing draws any more
         name = old.name.split(".")[0]
-        if name not in sprites and not name.startswith(("title_", "face", "person")):
+        if name not in sprites and not name.startswith(("title_", "face", "person", "idea")):
             old.unlink()
     colors = share_palettes(sprites)
     for name, img in sprites.items():

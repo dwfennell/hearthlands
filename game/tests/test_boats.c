@@ -255,6 +255,23 @@ static void galleons_take_over_from_galleys(void)
     CHECK_MSG(n == GALLEON_ROOM - 1 && GALLEON_ROOM > GALLEY_ROOM, "%d", n);
 }
 
+// Beside a city of their own, even after sailing there this turn.
+static void warships_are_refitted_in_port(void)
+{
+    channel();
+    settle_at(0, 19, 20);
+    int b = put(U_WAR_GALLEY, 0, 22, 20);
+    everyone(K_METALLURGY);
+    everyone(K_INDUSTRY);
+    g.players[0].gold = 2000;
+    CHECK(unit_upgrade_state(&g, b, U_FRIGATE) == UPGRADE_AWAY);
+    CHECK(unit_move(&g, b, -1, 0) && unit_move(&g, b, -1, 0) && g.units[b].moves > 0);
+    CHECK(unit_upgrade_to(&g, b, U_FRIGATE) && g.units[b].type == U_FRIGATE && !g.units[b].moves);
+    CHECK(unit_upgrade_state(&g, b, U_IRONCLAD) == UPGRADE_TIRED);
+    units_refresh(&g);
+    CHECK(unit_upgrade_to(&g, b, U_IRONCLAD) && g.units[b].type == U_IRONCLAD);
+}
+
 static void ironclads_rule_the_late_sea(void)
 {
     channel();
@@ -293,7 +310,7 @@ static void rivals_use_the_new_boats(void)
 
 int main(void)
 {
-    RUN(galleons_take_over_from_galleys); RUN(ironclads_rule_the_late_sea); RUN(rivals_use_the_new_boats);
+    RUN(galleons_take_over_from_galleys); RUN(warships_are_refitted_in_port); RUN(ironclads_rule_the_late_sea); RUN(rivals_use_the_new_boats);
     RUN(a_loaded_galley_is_never_let_go_for_gold); RUN(boarding_ends_standing_orders); RUN(a_long_walk_can_start_aboard);
     RUN(rivals_earn_less_among_islands);
     RUN(the_army_at_home_is_not_forgotten);

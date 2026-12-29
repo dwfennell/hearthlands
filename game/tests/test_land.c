@@ -717,6 +717,13 @@ static void technologies_say_what_they_do(void)
         TreeText words;
         tree_describe(&words, &g, t);
         for (int i = 0; i < TREE_LINES; i++) CHECK_MSG(strlen(words.lines[i]) <= MENU_WIDTH, "%s: %s", TECHNOLOGIES[t].name, words.lines[i]);
+        int rows = 0;                           // beside the picture they take more lines
+        for (int i = 0; i < TREE_LINES; i++)
+            for (const char *rest = words.lines[i]; *rest; rows++) {
+                int n = wrap_words(rest, TREE_WORDS - (rest == words.lines[i] ? 0 : 2));
+                rest += n + (rest[n] == ' ');
+            }
+        CHECK_MSG(rows <= TREE_ROOM, "%s: %d rows", TECHNOLOGIES[t].name, rows);
     }
 }
 

@@ -121,11 +121,12 @@ static void describe_upgrade(Menu *m, const Game *g, int unit, int to)
     int price = unit_upgrade_price(u->type, to), gold = g->players[u->owner].gold;
     switch (unit_upgrade_state(g, unit, to)) {
     case UPGRADE_TECH: SAY(m->note, "First learn %s.", TECHNOLOGIES[UNITS[to].tech].name); break;
-    case UPGRADE_AWAY: SAY(m->note, "%d gold, in one of your cities.", price); break;
-    case UPGRADE_TIRED: SAY(m->note, "%d gold, at the start of a turn.", price); break;
+    case UPGRADE_AWAY: SAY(m->note, unit_is_boat(u->type) ? "%d gold, beside one of your cities." : "%d gold, in one of your cities.", price); break;
+    case UPGRADE_TIRED: SAY(m->note, "%d gold, next turn. No moves left.", price); break;
     case UPGRADE_NEVER: break;
     case UPGRADE_READY:
         if (gold < price) SAY(m->note, "%d gold. You have %d.", price, gold);
+        else if (unit_capacity(to)) SAY(m->note, "%d gold. Defense %d, room for %d.", price, UNITS[to].defense, unit_capacity(to));
         else SAY(m->note, "%d gold. Attack %d, defense %d.", price, UNITS[to].attack, UNITS[to].defense);
     }
 }

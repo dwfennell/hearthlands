@@ -417,7 +417,7 @@ UpgradeState unit_upgrade_state(const Game *g, int unit, int to)
     if (!u->active || to == u->type || (to != unit_upgrade_type(u->type, 0) && to != unit_upgrade_type(u->type, 1))) return UPGRADE_NEVER;
     if (!tech_known(g, u->owner, UNITS[to].tech)) return UPGRADE_TECH;
     if (!at_home(g, u)) return UPGRADE_AWAY;
-    return u->moves < UNITS[u->type].moves ? UPGRADE_TIRED : UPGRADE_READY;
+    return u->moves ? UPGRADE_READY : UPGRADE_TIRED;
 }
 
 bool unit_upgrade_to(Game *g, int unit, int to)

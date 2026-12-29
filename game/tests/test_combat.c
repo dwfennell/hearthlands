@@ -186,14 +186,16 @@ static void warriors_can_become_swordsmen(void)
     CHECK(unit_upgrade_state(&g, a, U_SWORDSMAN) == UPGRADE_TECH && !unit_upgrade_to(&g, a, U_SWORDSMAN));
     g.players[0].techs |= 1u << K_IRON;
     CHECK(unit_upgrade_state(&g, a, U_KNIGHT) == UPGRADE_NEVER && unit_upgrade_state(&g, a, U_SPEARMAN) == UPGRADE_TECH);
-    g.units[a].moves = 1;
-    CHECK(unit_upgrade_state(&g, a, U_SWORDSMAN) == UPGRADE_TIRED);
-    g.units[a].moves = 2;
+    g.units[a].moves = 0;
+    CHECK(unit_upgrade_state(&g, a, U_SWORDSMAN) == UPGRADE_TIRED && !unit_upgrade_to(&g, a, U_SWORDSMAN));
+    g.units[a].moves = 1;                       // a walk home first is fine
+    CHECK(unit_upgrade_state(&g, a, U_SWORDSMAN) == UPGRADE_READY);
     g.units[a].at.x = 30;
     CHECK(unit_upgrade_state(&g, a, U_SWORDSMAN) == UPGRADE_AWAY);
     g.units[a].at.x = 20;
     int price = unit_upgrade_price(U_WARRIOR, U_SWORDSMAN);
     CHECK(unit_upgrade_to(&g, a, U_SWORDSMAN) && g.units[a].type == U_SWORDSMAN && g.players[0].gold == 500 - price && unit_wins(&g.units[a]) == 3);
+    CHECK(!g.units[a].moves);                   // but it takes the rest of the turn
 }
 
 int main(void)

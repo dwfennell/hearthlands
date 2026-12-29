@@ -442,6 +442,8 @@ static void tree_line(int need, int tech, int scroll, uint32_t pal)
     tree_fill(x + p.turn, TREE_TOP + p.y1, x + p.x1, TREE_TOP + p.y1 + 1, pal);
 }
 
+static struct { int tech, x, y; } drawing;                  // of a technology, after the shapes; or -1
+
 static void draw_tree(const Menu *m, const Game *g)
 {
     int at = m->at < 0 ? 0 : m->at, scroll = tree_place(at).column * TREE_WIDE - TREE_WIDE;
@@ -471,7 +473,19 @@ static void draw_tree(const Menu *m, const Game *g)
     tree_describe(&words, g, at);
     int y = TREE_TOP + TREE_ROWS * TREE_HIGH;
     box(TREE_LEFT, y, TREE_RIGHT, y + 1, PAL_MARK);
-    for (int i = 0; i < TREE_LINES; i++) text(TREE_LEFT + 5, y + 12 + i * LINE, i ? STYLE_PLAIN : STYLE_GOLD, words.lines[i]);
+    int px = TREE_RIGHT - PORTRAIT_SIZE - 6, py = y + 9;
+    shape(FLAT, px - 3, py - 3, px + PORTRAIT_SIZE + 3, py + PORTRAIT_SIZE + 3, ALL_ROUND, 2, PAL_INK);
+    shape(FLAT, px - 2, py - 2, px + PORTRAIT_SIZE + 2, py + PORTRAIT_SIZE + 2, ALL_ROUND, 1, PAL_MARK);
+    drawing = (typeof(drawing)){at, px, py};
+    y += 12;
+    for (int i = 0; i < TREE_LINES; i++)
+        for (const char *rest = words.lines[i]; *rest; y += LINE) {
+            int inset = rest == words.lines[i] ? 0 : 2, n = wrap_words(rest, TREE_WORDS - inset);
+            char line[TREE_WORDS + 1];
+            snprintf(line, sizeof line, "%.*s", n, rest);
+            text(TREE_LEFT + 5 + inset * LETTER, y, i ? STYLE_PLAIN : STYLE_GOLD, line);
+            rest += n + (rest[n] == ' ');
+        }
     text(TREE_LEFT + 5, 229, STYLE_FAINT, m->foot);
 }
 
@@ -670,20 +684,28 @@ static void draw_screen(const Game *shown, const Player *p, const Game *now, Cam
 
 void hud_draw_pass(const Game *g, bool working, bool own_controller)
 {
-    char title[MENU_WIDTH + 2], turn[MENU_WIDTH + 2], what[MENU_WIDTH + 2];
+    char title[MENU_WIDTH + 2], leader[MENU_WIDTH + 2], turn[MENU_WIDTH + 2], number[MENU_WIDTH + 2], what[MENU_WIDTH + 2];
+    int people = g->players[g->now].people ? g->players[g->now].people - 1 : ANYONE, x = 92, y = 92;
+    snprintf(leader, sizeof leader, "%s %s", people < PEOPLES ? LEADERS[people].title : "", people < PEOPLES ? LEADERS[people].name : "");
     snprintf(title, sizeof title, "%s, your turn", people_name(g, g->now));
-    snprintf(turn, sizeof turn, "Player %d   Turn %d", g->now + 1, g->turn);
+    snprintf(turn, sizeof turn, "Player %d", g->now + 1);
+    snprintf(number, sizeof number, "Turn %d", g->turn);
     if (own_controller && g->now) snprintf(what, sizeof what, "Controller %d or 1: press A when ready", g->now + 1);
     else if (own_controller) snprintf(what, sizeof what, "Controller 1: press A when ready");
     else snprintf(what, sizeof what, "Pass the controller, then press A");
     shape(CLOTH, 0, 0, 320, 240, 0, 0, team(TEAM_DARK, g->now));
     if (working) { text(160 - 18 * LETTER / 2, 122, STYLE_PLAIN, "The world moves..."); show_items(); return; }
-    frame(22, 80, 298, 158, ALL_ROUND, PAL_FOG_LT, PAL_FOG);
-    heading(22, 80, 298, 101, g->now, NULL);
-    text(160 - (int)strlen(title) * LETTER / 2, 96, STYLE_GOLD, title);
-    text(160 - (int)strlen(turn) * LETTER / 2, 122, STYLE_PLAIN, turn);
-    text(160 - (int)strlen(what) * LETTER / 2, 142, STYLE_GOLD, what);
+    frame(22, 60, 298, 172, ALL_ROUND, PAL_FOG_LT, PAL_FOG);
+    heading(22, 60, 298, 81, g->now, NULL);
+    text(160 - (int)strlen(title) * LETTER / 2, 76, STYLE_GOLD, title);
+    shape(FLAT, x - 3, y - 3, x + PORTRAIT_SIZE + 3, y + PORTRAIT_SIZE + 3, ALL_ROUND, 2, PAL_INK);
+    shape(FLAT, x - 2, y - 2, x + PORTRAIT_SIZE + 2, y + PORTRAIT_SIZE + 2, ALL_ROUND, 1, team(TEAM, g->now));
+    text(x + PORTRAIT_SIZE + 12, y + 14, STYLE_GOLD, leader);
+    text(x + PORTRAIT_SIZE + 12, y + 28, STYLE_PLAIN, turn);
+    text(x + PORTRAIT_SIZE + 12, y + 40, STYLE_PLAIN, number);
+    text(160 - (int)strlen(what) * LETTER / 2, 160, STYLE_GOLD, what);
     show_items();
+    portrait_leader(people, x, y);
 }
 
 // --- The title. art/make_title.py draws its pictures. ---
@@ -793,8 +815,9 @@ void hud_draw_title(const Title *t)
 
 void hud_draw(const Game *shown, const Player *p, const Game *now, Camera cam, const char *busy)
 {
-    face_count = 0;
+    face_count = 0, drawing.tech = -1;
     draw_screen(shown, p, now, cam, busy);
     show_items();
     for (int i = 0; i < face_count; i++) portrait_unit(faces[i].type, faces[i].team, faces[i].x, faces[i].y);
+    if (drawing.tech >= 0) portrait_tech(drawing.tech, drawing.x, drawing.y);
 }
