@@ -70,7 +70,11 @@ static void bench_world(const char *name, int map, int world, int turns)
 {
     if (map) game_setup_world(&game, map, MAX_PLAYERS, 1, world);       // or go on with the last one
     game.players[0].human = 0;
-    while (game.turn < turns && !game.win_kind) game_end_turn(&game);
+    while (game.turn < turns) {
+        game.win_kind = WIN_NONE;                   // it goes on after a win, or there would be nothing to time
+        game_end_turn(&game);
+    }
+    game.win_kind = WIN_NONE;
     game.players[0].human = 1;
     game.now = 0;
     seats_start(&seats, &game);
@@ -117,7 +121,8 @@ static void bench_world(const char *name, int map, int world, int turns)
     }
     bench_say("scrolling", &pan);
     uint32_t begun = TICKS_READ();
-    for (int turn = 0; turn < 5 && !game.win_kind; turn++) {
+    for (int turn = 0; turn < 5; turn++) {
+        game.win_kind = WIN_NONE;
         turn_start(&game, &work);
         for (bool more = true; more;) {
             uint32_t start = TICKS_READ();

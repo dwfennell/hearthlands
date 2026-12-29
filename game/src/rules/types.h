@@ -127,6 +127,7 @@ typedef struct {
     uint16_t renown;                            // toward the next
     uint8_t government, becoming, changing;     // becoming: the next one, after `changing` more turns
     uint8_t by_hand;                            // a person who goes to the next city or unit with R; else it comes by itself
+    uint8_t wary;                               // a rival that has seen soldiers of these players gather near its cities, as bits
 } Player_State;
 
 typedef enum { CHANGE_BUILD, CHANGE_SHRINK, CHANGE_ROAD, CHANGE_FARM } ChangeKind;
@@ -141,6 +142,7 @@ typedef enum {
     EVENT_CAMP,                     // cleared: extra = gold
     EVENT_SACKED,                   // by raiders: what = the city, extra = gold
     EVENT_GOVERNMENT,               // a new one begins: what = a Government
+    EVENT_WARY,                     // who = a rival, other = the person whose soldiers are near its cities
     EVENT_CARAVAN                   // it arrived: what = the city, extra = gold, or production with foe = the wonder's item (else NOBODY)
 } EventKind;
 // Fights: who = attacker, other = defender, what = attacking unit type, extra = 1 if it won,

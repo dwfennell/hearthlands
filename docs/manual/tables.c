@@ -42,7 +42,7 @@ int main(void)
         printf("%s{\"name\": \"%s\", \"cost\": %d, \"needs\": [\"%s\", \"%s\"]}", i ? ", " : "", techs[i].name, cost * (100 + cost * TECH_SLOPE / 100) / 100, tech(techs[i].needs[0]), tech(techs[i].needs[1]));
     }
     printf("],\n\"peoples\": [");
-    for (int i = 0; i < COUNT(peoples); i++) printf("%s{\"name\": \"%s\", \"amount\": %d, \"good_at\": \"%s\"}", i ? ", " : "", peoples[i].name, peoples[i].amount, peoples[i].good_at);
+    for (int i = 0; i < COUNT(peoples); i++) printf("%s{\"name\": \"%s\", \"amount\": %d, \"good_at\": \"%s\", \"way\": \"%s\"}", i ? ", " : "", peoples[i].name, peoples[i].amount, peoples[i].good_at, peoples[i].way);
     printf("],\n\"governments\": [");
     for (int i = 0; i < COUNT(governments); i++) printf("%s{\"name\": \"%s\", \"tech\": \"%s\", \"good\": \"%s\", \"bad\": \"%s\"}", i ? ", " : "", governments[i].name, tech(governments[i].tech), governments[i].good, governments[i].bad);
     printf("],\n\"land\": [");

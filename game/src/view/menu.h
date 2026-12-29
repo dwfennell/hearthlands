@@ -13,6 +13,7 @@
 typedef struct { char text[MENU_WIDTH + 2]; int16_t value; bool on; } MenuLine;
 typedef struct {
     char title[MENU_WIDTH + 2], info[2][MENU_WIDTH + 2], note[MENU_WIDTH + 2], foot[MENU_WIDTH + 2];
+    char about[2][MENU_WIDTH + 2];  // more on the chosen line, below the list; only in the book
     MenuLine lines[MENU_LINES];
     int count, at, top;
     uint8_t team;                   // whose color the panel has

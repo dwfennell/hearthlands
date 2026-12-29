@@ -534,6 +534,25 @@ static void capitals_are_told(void)
     CHECK(told);
 }
 
+// The page about rivals says what each is known for, and the cursor only visits rivals.
+static void rivals_are_described(void)
+{
+    standoff();
+    g.players[1].people = 1 + FROSTMERE;
+    g.players[1].nature = FROSTMERE;
+    static Menu m;
+    menu_rivals(&m, &g);
+    CHECK(m.count == 1 && strstr(m.about[0], "Slow to anger") && !m.about[1][0]);
+    g.players[1].wary = 1;
+    menu_rivals(&m, &g);
+    CHECK(m.count == 1 && strstr(m.about[1], "wary"));
+    g.events[g.event_count++] = (Event){.kind = EVENT_WARY, .who = 1, .other = 0};
+    player_news(&p, &g);
+    bool told = false;
+    for (int i = 0; i < p.news_count; i++) told |= strstr(p.news[i], "wary of your army") != NULL;
+    CHECK(told);
+}
+
 static void hold_stick(Point dir, int frames) { for (int i = 0; i < frames; i++) player_update(&p, &g, (Input){.dir = dir}, 1 / 60.0f); }
 
 static void the_next_unit_comes_by_itself(void)
@@ -698,7 +717,7 @@ int main(void)
 {
     RUN(the_menu_is_a_book); RUN(the_tree_goes_back_to_the_book);
     RUN(the_next_unit_comes_by_itself); RUN(orders_bring_the_next_unit_too); RUN(picking_yourself_comes_first); RUN(a_new_turn_starts_with_someone); RUN(a_busy_city_does_not_ask); RUN(cities_come_before_units); RUN(the_menu_turns_it_off);
-    RUN(r_visits_everyone); RUN(r_visits_idle_cities_too); RUN(start_ends_early); RUN(capitals_are_told); RUN(disbanding_a_boat_mentions_who_is_aboard); RUN(walking_onto_a_boat_boards_it); RUN(pushing_at_the_shore_lands_them); RUN(passengers_can_be_picked_from_the_menu); RUN(hold_lasts_and_wait_does_not); RUN(only_r_moves_on);
+    RUN(r_visits_everyone); RUN(r_visits_idle_cities_too); RUN(start_ends_early); RUN(capitals_are_told); RUN(rivals_are_described); RUN(disbanding_a_boat_mentions_who_is_aboard); RUN(walking_onto_a_boat_boards_it); RUN(pushing_at_the_shore_lands_them); RUN(passengers_can_be_picked_from_the_menu); RUN(hold_lasts_and_wait_does_not); RUN(only_r_moves_on);
     RUN(a_seized_unit_is_let_go); RUN(refusing_peace_lasts_a_while); RUN(disbanding_asks_first);
     RUN(shots_and_meetings_are_told); RUN(the_defeated_still_see_the_ending); RUN(small_cities_cannot_pick_settlers);
     RUN(asks_before_attacking); RUN(start_does_nothing_in_a_menu); RUN(city_screen_sets_and_buys);

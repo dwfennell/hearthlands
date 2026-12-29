@@ -87,13 +87,16 @@ static void roads_make_it_quicker(void)
     for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) if (slow[i].city == fast[j].city) CHECK_MSG(fast[j].turns <= slow[i].turns / 2 + 1, "%d %d", fast[j].turns, slow[i].turns);
 }
 
+// Someone new may have the number of one that has arrived.
+static bool still_a_caravan(int u) { return g.units[u].active && g.units[u].type == U_CARAVAN && g.units[u].owner == 0; }
+
 static void people_send_theirs_over_the_turns(void)
 {
     trade_world();
     int u = caravan(10, 20), turns = 0;
     caravan_send(&g, u, far_one, false);
-    while (g.units[u].active && turns++ < 20) game_end_turn(&g);
-    CHECK_MSG(!g.units[u].active && turns < 10, "%d turns", turns);
+    while (still_a_caravan(u) && turns++ < 20) game_end_turn(&g);
+    CHECK_MSG(!still_a_caravan(u) && turns < 10, "%d turns", turns);
 }
 
 static void war_on_the_way_stops_it(void)

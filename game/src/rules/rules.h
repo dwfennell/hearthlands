@@ -123,15 +123,15 @@
 
 // What each people is good at, whoever plays them. The amount is a percentage.
 typedef enum { BONUS_NONE, BONUS_ATTACK, BONUS_GOLD, BONUS_SETTLING, BONUS_PRODUCTION, BONUS_SCIENCE, BONUS_DEFENSE } Bonus;
-typedef struct { const char *name; uint8_t bonus, amount; const char *good_at; } PeopleInfo;
+typedef struct { const char *name; uint8_t bonus, amount; const char *good_at, *way; } PeopleInfo;       // way: how they play as rivals; see Habit
 extern const PeopleInfo PEOPLE[PEOPLES];
 #define PEOPLE_TABLE { \
-    [ASHFOLK]     = {"Ashfolk", BONUS_ATTACK, 20, "Soldiers attack harder"}, \
-    [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 30, "Cities earn more gold"}, \
-    [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 4, "Cities learn faster"}, \
-    [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 4, "Cities make things faster"}, \
-    [SUNFIELDERS] = {"Sunfielders", BONUS_SETTLING, 25, "Settlers and workers cost less"}, \
-    [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 40, "Soldiers defend harder"} }
+    [ASHFOLK]     = {"Ashfolk", BONUS_ATTACK, 20, "Soldiers attack harder", "Raids early, and burns houses"}, \
+    [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 30, "Cities earn more gold", "Would rather trade than fight"}, \
+    [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 4, "Cities learn faster", "Races to learn everything"}, \
+    [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 4, "Cities make things faster", "A few tall cities, and wonders"}, \
+    [SUNFIELDERS] = {"Sunfielders", BONUS_SETTLING, 25, "Settlers and workers cost less", "Settles every open place"}, \
+    [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 40, "Soldiers defend harder", "Slow to anger, slow to forgive"} }
 
 // Governments, in percent.
 #ifndef MONARCHY_FIGHT
@@ -342,7 +342,7 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
 
 // The real cost is cost x (100 + cost x slope / 100) / 100: later ideas take much longer.
 #ifndef TECH_SLOPE
-#define TECH_SLOPE 220
+#define TECH_SLOPE 270
 #endif
 typedef struct { uint16_t cost; uint8_t needs[2]; const char *name; } TechInfo;
 #define TECH_TABLE { \

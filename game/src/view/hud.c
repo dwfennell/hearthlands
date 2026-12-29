@@ -332,6 +332,12 @@ static void draw_book(const Menu *m, const Game *g)
     for (int i = m->top; i < m->count && i < m->top + MENU_ROWS; i++) list_line(m, i, x, y + (i - m->top) * LINE + 8);
     if (m->top > 0) text(right - 9, y + 8, STYLE_FAINT, "^");
     if (m->top + MENU_ROWS < m->count) text(right - 9, y + (MENU_ROWS - 1) * LINE + 8, STYLE_FAINT, "v");
+    if (m->about[0][0]) {
+        int below = y + (m->count < MENU_ROWS ? m->count : MENU_ROWS) * LINE + 4;
+        box(x, below, BOOK_RIGHT - 10, below + 1, PAL_STONE_DK);
+        text(x, below + 13, STYLE_GOLD, m->about[0]);
+        text(x, below + 13 + LINE, STYLE_PLAIN, m->about[1]);
+    }
     if (help) draw_help(m, g);
     bottom_bar(BAR_TOP, 320, 0);
     text(MARGIN, 215, STYLE_PLAIN, m->note);

@@ -670,6 +670,7 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_SACKED && on_me) tell(p, "Raiders sack %s: %d gold lost!", city_name(g, e->what), e->extra);
                 if (mine) tell_find(p, g, e);
                 if (e->kind == EVENT_WAR && on_me) tell(p, "The %s declare war on you!", who);
+                if (e->kind == EVENT_WARY && on_me) tell(p, "The %s are wary of your army.", who);
                 if (e->kind == EVENT_PEACE && (mine || on_me)) tell(p, "You are at peace with the %s.", player_name(g, mine ? e->other : e->who));
                 if (e->kind == EVENT_MET && (mine || on_me)) tell(p, "You meet the %s.", player_name(g, mine ? e->other : e->who));
                 if (e->kind == EVENT_FIGHT && on_me) tell(p, e->extra ? "%s beat your %s." : "%s fail against your %s.", who, e->foe == NOBODY ? "militia" : UNITS[e->foe].name);

@@ -83,7 +83,7 @@ def table(name, r):
         return rows(["", "Science", "First learn", "What it gives you"],
                     [[t["name"], t["cost"], ", ".join(n for n in t["needs"] if n), ", ".join(new[t["name"]])] for t in part])
     if name == "peoples":
-        return rows(["", "Good at", ""], [[p["name"], p["good_at"], f'{p["amount"]}%'] for p in r["peoples"]])
+        return rows(["", "Good at", "", "As rivals"], [[p["name"], p["good_at"], f'{p["amount"]}%', p["way"]] for p in r["peoples"]])
     if name == "governments":
         return rows(["", "Needs", "Good", "Bad"], [[g["name"], g["tech"], g["good"], g["bad"]] for g in r["governments"]])
     if name == "land":

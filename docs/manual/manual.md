@@ -270,15 +270,13 @@ Everyone has {HEALTH} health. The two sides trade blows until one is gone. A hur
 
 {table peoples}
 
-These hold for you and for your rivals. 
-
 ## Governments
 
 Everyone starts as a Chiefdom. Change on the **Rule** page of the menu, once you know how.
 
 {table governments}
 
-Each change brings {UNREST_TURNS} turns of unrest, when nothing is made or learned. The Hall of Laws and the Great Charter, two of the wonders, make governments easier.
+Each change brings {UNREST_TURNS} turns of unrest, when nothing is made or learned.
 
 # Wonders
 
@@ -309,7 +307,9 @@ Learn Currency, make a caravan and choose a city.
 
 You are at peace with everyone you meet. For {TRUCE_TURNS} turns after meeting or making peace, nobody can declare war on the other.
 
-Open **Rivals** in the menu to see who is stronger, how much land they hold and how many capitals. There you can also declare war or offer peace.
+**Rivals** in the menu tells who is stronger and what they are like. There you can also declare war or offer peace.
+
+**Rivals watch their borders.** If they see an army near a city, even in peace, they call up guards and build walls.
 
 ![Know your rivals](rivals.png)
 

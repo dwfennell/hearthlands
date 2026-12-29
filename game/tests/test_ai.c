@@ -195,8 +195,100 @@ static void joining_a_city_brings_its_people(void)
     CHECK(city_join(&g, city, unit) && !g.units[unit].active && g.cities[city].population == 1 + SETTLER_PEOPLE);
 }
 
+// A rival city with one guard, at peace, and an army of player 0 camped `away` tiles from it.
+static int camp_beside(int away)
+{
+    world();
+    settle_at(0, 42, 42);
+    int city = settle_at(1, 20, 20);
+    put(U_SPEARMAN, 1, 20, 20);
+    crowd(city, 8);
+    g.players[1].techs = 1 << K_BRONZE;
+    g.players[0].relation[1] = g.players[1].relation[0] = PEACE;
+    for (int i = 0; i < 6; i++) unit_order(&g, put(U_SWORDSMAN, 0, 20 + away, 17 + i), ORDER_FORTIFY);
+    unit_reveal(&g, 1, (Point){20, 20}, 6);
+    units_see(&g);
+    return city;
+}
+
+static int soldiers_near(int player, Point at)
+{
+    int n = 0;
+    for (int i = 0; i < g.unit_count; i++) {
+        const Unit *u = &g.units[i];
+        n += u->active && u->owner == player && unit_is_soldier(u->type) && abs(u->at.x - at.x) <= 2 && abs(u->at.y - at.y) <= 2;
+    }
+    return n;
+}
+
+// Even in peace, soldiers gathering beside a city are answered, and their owner hears of it once.
+static void an_army_at_the_border_makes_a_rival_wary(void)
+{
+    int told = 0, near = 0, far = 0;
+    camp_beside(4);
+    put(U_SCOUT, 1, 22, 20);                    // it only knows what it sees
+    for (int turn = 0; turn < 15; turn++) {
+        game_end_turn(&g);
+        for (int i = 0; i < g.event_count; i++) told += g.events[i].kind == EVENT_WARY && g.events[i].who == 1 && g.events[i].other == 0;
+    }
+    near = soldiers_near(1, (Point){20, 20});
+    camp_beside(14);
+    for (int turn = 0; turn < 15; turn++) {
+        game_end_turn(&g);
+        for (int i = 0; i < g.event_count; i++) CHECK(g.events[i].kind != EVENT_WARY);
+    }
+    far = soldiers_near(1, (Point){20, 20});
+    CHECK_MSG(told == 1, "told %d times", told);
+    CHECK_MSG(near >= 3 && near > far, "%d soldiers with an army near, %d without", near, far);
+}
+
+// Over many games the peoples go about it in ways that can be told apart.
+static void peoples_have_their_own_ways(void)
+{
+    int games[PEOPLES] = {0}, first[PEOPLES] = {0}, wars[PEOPLES] = {0};
+    for (int seed = 1; seed <= 12; seed++) {
+        game_setup_with(&g, &(GameSetup){.seed = seed, .players = 4, .difficulty = 1, .people = {ASHFOLK, TIDEWARDENS, OAKHOLDERS, FROSTMERE}});
+        g.players[0].human = 0;
+        bool fought[4] = {false};
+        for (int p = 0; p < 4; p++) games[g.players[p].nature]++;
+        while (g.turn < 90 && !g.win_kind) {
+            game_end_turn(&g);
+            for (int i = 0; i < g.event_count; i++) {
+                const Event *e = &g.events[i];
+                if (e->kind != EVENT_WAR || e->who > 3) continue;
+                wars[g.players[e->who].nature]++;
+                if (!fought[e->who]) first[g.players[e->who].nature] += 90 - g.turn;
+                fought[e->who] = true;
+            }
+        }
+    }
+    CHECK_MSG(wars[ASHFOLK] > wars[TIDEWARDENS] && wars[ASHFOLK] > wars[FROSTMERE], "wars: Ashfolk %d, Tidewardens %d, Frostmere %d", wars[ASHFOLK], wars[TIDEWARDENS], wars[FROSTMERE]);
+    CHECK_MSG(first[ASHFOLK] > first[TIDEWARDENS] * 2, "raids come early: %d, %d", first[ASHFOLK], first[TIDEWARDENS]);
+}
+
+// A rival has enough teams of workers for its land, and they do not stand about.
+static void rivals_improve_their_land(void)
+{
+    int worked = 0, done = 0;
+    for (int seed = 1; seed <= 8; seed++) {
+        game_setup(&g, seed, 4, 1);
+        g.players[0].human = 0;
+        while (g.turn < 90 && !g.win_kind) game_end_turn(&g);
+        for (int y = 0; y < map_size; y++) for (int x = 0; x < map_size; x++) {
+            const Tile *t = &g.tiles[y][x];
+            if (!t->worked || t->density || !map_buildable(&g, x, y)) continue;
+            worked++;
+            done += t->improved || t->fort;
+        }
+    }
+    CHECK_MSG(done * 100 >= worked * 48, "%d of %d", done, worked);
+}
+
 int main(void)
 {
+    RUN(an_army_at_the_border_makes_a_rival_wary);
+    RUN(peoples_have_their_own_ways);
+    RUN(rivals_improve_their_land);
     RUN(joining_a_city_brings_its_people);
     RUN(settlers_with_little_room_settle_closer);
     RUN(settlers_with_no_room_go_home);

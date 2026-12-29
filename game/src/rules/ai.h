@@ -4,8 +4,11 @@
 
 #include "types.h"
 
+// What a people is known for.
+typedef enum { RAIDS, TRADES, LEARNS, BUILDS, SPREADS, HOLDS } Habit;
 typedef struct {
     uint8_t war, expand, science;           // 0 to 10
+    uint8_t habit;                          // a Habit
 } Nature;
 // How each people thinks. What it is good at is in rules.h.
 extern Nature NATURE[PEOPLES];              // not const, so the simulator can tune it

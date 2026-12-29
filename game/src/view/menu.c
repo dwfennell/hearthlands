@@ -19,7 +19,7 @@
 void menu_clear(Menu *m, const char *title)
 {
     m->count = m->column = 0;
-    m->info[0][0] = m->info[1][0] = m->note[0] = m->foot[0] = 0;
+    m->info[0][0] = m->info[1][0] = m->about[0][0] = m->about[1][0] = m->note[0] = m->foot[0] = 0;
     SAY(m->title, "%s", title);
 }
 
@@ -251,9 +251,13 @@ void menu_rivals(Menu *m, const Game *g)
     if (p >= 0) {
         m->team = p;
         if (g->players[p].people) SAY(m->note, "%s. %s.", GOVERNMENT[government_of(g, p)].name, PEOPLE[g->players[p].people - 1].good_at);
+        if (g->players[p].people && !g->players[p].human) {
+            SAY(m->about[0], "%s.", PEOPLE[g->players[p].people - 1].way);
+            if (g->players[p].wary >> g->now & 1) SAY(m->about[1], "They are wary of your army.");
+        }
         if (g->players[g->now].relation[p] == WAR) SAY(m->foot, "A:offer peace  B:close");
         else if (war_allowed(g, g->now, p)) SAY(m->foot, "A:declare war  B:close");
-        else SAY(m->foot, "Treaty: %d more turns  B:close", TRUCE_TURNS - g->players[g->now].since[p]);
+        else SAY(m->foot, "Treaty: %d turns  B:close", TRUCE_TURNS - g->players[g->now].since[p]);
     } else SAY(m->foot, "B:close");
 }
 
