@@ -96,46 +96,78 @@ def effects():
     save("turn", mix(0.7, (0, bell(69, 0.7)), (0.05, bell(76, 0.6) * .5)), 0.35)
 
 
+BEAT = 0.62
+CHORDS = {"D": (38, 57, 62, 66), "G": (43, 59, 62, 67), "A": (45, 57, 61, 64), "Bm": (47, 59, 62, 66), "Em": (40, 59, 64, 67),
+          "F#m": (42, 57, 61, 66), "F#": (42, 58, 61, 66), "C": (36, 60, 64, 67)}
+
+# Tunes: a note and how many beats it lasts. 0 is a rest.
+OPENING = [(78, 2), (76, 1), (74, 3), (71, 1), (74, 1), (76, 1), (78, 3), (74, 2), (78, 1), (79, 2), (78, 1), (76, 3)]
+MIDDLE = [(81, 2), (78, 1), (76, 1), (78, 1), (73, 1), (74, 2), (71, 1), (67, 3),
+          (66, 1), (71, 1), (74, 1), (79, 2), (74, 1), (76, 2), (73, 1), (74, 3)]
+ENDING = [(71, 1), (74, 1), (79, 1), (78, 3), (76, 2), (71, 1), (74, 3),
+          (79, 1), (78, 1), (74, 1), (76, 2), (73, 1), (74, 3), (0, 3)]
+NIGHT = [(66, 2), (71, 1), (74, 2), (71, 1), (69, 3), (69, 1), (71, 1), (73, 1),
+         (74, 2), (73, 1), (71, 2), (67, 1), (64, 1), (67, 1), (71, 1), (70, 3),
+         (78, 2), (76, 1), (76, 1), (73, 1), (69, 1), (74, 2), (71, 1), (69, 2), (66, 1),
+         (67, 1), (71, 1), (76, 1), (74, 2), (71, 1), (72, 2), (76, 1), (74, 3)]
+MORNING = [(79, 1), (83, 1), (81, .5), (79, .5), (78, 2), (74, 1), (76, 1), (79, 1), (78, .5), (76, .5), (76, 3),
+           (74, 1), (79, 1), (83, 1), (81, 2), (78, 1), (79, 1), (76, 1), (72, 1), (74, 3),
+           (83, 1.5), (81, .5), (79, 1), (78, 2), (74, 1), (76, 1), (79, 1), (81, 1), (83, 3),
+           (79, 1), (81, .5), (79, .5), (76, 1), (79, 2), (74, 1), (76, 1), (73, 1), (76, 1), (81, 3)]
+LOW_OPENING = [(n - 12, beats) for n, beats in OPENING]
+
+# How the harp goes along with a tune: in which half beat it plays which note of the chord.
+FLOWING = ((1, 0), (2, 1), (3, 2), (4, 1), (5, 2))
+SPARSE = ((2, 0), (4, 2))
+
+# The parts of the song: chords, one for each bar; tune; harp; how loud the strings are;
+# whether a second harp joins the tune; and for how many bars the harp plays an octave higher.
+PARTS = (
+    ("D D G D Bm G A A D F#m G Em Bm G A D G D Em Bm G A D D", OPENING + [(0, 3)] + MIDDLE + ENDING, FLOWING, 1, False, 0),
+    ("Bm G D A Bm G Em F# Bm A G D Em Bm C D", NIGHT, SPARSE, 1.15, False, 0),
+    ("G D Em C G D C D Em Bm C G C G A A", MORNING, FLOWING, .9, True, 0),
+    ("D D G D Bm G A A G D Em Bm G A D D", LOW_OPENING + [(69, 1), (73, 1), (76, 1)] + ENDING, FLOWING, 1.2, False, 8),
+)
+
+
 def music():
-    """A slow tune for harp over soft low strings, in D. It loops without a seam."""
-    beat, bars = 0.62, 24
-    total = beat * 3 * bars
-    out = np.zeros(int(RATE * (total + 4)))
+    """A slow waltz for harp over soft low strings, in four parts. It loops without a seam."""
+    bars = sum(len(part[0].split()) for part in PARTS)
+    out = np.zeros(int(RATE * (BEAT * 3 * bars + 4)))
 
     def put(start, x, volume):
         at = int(start * RATE)
         x = x[:len(out) - at]
         out[at:at + len(x)] += x * volume
 
-    chords = {"D": (38, 57, 62, 66), "G": (43, 59, 62, 67), "A": (45, 57, 61, 64), "Bm": (47, 59, 62, 66),
-              "Em": (40, 59, 64, 67), "F#m": (42, 57, 61, 66)}
-    song = ("D D G D Bm G A A D F#m G Em Bm G A D G D Em Bm G A D D").split()
-    tune = [(78, 2), (76, 1), (74, 3), (71, 1), (74, 1), (76, 1), (78, 3),
-            (74, 2), (78, 1), (79, 2), (78, 1), (76, 3), (0, 3),
-            (81, 2), (78, 1), (76, 1), (78, 1), (73, 1), (74, 2), (71, 1), (67, 3),
-            (66, 1), (71, 1), (74, 1), (79, 2), (74, 1), (76, 2), (73, 1), (74, 3),
-            (71, 1), (74, 1), (79, 1), (78, 3), (76, 2), (71, 1), (74, 3),
-            (79, 1), (78, 1), (74, 1), (76, 2), (73, 1), (74, 3), (0, 3)]
-    for bar, name in enumerate(song):
-        start = bar * 3 * beat
-        low, *upper = chords[name]
-        put(start, pluck(low, 3.2, .2), .55)
-        for i, n in enumerate((upper[0], upper[1], upper[2], upper[1], upper[2])):
-            put(start + (i + 1) * beat / 2, pluck(n, 1.6, .25), .22)
-        t = seconds(3 * beat + 0.8)
-        swell = np.minimum(1, t / 0.8) * np.minimum(1, (t[-1] - t) / 0.8)
-        for n in (low + 12, upper[0], upper[2]):
-            for detune in (-0.05, 0.05):
-                put(start, np.sin(2 * np.pi * pitch(n + detune) * t) * swell, .028)
-    at = 0
-    for n, beats in tune:
-        if n:
-            put(at * beat, pluck(n, min(2.6, beats * beat + 1.2), .5), .5)
-        at += beats
-    assert at == bars * 3, at
-    loop = int(RATE * total)
+    begin = 0
+    for song, tune, harp, strings, second, high_bars in PARTS:
+        song = song.split()
+        for bar, name in enumerate(song):
+            start = begin + bar * 3 * BEAT
+            low, *upper = CHORDS[name]
+            put(start, pluck(low, 3.2, .2), .55)
+            for half_beat, n in harp:
+                put(start + half_beat * BEAT / 2, pluck(upper[n] + (12 if bar < high_bars else 0), 1.6, .25), .22)
+            t = seconds(3 * BEAT + 0.8)
+            swell = np.minimum(1, t / 0.8) * np.minimum(1, (t[-1] - t) / 0.8)
+            for n in (low + 12, upper[0], upper[2]):
+                for detune in (-0.05, 0.05):
+                    put(start, np.sin(2 * np.pi * pitch(n + detune) * t) * swell, .028 * strings)
+        at = 0
+        for n, beats in tune:
+            if n:
+                put(begin + at * BEAT, pluck(n, min(2.6, beats * BEAT + 1.2), .5), .5)
+            if n and second and beats >= 1:             # the nearest note of the chord below the tune
+                chord = {k % 12 for k in CHORDS[song[int(at // 3)]]}
+                under = next(k for k in range(n - 3, n - 16, -1) if k % 12 in chord)
+                put(begin + at * BEAT, pluck(under, min(2.2, beats * BEAT + 1), .4), .2)
+            at += beats
+        assert at == len(song) * 3, at
+        begin += len(song) * 3 * BEAT
+    loop = int(RATE * begin)
     out[:len(out) - loop] += out[loop:]             # the last notes ring into the start
-    save("music", out[:loop], 0.6)
+    save("music", out[:loop], 0.65)
 
 
 if __name__ == "__main__":
