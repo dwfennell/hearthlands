@@ -69,7 +69,7 @@
 #define IMPROVE_TABLE { \
     [T_COAST] = {2, 0, 0}, [T_GRASS] = {2, 0, 0}, [T_PLAINS] = {2, 0, 0}, \
     [T_FOREST] = {0, 2, 0}, [T_HILLS] = {0, 3, 0} }
-#define ROAD_TRADE 1                // for a worked tile with a road
+#define LINK_TRADE 2                // in a city, for each one joined to it by road, up to LINKS_MAX
 
 // Found here and there on the map. A city that works the tile holds what is there, and
 // so does a soldier in a fort on it.

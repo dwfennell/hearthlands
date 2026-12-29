@@ -375,18 +375,54 @@ static void rivals_go_up_and_wide(void)
 
 // --- Something to do for workers ---
 
-static void after_the_farms_come_roads(void)
+static void a_farm_is_all_that_worked_land_wants(void)
 {
     int w = town();
     p.selected = w;
     LandView v = player_land(&p, &g);
     Point at = first(v, MARK_TO_DO);
-    g.tiles[at.y][at.x].improved = 1;               // a farm, but no road to it
-    CHECK(land_mark(&g, v, at.x, at.y) == MARK_TO_DO);
+    Yield before = tile_yield(&g.tiles[at.y][at.x]);
+    g.tiles[at.y][at.x].road = 1;                   // a road alone pays nothing
+    CHECK(tile_yield(&g.tiles[at.y][at.x]).trade == before.trade && land_mark(&g, v, at.x, at.y) == MARK_TO_DO);
+    g.tiles[at.y][at.x].road = 0;
+    g.tiles[at.y][at.x].improved = 1;
     g.units[w].at = p.focus.cursor = at;
-    CHECK(hint_has("A:build a road") && info_has("+1 trade"));
-    g.tiles[at.y][at.x].road = 1;
-    CHECK(land_mark(&g, v, at.x, at.y) == MARK_NONE);
+    CHECK(land_mark(&g, v, at.x, at.y) == MARK_NONE && !hint_has("road") && !info_has("trade"));
+}
+
+static void joined_cities_trade(void)
+{
+    int c = city_of(4, false);
+    int alone = g.cities[c].trade;
+    for (int links = 1; links <= LINKS_MAX + 2; links++) {
+        g.cities[c].links = links;
+        workers_prepare(&g);
+        for (int i = 0; i < g.city_count; i++) workers_city(&g, i);
+        CHECK(g.cities[c].trade == alone + LINK_TRADE * (links < LINKS_MAX ? links : LINKS_MAX));
+    }
+}
+
+static void the_card_says_which_land_is_in_reach(void)
+{
+    town();
+    TileCard c;
+    int near = 0;
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) {
+        const Tile *t = &g.tiles[y][x];
+        if (t->density || !land_card(&g, (Point){x, y}, &c)) continue;
+        int away = 99;                              // from the nearest house, counting a diagonal as one
+        for (int v = 0; v < MAP_SIZE; v++) for (int u = 0; u < MAP_SIZE; u++) if (g.tiles[v][u].density) {
+            int d = abs(u - x) > abs(v - y) ? abs(u - x) : abs(v - y);
+            if (d < away) away = d;
+        }
+        bool reach = away <= FIELD_RANGE && map_buildable(&g, x, y);
+        CHECK(reach == (city_reaching(&g, x, y) == 0));
+        CHECK((strstr(c.user, "In reach of") != NULL) == (reach && !t->worked));
+        near += reach;
+    }
+    CHECK_MSG(near >= 20, "%d", near);
+    g.cities[0].owner = 1;                          // what others can reach is their secret
+    for (int y = 16; y < 25; y++) for (int x = 16; x < 25; x++) CHECK(!land_card(&g, (Point){x, y}, &c) || !strstr(c.user, "In reach"));
 }
 
 static void workers_in_town_help(void)
@@ -513,7 +549,7 @@ static void the_card_names_the_city_that_works_it(void)
         const Tile *t = &g.tiles[y][x];
         if (!land_card(&g, (Point){x, y}, &c)) continue;
         bool worked = t->worked && !t->density;
-        CHECK(worked == (land_user(&g, (Point){x, y}) == 0) && worked == (c.user[0] != 0));
+        CHECK(worked == (land_user(&g, (Point){x, y}) == 0) && worked == (strstr(c.user, "Worked by") != NULL));
         if (worked) { named++; CHECK(strstr(c.user, city_name(&g, 0)) != NULL); }
     }
     CHECK_MSG(named == 5, "%d", named);
@@ -526,7 +562,7 @@ static void the_card_describes_the_land(void)
     TileCard c;
     g.tiles[24][30] = (Tile){.terrain = T_FOREST, .improved = 1, .river = 1, .road = 1, .city = NO_CITY, .seen = 1};
     CHECK(land_card(&g, at, &c) && !strcmp(c.name, "Forest, river") && !strcmp(c.built, "Lumber camp, road"));
-    CHECK(c.gives.food == 2 && c.gives.production == 4 && c.gives.trade == 2 && c.cover == COVER_PERCENT);
+    CHECK(c.gives.food == 2 && c.gives.production == 4 && c.gives.trade == 1 && c.cover == COVER_PERCENT);
     g.tiles[24][30] = (Tile){.terrain = T_MOUNTAIN, .city = NO_CITY, .seen = 1};
     CHECK(land_card(&g, at, &c) && !strcmp(c.name, "Mountains") && !c.built[0]);
     CHECK(!c.gives.food && !c.gives.production && !c.gives.trade && !c.cover);
@@ -721,7 +757,7 @@ int main(void)
     RUN(tall_cities_take_less_land); RUN(it_grows_where_the_marker_is); RUN(the_marker_can_be_moved);
     RUN(someone_in_the_way_does_not_move_the_marker); RUN(the_choice_moves_the_marker); RUN(a_city_goes_on_the_way_last_picked); RUN(sideways_does_nothing_to_a_city);
     RUN(the_c_buttons_move_the_marker); RUN(rivals_go_up_and_wide);
-    RUN(the_city_screen_says_what_comes_next); RUN(the_city_screen_fits); RUN(long_words_wrap); RUN(the_camera_makes_room_for_the_list); RUN(after_the_farms_come_roads);
+    RUN(the_city_screen_says_what_comes_next); RUN(the_city_screen_fits); RUN(long_words_wrap); RUN(the_camera_makes_room_for_the_list); RUN(a_farm_is_all_that_worked_land_wants); RUN(joined_cities_trade); RUN(the_card_says_which_land_is_in_reach);
     RUN(workers_in_town_help); RUN(the_menu_offers_to_help); RUN(idle_workers_go_and_help);
     RUN(nobody_is_sent_to_farm_the_middle); RUN(a_worker_among_houses_is_told_why);
     RUN(a_worker_on_worked_land_can_build); RUN(a_worker_offers_a_road_to_the_next_town); RUN(the_card_describes_the_land); RUN(the_card_names_the_city_that_works_it);

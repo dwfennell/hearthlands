@@ -104,11 +104,13 @@ Choose **New game**, then set it up. Left and right change a line, and START beg
 
 # The land
 
-People in a city work the land around its houses. Each works one tile, and eats 1 food. Put the cursor on a tile and the card in the corner says which city works it.
+People in a city work the land around its houses. Each works one tile, and eats 1 food. They walk up to {FIELD_RANGE} tiles from the nearest house, so a city that spreads reaches more. Between two cities, the nearer houses decide.
+
+Put the cursor on a tile, and the card in the corner says which city works it or could. The city screen dims land out of reach.
 
 {table land}
 
-**A river** adds {RIVER_FOOD} food and {RIVER_TRADE} trade to any land. **A road** adds {ROAD_TRADE} trade to land that people work.
+**A river** adds {RIVER_FOOD} food and {RIVER_TRADE} trade to any land.
 
 ## Things worth finding
 
@@ -125,7 +127,7 @@ They are yours when your people work the tile, or when your soldier stands in a 
 {sprites worker:Workers field0:Farm lumber0:Lumber mine0:Mine fishery:Fishery}
 
 - **Improve the land.** It takes {IMPROVE_TURNS} turns. Do it where people work: a marker shows the way.
-- **Lay roads.** One tile takes {ROAD_TURNS} turn. Everyone goes twice as far along roads, and cities joined by road have room for more people.
+- **Lay roads.** One tile takes {ROAD_TURNS} turn. Everyone goes twice as far along roads, and each city earns {LINK_TRADE} trade for every city joined to it by road, up to {LINKS_MAX}. A road to a farm brings nothing.
 - **Build forts.** A fort takes {FORT_TURNS} turns and needs Masonry. With Feudalism it is a castle.
 - **Help in town.** One team in each city can add {HELP_PRODUCTION} production.
 - **Work by themselves.** Choose this and they find their own jobs.

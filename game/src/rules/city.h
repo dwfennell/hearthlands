@@ -12,6 +12,7 @@ Yield improve_yield(const Tile *t);             // what improving it adds
 bool city_middle(const City *c, int x, int y);   // beside the center: kept for houses, not farms
 bool city_has(const City *c, BuildingType b);
 void city_helpers(const Game *g, bool helped[MAX_CITIES]);   // which ones have workers in town, lending a hand
+int  city_reaching(const Game *g, int x, int y);              // whose people could work that open tile: the nearest houses decide
 bool city_can_build_at(const Game *g, int city, Point at);    // new houses beside its own, or taller ones
 Point city_spot(const City *c);                 // the marker: where it builds when it grows
 void city_plan(Game *g, int city);              // puts the marker somewhere it can build, if it is not

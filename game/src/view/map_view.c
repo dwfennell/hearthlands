@@ -234,8 +234,8 @@ static inline int ground_sprite(const Tile *t, int x, int y, int waves)
     static const uint8_t FLOOR[] = {[T_COAST] = SPR_COAST, [T_FOREST] = SPR_FOREST_FLOOR, [T_HILLS] = SPR_HILL_FLOOR, [T_MOUNTAIN] = SPR_MOUNTAIN_FLOOR};
     switch (t->terrain) {
     case T_OCEAN: return SPR_OCEAN + ((x * 5 + y * 3 + waves) & 3);
-    case T_GRASS: return (t->worked ? SPR_FIELD : SPR_GRASS) + (variant(x, y) & 1);
-    case T_PLAINS: return (t->worked ? SPR_FIELD : SPR_PLAINS) + (variant(x, y) & 1);
+    case T_GRASS: return (t->improved ? SPR_FIELD : SPR_GRASS) + (variant(x, y) & 1);
+    case T_PLAINS: return (t->improved ? SPR_FIELD : SPR_PLAINS) + (variant(x, y) & 1);
     }
     return FLOOR[t->terrain];
 }
@@ -383,7 +383,7 @@ static void draw_yields(const MapPicture *p, int row0, int row1, int col0, int c
                 EACH_COLUMN(row, x, y) {
                     if (!map_inside(x, y) || !land_mark(p->game, p->land, x, y)) continue;
                     const Tile *t = &p->game->tiles[y][x];
-                    Yield gives = p->land.mode == LAND_CITY ? tile_yield(t) : land_work_gives(t);
+                    Yield gives = p->land.mode == LAND_CITY ? tile_yield(t) : improve_yield(t);
                     int amounts[] = {gives.food, gives.production, gives.trade}, all = amounts[0] + amounts[1] + amounts[2];
                     int left = SCREEN_X + 16 - all * step / 2, top = SCREEN_Y + 7;
                     for (int k = 0; k < kind; k++) left += amounts[k] * step;
@@ -396,8 +396,15 @@ static void draw_yields(const MapPicture *p, int row0, int row1, int col0, int c
     }
 }
 
-// The land a city works, over any trees and hills. On its own screen the rest is
-// dimmed, and marks show where the next houses go and where else they could.
+// Looks closer only near the city, for speed.
+static inline bool reached(const Game *g, int city, int x, int y)
+{
+    const City *c = &g->cities[city];
+    return x >= c->low.x - FIELD_RANGE && x <= c->high.x + FIELD_RANGE && y >= c->low.y - FIELD_RANGE && y <= c->high.y + FIELD_RANGE && city_reaching(g, x, y) == city;
+}
+
+// The land a city works, over any trees and hills. On its own screen the land out of
+// its reach is dimmed, and marks show where the next houses go and where else they could.
 static void draw_city_land(const MapPicture *p, int row0, int row1, int col0, int col1, int origin_x, int origin_y)
 {
     const Game *g = p->game;
@@ -411,7 +418,7 @@ static void draw_city_land(const MapPicture *p, int row0, int row1, int col0, in
                 const Tile *t = &g->tiles[y][x];
                 bool worked = land_mark(g, p->land, x, y), could = pass != WORKED && city_can_build_at(g, city, (Point){x, y});
                 bool next = could && x == spot.x && y == spot.y;
-                if (pass == DIMMED && !worked && !could && !(t->density && t->city == city)) add(SPR_SHADE, SCREEN_X, SCREEN_Y, false);
+                if (pass == DIMMED && !worked && !could && !(t->density && t->city == city) && !reached(g, city, x, y)) add(SPR_SHADE, SCREEN_X, SCREEN_Y, false);
                 if (pass == WORKED && worked) add(SPR_MARK_WORKED, SCREEN_X, SCREEN_Y, false);
                 if (pass == COULD && could && !next) add(t->density ? SPR_RISE : SPR_PLUS, SCREEN_X, SCREEN_Y - (t->density ? 8 : 0), false);
                 if (pass == NEXT && next) add(SPR_MARK_TO_DO, SCREEN_X, SCREEN_Y, false);

@@ -158,7 +158,7 @@ def mark(color, width=2):
 
 
 def shade():
-    """Every other pixel dark, over land that the city on show has nothing to do with."""
+    """Every other pixel dark, over land out of reach of the city on show."""
     img = Image.new("RGBA", (32, 16), CLEAR)
     for py in range(16):
         half = 2 * (py + 1) if py < 8 else 2 * (16 - py)

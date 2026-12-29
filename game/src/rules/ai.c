@@ -913,11 +913,11 @@ static bool man_fort(Game *g, int unit)
     return walk(g, unit, field);
 }
 
-// A farm or a mine first, then a road to it, which brings trade.
+// Worked land with no farm, mine or fort yet.
 static bool wants_work(const Game *g, int player, int x, int y)
 {
     const Tile *t = &g->tiles[y][x];
-    return t->worked && !((t->improved || t->fort) && t->road) && g->cities[t->city].owner == player && !city_middle(&g->cities[t->city], x, y);
+    return t->worked && !(t->improved || t->fort) && g->cities[t->city].owner == player && !city_middle(&g->cities[t->city], x, y);
 }
 
 // Lays the next piece of the road that roads_plan has picked, or improves the nearest
@@ -933,8 +933,8 @@ static bool work(Game *g, int unit)
         unit_order(g, unit, ORDER_ROAD);
         return false;
     }
-    if (wants_work(g, u->owner, u->at.x, u->at.y) && (unit_can_improve(g, unit) || unit_can_road(g, unit))) {
-        unit_order(g, unit, unit_can_improve(g, unit) ? ORDER_IMPROVE : ORDER_ROAD);
+    if (wants_work(g, u->owner, u->at.x, u->at.y) && unit_can_improve(g, unit)) {
+        unit_order(g, unit, ORDER_IMPROVE);
         return false;
     }
     if (fort_wanted(u->at) && unit_can_fort(g, unit)) {

@@ -126,7 +126,7 @@ static void describe_order(Menu *m)
 {
     if (!m->count) return;
     int at = m->at < 0 || m->at >= m->count ? 0 : m->at, value = m->lines[at].value;
-    if (value == DO_ROUTE) SAY(m->note, "Joined cities each have room for %d more.", CONTENT_LINK);
+    if (value == DO_ROUTE) SAY(m->note, "Joined cities: +%d trade each, and more people.", LINK_TRADE);
     if (value == DO_ROAD) SAY(m->note, "Everyone goes twice as far along roads.");
     if (value == DO_FORT) SAY(m->note, "It helps whoever stands in it, so guard it.");
     if (value == DO_HELP) SAY(m->note, "One team of workers can help in each city.");

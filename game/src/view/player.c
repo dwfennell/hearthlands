@@ -717,7 +717,7 @@ static const char *worker_hint(const Game *g, int unit)
     const Unit *u = &g->units[unit];
     const Tile *t = &g->tiles[u->at.y][u->at.x];
     if (!u->moves) return "";
-    if (land_needs_work(g, u->at)) { SAY(does, "A:build a %s  ", t->improved || t->fort ? "road" : improve_name(t)); return does; }
+    if (land_needs_work(g, u->at)) { SAY(does, "A:build a %s  ", improve_name(t)); return does; }
     if (!t->density && land_for_houses(g, u->at)) return "Houses will go here  ";
     return t->density || t->improved || t->fort ? "Go to marked land  " : "Nobody works here  ";
 }
@@ -779,11 +779,11 @@ void player_info(const Player *p, const Game *g, char *out, int size)
         else if (u->type == U_WORKER && p->selected >= 0) {
             char gives[MENU_WIDTH + 2];
             const Tile *here = &g->tiles[u->at.y][u->at.x];
-            yield_words(gives, sizeof gives, land_work_gives(here));
+            yield_words(gives, sizeof gives, improve_yield(here));
             if (here->density && u->order == ORDER_FORTIFY) snprintf(out, size, "%s  helping in town", UNITS[u->type].name);
             else if (here->density) snprintf(out, size, "%s  Moves %d  Can't build on houses", UNITS[u->type].name, u->moves);
-            else if ((here->improved || here->fort) && here->road) snprintf(out, size, "%s  Moves %d", UNITS[u->type].name, u->moves);
-            else snprintf(out, size, "%s  Moves %d  A %s: +%s", UNITS[u->type].name, u->moves, here->improved || here->fort ? "road" : improve_name(here), gives);
+            else if (here->improved || here->fort) snprintf(out, size, "%s  Moves %d", UNITS[u->type].name, u->moves);
+            else snprintf(out, size, "%s  Moves %d  A %s: +%s", UNITS[u->type].name, u->moves, improve_name(here), gives);
         }
         else if (unit_is_civilian(u->type)) snprintf(out, size, "%s  Moves %d%s", UNITS[u->type].name, u->moves, DOING[u->order]);
         else if (unit_capacity(u->type)) snprintf(out, size, "%s  Health %d  Moves %d  %d aboard%s", UNITS[u->type].name, HEALTH - u->damage, u->moves, unit_cargo_count(g, unit), DOING[u->order]);

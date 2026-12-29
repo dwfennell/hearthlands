@@ -52,7 +52,6 @@ Yield tile_yield(const Tile *t)
         y.production += GOOD_YIELD[t->good].production;
         y.trade += GOOD_YIELD[t->good].trade;
     }
-    if (t->road) y.trade += ROAD_TRADE;
     return y;
 }
 
@@ -72,6 +71,8 @@ int city_crafts(const Game *g, int city)
     }
     return people;
 }
+
+static int links_used(const City *c) { return c->links < LINKS_MAX ? c->links : LINKS_MAX; }
 
 Yield improve_yield(const Tile *t) { return IMPROVED_YIELD[t->terrain]; }
 
@@ -138,7 +139,7 @@ void workers_city(Game *g, int city)
     }
 
     int food = CENTER_YIELD.food - c->population, production = CENTER_YIELD.production + (helped[city] ? HELP_PRODUCTION : 0);
-    int trade = CENTER_YIELD.trade + TOUCHING_TRADE * touching[city];
+    int trade = CENTER_YIELD.trade + TOUCHING_TRADE * touching[city] + LINK_TRADE * links_used(c);
     Point dock;
     if (wonder_holder(g, W_GARDENS) == c->owner) food += GARDEN_FOOD;
     if (wonder_holder(g, W_LIGHTHOUSE) == c->owner && city_dock(g, city, false, &dock)) trade += HARBOR_TRADE;
@@ -216,9 +217,10 @@ static bool suits(int from, int to)
     return from == to || (from == T_GRASS && to == T_PLAINS) || (from == T_PLAINS && to == T_GRASS);
 }
 
-// Would this city's people work that open tile? The nearest house decides, as in find_owners.
-static bool in_reach(const Game *g, int city, int x, int y)
+// The nearest house decides, as in find_owners.
+int city_reaching(const Game *g, int x, int y)
 {
+    if (!map_buildable(g, x, y) || g->tiles[y][x].density) return NO_CITY;
     int best = NO_CITY, nearest = 0xFF;
     for (int v = -FIELD_RANGE; v <= FIELD_RANGE; v++)
         for (int u = -FIELD_RANGE; u <= FIELD_RANGE; u++) {
@@ -226,7 +228,7 @@ static bool in_reach(const Game *g, int city, int x, int y)
             int owner = g->tiles[y + v][x + u].city, d = u * u + v * v;
             if (d < nearest || (d == nearest && owner < best)) nearest = d, best = owner;
         }
-    return best == city;
+    return best;
 }
 
 // Houses have covered an improved tile. It moves to the most fertile land that
@@ -240,7 +242,7 @@ static void move_improvement(Game *g, int city, Point from)
     EACH_NEAR(c, FIELD_RANGE, x, y) {
         Tile *t = &g->tiles[y][x];
         if (t->density || t->improved || t->fort || !suits(old->terrain, t->terrain) || !map_buildable(g, x, y)) continue;
-        if (city_middle(c, x, y) || !in_reach(g, city, x, y)) continue;
+        if (city_middle(c, x, y) || city_reaching(g, x, y) != city) continue;
         Yield land = tile_yield(t);
         int dx = x - from.x, dy = y - from.y;
         int score = 1000 + (land.food * 4 + land.production + land.trade) * FERTILE_PULL - (dx * dx + dy * dy);
@@ -443,8 +445,7 @@ void city_shrink(Game *g, int city, bool ruins)
 
 int city_content_limit(const Game *g, const City *c)
 {
-    int links = c->links < LINKS_MAX ? c->links : LINKS_MAX;
-    return CONTENT_BASE + (c->trade > 0 ? c->trade : 0) + CONTENT_LINK * links + (city_has(c, B_TEMPLE) ? CONTENT_TEMPLE : 0) +
+    return CONTENT_BASE + (c->trade > 0 ? c->trade : 0) + CONTENT_LINK * links_used(c) + (city_has(c, B_TEMPLE) ? CONTENT_TEMPLE : 0) +
            (city_has(c, B_WALLS) ? CONTENT_LANDMARK : 0) + (city_has(c, B_MONUMENT) ? CONTENT_LANDMARK : 0) +
            (wonder_here(g, c - g->cities, W_CATHEDRAL) ? CATHEDRAL_ROOM : 0);
 }
