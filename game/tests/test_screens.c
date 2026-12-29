@@ -113,11 +113,11 @@ static void peoples_can_be_chosen(void)
 {
     title_start(&t, NONE, -1, 7);
     title_open(&t, PAGE_SETUP);
-    int first = people_on("Your people");
-    CHECK(first < PEOPLES && t.menu.at == row_with("Start") && row_with(PEOPLE[first].good_at) >= 0);
-    press("Your people", (Input){.a = true});
-    int mine = people_on("Your people");
-    CHECK(mine == (first + 1) % PEOPLES && row_with(PEOPLE[mine].good_at) >= 0);
+    int first = people_on("You lead");
+    CHECK(first < PEOPLES && t.menu.at == row_with("Start") && title_shown(&t) == first);
+    press("You lead", (Input){.a = true});
+    int mine = people_on("You lead");
+    CHECK(mine == (first + 1) % PEOPLES && title_shown(&t) == mine);
     // Rivals are anyone until chosen, and nobody is chosen twice.
     int seen = 0;
     CHECK(people_on("Rival 1") == ANYONE);
@@ -129,8 +129,8 @@ static void peoples_can_be_chosen(void)
     CHECK(seen == ((1 << PEOPLES) - 1 - (1 << mine)) && people_on("Rival 1") == ANYONE);
     press("Rival 1", (Input){.a = true});
     int rival = people_on("Rival 1");
-    CHECK(row_with(PEOPLE[rival].good_at) >= 0);                    // shows what the chosen line is good at
-    for (int i = 0; i < PEOPLES; i++) { press("Your people", (Input){.a = true}); CHECK(people_on("Your people") != rival && people_on("Your people") < PEOPLES); }
+    CHECK(title_shown(&t) == rival);                                // shows what the chosen line is good at
+    for (int i = 0; i < PEOPLES; i++) { press("You lead", (Input){.a = true}); CHECK(people_on("You lead") != rival && people_on("You lead") < PEOPLES); }
     CHECK(title_game(&t).people[1] == rival && title_game(&t).people[2] == ANYONE);
     CHECK(row_with("Rival 3") >= 0 && row_with("Rival 4") < 0);
     press("Rivals", (Input){.a = true});
@@ -147,7 +147,7 @@ static void friends_can_join(void)
     CHECK(title_game(&t).humans == 1 && title_game(&t).players == 4);
     press("Rival 1", (Input){.a = true});
     press("Players", (Input){.a = true});
-    CHECK(t.humans == 2 && t.rivals == 2 && row_with("Your people") < 0 && row_with("Player 1") >= 0 && row_with("Player 2") >= 0 && row_with("Player 3") < 0);
+    CHECK(t.humans == 2 && t.rivals == 2 && row_with("You lead") < 0 && row_with("Player 1") >= 0 && row_with("Player 2") >= 0 && row_with("Player 3") < 0);
     CHECK(row_with("Rival 1") > row_with("Player 2") && row_with("Rival 3") < 0);
     CHECK(people_on("Player 1") < PEOPLES && people_on("Player 2") < PEOPLES && people_on("Player 1") != people_on("Player 2"));
     for (int i = 0; i < PEOPLES; i++) { press("Player 2", (Input){.a = true}); CHECK(people_on("Player 2") < PEOPLES && people_on("Player 2") != people_on("Player 1")); }
@@ -161,7 +161,7 @@ static void friends_can_join(void)
     press("Rivals", (Input){.a = true});
     CHECK(t.rivals == 0);                                           // no seat left
     press("Players", (Input){.a = true});
-    CHECK(t.humans == 1 && row_with("Your people") >= 0);
+    CHECK(t.humans == 1 && row_with("You lead") >= 0);
     press("Players", (Input){.dir = {1, 0}});
     CHECK(press("Rivals", (Input){.a = true}) == TITLE_WAITING && t.rivals == 1 && people_on("Rival 1") == ANYONE);
     press("Rivals", (Input){.dir = {-1, 0}});
@@ -174,9 +174,14 @@ static void the_title_fits(void)
 {
     title_start(&t, NONE, -1, MAP_NUMBERS);
     title_open(&t, PAGE_SETUP);
-    for (int i = 0; i < 300; i++) {
-        CHECK(t.menu.count <= MENU_ROWS + 1);
-        for (int k = 0; k < t.menu.count; k++) CHECK(strlen(t.menu.lines[k].text) <= TITLE_WIDTH);
+    for (int i = 0; i < 600; i++) {
+        CHECK(t.menu.count <= MENU_ROWS);
+        for (int k = 0; k < t.menu.count; k++) {
+            const char *text = t.menu.lines[k].text, *value = strchr(text, '\t');
+            CHECK_MSG(value ? value - text < SETUP_VALUE && strlen(value + 1) <= SETUP_ROOM : strlen(text) <= SETUP_VALUE + SETUP_ROOM, "%s", text);
+        }
+        CHECK_MSG(t.menu.about[0][0] && strlen(t.menu.about[0]) <= MENU_WIDTH && strlen(t.menu.about[1]) <= MENU_WIDTH, "%s / %s", t.menu.about[0], t.menu.about[1]);
+        CHECK(strstr(t.menu.foot, "B:back"));
         CHECK(t.humans >= 1 && t.humans + t.rivals <= MAX_PLAYERS);
         title_update(&t, i % 7 ? (Input){.dir = {1, 0}} : (Input){.dir = {0, 1}}, i, 1);
         title_update(&t, (Input){0}, i, 1);

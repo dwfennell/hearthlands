@@ -180,7 +180,13 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 #define FORT_TECH K_MASONRY
 #define CASTLE_TECH K_FEUDALISM
 #define FORTIFY_PERCENT 40
+// Whoever wins this many fights becomes a veteran, and later elite. Percent better, both ways.
+#define VETERAN_WINS 2
 #define VETERAN_PERCENT 25
+#define ELITE_WINS 5
+#ifndef ELITE_PERCENT
+#define ELITE_PERCENT 50
+#endif
 #define SPEAR_PERCENT 60            // spearmen and pikemen against riders
 #define SIEGE_PERCENT 60            // catapults and cannons against a city center or a fort
 #ifndef MILITIA_BASE
@@ -280,6 +286,8 @@ typedef struct {
     [U_GALLEON]   = {0, 18, 6, 0, 55, K_GUNPOWDER, U_GALLEON, "Galleon"}, \
     [U_IRONCLAD]  = {32, 30, 6, 2, 115, K_INDUSTRY, U_IRONCLAD, "Ironclad"}, \
     [U_CARAVAN]   = {0, 0, 2, 0, CARAVAN_COST, K_CURRENCY, U_CARAVAN, "Caravan"} }
+// What a unit can become instead, for a person to choose.
+#define ALSO_TABLE {[U_WARRIOR] = U_SWORDSMAN, [U_ARCHER] = U_MUSKETEER}
 #define GALLEY_ROOM 4               // units it can carry
 #define GALLEON_ROOM 6
 

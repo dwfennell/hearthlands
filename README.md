@@ -57,7 +57,8 @@ There are four ways to win:
 | ![Red Winterwell, where a great person was just born](docs/demo/shots/rise.png) | ![Red soldiers and catapults attack blue Highstone](docs/demo/shots/war.png) |
 | ![An island full of fields and houses, with surf along its shore](docs/demo/shots/sea.png) | ![The city screen, with units and buildings to make](docs/demo/shots/city.png) |
 | ![A great person in a long robe stands in Icewater, under a yellow arrow](docs/demo/shots/great.png) | ![A stone fort guards the fields between red and blue towns](docs/demo/shots/fort.png) |
-| ![The title screen, with gold letters and a cartridge sticker](docs/demo/shots/title.png) | ![The setup screen: players, rivals, peoples, difficulty, world and map](docs/demo/shots/setup.png) |
+| ![The title screen, with gold letters and a cartridge sticker](docs/demo/shots/title.png) | ![The setup screen, with the leader of the Tidewardens, what they are good at, and some of their units](docs/demo/shots/setup.png) |
+| ![The orders of a unit of warriors: a portrait, strength, health, experience, and what they can become](docs/demo/shots/soldier.png) | ![The orders of a caravan, and the cities it can trade with](docs/demo/shots/caravan.png) |
 
 ## Play it
 
@@ -70,21 +71,22 @@ On other systems, open `game/game.z64` in Ares.
 
 | N64 | `./play` keyboard | What it does |
 |---|---|---|
-| Stick or D-pad | Arrows (two together for a diagonal) | Move the cursor or the selected unit |
+| Stick or D-pad | Arrows (two together for a diagonal) | Move the cursor, or point where the selected unit should go |
 | C-buttons | W A S D | Look around the map |
-| A | Space | Select; open a unit's orders or a city |
-| B | X | Let go or go back; hold to hurry the rivals |
-| R | R | Next idle city, then the next unit that needs you; in a city, buy |
+| A | Space | Go where you point; select; open a unit's orders or a city |
+| B | X | Cancel, let go or go back; hold to hurry the rivals |
+| R | R | Next idle city, then the next unit that needs you, then "Next turn?": again ends the turn; in a city, buy |
 | C-buttons, in a city | W A S D | Pick where to grow: new land, or a house that can go taller |
 | Z | Z | Soldiers hold and dig in, others wait this turn; in a city, let it choose for itself |
 | L | Q | Menu: your realm, cities, rivals, wonders, rule and help |
-| Start | Return | End the turn, at any time |
+| Start | Return | End the turn at once, at any time |
 
 With several players, the next one presses A when they are ready, on their own
 controller or on the first. Peace between two players needs a yes from both.
 
-Walk into an enemy to attack. Walk onto a galley to board it, and push the galley
-at the shore to land.
+Units only move when you press A, so a slip of the stick costs nothing. Point at an
+enemy to see your chances, then A attacks. Walk onto a galley to board it; point the
+galley at the shore and press A to land. Soldiers who win fights become veterans.
 
 ## Build it
 

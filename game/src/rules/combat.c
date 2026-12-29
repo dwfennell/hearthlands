@@ -44,7 +44,7 @@ static int health_percent(int damage) { return 100 - HURT_PERCENT * damage; }
 int combat_attack_strength(const Game *g, int unit, Point at)
 {
     const Unit *u = &g->units[unit];
-    int bonus = 100 + (u->veteran ? VETERAN_PERCENT : 0) + player_bonus(g, u->owner, BONUS_ATTACK) +
+    int bonus = 100 + unit_rank_percent(u) + player_bonus(g, u->owner, BONUS_ATTACK) +
                 government_percent(g, u->owner, EFFECT_FIGHT) +
                 (wonder_holder(g, W_ARCH) == u->owner ? ARCH_PERCENT : 0);
     if (is_siege(u->type) && (city_center_at(g, at) >= 0 || g->tiles[at.y][at.x].fort)) bonus += SIEGE_PERCENT;
@@ -70,8 +70,7 @@ int combat_defense_strength(const Game *g, int attacker_type, Point at)
         damage = u->damage;
         if (t->density && g->cities[t->city].owner == u->owner) bonus += HOUSES_PERCENT;
         if (u->order == ORDER_FORTIFY && !unit_is_boat(u->type)) bonus += FORTIFY_PERCENT;
-        if (u->veteran) bonus += VETERAN_PERCENT;
-        bonus += player_bonus(g, u->owner, BONUS_DEFENSE) + government_percent(g, u->owner, EFFECT_FIGHT);
+        bonus += unit_rank_percent(u) + player_bonus(g, u->owner, BONUS_DEFENSE) + government_percent(g, u->owner, EFFECT_FIGHT);
         if ((u->type == U_SPEARMAN || u->type == U_PIKEMAN) && is_rider(attacker_type)) bonus += SPEAR_PERCENT;
     } else if (center >= 0) {
         base = MILITIA_BASE + g->cities[center].population / MILITIA_PEOPLE;
@@ -182,6 +181,7 @@ FightResult combat_attack(Game *g, int unit, Point at)
         e.kind = EVENT_SHOT;
         if (soldier >= 0 && *hurt >= HEALTH) { unit_remove(g, soldier); e.extra = 1; }
         event_add(g, e);
+        if (e.extra) unit_won(g, unit);
         return FIGHT_SHOT;
     }
 
@@ -196,9 +196,11 @@ FightResult combat_attack(Game *g, int unit, Point at)
     if (u->damage >= HEALTH) {
         unit_remove(g, unit);
         *hurt = *hurt > HEALTH ? HEALTH : *hurt;
+        if (soldier >= 0) unit_won(g, soldier);
         players_check_alive(g);
         return FIGHT_LOST;
     }
+    unit_won(g, unit);
     if (soldier >= 0) {
         unit_remove(g, soldier);
         if (center >= 0) return FIGHT_WON;          // the militia still holds the center

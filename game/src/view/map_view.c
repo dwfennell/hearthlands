@@ -4,6 +4,7 @@
 #include <math.h>
 #include <string.h>
 #include "../rules/city.h"
+#include "../n64/colors.h"
 #include "../n64/drawlist.h"
 #include "../palette.h"
 #include "../rules/map.h"
@@ -74,25 +75,6 @@ static uint16_t *darker(const uint16_t *from)
     return to;
 }
 
-static bool same_color(uint16_t a, uint32_t rgb)
-{
-    return (a & 1) && abs((a >> 11 & 31) - (int)(rgb >> 19 & 31)) + abs((a >> 6 & 31) - (int)(rgb >> 11 & 31)) + abs((a >> 1 & 31) - (int)(rgb >> 3 & 31)) <= 2;
-}
-
-// Pictures are drawn in the first player's colors; this makes the others'.
-static uint16_t *recolored(const uint16_t *from, int team)
-{
-    static const uint32_t LIGHT[] = {PAL_TEAM0, PAL_TEAM1, PAL_TEAM2, PAL_TEAM3, PAL_TEAM4}, DARK[] = {PAL_TEAM0_DK, PAL_TEAM1_DK, PAL_TEAM2_DK, PAL_TEAM3_DK, PAL_TEAM4_DK};
-    static const uint32_t ROOF[] = {PAL_ROOF0, PAL_ROOF1, PAL_ROOF2, PAL_ROOF3, PAL_ROOF0}, EAVES[] = {PAL_ROOF0_DK, PAL_ROOF1_DK, PAL_ROOF2_DK, PAL_ROOF3_DK, PAL_ROOF0_DK};
-    uint16_t *to = malloc_uncached_aligned(8, 16 * sizeof *to);
-    for (int i = 0; i < 16; i++) {
-        uint32_t rgb = same_color(from[i], PAL_TEAM0) ? LIGHT[team] : same_color(from[i], PAL_TEAM0_DK) ? DARK[team]
-            : same_color(from[i], PAL_ROOF0) ? ROOF[team] : same_color(from[i], PAL_ROOF0_DK) ? EAVES[team] : 0;
-        to[i] = rgb ? (rgb >> 19 & 31) << 11 | (rgb >> 11 & 31) << 6 | (rgb >> 3 & 31) << 1 | 1 : from[i];
-    }
-    return to;
-}
-
 // Most pictures share their colors with others (see make_sprites.py), so there are few palettes.
 #define MAX_PALETTES 48
 static struct { uint16_t *colors, *dim; } palettes[MAX_PALETTES];
@@ -100,7 +82,7 @@ static int palette_count;
 
 static void prepare(int spr, sprite_t *sprite, int team)
 {
-    uint16_t *mine = recolored(sprite_get_palette(sprite), team);       // a copy, because drawlist.c needs it aligned
+    uint16_t *mine = colors_for(sprite_get_palette(sprite), team);       // a copy, because drawlist.c needs it aligned
     int n = 0;
     while (n < palette_count && memcmp(palettes[n].colors, mine, 16 * sizeof *mine)) n++;
     if (n == palette_count) {
@@ -319,12 +301,29 @@ static void draw_bar(int x, int y, int left)
     rdpq_fill_rectangle(x, y, x + left, y + 1);
 }
 
+// One chevron for veterans, two for the elite.
+static void draw_rank(int x, int y, Rank rank)
+{
+    rdpq_set_fill_color(RGBA32(20, 18, 16, 255));
+    rdpq_fill_rectangle(x - 1, y - rank * 3, x + 6, y + 2);
+    rdpq_set_fill_color(RGBA32(PAL_CURSOR >> 16 & 255, PAL_CURSOR >> 8 & 255, PAL_CURSOR & 255, 255));
+    for (int i = 0; i < (int)rank; i++) {
+        int top = y - 1 - i * 3;
+        rdpq_fill_rectangle(x + 2, top - 1, x + 3, top);
+        rdpq_fill_rectangle(x + 1, top, x + 4, top + 1);
+        rdpq_fill_rectangle(x, top + 1, x + 1, top + 2);
+        rdpq_fill_rectangle(x + 4, top + 1, x + 5, top + 2);
+    }
+}
+
 static void draw_health(const MapPicture *p)
 {
     rdpq_set_mode_fill(RGBA32(0, 0, 0, 255));
     for (int i = 0; i < standing_count; i++) {
         const Unit *u = &p->game->units[standing[i].unit];
         if (u->damage) draw_bar(standing[i].x + 11, standing[i].y + 4, HEALTH - u->damage);
+        Rank rank = unit_rank(u);
+        if (rank && !unit_is_civilian(u->type)) draw_rank(standing[i].x + 3, standing[i].y + 27, rank);
         int aboard = u->owner == p->game->now ? unit_cargo_count(p->game, standing[i].unit) : 0;
         for (int n = 0; n < aboard; n++) {          // a mark for each passenger
             int x = standing[i].x + 16 - aboard * 2 + n * 4, y = standing[i].y + 29;
@@ -347,6 +346,32 @@ static void draw_pointer(int x, int y, uint32_t color)
     for (int i = 0; i < 3; i++) rdpq_fill_rectangle(x + 13 + i, y - 1 + i, x + 19 - i, y + i);
 }
 
+static void draw_dot(int x, int y, int r, uint32_t color)
+{
+    if (x < r || x > 320 - r || y < r || y > 240 - r) return;
+    rdpq_set_fill_color(RGBA32(color >> 16 & 255, color >> 8 & 255, color & 255, 255));
+    rdpq_fill_rectangle(x - r, y - r + 1, x + r, y + r - 1);
+    rdpq_fill_rectangle(x - r + 1, y - r, x + r - 1, y + r);
+}
+
+// The step that A would take: dots from the unit to a pointer over the place.
+static void draw_aim(const MapPicture *p, int bob)
+{
+    static const uint32_t COLORS[] = {[LOOK_GO] = PAL_MARK, [LOOK_ATTACK] = PAL_BANNER, [LOOK_CANNOT] = PAL_STONE};
+    uint32_t color = COLORS[p->aim_look];
+    Point from = p->game->units[p->selected].at;
+    int x0, y0, x1, y1;
+    map_view_place(p->cam, from.x, from.y, &x0, &y0);
+    map_view_place(p->cam, p->aim.x, p->aim.y, &x1, &y1);
+    for (int i = 0; i < 3; i++) {
+        int x = x0 + 16 + (x1 - x0) * (4 + i * 2) / 10, y = y0 + 8 + (y1 - y0) * (4 + i * 2) / 10;
+        draw_dot(x, y, 3, PAL_INK);
+        draw_dot(x, y, 2, color);
+    }
+    bool tall = tile_at(p->game, p->aim.x, p->aim.y)->density || unit_at(p->game, p->aim) >= 0;
+    draw_pointer(x1, y1 + bob + (tall ? 0 : 14), color);
+}
+
 // The cursor on the ground is easily covered, so an arrow hovers above what it is on.
 static void draw_arrow(const MapPicture *p)
 {
@@ -358,6 +383,7 @@ static void draw_arrow(const MapPicture *p)
         draw_pointer(x, y + bob + (tile_at(p->game, spot.x, spot.y)->density ? 0 : 12), PAL_MARK);
         return;
     }
+    if (p->aim_look && p->selected >= 0) { draw_aim(p, bob); return; }
     const Tile *t = tile_at(p->game, p->cursor.x, p->cursor.y);
     if (p->hide_cursor || (p->selected < 0 && !t->density && unit_at(p->game, p->cursor) < 0)) return;
     map_view_place(p->cam, p->cursor.x, p->cursor.y, &x, &y);
@@ -527,6 +553,12 @@ void map_view_draw(const MapPicture *p)
         if (x > -TILE_W && x < 320 && y > -TILE_H && y < 240) add(SPR_MARK_WORKED, x, y, false);
         flush();
     }
+    if (p->aim_look && p->selected >= 0) {  // where they would go: over the trees, or nobody would see it
+        int x, y;
+        map_view_place(p->cam, p->aim.x, p->aim.y, &x, &y);
+        if (x > -TILE_W && x < 320 && y > -TILE_H && y < 240) add(p->aim_look == LOOK_CANNOT ? SPR_SHADE : SPR_CURSOR, x, y, false);
+        flush();
+    }
     // Whoever waits for orders must not be lost behind a tower.
     for (int i = 0; i < standing_count && p->selected >= 0; i++) {
         const Unit *u = &g->units[p->selected];
@@ -547,4 +579,18 @@ void map_view_draw(const MapPicture *p)
     draw_yields(p, row0, row1, col0, col1, origin_x, origin_y);
     draw_health(p);
     draw_arrow(p);
+}
+
+void map_view_scene(int team, const uint8_t unit[2], bool coast, int x, int y)
+{
+    int town = SPR_BUILDING + team * 12 + 4, up = OBJECT_H - TILE_H;
+    int sea = coast ? SPR_OCEAN : SPR_GRASS;
+    const struct { int sprite, x, y; } GROUND[] = {{SPR_FIELD, 16, 16}, {SPR_GRASS, 48, 16}, {SPR_GRASS + 1, 0, 24}, {SPR_GRASS, 32, 24}, {sea, 64, 24}};
+    rdpq_set_mode_copy(true);
+    rdpq_mode_tlut(TLUT_RGBA16);
+    drawlist_begin();
+    for (int i = 0; i < 5; i++) drawlist_add(pixels[GROUND[i].sprite], colors[GROUND[i].sprite][0], TILE_H, x + GROUND[i].x, y + GROUND[i].y);
+    const struct { int sprite, x, y; } THINGS[] = {{SPR_FARM, 48, 16}, {town, 16, 16}, {SPR_UNIT + unit[0] * SEATS + team, 32, 24}, {SPR_UNIT + unit[1] * SEATS + team, 64, 24}, {town + 1, 0, 24}};
+    for (int i = 0; i < 5; i++) drawlist_add(pixels[THINGS[i].sprite], colors[THINGS[i].sprite][0], OBJECT_H, x + THINGS[i].x, y + THINGS[i].y - up);
+    drawlist_end();
 }

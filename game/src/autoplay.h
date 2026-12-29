@@ -118,6 +118,23 @@ static const AutoStep AUTO_STEPS[] = {
     {0.5f, "done"},
 #endif
 };
+#elif defined(AUTO_MOVES)
+// "make AUTOPLAY=1 MOVES=1" sets up a game, points a unit somewhere, gives orders and ends a turn.
+#define TAP(t, name, ...) {t, name, __VA_ARGS__}, {t + 0.12f, "stop"}
+#define PICTURE(t, name) {t, name, .shot = true}
+static const AutoStep AUTO_STEPS[] = {
+    PICTURE(14, "setup-start"), TAP(16, "down", .dir = {0, 1}), TAP(16.3f, "down", .dir = {0, 1}), TAP(16.6f, "down", .dir = {0, 1}),
+    PICTURE(17, "setup-0"), TAP(19, "next", .a = true), PICTURE(19.3f, "setup-1"), TAP(21, "next", .a = true), PICTURE(21.3f, "setup-2"),
+    TAP(23, "next", .a = true), PICTURE(23.3f, "setup-3"), TAP(25, "next", .a = true), PICTURE(25.3f, "setup-4"), TAP(27, "next", .a = true), PICTURE(27.3f, "setup-5"),
+    TAP(29, "down", .dir = {0, 1}), PICTURE(29.4f, "setup-rival"), {31, "begin", .start = true},
+    TAP(33, "point", .dir = {1, 1}), PICTURE(33.5f, "aim"), TAP(35.5f, "point", .dir = {1, 0}), PICTURE(36, "aim-side"), TAP(38, "point", .dir = {0, -1}), PICTURE(38.5f, "aim-up"),
+    {40.5f, "cancel", .b = true}, {41, "orders", .a = true}, PICTURE(41.6f, "orders-settler"), {43.6f, "back", .b = true},
+    {44, "next", .r = true}, {44.4f, "next", .r = true}, {45, "orders", .a = true}, PICTURE(45.6f, "orders-warrior"),
+    TAP(47.6f, "down", .dir = {0, 1}), TAP(47.9f, "down", .dir = {0, 1}), PICTURE(48.3f, "orders-upgrade"), {50.3f, "back", .b = true},
+    {50.7f, "next", .r = true}, {51.1f, "next", .r = true}, PICTURE(51.6f, "next-turn"), {53.6f, "end", .r = true}, PICTURE(56, "turn-2"),
+    {58, "robot", .robot = 1, .mash = true}, {82, "rest", .robot = -1}, {85, "close", .b = true}, {85.4f, "close", .b = true}, {85.8f, "close", .b = true},
+    PICTURE(86.5f, "later"), {88.5f, "next", .r = true}, {89, "close", .b = true}, {89.4f, "next", .r = true}, {90, "orders", .a = true}, PICTURE(90.6f, "orders-later"), {92.6f, "done"},
+};
 #elif defined(AUTO_TOUR)
 // "make AUTOPLAY=1 TOUR=1" shows the land, a worker's orders and the tree.
 static const AutoStep AUTO_STEPS[] = {
@@ -151,15 +168,11 @@ static const AutoStep AUTO_STEPS[] = {
     {44.3f, "stop"},
     {44.8f, "tree-end", .shot = true},
     {46.8f, "back", .b = true},
+    {47.05f, "back", .b = true},
     {47.3f, "cities", .l = true},
-    {47.8f, "down", .dir = {0, 1}},
+    {47.8f, "right", .dir = {1, 0}},
     {47.9f, "stop"},
-    {48.05f, "down", .dir = {0, 1}},
-    {48.15f, "stop"},
-    {48.3f, "down", .dir = {0, 1}},
-    {48.4f, "stop"},
-    {48.6f, "cities", .a = true},
-    {49.1f, "city", .a = true},
+    {48.6f, "city", .a = true},
     {49.6f, "city-wide", .shot = true},
     {50, "up", .pan = {0, -1}},
     {50.1f, "stop"},
@@ -295,7 +308,7 @@ static void autoplay_look(Game *g, Player *p)
             if (d < nearest && auto_is(g, auto_find, (Point){x, y})) nearest = d, best = (Point){x, y};
         }
     debugf("sight %d: %s at %d,%d\n", auto_find, nearest == 9999 ? "none" : "found", best.x, best.y);
-    p->selected = -1;
+    p->selected = -1, p->asked = 0, p->aim = (Point){0};
     if (nearest < 9999) focus_set(&p->focus, best);
     for (int i = 0; (auto_find == SIGHT_GREAT || auto_find == SIGHT_CARAVAN) && i < g->unit_count; i++) {
         Unit *u = &g->units[i];

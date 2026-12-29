@@ -28,25 +28,85 @@ static void add_loss(Menu *m, int line, const char *verb, int slot, const SlotIn
     else menu_add(m, line + slot, true, "%s %d: Turn %d, %s", verb, slot + 1, s->turn, s->world == WORLD_ISLANDS ? "islands" : "one land");
 }
 
+const Leader LEADERS[PEOPLES] = {
+    [ASHFOLK] = {"Warchief", "Brenna"}, [TIDEWARDENS] = {"Captain", "Oru"}, [OAKHOLDERS] = {"Elder", "Elmsworth"},
+    [STONEKIN] = {"Master", "Durn"}, [SUNFIELDERS] = {"Queen", "Maris"}, [FROSTMERE] = {"Lady", "Ysolde"}};
+
+int title_seat(const Title *t, int row)
+{
+    int line = row >= 0 && row < t->menu.count ? t->menu.lines[row].value : 0;
+    return t->page == PAGE_SETUP && line >= LINE_PEOPLE && line < LINE_PEOPLE + MAX_PLAYERS ? line - LINE_PEOPLE : -1;
+}
+
+int title_shown(const Title *t)
+{
+    int seat = title_seat(t, t->menu.at);
+    return t->people[seat < 0 ? 0 : seat];
+}
+
+#define SAY(where, ...) snprintf(where, sizeof where, __VA_ARGS__)
+
+// Two lines on what the chosen row does.
+static void write_about(Title *t)
+{
+    static const char *WHERE[WORLDS][2] = {[WORLD_LAND] = {"Everyone shares one land.", "Everyone shares one land, with room to spread."},
+                                           [WORLD_ISLANDS] = {"Each people has an island. Learn to sail.", "Big islands, far apart. Learn to sail."}};
+    static const uint8_t GRACE[] = GRACE_TURNS;
+    static const char *RIVALS[] = {"Rivals earn less than you.", "Rivals earn about as much as you.", "Rivals earn more than you."};
+    Menu *m = &t->menu;
+    int line = m->lines[m->at].value, seat = title_seat(t, m->at);
+    m->about[0][0] = m->about[1][0] = 0;
+    if (seat >= 0) {
+        bool rival = seat >= t->humans;
+        SAY(m->about[0], rival ? "Who this rival is." : t->humans == 1 ? "Who you lead." : "Who player %d leads.", seat + 1);
+        SAY(m->about[1], rival && t->people[seat] == ANYONE ? "You will find out when you meet." : "No two players lead the same people.");
+    }
+    switch (line) {
+    case LINE_START:
+        if (t->humans > 1) SAY(m->about[0], "%d people%s", t->humans, t->rivals ? ", with computer rivals." : ", and nobody else.");
+        else if (t->rivals) SAY(m->about[0], "Lead the %s against %d rival%s.", PEOPLE[t->people[0]].name, t->rivals, t->rivals == 1 ? "" : "s");
+        else SAY(m->about[0], "Lead the %s, with no rivals.", PEOPLE[t->people[0]].name);
+        SAY(m->about[1], "%s", WHERE[t->world][t->size != 0]);
+        break;
+    case LINE_HUMANS:
+        SAY(m->about[0], "How many people play, one after the other.");
+        SAY(m->about[1], "Use a controller each, or pass one around.");
+        break;
+    case LINE_RIVALS:
+        SAY(m->about[0], "Peoples that the computer plays.");
+        SAY(m->about[1], "Up to four players in all.");
+        break;
+    case LINE_DIFFICULTY:
+        SAY(m->about[0], "%s", RIVALS[t->difficulty]);
+        SAY(m->about[1], "None attacks you before turn %d.", GRACE[t->difficulty]);
+        break;
+    case LINE_WORLD: SAY(m->about[0], "%s", WHERE[t->world][t->size != 0]); break;
+    case LINE_MAP:
+        SAY(m->about[0], "The same number always makes the same world.");
+        SAY(m->about[1], "A picks another at random.");
+        break;
+    }
+}
+
 static void write_setup(Title *t)
 {
     Menu *m = &t->menu;
+    m->column = SETUP_VALUE;
     menu_add(m, LINE_START, true, "Start the game");
-    menu_add(m, LINE_HUMANS, true, "Players      < %d >", t->humans);
-    if (t->rivals) menu_add(m, LINE_RIVALS, true, "Rivals       < %d >", t->rivals);
-    else menu_add(m, LINE_RIVALS, t->humans < MAX_PLAYERS, "Rivals       < none >");
+    menu_add(m, LINE_HUMANS, true, "Players\t%d", t->humans);
+    if (t->rivals) menu_add(m, LINE_RIVALS, true, "Rivals\t%d", t->rivals);
+    else menu_add(m, LINE_RIVALS, t->humans < MAX_PLAYERS, "Rivals\tNone");
     for (int p = 0; p < t->humans + t->rivals; p++) {
         const char *people = t->people[p] == ANYONE ? "Anyone" : PEOPLE[t->people[p]].name;
-        if (p >= t->humans) menu_add(m, LINE_PEOPLE + p, true, "  Rival %d    < %s >", p - t->humans + 1, people);
-        else if (t->humans == 1) menu_add(m, LINE_PEOPLE, true, "Your people  < %s >", people);
-        else menu_add(m, LINE_PEOPLE + p, true, "  Player %d   < %s >", p + 1, people);
+        if (p >= t->humans) menu_add(m, LINE_PEOPLE + p, true, "Rival %d\t%s", p - t->humans + 1, people);
+        else if (t->humans == 1) menu_add(m, LINE_PEOPLE, true, "You lead\t%s", people);
+        else menu_add(m, LINE_PEOPLE + p, true, "Player %d\t%s", p + 1, people);
     }
-    menu_add(m, LINE_DIFFICULTY, t->rivals > 0, "Difficulty   < %s >", LEVELS[t->difficulty]);
-    menu_add(m, LINE_WORLD, true, "World        < %s >", WORLD_NAMES[t->world][t->size != 0]);
-    menu_add(m, LINE_MAP, true, "Map          < %lu >", (unsigned long)t->map);
-    int line = m->lines[m->at].value, player = line > LINE_PEOPLE && line < LINE_PEOPLE + MAX_PLAYERS ? line - LINE_PEOPLE : 0;
-    if (t->people[player] == ANYONE) menu_add(m, LINE_ABOUT, false, "Whoever comes along");
-    else menu_add(m, LINE_ABOUT, false, "%s", PEOPLE[t->people[player]].good_at);
+    menu_add(m, LINE_DIFFICULTY, t->rivals > 0, "Difficulty\t%s", LEVELS[t->difficulty]);
+    menu_add(m, LINE_WORLD, true, "World\t%s", WORLD_NAMES[t->world][t->size != 0]);
+    menu_add(m, LINE_MAP, true, "Map\t%lu", (unsigned long)t->map);
+    menu_move(m, 0);
+    write_about(t);
 }
 
 static void write_menu(Title *t)
@@ -68,7 +128,11 @@ static void write_menu(Title *t)
 static void write_foot(Title *t)
 {
     bool game = t->page == PAGE_GAMES && menu_value(&t->menu) >= LINE_GAME;
-    snprintf(t->menu.foot, sizeof t->menu.foot, "%s", game ? "A:play  Z:delete" : "");
+    if (t->page == PAGE_SETUP) {
+        int line = menu_value(&t->menu);
+        write_about(t);
+        SAY(t->menu.foot, "%s  B:back", line == LINE_START ? "A:begin" : line == LINE_MAP ? "A:another  START:begin" : line < 0 ? "START:begin" : "A:change  START:begin");
+    } else SAY(t->menu.foot, "%s", game ? "A:play  Z:delete" : "");
 }
 
 static void point_at(Title *t, int slot)
@@ -176,6 +240,7 @@ TitleChoice title_update(Title *t, Input in, uint32_t random, float dt)
     if (line == LINE_MAP && in.a) t->map = random % MAP_NUMBERS + 1;
     else if (line == LINE_MAP) t->map = (t->map + by + MAP_NUMBERS - 1) % MAP_NUMBERS + 1;
     write_menu(t);
+    write_foot(t);
     return TITLE_WAITING;
 }
 

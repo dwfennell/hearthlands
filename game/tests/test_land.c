@@ -449,8 +449,10 @@ static void the_menu_offers_to_help(void)
     p.selected = w;
     press((Input){.a = true});
     for (int i = 0; i < p.menu.count; i++) if (p.menu.lines[i].value == DO_HELP) at = i;
-    CHECK(at >= 0 && strstr(p.menu.lines[at].text, "+2"));
+    CHECK(at >= 0);
     p.menu.at = at;
+    player_update(&p, &g, (Input){0}, 0.02f);
+    CHECK(strstr(p.menu.note, "+2"));
     press((Input){.a = true});
     CHECK(g.units[w].order == ORDER_FORTIFY);
     p.selected = -1;
@@ -518,7 +520,7 @@ static void a_worker_on_worked_land_can_build(void)
     p.focus.cursor = at;
     CHECK(hint_has("A:build a farm") && info_has("+2 food"));
     press((Input){.a = true});
-    CHECK(p.menu.lines[p.menu.at].value == DO_IMPROVE && strstr(p.menu.lines[p.menu.at].text, "+2 food"));
+    CHECK(p.menu.lines[p.menu.at].value == DO_IMPROVE && strstr(p.menu.note, "+2 food"));
     press((Input){.a = true});
     CHECK(g.units[w].order == ORDER_IMPROVE);
     g.units[w] = (Unit){.at = {40, 40}, .moves = 2, .active = true, .type = U_WORKER};

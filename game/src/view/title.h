@@ -8,6 +8,8 @@
 
 #define MAP_NUMBERS 99999
 #define TITLE_WIDTH 35              // letters that fit in a line
+#define SETUP_VALUE 12              // on the setup page: letters before the second part of a line,
+#define SETUP_ROOM 14               // and in it
 
 typedef enum { TITLE_WAITING, TITLE_CONTINUE, TITLE_NEW, TITLE_DELETE } TitleChoice;
 typedef enum { PAGE_GAMES, PAGE_SETUP, PAGE_REPLACE, PAGE_DELETE } TitlePage;
@@ -27,6 +29,10 @@ void title_start(Title *t, const SlotInfo saved[SLOTS], int newest, uint32_t map
 void title_saves(Title *t, const SlotInfo saved[SLOTS], int newest);     // back to the list, after a game was deleted
 void title_open(Title *t, TitlePage page);
 TitleChoice title_update(Title *t, Input in, uint32_t random, float dt);
+int title_shown(const Title *t);            // the people to show on the setup page: a People, or ANYONE
+int title_seat(const Title *t, int row);    // the player a line is about, or -1
+typedef struct { const char *title, *name; } Leader;
+extern const Leader LEADERS[PEOPLES];
 GameSetup title_game(const Title *t);       // what was set up
 
 #endif

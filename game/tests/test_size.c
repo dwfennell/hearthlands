@@ -102,7 +102,7 @@ static void it_is_chosen_before_the_game(void)
     title_start(&t, NONE, -1, 7);
     title_open(&t, PAGE_SETUP);
     static const struct { const char *words; int world, size; } CHOICES[] = {
-        {"< One land >", WORLD_LAND, 0}, {"< Large land >", WORLD_LAND, MAP_LARGE}, {"< Islands >", WORLD_ISLANDS, 0}, {"< Large islands >", WORLD_ISLANDS, MAP_LARGE}};
+        {"\tOne land", WORLD_LAND, 0}, {"\tLarge land", WORLD_LAND, MAP_LARGE}, {"\tIslands", WORLD_ISLANDS, 0}, {"\tLarge islands", WORLD_ISLANDS, MAP_LARGE}};
     t.menu.at = row_with(&t, "World");
     for (int i = 0; i < 5; i++) {
         CHECK(title_game(&t).size == CHOICES[i % 4].size && title_game(&t).world == CHOICES[i % 4].world && row_with(&t, CHOICES[i % 4].words) >= 0);

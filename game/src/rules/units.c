@@ -375,25 +375,68 @@ void units_refresh(Game *g)
     }
 }
 
-// --- Upgrades ---
+// --- Experience ---
 
-int unit_upgrade_cost(const Game *g, int unit)
+int unit_wins(const Unit *u) { return u->wins + u->veteran * VETERAN_WINS; }
+
+Rank unit_rank(const Unit *u)
 {
-    const Unit *u = &g->units[unit];
-    int to = UNITS[u->type].becomes;
-    if (!u->active || to == u->type || !tech_known(g, u->owner, UNITS[to].tech) || u->moves < UNITS[u->type].moves) return 0;
-    if (!at_home(g, u)) return 0;
-    return BUY_FEE + (UNITS[to].cost - UNITS[u->type].cost) * BUY_GOLD;
+    int wins = unit_wins(u);
+    return wins >= ELITE_WINS ? RANK_ELITE : wins >= VETERAN_WINS ? RANK_VETERAN : RANK_RECRUIT;
 }
 
-bool unit_upgrade(Game *g, int unit)
+int unit_rank_percent(const Unit *u)
 {
-    int cost = unit_upgrade_cost(g, unit);
+    static const uint8_t PERCENT[RANKS] = {0, VETERAN_PERCENT, ELITE_PERCENT};
+    return PERCENT[unit_rank(u)];
+}
+
+void unit_won(Game *g, int unit)
+{
     Unit *u = &g->units[unit];
-    if (!cost || g->players[u->owner].gold < cost) return false;
+    Rank before = unit_rank(u);
+    if (u->wins < ELITE_WINS) u->wins++;
+    if (unit_rank(u) == before || u->owner >= MAX_PLAYERS || !g->players[u->owner].human) return;
+    event_add(g, (Event){.kind = EVENT_RANK, .who = u->owner, .other = NOBODY, .what = u->type, .extra = unit_rank(u), .at = u->at});
+}
+
+// --- Upgrades ---
+
+int unit_upgrade_type(int type, int choice)
+{
+    static const uint8_t ALSO[UNIT_TYPES] = ALSO_TABLE;
+    if (!choice) return UNITS[type].becomes;
+    return ALSO[type] ? ALSO[type] : type;
+}
+
+int unit_upgrade_price(int from, int to) { return BUY_FEE + (UNITS[to].cost - UNITS[from].cost) * BUY_GOLD; }
+
+UpgradeState unit_upgrade_state(const Game *g, int unit, int to)
+{
+    const Unit *u = &g->units[unit];
+    if (!u->active || to == u->type || (to != unit_upgrade_type(u->type, 0) && to != unit_upgrade_type(u->type, 1))) return UPGRADE_NEVER;
+    if (!tech_known(g, u->owner, UNITS[to].tech)) return UPGRADE_TECH;
+    if (!at_home(g, u)) return UPGRADE_AWAY;
+    return u->moves < UNITS[u->type].moves ? UPGRADE_TIRED : UPGRADE_READY;
+}
+
+bool unit_upgrade_to(Game *g, int unit, int to)
+{
+    Unit *u = &g->units[unit];
+    if (unit_upgrade_state(g, unit, to) != UPGRADE_READY) return false;
+    int cost = unit_upgrade_price(u->type, to);
+    if (g->players[u->owner].gold < cost) return false;
     g->players[u->owner].gold -= cost;
-    u->type = UNITS[u->type].becomes;
+    u->type = to;
     u->moves = 0;
     u->acted = 1;
     return true;
 }
+
+int unit_upgrade_cost(const Game *g, int unit)
+{
+    int type = g->units[unit].type, to = unit_upgrade_type(type, 0);
+    return unit_upgrade_state(g, unit, to) == UPGRADE_READY ? unit_upgrade_price(type, to) : 0;
+}
+
+bool unit_upgrade(Game *g, int unit) { return unit_upgrade_to(g, unit, unit_upgrade_type(g->units[unit].type, 0)); }

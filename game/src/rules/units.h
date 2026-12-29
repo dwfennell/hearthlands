@@ -37,6 +37,16 @@ void unit_go(Game *g, int unit, Point goal);                // now, and on later
 void unit_route(Game *g, int unit);                         // ORDER_ROUTE: lay road on the way to the goal
 bool unit_keep_going(Game *g, int unit);                    // false if it is stuck or has arrived
 void units_refresh(Game *g);                                // end of turn: digging, healing, moves
+int  unit_wins(const Unit *u);                               // its experience
+Rank unit_rank(const Unit *u);
+int  unit_rank_percent(const Unit *u);                      // how much better it fights
+void unit_won(Game *g, int unit);                           // one more fight
+typedef enum { UPGRADE_READY, UPGRADE_NEVER, UPGRADE_TECH, UPGRADE_AWAY, UPGRADE_TIRED } UpgradeState;
+int  unit_upgrade_type(int type, int choice);               // choice 0 or 1; the same type if there is none
+int  unit_upgrade_price(int from, int to);
+UpgradeState unit_upgrade_state(const Game *g, int unit, int to);   // what stands in the way, apart from gold
+bool unit_upgrade_to(Game *g, int unit, int to);
+// The usual way, which rivals take:
 int  unit_upgrade_cost(const Game *g, int unit);            // 0 if it cannot be upgraded now
 bool unit_upgrade(Game *g, int unit);
 

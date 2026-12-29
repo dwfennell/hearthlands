@@ -6,6 +6,7 @@
 #include "../src/rules/rules.h"
 #include "../src/rules/units.h"
 #include "../src/view/player.h"
+#include "../src/view/unit_card.h"
 #include "check.h"
 
 static Game g;
@@ -31,8 +32,12 @@ static bool press(Input in)
     return end;
 }
 
+static void walk(int x, int y) { press((Input){.dir = {x, y}}); press((Input){.a = true}); }      // points, then goes
 static bool cursor_at(int x, int y) { return p.focus.cursor.x == x && p.focus.cursor.y == y; }
 static bool hint_has(const char *text) { return strstr(player_hint(&p, &g), text) != NULL; }
+
+static void wait_a_moment(void) { for (int i = 0; i < 60; i++) player_update(&p, &g, (Input){0}, 1 / 60.0f); }
+static void hold_stick(Point dir, int frames) { for (int i = 0; i < frames; i++) player_update(&p, &g, (Input){.dir = dir}, 1 / 60.0f); }
 
 static void starts_ready_to_go(void)
 {
@@ -40,11 +45,56 @@ static void starts_ready_to_go(void)
     CHECK(p.selected == 0 && cursor_at(20, 20) && hint_has("A:orders") && hint_has("found city"));
 }
 
-static void selected_settler_moves_with_the_cursor(void)
+// The stick only points. A goes there, and the direction stays for the next step.
+static void a_step_is_pointed_at_first(void)
 {
     meadow();
     press((Input){.dir = {1, 1}});
-    CHECK(g.units[0].at.x == 21 && g.units[0].at.y == 20 && cursor_at(21, 20));
+    Aim aim = player_aim(&p, &g);
+    CHECK(g.units[0].at.x == 20 && aim.kind == AIM_GO && aim.at.x == 21 && aim.at.y == 20 && hint_has("A:move  B:cancel"));
+    press((Input){.dir = {1, 0}});                          // it was meant to go right
+    aim = player_aim(&p, &g);
+    CHECK(aim.at.x == 21 && aim.at.y == 19);
+    press((Input){.b = true});
+    CHECK(player_aim(&p, &g).kind == AIM_NONE && p.selected == 0 && g.units[0].at.x == 20 && hint_has("A:orders"));
+    walk(1, 1);
+    CHECK(g.units[0].at.x == 21 && g.units[0].at.y == 20 && cursor_at(21, 20) && player_aim(&p, &g).kind == AIM_GO);
+    press((Input){.a = true});
+    CHECK(g.units[0].at.x == 22 && player_aim(&p, &g).kind == AIM_NONE);
+}
+
+static void a_direction_with_a_counts_at_once(void)
+{
+    meadow();
+    player_update(&p, &g, (Input){.dir = {1, 1}, .a = true}, 1 / 60.0f);
+    CHECK(g.units[0].at.x == 21 && p.screen == SCREEN_MAP);
+}
+
+// A thumb leaves a diagonal one direction at a time.
+static void letting_go_of_a_diagonal_keeps_it(void)
+{
+    meadow();
+    hold_stick((Point){1, 1}, 20);
+    hold_stick((Point){1, 0}, 4);
+    press((Input){0});
+    CHECK(player_aim(&p, &g).at.x == 21 && player_aim(&p, &g).at.y == 20);
+}
+
+static void soldiers_keep_their_direction(void)
+{
+    meadow();
+    g.units[0].type = U_WARRIOR;
+    g.units[0].moves = 1;
+    walk(1, 1);
+    CHECK(g.units[0].at.x == 21 && !g.units[0].moves);
+    units_refresh(&g);
+    p.selected = -1;
+    player_news(&p, &g);
+    wait_a_moment();
+    CHECK(p.selected == 0 && player_aim(&p, &g).kind == AIM_GO && player_aim(&p, &g).at.x == 22);
+    g.tiles[20][22].terrain = T_OCEAN;                      // but not into the sea
+    player_news(&p, &g);
+    CHECK(p.selected == 0 && player_aim(&p, &g).kind == AIM_NONE);
 }
 
 static void blocked_settler_keeps_the_cursor(void)
@@ -52,7 +102,9 @@ static void blocked_settler_keeps_the_cursor(void)
     meadow();
     g.tiles[20][21].terrain = T_OCEAN;
     press((Input){.dir = {1, 1}});
-    CHECK(g.units[0].at.x == 20 && cursor_at(20, 20));
+    CHECK(player_aim(&p, &g).kind == AIM_NO && hint_has("can't go there"));
+    press((Input){.a = true});
+    CHECK(g.units[0].at.x == 20 && cursor_at(20, 20) && p.screen == SCREEN_MAP);
 }
 
 static void b_lets_go_and_a_picks_up(void)
@@ -97,18 +149,51 @@ static void r_goes_to_the_next_settler(void)
 {
     meadow();
     press((Input){.r = true});
-    CHECK(p.selected == 1 && cursor_at(30, 20));
-    press((Input){.r = true});
-    CHECK(p.selected == 0 && cursor_at(20, 20));
+    CHECK(p.selected == 1 && cursor_at(30, 20) && !player_asks(&p));
 }
 
-static void r_with_nobody_waiting_does_nothing(void)
+// R asks first, and ends the turn when pressed again.
+static void r_asks_to_end_the_turn(void)
+{
+    char info[60];
+    meadow();
+    g.units[0].active = g.units[1].active = false;
+    p.selected = -1;
+    CHECK(hint_has("R:next turn"));
+    CHECK(!press((Input){.r = true}) && player_asks(&p) && hint_has("R:end the turn"));
+    player_info(&p, &g, info, sizeof info);
+    CHECK(!strncmp(info, "Next turn?", 10));
+    CHECK(!press((Input){.b = true}) && !player_asks(&p));
+    press((Input){.r = true});
+    press((Input){.dir = {1, 1}});                          // looking around puts it away
+    CHECK(!player_asks(&p));
+    press((Input){.r = true});
+    wait_a_moment();
+    CHECK(press((Input){.r = true}) && !player_asks(&p));
+}
+
+// Too quick to have read it.
+static void the_question_must_be_seen(void)
 {
     meadow();
     g.units[0].active = g.units[1].active = false;
     p.selected = -1;
+    player_update(&p, &g, (Input){.r = true}, 1 / 60.0f);
+    CHECK(!player_update(&p, &g, (Input){.r = true}, 1 / 60.0f) && player_asks(&p));
+}
+
+static void the_question_says_who_is_left(void)
+{
+    char info[60];
+    meadow();
     press((Input){.r = true});
-    CHECK(p.selected == -1 && cursor_at(20, 20) && hint_has("START:end turn"));
+    press((Input){.r = true});                              // both were passed over
+    player_info(&p, &g, info, sizeof info);
+    CHECK(player_asks(&p) && strstr(info, "2 units"));
+    press((Input){.b = true});
+    CHECK(hint_has("R:next unit"));
+    press((Input){.r = true});
+    CHECK(p.selected == 0);
 }
 
 static void start_ends_the_turn_once(void)
@@ -125,14 +210,10 @@ static void too_few_moves_says_so(void)
     meadow();
     g.tiles[20][21].terrain = T_FOREST;
     g.units[0].moves = 1;
-    press((Input){.dir = {1, 1}});
+    walk(1, 1);
     CHECK(g.units[0].at.x == 20 && hint_has("Too few moves"));
-    press((Input){.dir = {-1, -1}});
+    walk(-1, -1);
     CHECK(g.units[0].at.x == 19 && !hint_has("Too few moves"));
-    g.units[0] = (Unit){{20, 20}, 1, true};
-    press((Input){.dir = {1, 1}});
-    press((Input){.start = true});
-    CHECK(!hint_has("Too few moves"));
 }
 
 static void no_affordable_step_means_end_turn(void)
@@ -141,7 +222,7 @@ static void no_affordable_step_means_end_turn(void)
     for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) if (u || v) g.tiles[20 + v][20 + u].terrain = T_FOREST;
     g.units[0].moves = 1;
     g.units[1].moves = 0;
-    CHECK(hint_has("START:end turn"));
+    CHECK(hint_has("R:next turn"));
 }
 
 static void boxed_in_says_so(void)
@@ -153,16 +234,12 @@ static void boxed_in_says_so(void)
     CHECK(press((Input){.start = true}));
 }
 
-static void wait_a_moment(void) { for (int i = 0; i < 60; i++) player_update(&p, &g, (Input){0}, 1 / 60.0f); }
-
 static void r_visits_everyone(void)
 {
     meadow();
-    CHECK(hint_has("R:next unit") && !hint_has("START"));
+    CHECK(hint_has("R:next unit"));
     press((Input){.r = true});
-    CHECK(p.selected == 1 && g.units[0].moves && hint_has("START:end turn"));       // everyone has had a turn
-    press((Input){.r = true});
-    CHECK(p.selected == 0 && hint_has("START:end turn"));                           // going round again is fine
+    CHECK(p.selected == 1 && g.units[0].moves && hint_has("R:next turn"));          // everyone has had a turn
     CHECK(press((Input){.start = true}));
     player_news(&p, &g);
     CHECK(hint_has("R:next unit"));                                                 // a new turn asks again
@@ -174,11 +251,11 @@ static void r_visits_idle_cities_too(void)
     int city = unit_found(&g, 0);
     g.units[1].moves = 0;
     p.selected = -1;
-    CHECK(hint_has("R:next city") && !hint_has("START"));
+    CHECK(hint_has("R:next city"));
     press((Input){.r = true});
     CHECK(p.screen == SCREEN_CITY && p.city == city);
     press((Input){.b = true});                                                      // left idle on purpose
-    CHECK(hint_has("START:end turn") && press((Input){.start = true}));
+    CHECK((hint_has("R:next turn") || player_asks(&p)) && press((Input){.start = true}));
 }
 
 static void hold_lasts_and_wait_does_not(void)
@@ -202,7 +279,7 @@ static void hold_lasts_and_wait_does_not(void)
                                 // go to the first: it obeys again
     p.focus.cursor = g.units[0].at;
     press((Input){.a = true});
-    press((Input){.dir = {1, 1}});
+    walk(1, 1);
     CHECK(g.units[0].at.x == 21 && g.units[0].order == ORDER_NONE);
 }
 
@@ -217,9 +294,9 @@ static void only_r_moves_on(void)               // with the setting off
     meadow(); g.players[0].by_hand = 1;                                               // out of moves
     g.units[0].type = U_SCOUT;
     g.units[0].moves = 1;
-    press((Input){.dir = {-1, -1}});
+    walk(-1, -1);
     wait_a_moment();
-    CHECK(!g.units[0].moves && p.selected == 0 && hint_has("R:next unit"));
+    CHECK(!g.units[0].moves && !player_asks(&p) && p.selected == 0 && hint_has("R:next unit"));
     meadow(); g.players[0].by_hand = 1;                                               // after an order
     press((Input){.z = true});
     wait_a_moment();
@@ -249,14 +326,29 @@ static void standoff(void)
 
 static void asks_before_attacking(void)
 {
+    char info[60];
     standoff();
     press((Input){.dir = {1, 1}});
-    CHECK(p.screen == SCREEN_ATTACK && strstr(player_menu(&p)->info[1], "%") && g.units[1].active);
+    player_info(&p, &g, info, sizeof info);
+    CHECK(player_aim(&p, &g).kind == AIM_ATTACK && strstr(info, "Swordsmen against Warriors") && strstr(info, "% to win") && hint_has("A:attack"));
     press((Input){.b = true});
-    CHECK(p.screen == SCREEN_MAP && g.units[1].active && g.units[0].at.x == 20);
-    press((Input){.dir = {1, 1}});
+    CHECK(player_aim(&p, &g).kind == AIM_NONE && g.units[1].active && g.units[0].at.x == 20);
+    walk(1, 1);
+    CHECK(p.screen == SCREEN_MAP && g.event_count >= 1 && g.events[0].kind == EVENT_FIGHT);
+}
+
+// Pressing A again and again walks up to an enemy, and no further.
+static void a_walk_never_ends_in_a_fight(void)
+{
+    standoff();
+    g.units[0].at.x = 18;
+    g.units[0].moves = 6;
+    units_see(&g);
+    walk(1, 1);
     press((Input){.a = true});
-    CHECK(p.screen == SCREEN_MAP && g.event_count == 1 && g.events[0].kind == EVENT_FIGHT);
+    CHECK(g.units[0].at.x == 20 && player_aim(&p, &g).kind == AIM_NONE);
+    press((Input){.a = true});
+    CHECK(p.screen == SCREEN_ORDERS && !g.event_count);
 }
 
 static void start_does_nothing_in_a_menu(void)
@@ -457,7 +549,7 @@ static void harbor(void)
 static void walking_onto_a_boat_boards_it(void)
 {
     harbor();
-    press((Input){.dir = {1, 1}});
+    walk(1, 1);
     CHECK(unit_aboard(&g, 0) && p.selected == -1 && p.news_count == 1 && strstr(p.news[0], "aboard"));
     CHECK(hint_has("R:next unit"));
     press((Input){.r = true});
@@ -472,12 +564,12 @@ static void pushing_at_the_shore_lands_them(void)
     harbor();
     unit_move(&g, 0, 1, 0);
     p.selected = 1;
-    press((Input){.dir = {-1, -1}});
+    walk(-1, -1);
     CHECK(unit_aboard(&g, 0) && strstr(p.news[0], "next turn"));       // they boarded only now
     units_refresh(&g);
     p.news_count = 0;
-    CHECK(hint_has("Push"));
-    press((Input){.dir = {-1, -1}});
+    CHECK(hint_has("Point at shore"));
+    walk(-1, -1);
     CHECK(g.units[0].at.x == 20 && g.units[1].at.x == 21 && p.selected == 1);
 }
 
@@ -491,7 +583,7 @@ static void passengers_can_be_picked_from_the_menu(void)
     CHECK(p.screen == SCREEN_ORDERS && p.menu.lines[0].value == DO_CARGO && strstr(p.menu.lines[0].text, "Settlers"));
     press((Input){.a = true});
     CHECK(p.screen == SCREEN_MAP && p.selected == 0);
-    press((Input){.dir = {-1, 0}});
+    walk(-1, 0);
     CHECK(!unit_aboard(&g, 0));
 }
 
@@ -553,15 +645,15 @@ static void rivals_are_described(void)
     CHECK(told);
 }
 
-static void hold_stick(Point dir, int frames) { for (int i = 0; i < frames; i++) player_update(&p, &g, (Input){.dir = dir}, 1 / 60.0f); }
-
 static void the_next_unit_comes_by_itself(void)
 {
     meadow();
-    press((Input){.dir = {1, 1}});
+    walk(1, 1);
     wait_a_moment();
     CHECK(p.selected == 0 && g.units[0].moves);                                     // it can still move
     g.units[0].moves = 1;
+    hold_stick((Point){1, 1}, 10);
+    player_update(&p, &g, (Input){.dir = {1, 1}, .a = true}, 1 / 60.0f);
     hold_stick((Point){1, 1}, 120);                                                 // the last step, and the stick is still held
     CHECK(p.selected == 0 && !g.units[0].moves && g.units[1].at.x == 30 && !hint_has("Too few moves"));
     press((Input){0});
@@ -570,7 +662,8 @@ static void the_next_unit_comes_by_itself(void)
     CHECK(p.selected == 1 && cursor_at(30, 20) && g.units[1].at.x == 30);
     press((Input){.z = true});
     wait_a_moment();
-    CHECK(p.selected == -1 && hint_has("START:end turn"));                          // nobody is left, and the turn is still yours
+    CHECK(p.selected == -1 && player_asks(&p) && g.turn == 1);                      // nobody is left: next turn?
+    CHECK(press((Input){.r = true}));
 }
 
 static void orders_bring_the_next_unit_too(void)
@@ -599,7 +692,7 @@ static void picking_yourself_comes_first(void)
         press(OTHER[i]);
         if (p.screen != SCREEN_MAP) press((Input){.b = true});
         wait_a_moment();
-        CHECK_MSG(p.selected == -1, "input %d", i);
+        CHECK_MSG(p.selected == -1 && !player_asks(&p), "input %d", i);
     }
     meadow();
     g.units[g.unit_count++] = (Unit){{10, 10}, SETTLER_MOVES, true};
@@ -660,7 +753,7 @@ static void a_busy_city_does_not_ask(void)
     player_news(&p, &g);
     p.learned[0] = 0;
     wait_a_moment();
-    CHECK(p.screen == SCREEN_MAP && p.selected == -1 && !strncmp(player_hint(&p, &g), "START:end turn", 14));
+    CHECK(p.screen == SCREEN_MAP && p.selected == -1 && player_asks(&p));
 }
 
 // L opens a book. Sideways turns its pages, round and round, and B or L closes it from any of them.
@@ -717,8 +810,73 @@ static void the_menu_turns_it_off(void)
     CHECK(g.players[0].hide_work == 1 && strstr(p.menu.lines[p.menu.at].text, "Hidden"));
 }
 
+// The panel is narrow, and the bar below has one line for the chosen order.
+static void orders_fit_their_panel(void)
+{
+    static const uint8_t NEAR[] = {U_WARRIOR, U_MUSKETEER, U_WORKER};
+    for (int type = 0; type < UNIT_TYPES; type++)
+        for (int known = 0; known < 2; known++)
+            for (int near = 0; near < 3; near++) {
+                standoff();
+                g.players[0].techs = known ? ~0u : 0;
+                g.players[0].gold = known * 5000;
+                g.units[0].type = type;
+                g.units[0].damage = 4;
+                g.units[0].moves = UNITS[type].moves;
+                g.units[1].type = NEAR[near];
+                Menu m = {0};
+                menu_orders(&m, &g, 0);
+                CHECK(m.count >= 3 && !strcmp(m.title, UNITS[type].name));
+                for (m.at = 0; m.at < m.count; m.at++) {
+                    menu_orders(&m, &g, 0);
+                    CHECK_MSG(strlen(m.lines[m.at].text) <= ORDER_WIDTH, "%s", m.lines[m.at].text);
+                    CHECK_MSG(m.note[0] && strlen(m.note) <= MENU_WIDTH, "%s: %s", m.lines[m.at].text, m.note);
+                }
+            }
+}
+
+static int order_line(int value)
+{
+    for (int i = 0; i < p.menu.count; i++) if (p.menu.lines[i].value == value) return i;
+    return -1;
+}
+
+// Upgrades are always listed, with what is still missing.
+static void upgrades_say_what_they_need(void)
+{
+    standoff();
+    g.units[1].active = false;
+    g.units[0].type = U_WARRIOR;
+    g.units[0].moves = UNITS[U_WARRIOR].moves;
+    g.players[0].gold = 0;
+    press((Input){.a = true});
+    int spears = order_line(DO_UPGRADE), swords = order_line(DO_UPGRADE_ALSO);
+    CHECK(spears >= 0 && swords >= 0 && !p.menu.lines[swords].on && strstr(p.menu.lines[swords].text, "Swordsmen"));
+    p.menu.at = swords;
+    press((Input){.a = true});
+    CHECK(g.units[0].type == U_WARRIOR && p.screen == SCREEN_ORDERS && strstr(p.menu.note, TECHNOLOGIES[UNITS[U_SWORDSMAN].tech].name));
+    g.players[0].techs |= 1u << UNITS[U_SWORDSMAN].tech;
+    press((Input){0});
+    CHECK_MSG(strstr(p.menu.note, "in one of your cities"), "%s", p.menu.note);
+}
+
+static void ranks_are_told(void)
+{
+    standoff();
+    g.units[0].type = U_KNIGHT;
+    g.units[0].wins = VETERAN_WINS - 1;
+    g.units[1].damage = 9;
+    walk(1, 1);
+    bool told = false;
+    for (int i = 0; i < p.news_count; i++) told |= strstr(p.news[i], "Veteran") != NULL;
+    UnitCard card;
+    unit_card(&g, 0, &card);
+    CHECK(told && strstr(card.rank, "Veteran") && card.fights && card.learned == 0);
+}
+
 int main(void)
 {
+    RUN(orders_fit_their_panel); RUN(upgrades_say_what_they_need); RUN(ranks_are_told);
     RUN(the_menu_is_a_book); RUN(the_tree_goes_back_to_the_book);
     RUN(the_next_unit_comes_by_itself); RUN(orders_bring_the_next_unit_too); RUN(picking_yourself_comes_first); RUN(a_new_turn_starts_with_someone); RUN(a_busy_city_does_not_ask); RUN(cities_come_before_units); RUN(the_menu_turns_it_off);
     RUN(r_visits_everyone); RUN(r_visits_idle_cities_too); RUN(start_ends_early); RUN(capitals_are_told); RUN(rivals_are_described); RUN(disbanding_a_boat_mentions_who_is_aboard); RUN(walking_onto_a_boat_boards_it); RUN(pushing_at_the_shore_lands_them); RUN(passengers_can_be_picked_from_the_menu); RUN(hold_lasts_and_wait_does_not); RUN(only_r_moves_on);
@@ -726,8 +884,8 @@ int main(void)
     RUN(shots_and_meetings_are_told); RUN(the_defeated_still_see_the_ending); RUN(small_cities_cannot_pick_settlers);
     RUN(asks_before_attacking); RUN(start_does_nothing_in_a_menu); RUN(city_screen_sets_and_buys);
     RUN(warns_of_the_exhibition_once); RUN(peace_offers_wait_for_an_answer); RUN(long_walks_carry_on); RUN(mashing_is_safe);
-    RUN(news_comes_two_lines_at_a_time); RUN(starts_ready_to_go); RUN(selected_settler_moves_with_the_cursor); RUN(blocked_settler_keeps_the_cursor);
+    RUN(news_comes_two_lines_at_a_time); RUN(starts_ready_to_go); RUN(a_step_is_pointed_at_first); RUN(a_direction_with_a_counts_at_once); RUN(letting_go_of_a_diagonal_keeps_it); RUN(soldiers_keep_their_direction); RUN(a_walk_never_ends_in_a_fight); RUN(blocked_settler_keeps_the_cursor);
     RUN(b_lets_go_and_a_picks_up); RUN(a_founds_a_city); RUN(too_close_says_so); RUN(r_goes_to_the_next_settler);
-    RUN(r_with_nobody_waiting_does_nothing); RUN(start_ends_the_turn_once); RUN(boxed_in_says_so); RUN(too_few_moves_says_so); RUN(no_affordable_step_means_end_turn);
+    RUN(r_asks_to_end_the_turn); RUN(the_question_must_be_seen); RUN(the_question_says_who_is_left); RUN(start_ends_the_turn_once); RUN(boxed_in_says_so); RUN(too_few_moves_says_so); RUN(no_affordable_step_means_end_turn);
     return FINISH();
 }

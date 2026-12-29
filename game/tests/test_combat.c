@@ -128,8 +128,77 @@ static void losing_the_last_city_ends_a_player(void)
     CHECK(g.win_kind == WIN_CONQUEST && g.winner == 0);
 }
 
+static void winning_makes_veterans(void)
+{
+    world();
+    int a = put(U_KNIGHT, 0, 20, 20);
+    int fresh = combat_attack_strength(&g, a, (Point){21, 20});
+    CHECK(unit_rank(&g.units[a]) == RANK_RECRUIT);
+    for (int n = 0; n < ELITE_WINS; n++) {
+        Point at = {g.units[a].at.x + 1, 20};
+        g.units[put(U_WARRIOR, 1, at.x, at.y)].damage = 9;
+        g.units[a].moves = 4;
+        g.units[a].damage = 0;
+        g.event_count = 0;
+        CHECK(combat_attack(&g, a, at) == FIGHT_WON && unit_wins(&g.units[a]) == n + 1);
+        bool told = false;
+        for (int i = 0; i < g.event_count; i++) told |= g.events[i].kind == EVENT_RANK && g.events[i].who == 0;
+        CHECK(told == (n + 1 == VETERAN_WINS || n + 1 == ELITE_WINS));
+        if (n + 1 == VETERAN_WINS) CHECK(unit_rank(&g.units[a]) == RANK_VETERAN);
+    }
+    g.units[a].damage = 0;
+    CHECK(unit_rank(&g.units[a]) == RANK_ELITE && combat_attack_strength(&g, a, (Point){30, 20}) == fresh * (100 + ELITE_PERCENT) / 100);
+}
+
+static void defenders_and_archers_learn_too(void)
+{
+    world();
+    int a = put(U_WARRIOR, 1, 20, 20), d = put(U_PIKEMAN, 0, 21, 20);
+    g.units[a].damage = 9;
+    g.players[1].human = 1;
+    CHECK(combat_attack(&g, a, (Point){21, 20}) == FIGHT_LOST && unit_wins(&g.units[d]) == 1);
+    int shot = put(U_ARCHER, 0, 30, 20), mark = put(U_WARRIOR, 1, 32, 20);
+    combat_attack(&g, shot, (Point){32, 20});
+    CHECK(g.units[mark].active && unit_wins(&g.units[shot]) == 0);       // a hit is not a win
+    g.units[mark].damage = 9;
+    g.units[shot].moves = 2;
+    combat_attack(&g, shot, (Point){32, 20});
+    CHECK(!g.units[mark].active && unit_wins(&g.units[shot]) == 1);
+}
+
+static void a_barracks_is_a_head_start(void)
+{
+    world();
+    int a = put(U_WARRIOR, 0, 20, 20);
+    g.units[a].veteran = 1;
+    CHECK(unit_rank(&g.units[a]) == RANK_VETERAN && unit_wins(&g.units[a]) == VETERAN_WINS);
+    for (int i = VETERAN_WINS; i < ELITE_WINS; i++) unit_won(&g, a);
+    CHECK(unit_rank(&g.units[a]) == RANK_ELITE);
+}
+
+static void warriors_can_become_swordsmen(void)
+{
+    world();
+    settle_at(0, 20, 20);
+    int a = put(U_WARRIOR, 0, 20, 20);
+    g.units[a].wins = 3;
+    g.players[0].gold = 500;
+    CHECK(unit_upgrade_state(&g, a, U_SWORDSMAN) == UPGRADE_TECH && !unit_upgrade_to(&g, a, U_SWORDSMAN));
+    g.players[0].techs |= 1u << K_IRON;
+    CHECK(unit_upgrade_state(&g, a, U_KNIGHT) == UPGRADE_NEVER && unit_upgrade_state(&g, a, U_SPEARMAN) == UPGRADE_TECH);
+    g.units[a].moves = 1;
+    CHECK(unit_upgrade_state(&g, a, U_SWORDSMAN) == UPGRADE_TIRED);
+    g.units[a].moves = 2;
+    g.units[a].at.x = 30;
+    CHECK(unit_upgrade_state(&g, a, U_SWORDSMAN) == UPGRADE_AWAY);
+    g.units[a].at.x = 20;
+    int price = unit_upgrade_price(U_WARRIOR, U_SWORDSMAN);
+    CHECK(unit_upgrade_to(&g, a, U_SWORDSMAN) && g.units[a].type == U_SWORDSMAN && g.players[0].gold == 500 - price && unit_wins(&g.units[a]) == 3);
+}
+
 int main(void)
 {
+    RUN(winning_makes_veterans); RUN(defenders_and_archers_learn_too); RUN(a_barracks_is_a_head_start); RUN(warriors_can_become_swordsmen);
     RUN(odds_match_what_happens); RUN(winner_steps_forward_and_loser_dies); RUN(cover_and_spears_help);
     RUN(no_fighting_at_peace); RUN(archers_shoot_from_two_away_unhurt); RUN(a_city_falls_when_its_center_does);
     RUN(shooting_never_takes_a_city); RUN(enemies_burn_outer_houses); RUN(workers_change_sides); RUN(losing_the_last_city_ends_a_player);

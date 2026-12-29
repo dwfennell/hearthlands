@@ -211,11 +211,13 @@ static void the_screens_tell(void)
     int trade = -1, help = -1;
     for (int i = 0; i < p.menu.count; i++) {
         const char *text = p.menu.lines[i].text;
-        CHECK_MSG(strlen(text) <= MENU_WIDTH, "%s", text);
-        if (strstr(text, "Trade in") && strstr(text, city_name(&g, foreign)) && strstr(text, "gold") && strstr(text, "turns")) trade = i;
-        if (strstr(text, "Great Wall") && strstr(text, "+40")) help = i;
+        p.menu.at = i;
+        player_update(&p, &g, (Input){0}, 0.02f);
+        const char *note = p.menu.note;
+        if (strstr(text, "Trade") && strstr(text, city_name(&g, foreign)) && strstr(note, "gold") && strstr(note, "turn")) trade = i;
+        if (strstr(text, "Help") && strstr(note, "Great Wall") && strstr(note, "+40")) help = i;
     }
-    CHECK(trade >= 0 && help >= 0 && p.menu.at < 3);
+    CHECK(trade >= 0 && help >= 0);
     p.menu.at = trade;
     player_update(&p, &g, (Input){.a = true}, 0.02f);
     CHECK(p.screen == SCREEN_MAP && g.units[u].order == ORDER_TRADE && p.selected < 0);

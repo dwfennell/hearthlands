@@ -75,23 +75,26 @@ void help_page(HelpPage *p, const Game *g, int topic)
         say(p, "Each city joined by road brings %d trade, up to %d cities.", LINK_TRADE, LINKS_MAX);
         break;
     case HELP_UNITS:
-        say(p, "Pick one with A, then move it. A again shows its orders.");
-        say(p, "R finds whoever still waits for you.");
-        say(p, "Z: soldiers hold and dig in, others wait a turn.");
-        say(p, "Go to... walks there by itself, over many turns.");
+        say(p, "Point with the stick, then A goes there. B takes it back.");
+        say(p, "With nowhere pointed at, A shows their orders.");
+        say(p, "R: whoever still waits, then the next turn.");
+        say(p, "Z: soldiers dig in, others wait.");
+        say(p, "Go to... walks there by itself.");
         say(p, "Scouts and workers can be left to run themselves.");
         break;
     case HELP_WAR:
-        say(p, "Walk into an enemy to attack. You see your chances first.");
+        say(p, "Point at an enemy to see your chances. A attacks.");
+        say(p, "%d wins: veteran. %d: elite.", VETERAN_WINS, ELITE_WINS);
+        say(p, "Better arms: in their orders.");
         say(p, "Hills, forests and forts protect. Digging in adds %d%%.", FORTIFY_PERCENT);
         say(p, "Enemies on your houses burn them down!");
-        say(p, "Raiders come from camps. Clear them for gold.");
-        say(p, "Rivals lets you declare war or offer peace.");
+        say(p, "Raiders: clear their camps.");
+        say(p, "War and peace: see Rivals.");
         break;
     case HELP_SEA:
         say(p, "Learn Sailing. Cities by the sea can then make galleys.");
         say(p, "Walk units onto a galley to go aboard.");
-        say(p, "Push the galley against the shore to land them.");
+        say(p, "Point the galley at the shore, then A lands them.");
         say(p, "Settlers can go too, and found cities on other land.");
         break;
     case HELP_LEARNING:
@@ -100,13 +103,13 @@ void help_page(HelpPage *p, const Game *g, int topic)
         say(p, "Wonders, temples and libraries help great people be born.");
         break;
     case HELP_BUTTONS:
-        button(p, "A:pick, orders, open a city");
-        button(p, "B:let go or go back");
-        button(p, "R:next city or unit");
+        button(p, "A:go there, orders, open a city");
+        button(p, "B:cancel, let go or go back");
+        button(p, "R:next city or unit, next turn");
         button(p, "Z:hold, or wait a turn");
         button(p, "C:look around the map");
         button(p, "L:this menu");
-        button(p, "START:end the turn");
+        button(p, "START:end the turn at once");
         button(p, "");
         button(p, "In a city");
         button(p, "R:buy   Z:it chooses by itself");

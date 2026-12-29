@@ -42,14 +42,14 @@ If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each pe
 
 | Button | What it does |
 |---|---|
-| **Stick, D‑pad** | Moves the cursor, or the unit you selected |
-| **A** | Selects. Press again for a unit's orders. On a city, opens it |
-| **B** | Lets go, or goes back. Hold it to hurry your rivals |
-| **R** | Goes to the next idle city, then the next unit that needs orders |
+| **Stick, D‑pad** | Moves the cursor. With a unit selected, points where it would go |
+| **A** | Goes where you point, or attacks. Otherwise selects, shows orders, or opens a city |
+| **B** | Cancels, lets go, or goes back. Hold it to hurry your rivals |
+| **R** | Next idle city, then next unit that needs orders. After the last it asks *Next turn?* Press again to end the turn |
 | **Z** | Soldiers hold and dig in. Others wait this turn |
 | **C buttons** | Look around the map |
 | **L** | Opens the menu: your realm, cities, rivals, wonders and help |
-| **START** | Ends the turn, at any time |
+| **START** | Ends the turn at once, at any time |
 
 ## In a city
 
@@ -62,7 +62,7 @@ If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each pe
 
 > Not sure what to do? Press R. It finds whoever is waiting for you.
 
-A turn asks you by itself: what to study, then each idle city, then each unit. To use R instead, press L and change *Next to act*. *City work* there hides what each city makes from the map.
+A turn asks you by itself: what to study, then each idle city, then each unit, and then *Next turn?* To use R instead, press L and change *Next to act*. *City work* there hides what each city makes from the map.
 
 # The screen
 
@@ -78,10 +78,10 @@ A turn asks you by itself: what to study, then each idle city, then each unit. T
 
 # Setup and the menu
 
-Choose **New game**, then set it up. Left and right change a line, and START begins.
+Choose **New game**. Left and right change a line, and START begins.
 
 - **Players** and **Rivals**: up to four in all.
-- **Your people**: each is good at something. See *Peoples and governments*.
+- **You lead**: the card shows their leader and what they are good at. See *Peoples and governments*.
 - **Difficulty**: Gentle, Fair or Hard. Rivals earn less on Gentle and more on Hard. None will attack you before turn {GRACE0} on Gentle, {GRACE1} on Fair and {GRACE2} on Hard.
 - **World**: one land or islands, in the usual size or large.
 - **Map**: every number is a different world. Press A for a surprise.
@@ -218,13 +218,13 @@ Choose anything you like, even far away. The game shows what to learn first.
 
 {table soldiers}
 
-**Range 2** units shoot from two tiles away and are not hurt when they do. **Older soldiers** can become newer ones for gold, inside one of your cities.
+**Range 2** units shoot from two tiles away and are not hurt when they do. **Older soldiers** can become newer ones for gold, inside one of your cities and before they move. They keep their experience. Their orders list what they can become, and what is missing. Warriors can choose: spearmen to stand, or swordsmen to attack.
 
 # Boats and helpers
 
 {table boats}
 
-Walk onto a galley or galleon to board it. Push the boat at the shore to land. Boarding and landing take the rest of the turn. A galley has room for {GALLEY_ROOM} units and a galleon for {GALLEON_ROOM}. If it sinks, everyone aboard is lost.
+Walk onto a galley or galleon to board it. To land, point the boat at the shore and press A. Boarding and landing take the rest of the turn. A galley has room for {GALLEY_ROOM} units and a galleon for {GALLEON_ROOM}. If it sinks, everyone aboard is lost.
 
 {table helpers}
 
@@ -232,7 +232,7 @@ Walk onto a galley or galleon to board it. Push the boat at the shore to land. B
 
 # Fighting
 
-Walk into an enemy to attack. The orders menu shows your chance to win before you decide.
+Point at an enemy, and the bar below shows your chance to win. Press A to attack, or B to think again.
 
 Everyone has {HEALTH} health. The two sides trade blows until one is gone. A hurt soldier is weaker: {HURT_PERCENT}% for each point lost. An attack ends that unit's turn.
 
@@ -248,7 +248,9 @@ Everyone has {HEALTH} health. The two sides trade blows until one is gone. A hur
 | City walls, at the center | +{WALLS_PERCENT}% defense |
 | Spearmen and pikemen against riders | +{SPEAR_PERCENT}% defense |
 | Catapults and cannons against a city center or fort | +{SIEGE_PERCENT}% attack |
-| Veterans, from a barracks | +{VETERAN_PERCENT}% both ways |
+| Veterans, or the elite | +{VETERAN_PERCENT}%, or +{ELITE_PERCENT}% both ways |
+
+**Experience.** Soldiers learn from each fight they win, attacking or defending. {VETERAN_WINS} wins make a veteran, with one gold chevron on the map, and {ELITE_WINS} make an elite, with two. Barracks train veterans from the start.
 
 **To heal**, stay still: {HEAL_CITY} health a turn in your city or a fort, {HEAL_FIELD} anywhere else.
 

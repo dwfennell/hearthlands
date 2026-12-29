@@ -177,7 +177,8 @@ static void title_screen(void)
         }
         if (choice == TITLE_CONTINUE && slots_read(&slots, slot, &game)) return;
 #ifdef AUTOPLAY
-        title.map = AUTO_MAP, title.difficulty = 0, title.world = AUTO_WORLD, title.size = AUTO_SIZE, title.people[0] = ANYONE;
+        title.map = AUTO_MAP, title.difficulty = 0, title.world = AUTO_WORLD, title.size = AUTO_SIZE;
+        if (choice == TITLE_NEW) title.people[0] = ANYONE;
 #endif
         if (choice == TITLE_NEW) { GameSetup setup = title_game(&title); game_setup_with(&game, &setup); return; }
 
@@ -224,12 +225,17 @@ static void event_sounds(const Game *g)
     }
 }
 
-static void input_sounds(const Player *p, Input in, Point cursor_before, int row_before)
+static AimLook aim_look(Aim aim)
+{
+    return aim.kind == AIM_NONE ? LOOK_NONE : aim.kind == AIM_ATTACK ? LOOK_ATTACK : aim.kind >= AIM_FAR ? LOOK_CANNOT : LOOK_GO;
+}
+
+static void input_sounds(const Player *p, Input in, Point cursor_before, Point aim_before, int row_before)
 {
     Point now = p->focus.cursor;
     if (in.a || in.l || in.r) sound_play(SOUND_SELECT);
     else if (in.b) sound_play(SOUND_BACK);
-    else if (now.x != cursor_before.x || now.y != cursor_before.y || p->menu.at != row_before) sound_play(SOUND_STEP);
+    else if (now.x != cursor_before.x || now.y != cursor_before.y || p->aim.x != aim_before.x || p->aim.y != aim_before.y || p->menu.at != row_before) sound_play(SOUND_STEP);
 }
 
 // Looks at the last thing that happened to the player.
@@ -273,7 +279,7 @@ static void play(void)
         autoplay_part(-1);
         bool shared = game_people(&game) > 1, show = false;
         if (stage == PLAYING) {
-            Point cursor = player->focus.cursor;
+            Point cursor = player->focus.cursor, aim = player->aim;
             int row = player->menu.at;
             if (player_update(player, &game, in, dt)) {
                 sound_play(SOUND_TURN);
@@ -284,7 +290,7 @@ static void play(void)
                     stage = PASSING;
                     save();
                 }
-            } else input_sounds(player, in, cursor, row);
+            } else input_sounds(player, in, cursor, aim, row);
             if (player->quit) break;
         } else if (stage == RIVALS_MOVE) {
             if (!shared) look_at_trouble(&player->focus, dt);
@@ -333,7 +339,8 @@ static void play(void)
         autoplay_part(-1);
         if (hidden) hud_draw_pass(&game, stage == RIVALS_MOVE, own_controller(game.now ? game.now : 1));
         else {
-            map_view_draw(&(MapPicture){.game = shown, .motion = &motion, .anims = &anims, .cam = cam,
+            Aim aim = stage == PLAYING ? player_aim(player, &game) : (Aim){0};
+            map_view_draw(&(MapPicture){.game = shown, .aim = aim.at, .aim_look = aim_look(aim), .motion = &motion, .anims = &anims, .cam = cam,
                                         .cursor = player->focus.cursor, .selected = stage == PLAYING ? player->selected : -1,
                                         .hide_cursor = stage != PLAYING || player->screen == SCREEN_CITY,
                                         .planning = stage == PLAYING && player->screen == SCREEN_CITY ? player->city + 1 : 0, .land = stage == PLAYING ? player_land(player, &game) : (LandView){0}});

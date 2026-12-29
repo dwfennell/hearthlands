@@ -63,10 +63,10 @@ static void add_attacks(Menu *m, const Game *g, int unit)
     for (int n = 0; n < 25; n++) {
         Point at = action_target(g, unit, DO_ATTACK + n);
         if (!combat_can_attack(g, unit, at)) continue;
-        int soldier = unit_soldier_at(g, at), odds = combat_odds(g, unit, at);
-        const char *who = soldier >= 0 ? UNITS[g->units[soldier].type].name : city_name(g, g->tiles[at.y][at.x].city);
-        if (UNITS[u->type].range > 1) menu_add(m, DO_ATTACK + n, true, "Shoot %s  (hits for about %d)", who, (odds + 5) / 10);
-        else menu_add(m, DO_ATTACK + n, true, "Attack %s  (%d%% to win)", who, odds);
+        int soldier = unit_soldier_at(g, at);
+        const char *who = soldier >= 0 ? UNITS[g->units[soldier].type].name : "militia";
+        if (UNITS[u->type].range > 1) menu_add(m, DO_ATTACK + n, true, "Shoot %s", who);
+        else menu_add(m, DO_ATTACK + n, true, "Attack %s %d%%", who, combat_odds(g, unit, at));
     }
 }
 
@@ -74,18 +74,14 @@ static void worker_orders(Menu *m, const Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
     const Tile *here = &g->tiles[u->at.y][u->at.x];
-    char gives[MENU_WIDTH + 2];
-    yield_words(gives, sizeof gives, improve_yield(here));
     if (here->density) SAY(m->info[0], "Can't build on houses. Go to marked land.");
     else if (land_for_houses(g, u->at)) SAY(m->info[0], "Houses will go here. Farm further out.");
     else if (unit_can_improve(g, unit) && !land_needs_work(g, u->at)) SAY(m->info[0], "Nobody works this land yet.");
-    if (!here->density && !here->improved && !here->fort && !unit_aboard(g, unit)) {
-        int turns = IMPROVE_TURNS;
-        menu_add(m, DO_IMPROVE, unit_can_improve(g, unit) && u->moves, "Build a %s  +%s  (%d turns)", improve_name(here), gives, turns);
-    }
-    if (here->density && g->cities[here->city].owner == u->owner) menu_add(m, DO_HELP, true, "Help in %s  (+%d made each turn)", city_name(g, here->city), HELP_PRODUCTION);
-    if (m->road_to) menu_add(m, DO_ROUTE, u->moves, "Build a road to %s", city_name(g, m->road_to - 1));
-    if (!here->density && !here->road && !unit_aboard(g, unit)) menu_add(m, DO_ROAD, unit_can_road(g, unit) && u->moves, "Build a road here  (%d turn)", ROAD_TURNS);
+    if (!here->density && !here->improved && !here->fort && !unit_aboard(g, unit))
+        menu_add(m, DO_IMPROVE, unit_can_improve(g, unit) && u->moves, "Build a %s", improve_name(here));
+    if (here->density && g->cities[here->city].owner == u->owner) menu_add(m, DO_HELP, true, "Help %s", city_name(g, here->city));
+    if (m->road_to) menu_add(m, DO_ROUTE, u->moves, "Road to %s", city_name(g, m->road_to - 1));
+    if (!here->density && !here->road && !unit_aboard(g, unit)) menu_add(m, DO_ROAD, unit_can_road(g, unit) && u->moves, "Build a road here");
 }
 
 static void great_orders(Menu *m, const Game *g, int unit)
@@ -93,12 +89,10 @@ static void great_orders(Menu *m, const Game *g, int unit)
     const Unit *u = &g->units[unit];
     const Tile *here = &g->tiles[u->at.y][u->at.x];
     bool home = here->density && g->cities[here->city].owner == u->owner;
-    int item = home ? g->cities[here->city].item : ITEM_NONE, learning = g->players[u->owner].researching;
-    if (home) SAY(m->info[0], "One great thing, once. What will it be?");
-    else SAY(m->info[0], "Bring them to one of your cities.");
-    menu_add(m, DO_STUDY, great_can(g, unit, GREAT_STUDY), "Study %s  (+%d science)", learning < TECHS ? TECHNOLOGIES[learning].name : "nothing", great_amount(g, GREAT_STUDY));
-    menu_add(m, DO_BUILD, great_can(g, unit, GREAT_BUILD), "Build %s  (+%d made)", item == ITEM_NONE || item == ITEM_WEALTH ? "nothing" : item_name(item), great_amount(g, GREAT_BUILD));
-    menu_add(m, DO_TRADE, great_can(g, unit, GREAT_TRADE), "Trade  (+%d gold)", great_amount(g, GREAT_TRADE));
+    SAY(m->info[0], home ? "One great thing, once. What will it be?" : "Bring them to one of your cities.");
+    menu_add(m, DO_STUDY, great_can(g, unit, GREAT_STUDY), "Study  +%d science", great_amount(g, GREAT_STUDY));
+    menu_add(m, DO_BUILD, great_can(g, unit, GREAT_BUILD), "Build  +%d made", great_amount(g, GREAT_BUILD));
+    menu_add(m, DO_TRADE, great_can(g, unit, GREAT_TRADE), "Trade  +%d gold", great_amount(g, GREAT_TRADE));
 }
 
 static void caravan_orders(Menu *m, const Game *g, int unit)
@@ -107,70 +101,131 @@ static void caravan_orders(Menu *m, const Game *g, int unit)
     if (unit_aboard(g, unit)) SAY(m->info[0], "Land it first.");
     else if (!m->trip_count) SAY(m->info[0], "No city it can walk to would pay for this.");
     else if (u->home) SAY(m->info[0], "From %s. Cities far away pay more.", city_name(g, u->home - 1));
-    for (int i = 0; i < m->trip_count; i++) {
-        const Trip *t = &m->trips[i];
-        char when[16] = "now";
-        if (t->turns) SAY(when, "%d turn%s", t->turns, t->turns == 1 ? "" : "s");
-        if (t->help) menu_add(m, DO_TRIP + i, true, "Help build %s  +%d  (%s)", item_name(g->cities[t->city].item), t->amount, when);
-        else menu_add(m, DO_TRIP + i, true, "Trade in %s  +%d gold  (%s)", city_name(g, t->city), t->amount, when);
-    }
-    int chosen = m->at >= 0 && m->at < m->count ? m->lines[m->at].value - DO_TRIP : -1;
-    if (chosen < 0 || chosen >= m->trip_count) return;
-    const Trip *t = &m->trips[chosen];
-    int owner = g->cities[t->city].owner;
-    if (t->help) SAY(m->note, "%s is building it.", city_name(g, t->city));
-    else if (owner != u->owner) SAY(m->note, "%s: 50%% more, while at peace.", player_name(g, owner));
-    else SAY(m->note, "Other peoples' cities pay 50%% more.");
+    for (int i = 0; i < m->trip_count; i++) menu_add(m, DO_TRIP + i, true, "%s: %s", m->trips[i].help ? "Help" : "Trade", city_name(g, m->trips[i].city));
 }
 
-static void describe_order(Menu *m)
+static void add_upgrades(Menu *m, const Game *g, int unit)
+{
+    const Unit *u = &g->units[unit];
+    for (int i = 0; i < 2; i++) {
+        int to = unit_upgrade_type(u->type, i);
+        if (to == u->type) continue;
+        bool on = unit_upgrade_state(g, unit, to) == UPGRADE_READY && g->players[u->owner].gold >= unit_upgrade_price(u->type, to);
+        menu_add(m, DO_UPGRADE + i, on, "Become %s", UNITS[to].name);
+    }
+}
+
+static void describe_upgrade(Menu *m, const Game *g, int unit, int to)
+{
+    const Unit *u = &g->units[unit];
+    int price = unit_upgrade_price(u->type, to), gold = g->players[u->owner].gold;
+    switch (unit_upgrade_state(g, unit, to)) {
+    case UPGRADE_TECH: SAY(m->note, "First learn %s.", TECHNOLOGIES[UNITS[to].tech].name); break;
+    case UPGRADE_AWAY: SAY(m->note, "%d gold, in one of your cities.", price); break;
+    case UPGRADE_TIRED: SAY(m->note, "%d gold, at the start of a turn.", price); break;
+    case UPGRADE_NEVER: break;
+    case UPGRADE_READY:
+        if (gold < price) SAY(m->note, "%d gold. You have %d.", price, gold);
+        else SAY(m->note, "%d gold. Attack %d, defense %d.", price, UNITS[to].attack, UNITS[to].defense);
+    }
+}
+
+static void describe_trip(Menu *m, const Game *g, int unit, const Trip *t)
+{
+    char when[16] = "now";
+    int owner = g->cities[t->city].owner;
+    if (t->turns) SAY(when, "%d turn%s", t->turns, t->turns == 1 ? "" : "s");
+    if (t->help) SAY(m->note, "%s: +%d, %s", item_name(g->cities[t->city].item), t->amount, when);
+    else if (owner != g->units[unit].owner) SAY(m->note, "+%d gold, %s. The %s pay 50%% more.", t->amount, when, player_name(g, owner));
+    else SAY(m->note, "+%d gold, %s. Other peoples pay more.", t->amount, when);
+}
+
+// More about the chosen line, for the bar along the bottom.
+static void describe_order(Menu *m, const Game *g, int unit)
 {
     if (!m->count) return;
-    int at = m->at < 0 || m->at >= m->count ? 0 : m->at, value = m->lines[at].value;
-    if (value == DO_ROUTE) SAY(m->note, "Joined cities: +%d trade each, and more people.", LINK_TRADE);
-    if (value == DO_ROAD) SAY(m->note, "Everyone goes twice as far along roads.");
-    if (value == DO_FORT) SAY(m->note, "It helps whoever stands in it, so guard it.");
-    if (value == DO_HELP) SAY(m->note, "One team of workers can help in each city.");
-    if (value == DO_AUTO) SAY(m->note, "They lay roads, improve land, or help in town.");
-}
-
-void menu_orders(Menu *m, const Game *g, int unit)
-{
     const Unit *u = &g->units[unit];
     const UnitInfo *t = &UNITS[u->type];
     const Tile *here = &g->tiles[u->at.y][u->at.x];
-    menu_clear(m, t->name);
+    const MenuLine *line = &m->lines[m->at < 0 || m->at >= m->count ? 0 : m->at];
+    int value = line->value, learning = g->players[u->owner].researching;
+    char gives[MENU_WIDTH + 2];
+    if (value >= DO_CARGO) { SAY(m->note, line->on ? "Then point at the shore, and press A." : "It can land next turn."); return; }
+    if (value >= DO_ATTACK) {
+        Point at = action_target(g, unit, value);
+        int soldier = unit_soldier_at(g, at), odds = combat_odds(g, unit, at);
+        const char *whose = soldier >= 0 ? player_name(g, g->units[soldier].owner) : city_name(g, g->tiles[at.y][at.x].city);
+        if (t->range > 1) SAY(m->note, "%s: hits for about %d of %d.", whose, (odds + 5) / 10, HEALTH);
+        else SAY(m->note, "%s: %d%% to win.", whose, odds);
+        return;
+    }
+    if (value >= DO_TRIP) { if (value - DO_TRIP < m->trip_count) describe_trip(m, g, unit, &m->trips[value - DO_TRIP]); return; }
+    switch ((UnitAction)value) {
+    case DO_FOUND:
+        if (line->on) SAY(m->note, "A new city, right here.");
+        else SAY(m->note, "Needs open land, %d tiles from other cities.", CITY_SPACING);
+        break;
+    case DO_IMPROVE:
+        yield_words(gives, sizeof gives, improve_yield(here));
+        if (line->on) SAY(m->note, "+%s. Takes %d turns.", gives, IMPROVE_TURNS);
+        else SAY(m->note, u->moves ? "Not on this land." : "No moves left this turn.");
+        break;
+    case DO_ROUTE: SAY(m->note, "Joined cities: +%d trade each, and more people.", LINK_TRADE); break;
+    case DO_ROAD: SAY(m->note, "Everyone goes twice as far along roads."); break;
+    case DO_FORT: {
+        int percent = tech_known(g, u->owner, CASTLE_TECH) ? CASTLE_PERCENT : FORT_PERCENT;
+        if (here->improved) SAY(m->note, "+%d%% defense, %d turns, replaces the %s", percent, FORT_TURNS, improve_name(here));
+        else SAY(m->note, "+%d%% defense for whoever is in it. %d turns.", percent, FORT_TURNS);
+        break;
+    }
+    case DO_HELP: SAY(m->note, "+%d made each turn. One team in each city.", HELP_PRODUCTION); break;
+    case DO_AUTO: SAY(m->note, u->type == U_WORKER ? "They lay roads, improve land, or help in town." : "It goes where nobody has been."); break;
+    case DO_FORTIFY:
+        if (unit_is_civilian(u->type) || unit_is_boat(u->type)) SAY(m->note, "It stays until you call it again.");
+        else SAY(m->note, "+%d%% defense until it moves.", FORTIFY_PERCENT);
+        break;
+    case DO_HEAL: SAY(m->note, "%d health a turn in a city or fort, else %d.", HEAL_CITY, HEAL_FIELD); break;
+    case DO_UPGRADE: case DO_UPGRADE_ALSO: describe_upgrade(m, g, unit, unit_upgrade_type(u->type, value - DO_UPGRADE)); break;
+    case DO_GOTO: SAY(m->note, "Point at a place. They find the way."); break;
+    case DO_SKIP: SAY(m->note, "Done for now. Back again next turn."); break;
+    case DO_WAKE: SAY(m->note, "Ready for new orders."); break;
+    case DO_DISBAND: SAY(m->note, "Sends them home for good."); break;
+    case DO_STUDY: SAY(m->note, "To learn %s sooner.", learning < TECHS ? TECHNOLOGIES[learning].name : "nothing"); break;
+    case DO_BUILD: SAY(m->note, "Toward what the city makes now."); break;
+    case DO_TRADE: SAY(m->note, "Gold for you, at once."); break;
+    case DO_TRIP: case DO_ATTACK: case DO_CARGO: break;
+    }
+}
+
+// Short lines, for a narrow list: `note` says more about the chosen one.
+void menu_orders(Menu *m, const Game *g, int unit)
+{
+    const Unit *u = &g->units[unit];
+    menu_clear(m, UNITS[u->type].name);
     bool boat = unit_is_boat(u->type);
-    if (!unit_is_civilian(u->type))
-        SAY(m->info[0], "Attack %d  Defense %d  Health %d/%d%s", t->attack, t->defense, HEALTH - u->damage, HEALTH, u->veteran ? "  Veteran" : "");
-    SAY(m->info[1], "%s   Moves %d/%d", land_name(g, here), u->moves, t->moves);
     add_attacks(m, g, unit);
     for (int i = unit_cargo(g, unit, -1); i >= 0; i = unit_cargo(g, unit, i))
-        menu_add(m, DO_CARGO + i, g->units[i].moves, "Land %s%s", UNITS[g->units[i].type].name, g->units[i].moves ? "" : "  (next turn)");
+        menu_add(m, DO_CARGO + i, g->units[i].moves, "Land %s", UNITS[g->units[i].type].name);
     if (u->order != ORDER_NONE) menu_add(m, DO_WAKE, true, "Wake up");
     if (u->type == U_SETTLER) menu_add(m, DO_FOUND, unit_can_found(g, unit), "Found a city");
     if (u->type == U_WORKER) worker_orders(m, g, unit);
     if (u->type == U_GREAT) great_orders(m, g, unit);
     if (u->type == U_CARAVAN) caravan_orders(m, g, unit);
+    if (!m->info[0][0] && u->type == U_SETTLER) SAY(m->info[0], "Rivers and the sea make good homes.");
+    if (!m->info[0][0] && u->type == U_WORKER) SAY(m->info[0], "Farms, mines and roads.");
     if ((u->type == U_WORKER || u->type == U_SCOUT || boat) && !unit_aboard(g, unit)) menu_add(m, DO_AUTO, true, u->type == U_WORKER ? "Work by themselves" : "Explore by itself");
-    if (u->type == U_WORKER && unit_can_fort(g, unit)) {            // below, so that nobody loses a farm by pressing A
-        bool castle = tech_known(g, u->owner, CASTLE_TECH);
-        menu_add(m, DO_FORT, u->moves, "Build a %s  +%d%% defense  (%d turns)%s", castle ? "castle" : "fort", castle ? CASTLE_PERCENT : FORT_PERCENT,
-                 FORT_TURNS, here->improved ? "*" : "");
-        if (here->improved) SAY(m->info[0], "* in place of the %s", improve_name(here));
-    }
+    if (u->type == U_WORKER && unit_can_fort(g, unit))              // below, so that nobody loses a farm by pressing A
+        menu_add(m, DO_FORT, u->moves, "Build a %s", tech_known(g, u->owner, CASTLE_TECH) ? "castle" : "fort");
     if (!unit_is_civilian(u->type)) {
-        if (boat) menu_add(m, DO_FORTIFY, true, "Hold until called");
-        else menu_add(m, DO_FORTIFY, true, "Hold and dig in  (+%d%% defense)", FORTIFY_PERCENT);
+        menu_add(m, DO_FORTIFY, true, boat ? "Hold until called" : "Hold and dig in");
         if (u->damage) menu_add(m, DO_HEAL, true, "Rest until healed");
-        int cost = unit_upgrade_cost(g, unit);
-        if (cost) menu_add(m, DO_UPGRADE, g->players[g->now].gold >= cost, "Become %s  (%d gold)", UNITS[t->becomes].name, cost);
+        add_upgrades(m, g, unit);
     }
     menu_add(m, DO_GOTO, u->moves, "Go to...");
     if (unit_is_civilian(u->type)) menu_add(m, DO_FORTIFY, true, "Hold until called");
     menu_add(m, DO_SKIP, true, "Wait this turn");
     menu_add(m, DO_DISBAND, true, "Disband");
-    if (u->type == U_WORKER) describe_order(m);
+    describe_order(m, g, unit);
     SAY(m->foot, "A:do it  B:back");
 }
 

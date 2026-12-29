@@ -1,0 +1,19 @@
+// The words and numbers about a unit, beside its picture on the orders screen.
+#ifndef UNIT_CARD_H
+#define UNIT_CARD_H
+
+#include "../rules/types.h"
+
+#define ORDER_WIDTH 21              // letters in a line of the list of orders
+
+typedef struct {
+    char attack[16], defense[16], moves[16], rank[16];
+    bool fights;                    // or it has only moves
+    int health;                     // of HEALTH
+    int learned;                    // percent of the way to the next rank
+} UnitCard;
+
+void unit_card(const Game *g, int unit, UnitCard *out);
+const char *rank_name(Rank rank);
+
+#endif

@@ -1,0 +1,28 @@
+#include "unit_card.h"
+
+#include <stdio.h>
+#include "../rules/rules.h"
+#include "../rules/units.h"
+
+#define SAY(out, ...) snprintf(out, sizeof (out), __VA_ARGS__)
+
+const char *rank_name(Rank rank)
+{
+    static const char *NAMES[RANKS] = {"Recruit", "Veteran", "Elite"};
+    return NAMES[rank];
+}
+
+void unit_card(const Game *g, int unit, UnitCard *out)
+{
+    const Unit *u = &g->units[unit];
+    const UnitInfo *t = &UNITS[u->type];
+    int wins = unit_wins(u), better = unit_rank_percent(u);
+    Rank rank = unit_rank(u);
+    *out = (UnitCard){.fights = !unit_is_civilian(u->type), .health = HEALTH - u->damage};
+    out->learned = rank == RANK_ELITE ? 100 : rank == RANK_VETERAN ? (wins - VETERAN_WINS) * 100 / (ELITE_WINS - VETERAN_WINS) : wins * 100 / VETERAN_WINS;
+    SAY(out->attack, "Attack %d", t->attack);
+    SAY(out->defense, "Defense %d", t->defense);
+    SAY(out->moves, "Moves %d of %d", u->moves, t->moves);
+    if (better) SAY(out->rank, "%s +%d%%", rank_name(rank), better);
+    else SAY(out->rank, "%s", rank_name(rank));
+}
