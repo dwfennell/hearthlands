@@ -8,14 +8,14 @@
 #define CITY_LINE 48                // letters across the screen
 
 typedef struct {
-    char name[24], people[CITY_LINE + 2], growth[CITY_LINE + 2], buttons[CITY_LINE + 2];
+    char name[24], size[12], people[CITY_LINE + 2], growth[CITY_LINE + 2], buttons[CITY_LINE + 2];
     int food, production, trade;
     int grown;                      // percent of the food for the next houses
     bool stuck;                     // it cannot grow, and `growth` says why
 } CityCard;
 
 void city_card(const Game *g, int city, CityCard *out);
-bool city_work(const Game *g, int city, char *out, int size);      // "Walls in 3", for the map; false if there is nothing to say
+bool city_work(const Game *g, int city, char *out, int size);      // "Walls (3)", for the map; false if there is nothing to say
 int  wrap_words(const char *words, int width);          // how many letters go in the first line
 
 #endif

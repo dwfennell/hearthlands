@@ -18,7 +18,8 @@ void city_card(const Game *g, int city, CityCard *out)
     *out = (CityCard){.food = c->food, .production = city_production(g, c), .trade = c->trade, .stuck = true};
     out->grown = c->food_store >= need ? 100 : c->food_store * 100 / need;
     SAY(out->name, "%s%s", player_capital(g, c->owner) == city ? "*" : "", city_name(g, city));
-    SAY(out->people, "People %d of %d: %d on the land, %d in town", c->population, city_content_limit(g, c), c->population - town, town);
+    SAY(out->size, "Size %d", c->population);
+    SAY(out->people, "Size %d of %d: %d on the land, %d in town", c->population, city_content_limit(g, c), c->population - town, town);
     if (c->food < 0) SAY(out->growth, "Starving: it needs more food");
     else if (limit == LIMIT_WATER) SAY(out->growth, "Full: it needs an aqueduct");
     else if (limit == LIMIT_CONTENT) SAY(out->growth, "Unrest: a temple or more trade helps");
@@ -39,7 +40,7 @@ bool city_work(const Game *g, int city, char *out, int size)
     if (c->owner != g->now || g->players[g->now].hide_work) return false;
     if (c->item == ITEM_NONE) snprintf(out, size, "Idle");
     else if (c->item == ITEM_WEALTH) snprintf(out, size, "%s", item_name(c->item));
-    else snprintf(out, size, "%s in %d", item_name(c->item), city_turns_to_make(g, city, c->item));
+    else snprintf(out, size, "%s (%d)", item_name(c->item), city_turns_to_make(g, city, c->item));
     return true;
 }
 

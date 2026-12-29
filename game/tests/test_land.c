@@ -77,7 +77,7 @@ static int cramped(Terrain under)
     g.tiles[20][20].terrain = T_GRASS;
     int c = settle_at(0, 20, 20);
     g.tiles[20][21] = (Tile){.terrain = under, .city = NO_CITY, .improved = 1};
-    g.cities[c].spot_x = g.cities[c].spot_y = 0;                // it plans again, with the new land
+    city_steer(&g, c, (Point){21, 20});                         // it would not go there by itself
     return c;
 }
 
@@ -123,8 +123,6 @@ static void it_leaves_the_middle_and_other_farms_alone(void)
     g.tiles[20][22].terrain = T_GRASS;
     g.tiles[20][22].improved = 1;                   // taken
     g.tiles[19][23].terrain = T_GRASS;
-    g.tiles[20][21].river = 1;                      // so the city spreads here first
-    g.tiles[21][21].river = 0;
     crowd(c, 2);
     CHECK(g.tiles[20][21].density == 1 && !farm_at(21, 21) && farm_at(22, 20) && farm_at(23, 19));
 }
@@ -158,6 +156,13 @@ static void people_without_land_work_in_town(void)
     CityCard card;
     city_card(&g, c, &card);
     CHECK(strstr(card.people, "1 on the land, 3 in town"));
+    CHECK(strstr(card.people, "Size 4 of ") && !strcmp(card.size, "Size 4"));
+    g.cities[c].population = 99;
+    for (int i = 0; i < MAX_CITIES; i++) {              // turn and gold are on the right of the same line
+        g.city_count = i + 1, g.cities[i] = g.cities[c];
+        city_card(&g, i, &card);
+        CHECK_MSG(strlen(card.name) + strlen(card.size) <= 21, "%s %s", card.name, card.size);
+    }
 }
 
 // --- Up or wide, and the marker ---
@@ -190,6 +195,44 @@ static void it_grows_where_the_marker_is(void)
         CHECK(g.tiles[spot.y][spot.x].density == before + 1);
         CHECK(city_can_build_at(&g, c, city_spot(&g.cities[c])));
     }
+}
+
+static bool rich(int x, int y) { return g.tiles[y][x].river || g.tiles[y][x].good || g.tiles[y][x].improved; }
+
+static void houses_keep_off_good_land(void)
+{
+    for (int k = 0; k < 20; k++) {
+        world();
+        int c = settle_at(0, 20, 20);
+        for (int i = 14; i < 27; i++) g.tiles[21][i].river = 1;     // a river below, farms on the right, wheat above
+        for (int i = 14; i < 27; i++) if (i != 21) g.tiles[i][21].improved = 1;
+        g.tiles[19][20].good = GOOD_WHEAT;
+        g.cities[c].spot_x = g.cities[c].spot_y = 0;
+        crowd(c, 9 + k % 4);
+        for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++)
+            CHECK_MSG(!g.tiles[y][x].density || (x == 20 && y == 20) || !rich(x, y), "houses at %d,%d", x, y);
+        CHECK(g.cities[c].tiles >= 5);                              // and it still spreads
+    }
+}
+
+static void it_builds_up_before_it_covers_good_land(void)
+{
+    int c = cramped(T_GRASS);
+    g.cities[c].steered = 0;
+    city_plan(&g, c);                                               // a farm went up on the marked tile: it thinks again
+    crowd(c, DENSITY_MAX);
+    CHECK(g.tiles[20][20].density == DENSITY_MAX && farm_at(21, 20));
+    crowd(c, DENSITY_MAX + 1);                                      // nothing else is left
+    CHECK(g.tiles[20][21].density == 1);
+}
+
+static void a_pick_on_good_land_stands(void)
+{
+    int c = cramped(T_GRASS);
+    city_plan(&g, c);
+    CHECK(g.cities[c].steered && city_spot(&g.cities[c]).x == 21);
+    crowd(c, 2);
+    CHECK(g.tiles[20][21].density == 1);
 }
 
 static void the_marker_can_be_moved(void)
@@ -766,7 +809,7 @@ static void a_city_says_what_it_makes(void)
     int mine = settle_at(0, 20, 20), theirs = settle_at(1, 40, 40);
     g.players[0].techs = 1u << K_BRONZE | 1u << K_MASONRY | 1u << K_CURRENCY;
     city_set_item(&g, mine, ITEM_UNIT(U_SPEARMAN));
-    snprintf(want, sizeof want, "%s in %d", item_name(ITEM_UNIT(U_SPEARMAN)), city_turns_to_make(&g, mine, ITEM_UNIT(U_SPEARMAN)));
+    snprintf(want, sizeof want, "%s (%d)", item_name(ITEM_UNIT(U_SPEARMAN)), city_turns_to_make(&g, mine, ITEM_UNIT(U_SPEARMAN)));
     CHECK(city_work(&g, mine, words, sizeof words));
     CHECK_MSG(!strcmp(words, want), "%s, not %s", words, want);
     city_set_item(&g, mine, ITEM_WEALTH);
@@ -784,7 +827,7 @@ int main(void)
     RUN(a_city_shows_the_land_it_works); RUN(a_worker_shows_where_to_build);
     RUN(a_covered_farm_moves); RUN(it_looks_for_fertile_land); RUN(it_keeps_to_land_that_suits_it);
     RUN(it_leaves_the_middle_and_other_farms_alone); RUN(with_nowhere_to_go_it_is_lost); RUN(people_without_land_work_in_town);
-    RUN(tall_cities_take_less_land); RUN(it_grows_where_the_marker_is); RUN(the_marker_can_be_moved);
+    RUN(tall_cities_take_less_land); RUN(houses_keep_off_good_land); RUN(it_builds_up_before_it_covers_good_land); RUN(a_pick_on_good_land_stands); RUN(it_grows_where_the_marker_is); RUN(the_marker_can_be_moved);
     RUN(someone_in_the_way_does_not_move_the_marker); RUN(the_choice_moves_the_marker); RUN(a_city_goes_on_the_way_last_picked); RUN(sideways_does_nothing_to_a_city);
     RUN(the_c_buttons_move_the_marker); RUN(rivals_go_up_and_wide);
     RUN(the_city_screen_says_what_comes_next); RUN(the_city_screen_fits); RUN(long_words_wrap); RUN(the_camera_makes_room_for_the_list); RUN(a_farm_is_all_that_worked_land_wants); RUN(joined_cities_trade); RUN(the_card_says_which_land_is_in_reach);

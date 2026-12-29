@@ -19,7 +19,7 @@ HELPERS = {"Settlers": "Found cities", "Workers": "Improve the land", "Great Per
 LAND = ["Ocean", "Shore", "Grassland", "Plains", "Forest", "Hills", "Mountains"]
 BETTER = {"Shore": "Fishery", "Grassland": "Farm", "Plains": "Farm", "Forest": "Lumber camp", "Hills": "Mine"}
 # Where the numbers go on the picture of the screen, in percent.
-SCREEN, MARKS = "rise.png", [(2.2, 5), (23.4, 5), (57, 5), (56, 11.5), (62.5, 55), (95, 77), (50, 95)]
+SCREEN, MARKS = "rise.png", [(2.4, 4), (23, 4), (64, 4), (43, 14), (26.5, 47), (92, 79), (59, 92)]
 
 
 def stop(why):

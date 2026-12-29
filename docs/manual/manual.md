@@ -16,7 +16,7 @@ The words of the Posterity manual. Edit this file, then run: python3 docs/manual
 
 It starts with a fire on a hill and two families of settlers. Everything after that is up to you.
 
-In Posterity you lead one people from their first huts to the age of steam. Your cities spread along rivers and coasts by themselves. You choose where they stand, what they make, what your people learn, and whom they trust.
+In Posterity you lead one people from their first huts to the age of steam. Your cities spread over the land by themselves. You choose where they stand, what they make, what your people learn, and whom they trust.
 
 {contents}
 
@@ -108,7 +108,7 @@ Press L to open it. Left and right turn its pages. **Realm** has what you learn,
 
 # The land
 
-People in a city work the land around its houses. Each works one tile, and eats 1 food. They walk up to {FIELD_RANGE} tiles from the nearest house, so a city that spreads reaches more. Between two cities, the nearer houses decide.
+**A city's size**, beside its name, is how many people live there. They work the land around their houses. Each works one tile, and eats 1 food. They walk up to {FIELD_RANGE} tiles from the nearest house, so a city that spreads reaches more. Between two cities, the nearer houses decide.
 
 Put the cursor on a tile, and the card in the corner says which city works it or could. The city screen dims land out of reach.
 
@@ -136,7 +136,7 @@ They are yours when your people work the tile, or when your soldier stands in a 
 - **Help in town.** One team in each city can add {HELP_PRODUCTION} production.
 - **Work by themselves.** Choose this and they find their own jobs.
 
-> Houses will cover land close to a city. Farm a little further out. If houses do cover a farm, it moves to other land when it can.
+> Houses keep off farms while they can. If they cover one, it moves to other land.
 
 ![The orders for workers](orders.png)
 
@@ -151,9 +151,9 @@ Food that nobody eats is stored. When there is enough, someone new moves in and 
 
 On the city screen, **white outlines** show the land its people work, **gold plus signs** show where new houses can go, and **gold arrows** show houses that can go up. Pick one with the C buttons.
 
-After that, the city goes on the same way, up or out, until you pick again. A new city spreads out, along rivers, roads and good land.
+The city goes on the same way, up or out, until you pick again. A house can go up once two of its sides are built up.
 
-A house can go up once two of its sides are built up. Now and then a city does the other for one turn.
+**Rivers, resources and improved land** are built on last, unless you pick them.
 
 ## Room for people
 

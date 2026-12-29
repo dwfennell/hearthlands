@@ -46,7 +46,7 @@
 #define HELP_PRODUCTION 2           // from workers who stay in town, one team for each city
 #define STORE_BASE 6                // food needed to grow: base + a share of population
 #ifndef STORE_PERCENT
-#define STORE_PERCENT 180           // that share, in percent
+#define STORE_PERCENT 200           // that share, in percent
 #endif
 #define DENSITY_MAX 3
 #define WIDE_UP 3                   // a wide city builds up once in this many times
@@ -80,9 +80,9 @@
 #define GOOD_CELL 9                 // one of each at most in every square of this many tiles
 #define GOOD_PERCENT 60             // how many of those squares have it
 
-// Where cities like to spread. Each neighbor already in the city adds 1.
-#define SCORE_TABLE { [T_COAST] = 2, [T_GRASS] = 2, [T_PLAINS] = 2, [T_FOREST] = 0, [T_HILLS] = -1 }
-#define SCORE_RIVER 3
+// Where cities like to spread. Each neighbor already in the city adds 1. They keep off
+// rivers, goods and improved land until there is nothing else, and no house can go up.
+#define SCORE_TABLE { [T_COAST] = 1, [T_GRASS] = 0, [T_PLAINS] = 2, [T_FOREST] = 0, [T_HILLS] = -1 }
 #define SCORE_ROAD 2                // beside a road
 #define SCORE_JITTER 3              // random, from 0 to one less than this
 

@@ -214,16 +214,16 @@ static void houses_ring_the_dense_center(void)
     CHECK_MSG(of[1] >= 5 && of[2] >= 5 && of[3] >= 5, "%d huts, %d houses, %d dense", of[1], of[2], of[3]);
 }
 
-static void follows_a_river(void)
+static void leaves_a_river_to_the_farmers(void)
 {
     for (int seed = 1; seed <= 50; seed++) {
         land(T_GRASS);
         g.rng = seed;
         for (int x = 0; x < MAP_SIZE; x++) g.tiles[20][x].river = 1;
-        int c = found(20, 20), on_river = 0;
+        int c = found(20, 21), on_river = 0;
         while (g.cities[c].tiles < 10) grow(c, 1);
         EACH_TILE(x, y) on_river += g.tiles[y][x].density && g.tiles[y][x].river;
-        CHECK_MSG(on_river >= 6, "seed %d: %d of 10", seed, on_river);
+        CHECK_MSG(on_river == 0, "seed %d: %d of 10", seed, on_river);
     }
 }
 
@@ -363,7 +363,7 @@ static void long_game_is_safe(void)
 int main(void)
 {
     RUN(one_tile_per_citizen); RUN(food_first); RUN(yields_add_up); RUN(nearest_city_gets_the_tile);
-    RUN(ties_go_to_the_older_city); RUN(store_fills_then_grows); RUN(two_out_then_one_up); RUN(houses_ring_the_dense_center); RUN(follows_a_river);
+    RUN(ties_go_to_the_older_city); RUN(store_fills_then_grows); RUN(two_out_then_one_up); RUN(houses_ring_the_dense_center); RUN(leaves_a_river_to_the_farmers);
     RUN(real_maps_stay_sound); RUN(leaves_a_waiting_settler_alone); RUN(starving_shrinks); RUN(a_city_never_dies); RUN(boxed_in_city);
     RUN(says_when_it_will_grow); RUN(touching_cities_trade);
     RUN(every_change_is_listed); RUN(long_game_is_safe);

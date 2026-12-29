@@ -1,10 +1,10 @@
 # Posterity
 
 A turn-based strategy game for the **Nintendo 64**, in the spirit of the first two
-Civilizations. Found cities, watch them spread along rivers and coasts, and hold
+Civilizations. Found cities, watch them spread over the land, and hold
 the land against up to three rivals who have plans of their own.
 
-![Turn 60: five red cities among hills and forest, with an army on the road](docs/demo/shots/hero.png)
+![Turn 66: five red cities among hills and forest, with an army on the road](docs/demo/shots/hero.png)
 
 **[Read the manual](docs/manual/posterity-manual.pdf)**: 24 pages, from your first turns to every unit and wonder.
 
@@ -14,7 +14,7 @@ SummerCart64.
 
 ## The game
 
-- **Cities that spread by themselves.** Houses follow rivers and coasts, wrap
+- **Cities that spread by themselves.** Houses leave rivers and farms free, wrap
   around hills and grow denser as people move in.
 - **20 kinds of unit, 12 buildings, 21 technologies.** Workers add farms, mines,
   lumber camps and fisheries, and lay roads that let everyone go twice as far.
@@ -54,9 +54,9 @@ There are four ways to win:
 
 | | |
 |---|---|
-| ![Red Winterwell, where a great person was just born](docs/demo/shots/rise.png) | ![Red soldiers and catapults attack blue Highstone](docs/demo/shots/war.png) |
+| ![Four red towns, with their sizes and what they make](docs/demo/shots/rise.png) | ![Red soldiers and horsemen attack purple Fernhold](docs/demo/shots/war.png) |
 | ![An island full of fields and houses, with surf along its shore](docs/demo/shots/sea.png) | ![The city screen, with units and buildings to make](docs/demo/shots/city.png) |
-| ![A great person in a long robe stands in Icewater, under a yellow arrow](docs/demo/shots/great.png) | ![A stone fort guards the fields between red and blue towns](docs/demo/shots/fort.png) |
+| ![A great person in a long robe stands in Winterwell, under a yellow arrow](docs/demo/shots/great.png) | ![A stone fort guards the fields between red and blue towns](docs/demo/shots/fort.png) |
 | ![The title screen, with gold letters and a cartridge sticker](docs/demo/shots/title.png) | ![The setup screen, with the leader of the Tidewardens, what they are good at, and some of their units](docs/demo/shots/setup.png) |
 | ![The orders of a unit of warriors: a portrait, strength, health, experience, and what they can become](docs/demo/shots/soldier.png) | ![The orders of a caravan, and the cities it can trade with](docs/demo/shots/caravan.png) |
 

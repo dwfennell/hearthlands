@@ -289,14 +289,17 @@ static bool in_the_way(const Game *g, int player, Point at)
 // Houses go around these.
 static bool built_over(const Tile *t) { return t->fort || t->hut || t->camp; }
 
-static bool pick_claim(Game *g, int city, Point *out)
+// Better left to the farmers, unless the player picks it.
+static bool good_land(const Tile *t) { return !t->density && (t->river || t->good || t->improved); }
+
+static bool pick_claim(Game *g, int city, bool any, Point *out)
 {
     static const int8_t TERRAIN_SCORE[] = SCORE_TABLE;
     int best = -100;
     const City *c = &g->cities[city];
     EACH_NEAR(c, 1, x, y) {
         const Tile *t = &g->tiles[y][x];
-        if (t->density || built_over(t) || !map_buildable(g, x, y)) continue;
+        if (t->density || built_over(t) || (!any && good_land(t)) || !map_buildable(g, x, y)) continue;
         int neighbors = 0;
         bool road = false;
         for (int d = 0; d < 4; d++) {
@@ -305,7 +308,7 @@ static bool pick_claim(Game *g, int city, Point *out)
             road |= map_inside(u, v) && g->tiles[v][u].road;
         }
         if (!neighbors || in_the_way(g, c->owner, (Point){x, y})) continue;
-        int score = TERRAIN_SCORE[t->terrain] + (t->river ? SCORE_RIVER : 0) + (road ? SCORE_ROAD : 0) +
+        int score = TERRAIN_SCORE[t->terrain] + (road ? SCORE_ROAD : 0) +
                     neighbors + rng_next(&g->rng) % SCORE_JITTER;
         if (score > best) { best = score; *out = (Point){x, y}; }
     }
@@ -342,8 +345,8 @@ static bool pick_spot(Game *g, int city, Point *out)
     const City *c = &g->cities[city];
     bool up_first = c->tall ? c->growths % TALL_OUT != TALL_OUT - 1 : c->growths % WIDE_UP == WIDE_UP - 1;
     int sides = c->tall ? UP_SIDES : WIDE_SIDES;
-    return up_first ? pick_denser(g, city, sides, out) || pick_claim(g, city, out)
-                    : pick_claim(g, city, out) || pick_denser(g, city, UP_SIDES, out);
+    return (up_first && pick_denser(g, city, sides, out)) || pick_claim(g, city, false, out) ||
+           pick_denser(g, city, UP_SIDES, out) || pick_claim(g, city, true, out);
 }
 
 // --- The marker ---
@@ -372,9 +375,11 @@ static void move_marker(City *c, Point at, bool steered)
 void city_plan(Game *g, int city)
 {
     City *c = &g->cities[city];
-    Point at = NOWHERE;                             // if the city is full
-    if (city_can_build_at(g, city, city_spot(c))) return;
-    pick_spot(g, city, &at);
+    Point at = NOWHERE, was = city_spot(c);         // nowhere, if the city is full
+    bool open = city_can_build_at(g, city, was);
+    if (open && (c->steered || !good_land(&g->tiles[was.y][was.x]))) return;
+    bool found = pick_spot(g, city, &at);
+    if (open && (!found || good_land(&g->tiles[at.y][at.x]))) return;   // no better than before
     move_marker(c, at, false);
 }
 
