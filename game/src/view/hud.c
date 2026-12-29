@@ -394,16 +394,8 @@ static void draw_top(const Game *g)
 #define LIST_X 168
 #define LAND_END 177                // the land and the list above, numbers below
 
-static void draw_tab(int x, bool on, const char *words)
-{
-    shape(FLAT, x, 28, x + 62, 41, ALL_ROUND, 3, on ? PAL_MARK : PAL_INK);
-    shape(FLAT, x + 1, 29, x + 61, 40, ALL_ROUND, 2, on ? PAL_CHOSEN : PAL_FOG_LT);
-    text(x + 31 - (int)strlen(words) * LETTER / 2, 37, on ? STYLE_GOLD : STYLE_FAINT, words);
-}
-
 static void draw_city(const Menu *m, const Game *g, int city)
 {
-    const City *c = &g->cities[city];
     const Player_State *p = &g->players[g->now];
     char words[CITY_LINE + 2];
     CityCard card;
@@ -418,12 +410,8 @@ static void draw_city(const Menu *m, const Game *g, int city)
     box(LIST_X - 1, TOP_END, LIST_X, LAND_END, PAL_MARK);
     box(LIST_X, TOP_END, LIST_X + 1, LAND_END, PAL_INK);
     shape(CLOTH, LIST_X + 1, TOP_END, 320, LAND_END, 0, 0, PAL_FOG);
-    text(LIST_X + 4, 37, STYLE_GOLD, "<");
-    draw_tab(LIST_X + 11, !c->tall, "Wide");
-    draw_tab(LIST_X + 74, c->tall, "Up");
-    text(LIST_X + 138, 37, STYLE_GOLD, ">");
-    int x = LIST_X + 6, y = 53;
-    text(x + LETTER, 51, STYLE_FAINT, "To make       turns");
+    int x = LIST_X + 6, y = 41;
+    text(x + LETTER, 38, STYLE_FAINT, "To make       turns");
     chosen_line(LIST_X + 3, y + (m->at - m->top) * LINE - 1, 317 - 13);
     for (int i = m->top; i < m->count && i < m->top + MENU_ROWS; i++)
         text(x, y + (i - m->top) * LINE + 8, !m->lines[i].on ? STYLE_FAINT : i == m->at ? STYLE_GOLD : STYLE_PLAIN, m->lines[i].text);

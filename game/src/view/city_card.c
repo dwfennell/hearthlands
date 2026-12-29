@@ -26,8 +26,8 @@ void city_card(const Game *g, int city, CityCard *out)
     else if (turns < 0) SAY(out->growth, "Not growing: no food to spare");
     else {
         out->stuck = false;
-        const char *early = c->tall && !city_can_rise(g, city) ? "No house can go up yet. " : "";     // so that Up does not seem broken
-        SAY(out->growth, "%s%s in %d turn%s", early, g->tiles[spot.y][spot.x].density ? "Taller houses" : "New houses", turns ? turns : 1, turns > 1 ? "s" : "");
+        SAY(out->growth, "Next: %s in %d turn%s. %s", g->tiles[spot.y][spot.x].density ? "taller houses" : "new houses", turns ? turns : 1, turns > 1 ? "s" : "",
+            c->tall ? "Building up" : "Spreading out");
     }
     if (buy) SAY(out->buttons, "A:make  R:buy (%d gold)  Z:auto %s  B:back", buy, c->automatic ? "on" : "off");
     else SAY(out->buttons, "A:make  Z:auto %s  B:back", c->automatic ? "on" : "off");

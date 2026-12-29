@@ -331,7 +331,7 @@ void menu_game(Menu *m, const Game *g)
 void menu_help(Menu *m, const Game *g)
 {
     static const char *LINES[] = {
-        "Cities build when they have spare food:", "Wide on new land, or Up on their houses.", "C moves the marker for the next houses.", "Walk onto a galley; push it ashore to land.",
+        "Cities build when they have spare food:", "C picks where: new land, or taller houses.", "A city goes on the way you last picked.", "Walk onto a galley; push it ashore to land.",
         "Visit villages for gifts. Clear raider camps.", "Win with %d%% of the land, all capitals (*),", "the Great Exhibition, or score, turn 200.",
         "A:orders, city   B:let go   R:next unit", "Z:hold or wait   L:menu     START:end turn", "Enemies on your houses burn them down!"};
     menu_clear(m, "How to play");

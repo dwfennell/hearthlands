@@ -58,8 +58,7 @@ If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each pe
 | **A** | Makes the thing you chose |
 | **R** | Buys it with gold |
 | **Z** | Lets the city choose for itself, or stops that |
-| **Left, right** | Builds Wide or Up |
-| **C buttons** | Move the marker for the next houses |
+| **C buttons** | Pick where the city grows |
 
 > Not sure what to do? Press R. It finds whoever is waiting for you.
 
@@ -141,12 +140,14 @@ They are yours when your people work the tile, or when your soldier stands in a 
 
 Food that nobody eats is stored. When there is enough, someone new moves in and the city builds.
 
-- **Wide**: new houses go on new land. You hold more land, and reach more of it.
+- **Out**: new houses go on new land. You hold more land, and reach more of it.
 - **Up**: houses grow taller on the land you have. Your farms stay where they are.
 
-On the city screen, **white outlines** show the land its people work, and **gold plus signs** show where houses can go. Pick one with the C buttons. Left alone, cities follow rivers, roads and good land.
+On the city screen, **white outlines** show the land its people work, **gold plus signs** show where new houses can go, and **gold arrows** show houses that can go up. Pick one with the C buttons.
 
-A house can go up once two of its sides are built up, so a new city builds out first, even on Up. Later, Up still builds out one time in {TALL_OUT}.
+After that, the city goes on the same way, up or out, until you pick again. A new city spreads out, along rivers, roads and good land.
+
+A house can go up once two of its sides are built up. Now and then a city does the other for one turn.
 
 ## Room for people
 

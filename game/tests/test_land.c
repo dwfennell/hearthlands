@@ -236,20 +236,42 @@ static void the_choice_moves_the_marker(void)
     CHECK_MSG(ups >= 4, "%d of 6 up", ups);
 }
 
-static void sideways_picks_up_or_wide(void)
+static void a_city_goes_on_the_way_last_picked(void)
+{
+    int c = city_of(9, false);
+    Point up = {-1, -1}, out = up;
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++)
+        if (city_can_build_at(&g, c, (Point){x, y})) *(g.tiles[y][x].density ? &up : &out) = (Point){x, y};
+    CHECK(up.x >= 0 && out.x >= 0 && !g.cities[c].tall);
+    city_steer(&g, c, up);
+    CHECK(g.cities[c].tall);
+    int before = g.cities[c].tiles;
+    crowd(c, g.cities[c].population + 5);
+    CHECK_MSG(g.cities[c].tall && g.cities[c].tiles <= before + 2, "%d to %d tiles", before, g.cities[c].tiles);
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++)
+        if (!g.tiles[y][x].density && city_can_build_at(&g, c, (Point){x, y})) out = (Point){x, y};
+    city_steer(&g, c, out);
+    CHECK(!g.cities[c].tall);
+    before = g.cities[c].tiles;
+    crowd(c, g.cities[c].population + 6);
+    CHECK_MSG(!g.cities[c].tall && g.cities[c].tiles >= before + 3, "%d to %d tiles", before, g.cities[c].tiles);
+    city_steer(&g, c, (Point){40, 40});                     // nowhere near: changes nothing
+    CHECK(!g.cities[c].tall);
+}
+
+static void sideways_does_nothing_to_a_city(void)
 {
     int w = town();
     g.units[w].active = false;
     p.selected = -1;
     press((Input){.a = true});
     CHECK(p.screen == SCREEN_CITY && !g.cities[0].tall);
-    press((Input){.dir = {1, 0}});
-    CHECK(g.cities[0].tall);
-    press((Input){.dir = {-1, 0}});
-    CHECK(!g.cities[0].tall);
+    Point spot = city_spot(&g.cities[0]);
     int at = p.menu.at;
+    press((Input){.dir = {1, 0}});
+    CHECK(!g.cities[0].tall && city_spot(&g.cities[0]).x == spot.x && city_spot(&g.cities[0]).y == spot.y && p.menu.at == at);
     press((Input){.dir = {1, 1}});                              // a sloppy push down is still just down
-    CHECK(!g.cities[0].tall && p.menu.at != at);
+    CHECK(p.menu.at != at);
 }
 
 static void the_c_buttons_move_the_marker(void)
@@ -285,30 +307,13 @@ static void the_city_screen_says_what_comes_next(void)
         if (!city_can_build_at(&g, c, (Point){x, y})) continue;
         city_steer(&g, c, (Point){x, y});
         city_card(&g, c, &card);
-        CHECK(!card.stuck && strstr(card.growth, g.tiles[y][x].density ? "Taller houses in" : "New houses in"));
+        CHECK(!card.stuck && strstr(card.growth, g.cities[c].tall ? "Building up" : "Spreading out") && strstr(card.growth, g.tiles[y][x].density ? "taller houses in" : "new houses in"));
         if (g.tiles[y][x].density) up = true; else out = true;
     }
     CHECK(up && out);
     g.cities[c].food = -1;
     city_card(&g, c, &card);
     CHECK(card.stuck && strstr(card.growth, "Starving"));
-}
-
-static void up_says_when_it_must_wait(void)
-{
-    CityCard card;
-    int c = city_of(1, true);                               // one house: nothing is closed in yet
-    g.cities[c].food = 3;
-    city_card(&g, c, &card);
-    CHECK(!city_can_rise(&g, c) && strstr(card.growth, "No house can go up yet. New houses in"));
-    city_set_tall(&g, c, false);
-    city_card(&g, c, &card);
-    CHECK(!strstr(card.growth, "No house"));                // going wide, that does not matter
-    c = city_of(6, false);
-    city_set_tall(&g, c, true);
-    g.cities[c].food = 3;
-    city_card(&g, c, &card);
-    CHECK(city_can_rise(&g, c) && !strstr(card.growth, "No house"));
 }
 
 static void the_city_screen_fits(void)
@@ -714,9 +719,9 @@ int main(void)
     RUN(a_covered_farm_moves); RUN(it_looks_for_fertile_land); RUN(it_keeps_to_land_that_suits_it);
     RUN(it_leaves_the_middle_and_other_farms_alone); RUN(with_nowhere_to_go_it_is_lost); RUN(people_without_land_work_in_town);
     RUN(tall_cities_take_less_land); RUN(it_grows_where_the_marker_is); RUN(the_marker_can_be_moved);
-    RUN(someone_in_the_way_does_not_move_the_marker); RUN(the_choice_moves_the_marker); RUN(sideways_picks_up_or_wide);
+    RUN(someone_in_the_way_does_not_move_the_marker); RUN(the_choice_moves_the_marker); RUN(a_city_goes_on_the_way_last_picked); RUN(sideways_does_nothing_to_a_city);
     RUN(the_c_buttons_move_the_marker); RUN(rivals_go_up_and_wide);
-    RUN(the_city_screen_says_what_comes_next); RUN(up_says_when_it_must_wait); RUN(the_city_screen_fits); RUN(long_words_wrap); RUN(the_camera_makes_room_for_the_list); RUN(after_the_farms_come_roads);
+    RUN(the_city_screen_says_what_comes_next); RUN(the_city_screen_fits); RUN(long_words_wrap); RUN(the_camera_makes_room_for_the_list); RUN(after_the_farms_come_roads);
     RUN(workers_in_town_help); RUN(the_menu_offers_to_help); RUN(idle_workers_go_and_help);
     RUN(nobody_is_sent_to_farm_the_middle); RUN(a_worker_among_houses_is_told_why);
     RUN(a_worker_on_worked_land_can_build); RUN(a_worker_offers_a_road_to_the_next_town); RUN(the_card_describes_the_land); RUN(the_card_names_the_city_that_works_it);

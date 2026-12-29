@@ -82,7 +82,7 @@ typedef struct {
     uint16_t buildings;                 // one bit for each BuildingType
     uint8_t owner, item, damage, links, name;
     uint8_t automatic : 1, bought : 1;
-    uint8_t tall : 1, steered : 1;      // tall: builds up, not out; steered: its owner moved the marker
+    uint8_t tall : 1, steered : 1;      // tall: builds up, not out, as its owner last picked; steered: its owner moved the marker
 } City;
 
 typedef enum { ORDER_NONE, ORDER_FORTIFY, ORDER_IMPROVE, ORDER_ROAD, ORDER_AUTO, ORDER_SLEEP, ORDER_GOTO, ORDER_ROUTE, ORDER_FORT,

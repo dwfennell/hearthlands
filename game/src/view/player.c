@@ -494,15 +494,14 @@ static void hop_marker(Game *g, int city, Point way)
 
 static bool update_screen(Player *p, Game *g, Input in, float dt)
 {
-    // Sideways picks wide or up for a city, and does nothing in other lists; diagonals still count as up or down.
-    bool tree = p->screen == SCREEN_RESEARCH, city = p->screen == SCREEN_CITY && !in.dir.y;
-    Point step = stepper_update(&p->stepper, (Point){tree || city ? in.dir.x : 0, in.dir.y}, dt);
+    // Sideways does nothing in a list; diagonals still count as up or down.
+    bool tree = p->screen == SCREEN_RESEARCH;
+    Point step = stepper_update(&p->stepper, (Point){tree ? in.dir.x : 0, in.dir.y}, dt);
     update_menu(p, g);
     if (tree && (step.x || step.y)) p->menu.at = tree_move(p->menu.at, step);
     else if (step.y && p->menu.at >= 0) menu_move(&p->menu, step.y);
     if (p->screen == SCREEN_CITY) {
         City *c = &g->cities[p->city];
-        if (step.x) city_set_tall(g, p->city, step.x > 0);
         Point hop = stepper_update(&p->marker, in.pan, dt);
         if (hop.x || hop.y) hop_marker(g, p->city, hop);
         if (in.r) city_buy(g, p->city);

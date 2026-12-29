@@ -179,6 +179,19 @@ def plus():
     return img
 
 
+def rise():
+    """A house that can go taller: an arrow up."""
+    img = Image.new("RGBA", (32, 16), CLEAR)
+    d = ImageDraw.Draw(img)
+    d.polygon([(16, 1), (11, 6), (11, 8), (14, 8), (14, 12), (18, 12), (18, 8), (21, 8), (21, 6)], fill=PAL["INK"])
+    for i in range(4):
+        d.line([(16 - i, 3 + i), (16 + i, 3 + i)], fill=PAL["MARK"])
+    d.line([(16, 7), (16, 10)], fill=PAL["MARK"], width=1)
+    d.line([(15, 7), (15, 10)], fill=PAL["MARK"], width=1)
+    d.line([(17, 7), (17, 10)], fill=PAL["MARK"], width=1)
+    return img
+
+
 class Obj:
     """A 32x32 sprite drawn from boxes and roofs placed on the tile."""
 
@@ -1240,7 +1253,7 @@ def main():
         "field0": ground(field(True)), "field1": ground(field(False)),
         "scaffold": scaffold(),
         "cursor": cursor("CURSOR"), "cursor_holding": cursor("BANNER"),
-        "mark_worked": mark("SNOW"), "shade": shade(), "plus": plus(), "mark_to_do": mark("MARK"), "ruins": ruins(), "fort": outlined(fort()), "castle": outlined(castle()), "camp": camp(), "village": village(),
+        "mark_worked": mark("SNOW"), "shade": shade(), "plus": plus(), "rise": rise(), "mark_to_do": mark("MARK"), "ruins": ruins(), "fort": outlined(fort()), "castle": outlined(castle()), "camp": camp(), "village": village(),
         "farm": farm(), "mine0": mine(0), "mine1": mine(1), "lumber0": lumber(0), "lumber1": lumber(1), "fishery": fishery(), "clash": clash(),
     }
     for mask in range(16):

@@ -151,7 +151,7 @@ static const AutoStep AUTO_STEPS[] = {
     {48.6f, "cities", .a = true},
     {49.1f, "city", .a = true},
     {49.6f, "city-wide", .shot = true},
-    {50, "up", .dir = {1, 0}},
+    {50, "up", .pan = {0, -1}},
     {50.1f, "stop"},
     {50.6f, "city-up", .shot = true},
     {51, "back", .b = true},

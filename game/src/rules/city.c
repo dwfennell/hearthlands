@@ -350,8 +350,6 @@ static const Point NOWHERE = {-1, -1};
 
 Point city_spot(const City *c) { return (Point){c->spot_x, c->spot_y}; }
 
-bool city_can_rise(const Game *g, int city) { Point at; return pick_denser(g, city, UP_SIDES, &at); }
-
 bool city_can_build_at(const Game *g, int city, Point at)
 {
     if (!map_buildable(g, at.x, at.y)) return false;
@@ -380,7 +378,9 @@ void city_plan(Game *g, int city)
 
 void city_steer(Game *g, int city, Point at)
 {
-    if (city_can_build_at(g, city, at)) move_marker(&g->cities[city], at, true);
+    if (!city_can_build_at(g, city, at)) return;
+    g->cities[city].tall = g->tiles[at.y][at.x].density > 0;
+    move_marker(&g->cities[city], at, true);
 }
 
 void city_set_tall(Game *g, int city, bool tall)
