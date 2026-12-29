@@ -711,6 +711,10 @@ static void the_menu_turns_it_off(void)
     CHECK(g.players[0].by_hand == 1 && p.screen == SCREEN_GAME && strstr(p.menu.lines[row].text, "press R"));
     press((Input){.a = true});
     CHECK(g.players[0].by_hand == 0);
+    press((Input){.dir = {0, 1}});
+    CHECK(p.menu.lines[p.menu.at].value == GAME_WORK && strstr(p.menu.lines[p.menu.at].text, "Shown"));
+    press((Input){.a = true});
+    CHECK(g.players[0].hide_work == 1 && strstr(p.menu.lines[p.menu.at].text, "Hidden"));
 }
 
 int main(void)

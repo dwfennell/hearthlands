@@ -330,6 +330,7 @@ void menu_game(Menu *m, const Game *g)
     if (p->changing) menu_add(m, GAME_GOVERNMENT, true, "Government\t%s in %d turn%s", GOVERNMENT[p->becoming].name, p->changing, p->changing == 1 ? "" : "s");
     else menu_add(m, GAME_GOVERNMENT, true, "Government\t%s", GOVERNMENT[government_of(g, g->now)].name);
     menu_add(m, GAME_NEXT, true, "Next to act\t%s", p->by_hand ? "When you press R" : "Comes by itself");
+    menu_add(m, GAME_WORK, true, "City work\t%s", p->hide_work ? "Hidden" : "Shown on the map");
     menu_add(m, GAME_TITLE, true, "Save and leave");
     menu_move(m, 0);
     switch (m->lines[m->at].value) {
@@ -337,9 +338,10 @@ void menu_game(Menu *m, const Game *g)
     case GAME_FOCUS: SAY(m->note, "%s", FOCUS_HELP[p->focus % 3]); break;
     case GAME_GOVERNMENT: SAY(m->note, "%s. %s.", GOVERNMENT[government_of(g, g->now)].good, GOVERNMENT[government_of(g, g->now)].bad); break;
     case GAME_NEXT: SAY(m->note, "The next idle city, or unit without orders."); break;
+    case GAME_WORK: SAY(m->note, "What your cities make, and the turns left."); break;
     case GAME_TITLE: SAY(m->note, "Back to the title. You can go on later."); break;
     }
-    SAY(m->foot, "%s", m->lines[m->at].value == GAME_FOCUS || m->lines[m->at].value == GAME_NEXT ? "A:change  B:close" : m->lines[m->at].value == GAME_TITLE ? "A:leave  B:close" : "A:open  B:close");
+    SAY(m->foot, "%s", m->lines[m->at].value == GAME_FOCUS || m->lines[m->at].value == GAME_NEXT || m->lines[m->at].value == GAME_WORK ? "A:change  B:close" : m->lines[m->at].value == GAME_TITLE ? "A:leave  B:close" : "A:open  B:close");
 }
 
 void menu_help(Menu *m)

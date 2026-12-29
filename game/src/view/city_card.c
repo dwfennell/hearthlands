@@ -33,6 +33,16 @@ void city_card(const Game *g, int city, CityCard *out)
     else SAY(out->buttons, "A:make  Z:auto %s  B:back", c->automatic ? "on" : "off");
 }
 
+bool city_work(const Game *g, int city, char *out, int size)
+{
+    const City *c = &g->cities[city];
+    if (c->owner != g->now || g->players[g->now].hide_work) return false;
+    if (c->item == ITEM_NONE) snprintf(out, size, "Idle");
+    else if (c->item == ITEM_WEALTH) snprintf(out, size, "%s", item_name(c->item));
+    else snprintf(out, size, "%s in %d", item_name(c->item), city_turns_to_make(g, city, c->item));
+    return true;
+}
+
 int wrap_words(const char *words, int width)
 {
     int length = strlen(words);

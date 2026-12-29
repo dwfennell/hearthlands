@@ -54,7 +54,7 @@ There are four ways to win:
 
 | | |
 |---|---|
-| ![Red Emberfell by the sea, with ships off the coast](docs/demo/shots/rise.png) | ![Red soldiers and catapults attack blue Highstone](docs/demo/shots/war.png) |
+| ![Red Winterwell, where a great person was just born](docs/demo/shots/rise.png) | ![Red soldiers and catapults attack blue Highstone](docs/demo/shots/war.png) |
 | ![An island full of fields and houses, with surf along its shore](docs/demo/shots/sea.png) | ![The city screen, with units and buildings to make](docs/demo/shots/city.png) |
 | ![A great person in a long robe stands in Icewater, under a yellow arrow](docs/demo/shots/great.png) | ![A stone fort guards the fields between red and blue towns](docs/demo/shots/fort.png) |
 | ![The title screen, with gold letters and a cartridge sticker](docs/demo/shots/title.png) | ![The setup screen: players, rivals, peoples, difficulty, world and map](docs/demo/shots/setup.png) |

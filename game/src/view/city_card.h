@@ -15,6 +15,7 @@ typedef struct {
 } CityCard;
 
 void city_card(const Game *g, int city, CityCard *out);
+bool city_work(const Game *g, int city, char *out, int size);      // "Walls in 3", for the map; false if there is nothing to say
 int  wrap_words(const char *words, int width);          // how many letters go in the first line
 
 #endif

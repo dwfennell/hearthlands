@@ -128,6 +128,7 @@ typedef struct {
     uint8_t government, becoming, changing;     // becoming: the next one, after `changing` more turns
     uint8_t by_hand;                            // a person who goes to the next city or unit with R; else it comes by itself
     uint8_t wary;                               // a rival that has seen soldiers of these players gather near its cities, as bits
+    uint8_t hide_work;                          // a person who does not want to see on the map what each city makes
 } Player_State;
 
 typedef enum { CHANGE_BUILD, CHANGE_SHRINK, CHANGE_ROAD, CHANGE_FARM } ChangeKind;

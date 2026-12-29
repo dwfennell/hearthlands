@@ -425,6 +425,7 @@ static void choose(Player *p, Game *g)
     case SCREEN_GAME:
         if (value == GAME_FOCUS) g->players[g->now].focus = (g->players[g->now].focus + 1) % 3;
         if (value == GAME_NEXT) g->players[g->now].by_hand = !g->players[g->now].by_hand;
+        if (value == GAME_WORK) g->players[g->now].hide_work = !g->players[g->now].hide_work;
         if (value == GAME_RESEARCH) open_research(p, g);
         if (value == GAME_GOVERNMENT) open_screen(p, SCREEN_GOVERNMENT);
         if (value == GAME_TITLE) p->quit = true;

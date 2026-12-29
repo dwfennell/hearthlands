@@ -62,7 +62,7 @@ If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each pe
 
 > Not sure what to do? Press R. It finds whoever is waiting for you.
 
-A turn asks you by itself: what to study, then each idle city, then each unit. To use R instead, press L and change *Next to act*.
+A turn asks you by itself: what to study, then each idle city, then each unit. To use R instead, press L and change *Next to act*. *City work* there hides what each city makes from the map.
 
 # The screen
 
@@ -72,7 +72,7 @@ A turn asks you by itself: what to study, then each idle city, then each unit. T
 2. **Your gold**, and how much comes in each turn.
 3. **What you are learning**, and how long it will take.
 4. **News** from the last turn.
-5. **A city** and how many people live there. A star marks a capital.
+5. **A city**, how many people live there, and what it makes in how many turns. A star marks a capital.
 6. **The land under the cursor**: what it is, what it gives and how well it protects.
 7. **What you can do now.** The buttons have the colors of the controller.
 

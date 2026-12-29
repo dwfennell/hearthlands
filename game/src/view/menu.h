@@ -35,7 +35,7 @@ typedef enum {
     DO_ATTACK = 32,        // and up: 32 + the place around the unit, 5x5
     DO_CARGO = 100                  // and up: 100 + the unit aboard
 } UnitAction;
-typedef enum { GAME_RESEARCH, GAME_FOCUS, GAME_GOVERNMENT, GAME_NEXT, GAME_TITLE } GameAction;
+typedef enum { GAME_RESEARCH, GAME_FOCUS, GAME_GOVERNMENT, GAME_NEXT, GAME_WORK, GAME_TITLE } GameAction;
 
 void menu_orders(Menu *m, const Game *g, int unit);
 void menu_city(Menu *m, const Game *g, int city);

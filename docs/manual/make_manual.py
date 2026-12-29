@@ -19,7 +19,7 @@ HELPERS = {"Settlers": "Found cities", "Workers": "Improve the land", "Great Per
 LAND = ["Ocean", "Shore", "Grassland", "Plains", "Forest", "Hills", "Mountains"]
 BETTER = {"Shore": "Fishery", "Grassland": "Farm", "Plains": "Farm", "Forest": "Lumber camp", "Hills": "Mine"}
 # Where the numbers go on the picture of the screen, in percent.
-SCREEN, MARKS = "rise.png", [(2.2, 5), (23.4, 5), (52.5, 5), (36, 11.5), (47.5, 58.5), (93, 73.5), (50, 94.5)]
+SCREEN, MARKS = "rise.png", [(2.2, 5), (23.4, 5), (57, 5), (56, 11.5), (62.5, 55), (95, 77), (50, 95)]
 
 
 def stop(why):
@@ -234,7 +234,11 @@ def main():
         for title, over, wide in long:
             if over > 0: print(f"  Too long by {over:.2f} inches: {html.unescape(title)}")
             if wide > 0: print(f"  Too wide by {wide:.2f} inches: {html.unescape(title)}")
-        subprocess.run(run + ["--no-pdf-header-footer", f"--print-to-pdf={PDF}", file.as_uri()], capture_output=True, timeout=90, check=True)
+        # Chrome may fail while it closes, after a PDF that is fine: so look at that instead.
+        made = pathlib.Path(d) / "manual.pdf"
+        subprocess.run(run + ["--no-pdf-header-footer", f"--print-to-pdf={made}", file.as_uri()], capture_output=True, timeout=90)
+        if not made.exists() or b"%%EOF" not in made.read_bytes()[-64:]: stop("Chrome did not finish the PDF")
+        shutil.copyfile(made, PDF)
     if count % 4: print(f"  {count} pages: a folded booklet needs a multiple of 4")
     if any(over > 0 or wide > 0 for _, over, wide in long): stop("shorten those pages, or start a new one with a # heading")
     STAMP.write_text(stamp + "\n")

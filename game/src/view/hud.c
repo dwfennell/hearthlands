@@ -298,6 +298,13 @@ void hud_draw_cities(const Game *g, Camera cam)
             box(x - 1, y + 10, x - 1 + (width + 2) * (HEALTH - c->damage) / HEALTH, y + 12, PAL_BANNER);
         }
         small(x, y + 8, STYLE_PLAIN, label);
+        if (!city_work(g, i, label, sizeof label)) continue;
+        int middle = x + width / 2;
+        width = small_width(label);
+        x = middle - width / 2;
+        y += c->damage ? 13 : 11;
+        shape(FLAT, x - 3, y, x + width + 3, y + 10, BOTTOM_LEFT | BOTTOM_RIGHT, 2, PAL_INK);
+        small(x, y + 7, c->item == ITEM_NONE ? STYLE_GOLD : STYLE_SOFT, label);
     }
 }
 

@@ -749,8 +749,29 @@ static void turns_left_are_counted(void)
     CHECK(tech_turns(&g, 0, K_WRITING) == -1);
 }
 
+// The line under a city's name on the map.
+static void a_city_says_what_it_makes(void)
+{
+    char words[32], want[32];
+    world();
+    int mine = settle_at(0, 20, 20), theirs = settle_at(1, 40, 40);
+    g.players[0].techs = 1u << K_BRONZE | 1u << K_MASONRY | 1u << K_CURRENCY;
+    city_set_item(&g, mine, ITEM_UNIT(U_SPEARMAN));
+    snprintf(want, sizeof want, "%s in %d", item_name(ITEM_UNIT(U_SPEARMAN)), city_turns_to_make(&g, mine, ITEM_UNIT(U_SPEARMAN)));
+    CHECK(city_work(&g, mine, words, sizeof words));
+    CHECK_MSG(!strcmp(words, want), "%s, not %s", words, want);
+    city_set_item(&g, mine, ITEM_WEALTH);
+    CHECK(city_work(&g, mine, words, sizeof words) && !strcmp(words, "Wealth"));      // which is never done
+    city_set_item(&g, mine, ITEM_NONE);
+    CHECK(city_work(&g, mine, words, sizeof words) && !strcmp(words, "Idle"));
+    CHECK(!city_work(&g, theirs, words, sizeof words));                             // that is their secret
+    g.players[0].hide_work = 1;
+    CHECK(!city_work(&g, mine, words, sizeof words));
+}
+
 int main(void)
 {
+    RUN(a_city_says_what_it_makes);
     RUN(a_city_shows_the_land_it_works); RUN(a_worker_shows_where_to_build);
     RUN(a_covered_farm_moves); RUN(it_looks_for_fertile_land); RUN(it_keeps_to_land_that_suits_it);
     RUN(it_leaves_the_middle_and_other_farms_alone); RUN(with_nowhere_to_go_it_is_lost); RUN(people_without_land_work_in_town);
