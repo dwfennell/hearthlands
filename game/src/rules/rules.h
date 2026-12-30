@@ -165,7 +165,7 @@ extern const PeopleInfo PEOPLE[PEOPLES];
 #define PEOPLE_TABLE { \
     [ASHFOLK]     = {"Ashfolk", BONUS_ATTACK, 15, "Soldiers attack harder", "Raids early, and burns houses"}, \
     [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 15, "Cities earn more gold", "Would rather trade than fight"}, \
-    [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 40, "Cities learn faster", "Races to learn everything"}, \
+    [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 30, "Cities learn faster", "Races to learn everything"}, \
     [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 8, "Cities make things faster", "A few tall cities, and wonders"}, \
     [SUNFIELDERS] = {"Sunfielders", BONUS_SETTLING, 13, "Settlers and workers cost less", "Settles every open place"}, \
     [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 35, "Soldiers defend harder", "Slow to anger, slow to forgive"}, \
@@ -188,6 +188,13 @@ extern const PeopleInfo PEOPLE[PEOPLES];
 #ifndef COUNCIL_GOLD
 #define COUNCIL_GOLD 10             // less
 #endif
+#define DEMOCRACY_TRADE 25
+#define DEMOCRACY_FIGHT 10          // less
+#define COMMUNISM_PRODUCTION 30
+#define COMMUNISM_GOLD 20           // less
+#define FASCISM_FIGHT 40
+#define FASCISM_SCIENCE 25          // less
+#define LARGE_ARMY 4                // soldiers each city keeps for nothing under the last two
 #define UNREST_TURNS 2              // for each change
 typedef enum { EFFECT_FIGHT, EFFECT_PRODUCTION, EFFECT_GOLD, EFFECT_SCIENCE, EFFECTS } Effect;
 typedef struct { uint8_t tech, free_units; int8_t percent[EFFECTS]; const char *name, *good, *bad; } GovernmentInfo;
@@ -196,7 +203,10 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
     [GOV_CHIEFDOM] = {NO_TECH, FREE_UNITS, {0}, "Chiefdom", "No strengths", "No weaknesses"}, \
     [GOV_MONARCHY] = {K_IRON, FREE_UNITS, {[EFFECT_FIGHT] = MONARCHY_FIGHT, [EFFECT_SCIENCE] = -MONARCHY_SCIENCE}, "Monarchy", "Soldiers fight 30% better", "10% less science"}, \
     [GOV_REPUBLIC] = {K_PHILOSOPHY, 0, {[EFFECT_GOLD] = REPUBLIC_TRADE, [EFFECT_SCIENCE] = REPUBLIC_TRADE}, "Republic", "+10% gold and science", "Every soldier costs gold"}, \
-    [GOV_COUNCIL]  = {K_GUILDS, FREE_UNITS, {[EFFECT_PRODUCTION] = COUNCIL_PRODUCTION, [EFFECT_GOLD] = -COUNCIL_GOLD}, "Guild Council", "+20% production", "10% less gold"} }
+    [GOV_COUNCIL]  = {K_GUILDS, FREE_UNITS, {[EFFECT_PRODUCTION] = COUNCIL_PRODUCTION, [EFFECT_GOLD] = -COUNCIL_GOLD}, "Guild Council", "+20% production", "10% less gold"}, \
+    [GOV_DEMOCRACY] = {K_ECONOMICS, 0, {[EFFECT_GOLD] = DEMOCRACY_TRADE, [EFFECT_SCIENCE] = DEMOCRACY_TRADE, [EFFECT_FIGHT] = -DEMOCRACY_FIGHT}, "Democracy", "+25% gold and science", "Soldiers cost gold, fight 10% worse"}, \
+    [GOV_COMMUNISM] = {K_INDUSTRY, LARGE_ARMY, {[EFFECT_PRODUCTION] = COMMUNISM_PRODUCTION, [EFFECT_GOLD] = -COMMUNISM_GOLD}, "Communism", "+30% production, more free soldiers", "20% less gold"}, \
+    [GOV_FASCISM]   = {K_RADIO, LARGE_ARMY, {[EFFECT_FIGHT] = FASCISM_FIGHT, [EFFECT_SCIENCE] = -FASCISM_SCIENCE}, "Fascism", "Fight 40% better, more free soldiers", "25% less science"} }
 
 // Fighting.
 #define HEALTH 10

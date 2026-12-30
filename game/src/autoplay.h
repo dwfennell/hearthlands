@@ -124,7 +124,8 @@ static const AutoStep AUTO_STEPS[] = {
     {0.4f, "ship", .find = SIGHT_SHIP}, {1, "ship-parts", .shot = true}, {0.5f, "menu", .l = true}, {0.4f, "still"}, RIGHT, {0.4f, "still"}, RIGHT, {0.6f, "ship-rivals", .shot = true}, {0.5f, "back", .b = true}, {0.4f, "back", .b = true},
     {0.4f, "launch", .find = SIGHT_LAUNCH}, {1, "ship-away", .shot = true},
     {0.4f, "league", .find = SIGHT_LEAGUE}, {1, "league-news", .shot = true}, {0.5f, "orders", .a = true}, {0.6f, "league-trade", .shot = true}, {0.5f, "back", .b = true}, {0.4f, "back", .b = true},
-    {0.5f, "menu", .l = true}, {0.4f, "still"}, RIGHT, {0.4f, "still"}, RIGHT, {0.6f, "league-rivals", .shot = true}, {0.5f, "done"},
+    {0.5f, "menu", .l = true}, {0.4f, "still"}, RIGHT, {0.4f, "still"}, RIGHT, {0.6f, "league-rivals", .shot = true},
+    {0.4f, "still"}, RIGHT, {0.4f, "still"}, RIGHT, {0.4f, "government", .a = true}, DOWN, DOWN, DOWN, DOWN, {0.6f, "government-democracy", .shot = true}, {0.5f, "done"},
 #else
     REST(1, SIGHT_VILLAGE, "early"), LOOK(SIGHT_VILLAGE, "village"), PLAY,
     REST(5, SIGHT_CAMP, "camps"), LOOK(SIGHT_CAMP, "camp"), PLAY,
@@ -434,6 +435,7 @@ static void autoplay_look(Game *g, Player *p)
         for (int o = 1; o < g->player_count; o++) g->players[0].relation[o] = g->players[o].relation[0] = PEACE;
         for (int i = 0; i < g->city_count; i++) if (g->cities[i].owner && (last >= 0 || g->cities[i].owner != 1)) league_welcome(g, 0, i); else if (g->cities[i].owner) last = i;
         league_take_turn(g, 0);
+        g->players[0].techs |= 1u << K_ECONOMICS | 1u << K_INDUSTRY | 1u << K_RADIO;     // for the last three governments
         int home = player_capital(g, 0), unit = home < 0 ? -1 : unit_add(g, U_CARAVAN, 0, g->cities[home].center);
         p->news_count = 0;
         player_news(p, g);

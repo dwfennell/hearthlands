@@ -318,6 +318,10 @@ Everyone starts as a Chiefdom. Change on the **Rule** page of the menu, once you
 
 Each change brings {UNREST_TURNS} turns of unrest, when nothing is made or learned.
 
+Soldiers beyond the free ones cost gold every turn. Each city keeps {FREE_UNITS} for nothing, or {LARGE_ARMY} under Communism and Fascism. A Republic and a Democracy pay for every one.
+
+> The last three belong to the modern age. Pick the one that fits how you mean to win: Democracy to learn and earn, Communism to build, Fascism to conquer.
+
 # Wonders
 
 There is one of each in the world, and one to a city. They work for whoever holds it. If someone else is first, what you made becomes gold.

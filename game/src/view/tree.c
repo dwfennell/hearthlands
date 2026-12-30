@@ -121,7 +121,7 @@ void tree_describe(TreeText *out, const Game *g, int tech)
     for (int good = GOOD_LATE; good < GOODS && n < TREE_LINES - 1; good++)
         if (good_tech(good) == tech) SAY(out->lines[n++], "Shows %s on the map", good_name(good));
     for (int i = 0; i < GOVERNMENTS && n < TREE_LINES - 1; i++)
-        if (GOVERNMENT[i].tech == tech) SAY(out->lines[n++], "%s: %s", GOVERNMENT[i].name, GOVERNMENT[i].good);
+        if (GOVERNMENT[i].tech == tech) SAY(out->lines[n++], "%s: %.*s", GOVERNMENT[i].name, (int)strcspn(GOVERNMENT[i].good, ","), GOVERNMENT[i].good);    // the first thing
     for (int w = 0; w < WONDERS && n < TREE_LINES - 1; w++)
         if (WONDERS_OF_THE_WORLD[w].tech == tech) SAY(out->lines[n++], "%s: %s", WONDERS_OF_THE_WORLD[w].name, WONDERS_OF_THE_WORLD[w].help);
     char prize[MENU_WIDTH];

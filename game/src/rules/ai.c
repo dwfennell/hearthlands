@@ -603,24 +603,33 @@ static bool is_army(const Game *g, int unit)
 #define WAR_WORTH 2                 // and more in a war
 #define MAKE_WORTH 14               // tenths of a gold for each production
 #define LEARN_WORTH 40              // tenths of a gold for each science, as it lasts
+#define LEARN_LEFT 8                // technologies still to learn: with fewer, science is worth less
 static int government_worth(const Game *g, int player, int government)
 {
     const GovernmentInfo *t = &GOVERNMENT[government];
     const Player_State *p = &g->players[player];
-    int trade = 0, made = 0, soldiers = 0, cities = 0;
+    int trade = 0, made = 0, soldiers = 0, cities = 0, left = 0;
+    for (int t = 0; t < TECHS && left < LEARN_LEFT; t++) left += !tech_known(g, player, t);
     for (int i = 0; i < g->city_count; i++)
         if (g->cities[i].owner == player) { cities++; trade += g->cities[i].trade; made += g->cities[i].production; }
     for (int i = 0; i < g->unit_count; i++) if (g->units[i].active && g->units[i].owner == player && !unit_is_civilian(g->units[i].type)) soldiers += unit_men(&g->units[i]);
     int unpaid = soldiers - t->free_units * cities, fight = FIGHT_WORTH + (p->stance >= STANCE_PREPARE ? WAR_WORTH : 0) + nature_of(g, player)->war / 4;
-    return t->percent[EFFECT_PRODUCTION] * made * MAKE_WORTH / 10 + (t->percent[EFFECT_GOLD] + t->percent[EFFECT_SCIENCE] * LEARN_WORTH / 10 * (nature_of(g, player)->science + 4) / 10) * trade / 2 +
+    return t->percent[EFFECT_PRODUCTION] * made * MAKE_WORTH / 10 + (t->percent[EFFECT_GOLD] + t->percent[EFFECT_SCIENCE] * LEARN_WORTH / 10 * left / LEARN_LEFT * (nature_of(g, player)->science + 4) / 10) * trade / 2 +
            t->percent[EFFECT_FIGHT] * soldiers * fight - (unpaid > 0 ? unpaid * 100 : 0);
 }
 
-// The way each people likes to live, when little speaks against it.
-static const uint8_t FAVORITE[PEOPLES] = {
-    [ASHFOLK] = GOV_MONARCHY, [TIDEWARDENS] = GOV_REPUBLIC, [OAKHOLDERS] = GOV_REPUBLIC,
-    [STONEKIN] = GOV_COUNCIL, [SUNFIELDERS] = GOV_COUNCIL, [FROSTMERE] = GOV_MONARCHY, [REEDFOLK] = GOV_REPUBLIC, [DUSKMARCH] = GOV_MONARCHY};
 #define FAVOR 10                    // percent of all it makes and earns
+#define FAVOR_LATE 20
+// The ways each people likes to live, when little speaks against it: at first, and in the modern age.
+static const uint8_t FAVORITE[PEOPLES][2] = {
+    [ASHFOLK] = {GOV_MONARCHY, GOV_FASCISM}, [TIDEWARDENS] = {GOV_REPUBLIC, GOV_DEMOCRACY}, [OAKHOLDERS] = {GOV_REPUBLIC, GOV_DEMOCRACY},
+    [STONEKIN] = {GOV_COUNCIL, GOV_COMMUNISM}, [SUNFIELDERS] = {GOV_COUNCIL, GOV_COMMUNISM}, [FROSTMERE] = {GOV_MONARCHY, GOV_FASCISM},
+    [REEDFOLK] = {GOV_REPUBLIC, GOV_DEMOCRACY}, [DUSKMARCH] = {GOV_MONARCHY, GOV_COMMUNISM}};
+static int favor(const Game *g, int player, int government)
+{
+    const uint8_t *liked = FAVORITE[g->players[player].nature];
+    return government == liked[1] ? FAVOR_LATE : government == liked[0] ? FAVOR : 0;
+}
 
 // Changes only for something clearly better, as it costs some turns of work.
 #define CHANGE_TURNS 25             // to earn back what the unrest costs
@@ -631,13 +640,16 @@ static void choose_government(Game *g)
     government_change(g, me, (g->seed + me) % GOVERNMENTS);
     return;
 #endif
+#ifdef FORCE_LATE                    // the same for the last three
+    if (tech_known(g, me, K_RADIO) && tech_known(g, me, K_ECONOMICS)) { government_change(g, me, GOV_DEMOCRACY + (g->seed + me) % 3); return; }
+#endif
     if (ai.threatened >= 0) return;
     for (int i = 0; i < g->city_count; i++) if (mine(g, i)) { trade += g->cities[i].trade; made += g->cities[i].production; }
     int all = made * MAKE_WORTH / 10 + trade * LEARN_WORTH / 20, lost = all * 100 * (wonder_holder(g, W_HALL) == me ? 0 : UNREST_TURNS) / CHANGE_TURNS;
-    int liked = FAVORITE[g->players[me].nature], now = government_worth(g, me, g->players[me].government) + (g->players[me].government == liked ? all * FAVOR : 0);
+    int now = government_worth(g, me, g->players[me].government) + all * favor(g, me, g->players[me].government);
     for (int i = 0; i < GOVERNMENTS; i++) {
         if (!government_can_change(g, me, i)) continue;
-        int gain = government_worth(g, me, i) + (i == liked ? all * FAVOR : 0) - now - lost;
+        int gain = government_worth(g, me, i) + all * favor(g, me, i) - now - lost;
         if (gain > most) most = gain, best = i;
     }
     government_change(g, me, best);
@@ -938,7 +950,7 @@ static int wonder_worth(const Game *g, int city, int wonder)
     case W_ARCH: return worth - 8 + n->war * 3;
     case W_HALL: return worth - 16;                         // they rarely change
     case W_CHARTER: return g->players[c->owner].government == GOV_CHIEFDOM ? 0 : worth;
-    case W_ARMORY: return worth - 10 + n->war * 2 + (g->players[c->owner].government == GOV_REPUBLIC ? 8 : 0);
+    case W_ARMORY: return worth - 10 + n->war * 2 + (!GOVERNMENT[g->players[c->owner].government % GOVERNMENTS].free_units ? 8 : 0);
     case W_CANAL: return g->world != WORLD_LAND ? worth : worth - 35;
     case W_DAM: return worth + n->expand;
     case W_BROADCAST: return worth - 20;

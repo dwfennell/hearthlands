@@ -28,9 +28,10 @@ SummerCart64.
 - **Forts and castles** to hold a pass or a border, built by workers.
 - **Wheat, horses and iron** worth settling for: more food, or cheaper soldiers. Later ideas
   show saltpeter, coal and oil that were in the land all along.
-- **Four governments.** Everyone starts as a Chiefdom. Monarchy fights harder, a Republic earns
-  and learns more, and a Guild Council makes things faster. Each has a cost, and changing
-  brings two turns of unrest.
+- **Seven governments.** Everyone starts as a Chiefdom. Monarchy fights harder, a Republic earns
+  and learns more, and a Guild Council makes things faster. In the modern age Fascism, Democracy
+  and Communism each take one of these further. All have a cost, and changing brings two turns
+  of unrest.
 - **Twenty wonders**, one of each in the world and one to a city. Eighteen help a whole people, two
   help only the city that built them, and three of them are about government. Gold can finish one. And **great people**, born where
   there is culture, who each do one great thing: study, build or trade.

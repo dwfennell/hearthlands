@@ -323,6 +323,9 @@ static void three_are_about_government(void)
     g.players[0].government = g.players[1].government = GOV_MONARCHY;
     CHECK(government_percent(&g, 0, EFFECT_SCIENCE) == 0 && government_percent(&g, 0, EFFECT_FIGHT) == MONARCHY_FIGHT);
     CHECK(government_percent(&g, 1, EFFECT_SCIENCE) == -MONARCHY_SCIENCE);
+    g.players[0].government = GOV_FASCISM;                  // the charter leaves the large army
+    CHECK(government_percent(&g, 0, EFFECT_SCIENCE) == 0 && government_free_units(&g, 0) == LARGE_ARMY + ARMORY_UNITS);
+    g.players[0].government = GOV_MONARCHY;
     g.cities[a].owner = 1;                                  // they go with the city
     CHECK(government_percent(&g, 1, EFFECT_SCIENCE) == 0 && government_percent(&g, 0, EFFECT_SCIENCE) == -MONARCHY_SCIENCE);
 }

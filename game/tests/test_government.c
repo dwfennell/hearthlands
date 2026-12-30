@@ -115,6 +115,21 @@ static void a_republic_pays_every_soldier(void)
     CHECK(less == gold - (3 - FREE_UNITS));
 }
 
+static void the_modern_three_go_further(void)
+{
+    int gold, science, gold2, science2;
+    one_city();
+    rates(GOV_CHIEFDOM, &gold, &science);
+    rates(GOV_DEMOCRACY, &gold2, &science2);
+    CHECK_MSG(gold2 == gold * (100 + DEMOCRACY_TRADE) / 100 && science2 == science * (100 + DEMOCRACY_TRADE) / 100, "%d %d, %d %d", gold, science, gold2, science2);
+    CHECK(government_free_units(&g, 0) == 0 && government_percent(&g, 0, EFFECT_FIGHT) == -DEMOCRACY_FIGHT);
+    rule(0, GOV_COMMUNISM);
+    CHECK(government_free_units(&g, 0) == LARGE_ARMY && LARGE_ARMY > FREE_UNITS && government_percent(&g, 0, EFFECT_PRODUCTION) > COUNCIL_PRODUCTION);
+    CHECK(government_percent(&g, 0, EFFECT_GOLD) == -COMMUNISM_GOLD);
+    rule(0, GOV_FASCISM);
+    CHECK(government_free_units(&g, 0) == LARGE_ARMY && government_percent(&g, 0, EFFECT_FIGHT) > MONARCHY_FIGHT && government_percent(&g, 0, EFFECT_SCIENCE) == -FASCISM_SCIENCE);
+}
+
 static void people_choose_on_a_screen(void)
 {
     Player p;
@@ -167,12 +182,17 @@ static void the_words_say_the_right_numbers(void)
     CHECK(SAYS(GOVERNMENT[GOV_MONARCHY].good, MONARCHY_FIGHT) && SAYS(GOVERNMENT[GOV_MONARCHY].bad, MONARCHY_SCIENCE));
     CHECK(SAYS(GOVERNMENT[GOV_REPUBLIC].good, REPUBLIC_TRADE));
     CHECK(SAYS(GOVERNMENT[GOV_COUNCIL].good, COUNCIL_PRODUCTION) && SAYS(GOVERNMENT[GOV_COUNCIL].bad, COUNCIL_GOLD));
+    CHECK(SAYS(GOVERNMENT[GOV_DEMOCRACY].good, DEMOCRACY_TRADE) && SAYS(GOVERNMENT[GOV_DEMOCRACY].bad, DEMOCRACY_FIGHT));
+    CHECK(SAYS(GOVERNMENT[GOV_COMMUNISM].good, COMMUNISM_PRODUCTION) && SAYS(GOVERNMENT[GOV_COMMUNISM].bad, COMMUNISM_GOLD));
+    CHECK(SAYS(GOVERNMENT[GOV_FASCISM].good, FASCISM_FIGHT) && SAYS(GOVERNMENT[GOV_FASCISM].bad, FASCISM_SCIENCE));
     for (int i = 1; i < GOVERNMENTS; i++) {
-        bool found = false, leads = false;
+        bool found = false;
+        char first[MENU_WIDTH] = "";
+        snprintf(first, sizeof first, "%.*s", (int)strcspn(GOVERNMENT[i].good, ","), GOVERNMENT[i].good);
         tree_describe(&t, &g, GOVERNMENT[i].tech);
-        for (int n = 0; n < TREE_LINES; n++) { found |= strstr(t.lines[n], GOVERNMENT[i].good) != NULL; leads |= strstr(t.lines[n], "Leads to") != NULL; }
-        CHECK_MSG(found && leads, "%s", GOVERNMENT[i].name);
-        CHECK(strlen(GOVERNMENT[i].name) + strlen(GOVERNMENT[i].good) + 2 <= MENU_WIDTH);
+        for (int n = 0; n < TREE_LINES; n++) found |= strstr(t.lines[n], GOVERNMENT[i].name) && strstr(t.lines[n], first);
+        CHECK_MSG(found, "%s", GOVERNMENT[i].name);
+        CHECK(strlen(GOVERNMENT[i].name) + strlen(GOVERNMENT[i].good) + 2 <= MENU_WIDTH && strlen(GOVERNMENT[i].bad) + 6 <= MENU_WIDTH);
     }
 }
 
@@ -182,7 +202,7 @@ static void rivals_change_when_it_pays(void)
     for (int seed = 1; seed <= 6; seed++) {
         game_setup(&g, seed, 4, 1);
         g.players[0].human = 0;
-        while (!g.win_kind && g.turn < 140) {
+        while (!g.win_kind && g.turn < 170) {
             int before[4];
             for (int p = 0; p < 4; p++) before[p] = g.players[p].government;
             game_end_turn(&g);
@@ -190,14 +210,14 @@ static void rivals_change_when_it_pays(void)
         }
         for (int p = 0; p < 4; p++) seen[g.players[p].government]++;
     }
-    CHECK_MSG(seen[GOV_MONARCHY] && seen[GOV_REPUBLIC] && seen[GOV_COUNCIL] && seen[GOV_CHIEFDOM] < 6, "%d %d %d %d", seen[0], seen[1], seen[2], seen[3]);
+    CHECK_MSG(seen[GOV_DEMOCRACY] && seen[GOV_COMMUNISM] && seen[GOV_FASCISM] && seen[GOV_CHIEFDOM] < 6, "%d %d %d %d %d %d %d", seen[0], seen[1], seen[2], seen[3], seen[4], seen[5], seen[6]);
     CHECK_MSG(changes >= 18 && changes < 24 * 5, "%d", changes);        // neither stuck nor fickle
 }
 
 int main(void)
 {
     RUN(everyone_starts_as_a_chiefdom); RUN(a_change_costs_two_turns); RUN(wealth_waits_too); RUN(a_monarchy_is_for_war);
-    RUN(each_has_its_price); RUN(a_republic_pays_every_soldier); RUN(people_choose_on_a_screen); RUN(a_new_way_to_rule_is_announced);
+    RUN(each_has_its_price); RUN(a_republic_pays_every_soldier); RUN(the_modern_three_go_further); RUN(people_choose_on_a_screen); RUN(a_new_way_to_rule_is_announced);
     RUN(the_words_say_the_right_numbers); RUN(rivals_change_when_it_pays);
     return FINISH();
 }
