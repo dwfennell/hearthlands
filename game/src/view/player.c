@@ -15,6 +15,7 @@
 #include "../rules/air.h"
 #include "../rules/city.h"
 #include "../rules/combat.h"
+#include "../rules/league.h"
 #include "../rules/map.h"
 #include "../rules/path.h"
 #include "../rules/players.h"
@@ -1020,7 +1021,7 @@ static bool for_the_ship(int item) { return ITEM_IS_PART(item) || item == ITEM_B
 static bool concerns(const Event *e, int player)
 {
     return e->who == player || (e->other == player && e->kind != EVENT_BUILT) || e->kind == EVENT_CAPTURE || e->kind == EVENT_DESTROYED || e->kind == EVENT_WAR || e->kind == EVENT_ALLIED ||
-           e->kind == EVENT_LAUNCH || e->kind == EVENT_SHIP_LOST || (e->kind == EVENT_BUILT && (ITEM_IS_WONDER(e->what) || for_the_ship(e->what)));
+           e->kind == EVENT_LEAGUE || e->kind == EVENT_LAUNCH || e->kind == EVENT_SHIP_LOST || (e->kind == EVENT_BUILT && (ITEM_IS_WONDER(e->what) || for_the_ship(e->what)));
 }
 
 int player_made(const Player *p, const Game *g) { return g->cities[p->city].item == ITEM_NONE ? p->made[p->city] : ITEM_NONE; }
@@ -1051,7 +1052,12 @@ void player_news(Player *p, const Game *g)
     move_on(p, g);                          // what to study comes before that: see raise_matters
     if (g->player_count < 1) { p->heard_count = 0; return; }
     for (int o = 0; o < g->player_count && g->win_kind == WIN_NONE; o++) {
-        int left = space_turns(g, o);
+        int left = league_turns(g, o);
+        if (league_leads(g, o) && left <= SHIP_NEAR) {
+            if (o == g->now) tell(p, "Your Trade League wins in %d turn%s.", left, left == 1 ? "" : "s");
+            else tell(p, "%s Trade League: %d turn%s left!", g->players[g->now].relation[o] == UNMET ? "A stranger's" : player_name(g, o), left, left == 1 ? "" : "s");
+        }
+        left = space_turns(g, o);
         if (left < 1 || left > SHIP_NEAR) continue;
         if (o == g->now) tell(p, "Your ship arrives in %d turn%s.", left, left == 1 ? "" : "s");
         else tell(p, "%s ship: %d turn%s left! Take %s!", g->players[g->now].relation[o] == UNMET ? "A stranger's" : player_name(g, o), left, left == 1 ? "" : "s", city_name(g, space_city(g, o)));
@@ -1095,6 +1101,10 @@ void player_news(Player *p, const Game *g)
                     else tell(p, "Someone has built a Launch Site!");
                 }
                 if (e->kind == EVENT_BUILT && !mine && ITEM_IS_PART(e->what)) tell(p, "%s: %s ready, %d of %d", known ? who : "Someone", item_name(e->what), space_count(g, e->who), SHIP_PARTS);
+                if (e->kind == EVENT_OFFICE && mine) tell(p, "Trade office in %s (%d of %d)", city_name(g, e->what), league_offices(g, e->who), league_needed(g, e->who));
+                if (e->kind == EVENT_OFFICE && on_me) tell(p, "%s trade office in %s: +%d gold", who, city_name(g, e->what), OFFICE_HOST_GOLD);
+                if (e->kind == EVENT_LEAGUE && mine) tell(p, "You lead the Trade League! Keep it %d turns.", league_turns(g, e->who));
+                if (e->kind == EVENT_LEAGUE && !mine) tell(p, "%s lead%s the Trade League: %d turns!", known ? who : "Someone", known ? "" : "s", league_turns(g, e->who));
                 if (e->kind == EVENT_LAUNCH && mine) tell(p, "Your ship has left! Hold %s %d turns.", city_name(g, space_city(g, e->who)), space_turns(g, e->who));
                 if (e->kind == EVENT_LAUNCH && !mine) tell(p, "%s ship has left: %d turns to go!", known ? who : "A stranger's", space_turns(g, e->who));
                 if (e->kind == EVENT_SHIP_LOST && mine) tell(p, "Your ship is lost with its launch site!");
@@ -1264,7 +1274,7 @@ void player_info(const Player *p, const Game *g, char *out, int size)
         else snprintf(out, size, "%s%s  Health %d  Moves %d%s", UNITS[u->type].name, squad_word(u), HEALTH - u->damage, u->moves, DOING[u->order]);
     } else if ((t->seen >> g->now & 1) && t->density) {
         const City *c = &g->cities[t->city];
-        if (c->owner != g->now) snprintf(out, size, "%s  (%s)", city_name(g, t->city), player_name(g, c->owner));
+        if (c->owner != g->now) snprintf(out, size, "%s  (%s)%s", city_name(g, t->city), player_name(g, c->owner), league_office(g, g->now, t->city) ? league_open(g, g->now, t->city) ? "  Your office" : "  Office shut" : "");
         else {
             int turns = c->item == ITEM_NONE || c->item == ITEM_WEALTH ? -1 : city_turns_to_make(g, t->city, c->item);
             int n = snprintf(out, size, "%s %d: %s", city_name(g, t->city), c->population, c->item == ITEM_NONE ? "making nothing" : item_name(c->item));

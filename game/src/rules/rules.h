@@ -297,8 +297,24 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 // Percent of the land that wins, by world: the usual size, and large. It is harder to hold
 // much of a land that is wide, or that lies across the sea.
 #ifndef DOMINION_TABLE
-#define DOMINION_TABLE {[WORLD_LAND] = {54, 43}, [WORLD_ISLANDS] = {33, 26}, [WORLD_CONTINENTS] = {49, 39}}
+#define DOMINION_TABLE {[WORLD_LAND] = {54, 43}, [WORLD_ISLANDS] = {35, 26}, [WORLD_CONTINENTS] = {49, 39}}
 #endif
+// The Trade League: open offices in this many of all foreign cities, for this many turns.
+#define LEAGUE_TECH K_ECONOMICS
+#ifndef LEAGUE_PERCENT
+#define LEAGUE_PERCENT 50
+#endif
+#ifndef LEAGUE_LEAST
+#define LEAGUE_LEAST 5              // offices, however few cities there are
+#endif
+#ifndef LEAGUE_TURNS
+#define LEAGUE_TURNS 10
+#endif
+#define OFFICE_GOLD 2               // each turn, for whose it is
+#define OFFICE_HOST_GOLD 1          // and for whose city it is in
+#define OFFICE_AGAIN 50             // percent of the usual price, in a city that has your office already
+#define PORT_TECH K_NAVIGATION      // caravans sail from port to port
+
 // The space race. Rivals come to stop whoever has a launch site.
 #ifndef LAUNCH_COST
 #define LAUNCH_COST 1200

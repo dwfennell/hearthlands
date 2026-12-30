@@ -13,6 +13,7 @@
 #include "government.h"
 #include "great.h"
 #include "known.h"
+#include "league.h"
 #include "map.h"
 #include "path.h"
 #include "players.h"
@@ -30,6 +31,10 @@
 #define SITE_SPACING 7              // rivals leave their cities room to spread
 #define TIGHT_SPACING 5             // what settlers make do with when nothing roomier is left
 #define TIGHT_MIN 16                // and how good such a place must be
+#ifndef LEAGUE_ALARM
+#define LEAGUE_ALARM 40             // and whoever leads the Trade League
+#endif
+#define LATE_TURN 65                // from here on it heads for the ship,
 #define SHIP_ALARM 80              // how much more a rival wants to fight whoever has a launch site
 #define WIDE_ENOUGH 14              // tiles before a rival's city is told to build up
 #define SEARCHERS 6                 // most soldiers of one player that look for an enemy
@@ -292,6 +297,7 @@ static int menace(const Game *g, int player)
     int near = players_dominion(g) * 2 / 3;
     if (share > near) m = (share - near) * 5;
     if (space_city(g, player) >= 0) m += space_flying(g, player) ? 100 : 40;
+    if (league_leads(g, player)) m += LEAGUE_ALARM;
     int held = player_capitals(g, player);
     if (held > 1) m += held * 100 / g->player_count - 25;
     return m > 100 ? 100 : m;
@@ -372,6 +378,7 @@ static int wish_for_war(const Game *g, int other)
     if (g->players[other].human && g->turn < GRACE[g->difficulty % 3]) return 0;
     int greed = ambition(g, me, other), feeling = ties_feeling(g, me, other), alarm = race_to_stop(g, other);
     if (feeling >= FRIENDLY_FROM) return 0;
+    if (tech_known(g, me, LEAGUE_TECH) && league_offices(g, me) * 3 >= league_needed(g, me) * 2 && !alarm) return 0;      // it wins in peace
     bool by_sea = !within_walking(g, other);
     if (by_sea && !can_sail(g)) return 0;
     if (gap > (by_sea ? SEA_REACH : greed ? 30 : 18)) return 0;
@@ -955,6 +962,9 @@ static int galleys_wanted(const Game *g, const Player_State *p, int cities)
 
 #define CARAVAN_HELP 74             // against the scores in ai_pick_item, when there is a wonder to help with
 #define CARAVAN_TRADE 4             // for each ten gold it would bring
+#ifndef OFFICE_SCORE
+#define OFFICE_SCORE 60             // while it still needs offices for the Trade League
+#endif
 #define CARAVAN_LEAST 45            // gold; for less, a city has better things to do
 // Only one city makes a wonder at a time, and the others can send it what they make.
 static int caravan_worth(const Game *g, int city)
@@ -967,15 +977,19 @@ static int caravan_worth(const Game *g, int city)
         if (g->units[i].order == ORDER_SUPPLY) going++;
         else others++;
     }
+    bool league = tech_known(g, ai.player, LEAGUE_TECH) || g->turn > LATE_TURN;
+    int new_offices = 0;
     for (int i = 0; i < g->city_count; i++) {
         const City *o = &g->cities[i];
-        if (i == city || !knows(g, ai.player, o->center) || region_at(o->center) != region_at(c->center)) continue;
-        if (mine(g, i) && ITEM_IS_WONDER(o->item) && city_item_cost(g, i, o->item) - o->build_store > (going + others + 1) * CARAVAN_COST) return CARAVAN_HELP;
-        bool abroad = !mine(g, i);
-        if (abroad && g->players[ai.player].relation[o->owner] != PEACE) continue;
-        int d = far(o->center, c->center), pays = (TRADE_BASE + (d < TRADE_FAR ? d : TRADE_FAR) * TRADE_STEP) * (100 + (abroad ? TRADE_ABROAD : 0)) / 100;
+        if (i == city || !caravan_knows(g, ai.player, i)) continue;
+        bool walks = region_at(o->center) == region_at(c->center);
+        if (walks && mine(g, i) && ITEM_IS_WONDER(o->item) && city_item_cost(g, i, o->item) - o->build_store > (going + others + 1) * CARAVAN_COST) return CARAVAN_HELP;
+        int pays = caravan_pays(g, ai.player, city, i);
+        if (!pays || (!walks && !caravan_sails(g, ai.player, c->center, i))) continue;
+        new_offices += !mine(g, i) && !league_office(g, ai.player, i);
         if (pays > gold) gold = pays;
     }
+    if (league && new_offices > others && league_offices(g, ai.player) + others < league_needed(g, ai.player) + 1 + league_needed(g, ai.player) / 4) return OFFICE_SCORE + (habit(g, ai.player, TRADES) ? 15 : 0);
     return others > player_cities(g, ai.player) / (habit(g, ai.player, TRADES) ? 2 : 4) || gold < CARAVAN_LEAST ? 0 : gold * CARAVAN_TRADE / 10 + (habit(g, ai.player, TRADES) ? 15 : 0);
 }
 
@@ -1069,7 +1083,6 @@ static void run_city(Game *g, int city)
 }
 
 #define TECH_PATIENCE 200
-#define LATE_TURN 65                // from here on it heads for the ship,
 #define PRIZE_PULL 25               // more for being the first
 #define FIGHT_LONGER 30             // but those who live by taking land do so this much later
 int ai_pick_tech(const Game *g, int player)

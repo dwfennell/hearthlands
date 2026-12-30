@@ -5,6 +5,7 @@
 #include "names.h"
 #include "title.h"
 #include "../rules/players.h"
+#include "../rules/league.h"
 #include "../rules/rules.h"
 #include "../rules/space.h"
 #include "../rules/ties.h"
@@ -24,6 +25,15 @@ bool ship_words(const Game *g, int player, char *out, int size)
     if (city < 0) return false;
     if (space_flying(g, player)) snprintf(out, size, "%d turn%s left (%s)", turns, turns == 1 ? "" : "s", city_name(g, city));
     else snprintf(out, size, "%d of %d parts (%s)", space_count(g, player), SHIP_PARTS, city_name(g, city));
+    return true;
+}
+
+bool league_words(const Game *g, int player, char *out, int size)
+{
+    int offices = league_offices(g, player), turns = league_turns(g, player);
+    if (!offices) return false;
+    if (league_leads(g, player)) snprintf(out, size, "%d offices, wins in %d turn%s", offices, turns, turns == 1 ? "" : "s");
+    else snprintf(out, size, "%d of %d offices", offices, league_needed(g, player));
     return true;
 }
 
@@ -67,4 +77,5 @@ void rival_card(const Game *g, int player, RivalCard *out)
     SAY(out->army, "Army: %s", ratio > 130 ? "stronger" : ratio < 75 ? "weaker" : "equal");
     say_wars(g, player, out->wars, sizeof out->wars);
     ship_words(g, player, out->ship, sizeof out->ship);
+    league_words(g, player, out->league, sizeof out->league);
 }

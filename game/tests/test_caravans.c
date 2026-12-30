@@ -73,7 +73,7 @@ static void it_walks_there_and_trades(void)
     CHECK(unit_next_waiting(&g, -1) != u);
     for (g.event_count = 0; g.units[u].active && turns < 30; turns++) { units_refresh(&g); caravan_go(&g, u); }
     CHECK_MSG(!g.units[u].active && g.players[0].gold == gold + pays && turns <= 13, "%d turns", turns);
-    CHECK(g.event_count == 1 && g.events[0].kind == EVENT_CARAVAN && g.events[0].what == foreign && g.events[0].extra == pays && g.events[0].foe == NOBODY);
+    CHECK(g.event_count == 2 && g.events[1].kind == EVENT_OFFICE && g.events[0].kind == EVENT_CARAVAN && g.events[0].what == foreign && g.events[0].extra == pays && g.events[0].foe == NOBODY);
 }
 
 static void roads_make_it_quicker(void)

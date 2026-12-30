@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include "city.h"
+#include "league.h"
 #include "map.h"
 #include "path.h"
 #include "players.h"
@@ -14,21 +15,42 @@
 
 static bool is_caravan(const Unit *u) { return u->active && u->type == U_CARAVAN; }
 
-int caravan_gold(const Game *g, int unit, int city)
+int caravan_pays(const Game *g, int player, int home, int city)
 {
-    const Unit *u = &g->units[unit];
     const City *c = &g->cities[city];
-    bool abroad = c->owner != u->owner;
-    if (!is_caravan(u) || u->home == 1 + city) return 0;
-    if (abroad && (c->owner >= MAX_PLAYERS || g->players[u->owner].relation[c->owner] != PEACE)) return 0;
+    bool abroad = c->owner != player;
+    if (home == city) return 0;
+    if (abroad && (c->owner >= MAX_PLAYERS || g->players[player].relation[c->owner] != PEACE)) return 0;
     int distance = 0;
-    if (u->home) {
-        Point from = g->cities[u->home - 1].center;
+    if (home >= 0) {
+        Point from = g->cities[home].center;
         int dx = abs(c->center.x - from.x), dy = abs(c->center.y - from.y);
         distance = dx > dy ? dx : dy;
     }
     if (distance > TRADE_FAR) distance = TRADE_FAR;
-    return (TRADE_BASE + distance * TRADE_STEP) * (100 + (abroad ? TRADE_ABROAD : 0)) / 100 * (wonder_holder(g, W_EXHIBITION) == u->owner ? FAIR_TIMES : 1);
+    int gold = (TRADE_BASE + distance * TRADE_STEP) * (100 + (abroad ? TRADE_ABROAD : 0)) / 100 * (wonder_holder(g, W_EXHIBITION) == player ? FAIR_TIMES : 1);
+    return abroad && league_office(g, player, city) ? gold * OFFICE_AGAIN / 100 : gold;
+}
+
+int caravan_gold(const Game *g, int unit, int city)
+{
+    const Unit *u = &g->units[unit];
+    return is_caravan(u) ? caravan_pays(g, u->owner, u->home - 1, city) : 0;
+}
+
+bool caravan_knows(const Game *g, int player, int city)
+{
+    const City *c = &g->cities[city];
+    Point dock;
+    if (g->tiles[c->center.y][c->center.x].seen >> player & 1) return true;
+    return c->owner < MAX_PLAYERS && g->players[player].relation[c->owner] != UNMET && tech_known(g, player, PORT_TECH) && city_dock(g, city, false, &dock);
+}
+
+bool caravan_sails(const Game *g, int player, Point from, int city)
+{
+    const Tile *t = &g->tiles[from.y][from.x];
+    Point dock;
+    return tech_known(g, player, PORT_TECH) && t->density && t->city != city && g->cities[t->city].owner == player && city_dock(g, t->city, false, &dock) && city_dock(g, city, false, &dock);
 }
 
 int caravan_help(const Game *g, int unit, int city)
@@ -68,7 +90,8 @@ static int way_to(const Game *g, int city, PathField field)
     return best;
 }
 
-static int trip_worth(Trip t) { return t.amount * (t.help ? GOLD_FOR_MADE : 1) * 100 / (t.turns + SETTING_OUT); }
+#define OFFICE_WORTH 80             // in gold, for one more office
+static int trip_worth(Trip t) { return (t.amount * (t.help ? GOLD_FOR_MADE : 1) + (t.office ? OFFICE_WORTH : 0)) * 100 / (t.turns + SETTING_OUT); }
 
 static int insert(Trip *out, int count, int room, Trip t)
 {
@@ -89,16 +112,16 @@ int caravan_trips(const Game *g, int unit, Trip *out, int room)
     if (!is_caravan(u) || unit_aboard(g, unit)) return 0;
     bool looked = false;                            // the way is only worth asking for if somewhere wants the caravan
     for (int i = 0; i < g->city_count; i++) {
-        Point c = g->cities[i].center;
         int gold = caravan_gold(g, unit, i), help = caravan_help(g, unit, i);
-        if ((!gold && !help) || !(g->tiles[c.y][c.x].seen >> u->owner & 1)) continue;
+        if ((!gold && !help) || !caravan_knows(g, u->owner, i)) continue;
+        bool sails = gold && caravan_sails(g, u->owner, u->at, i);
         if (!looked) path_field(g, u->owner, &u->at, 1, TRIP_LIMIT, field);
         looked = true;
         int way = way_to(g, i, field);
-        if (way == PATH_FAR) continue;
-        Trip t = {.city = i, .turns = (way + turn - 1) / turn};
-        if (help) t.help = true, t.amount = help, count = insert(out, count, room, t);
-        if (gold) t.help = false, t.amount = gold, count = insert(out, count, room, t);
+        if (way == PATH_FAR && !sails) continue;
+        Trip t = {.city = i, .turns = sails ? 0 : (way + turn - 1) / turn};
+        if (help && way != PATH_FAR) t.help = true, t.amount = help, count = insert(out, count, room, t);
+        if (gold) t.help = false, t.office = g->cities[i].owner != u->owner && !league_office(g, u->owner, i), t.amount = gold, count = insert(out, count, room, t);
     }
     return count;
 }
@@ -113,6 +136,10 @@ static void arrive(Game *g, int unit, int city, int amount)
     if (help) c->build_store += amount;
     else g->players[u->owner].gold += amount;
     event_add(g, (Event){.kind = EVENT_CARAVAN, .who = u->owner, .other = NOBODY, .what = city, .extra = amount, .foe = help ? c->item : NOBODY, .from = u->at, .at = u->at});
+    if (!help) {
+        g->tiles[c->center.y][c->center.x].seen |= 1 << u->owner;
+        if (league_welcome(g, u->owner, city)) event_add(g, (Event){.kind = EVENT_OFFICE, .who = u->owner, .other = c->owner, .what = city, .at = c->center});
+    }
     u->active = false;
 }
 
@@ -124,7 +151,7 @@ void caravan_go(Game *g, int unit)
     int city = g->tiles[u->goal.y][u->goal.x].city, count = 0;
     int amount = city >= g->city_count ? 0 : u->order == ORDER_SUPPLY ? caravan_help(g, unit, city) : caravan_gold(g, unit, city);
     if (!amount) { u->order = ORDER_NONE; return; }         // a war, or the wonder is finished: ask again
-    if (caravan_there(g, unit, city)) { arrive(g, unit, city, amount); return; }
+    if (caravan_there(g, unit, city) || (u->moves && u->order == ORDER_TRADE && caravan_sails(g, u->owner, u->at, city))) { arrive(g, unit, city, amount); return; }
     const City *c = &g->cities[city];
     // Any house will do, and the middle of a town at peace is closed.
     for (int y = c->low.y; y <= c->high.y; y++) for (int x = c->low.x; x <= c->high.x; x++) if (houses_of(g, city, x, y)) goals[count++] = (Point){x, y};

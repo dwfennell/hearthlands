@@ -6,6 +6,7 @@
 #include "city.h"
 #include "government.h"
 #include "great.h"
+#include "league.h"
 #include "rules.h"
 #include "space.h"
 #include "ties.h"
@@ -337,7 +338,7 @@ void player_count_income(Game *g, int player)
     int percent = income_percent(g, player);
     gold = gold * (100 + (wonder_holder(g, W_BAZAAR) == player ? BAZAAR_PERCENT : 0) + government_percent(g, player, EFFECT_GOLD)) / 100;
     science = science * (100 + (wonder_holder(g, W_LIBRARY) == player ? GREAT_LIBRARY_PERCENT : 0) + government_percent(g, player, EFFECT_SCIENCE)) / 100;
-    p->gold_rate = gold / 100 * (percent + player_bonus(g, player, BONUS_GOLD)) / 100 - upkeep(g, player);
+    p->gold_rate = gold / 100 * (percent + player_bonus(g, player, BONUS_GOLD)) / 100 - upkeep(g, player) + (percent ? league_income(g, player) : 0);
     p->science_rate = (science + 50) / 100 * (percent + player_bonus(g, player, BONUS_SCIENCE)) / 100;
 }
 
@@ -354,6 +355,7 @@ void player_take_turn(Game *g, int player)
     learn(g, player);
     government_take_turn(g, player);
     space_take_turn(g, player);
+    league_take_turn(g, player);
     if (p->patience) p->patience--;
     ties_fade(g, player);
     for (int i = 0; i < MAX_PLAYERS; i++) if (p->since[i] < 255) p->since[i]++;
@@ -463,6 +465,7 @@ void players_check_win(Game *g)
         if (best < 0 || g->players[p].score > g->players[best].score) best = p;
     }
     for (int p = 0; p < g->player_count; p++) if (g->players[p].alive && space_arrived(g, p)) win(g, p, WIN_SPACE);
+    for (int p = 0; p < g->player_count; p++) if (g->players[p].alive && !league_turns(g, p)) win(g, p, WIN_LEAGUE);
     if (alive == 1 && !alone) win(g, last, WIN_CONQUEST);
     // Every capital, your own included. One not founded yet still counts.
     int capitals = 0;

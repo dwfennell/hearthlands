@@ -35,7 +35,8 @@ SummerCart64.
   help only the city that built them, and three of them are about government. Gold can finish one. And **great people**, born where
   there is culture, who each do one great thing: study, build or trade.
 - **Caravans** that trade for gold, more the further they go and half as much again in other
-  peoples' cities while there is peace. Or they add 40 production to a wonder one of your cities is building.
+  peoples' cities while there is peace, by sea too once you know Navigation. The first one to a
+  foreign city opens a trade office there. Or they add 40 production to a wonder one of your cities is building.
 - **Villages with gifts, and raider camps** that send trouble until someone clears them.
 - **A technology tree** that shows what each idea gives you and where it leads, with a prize
   for the first people to learn some of them.
@@ -56,13 +57,14 @@ SummerCart64.
 - **Eight peoples, each good at something**, from harder attacks to faster learning.
 - **Three save slots**, saved after every turn. Z on the title screen deletes a saved game.
 
-There are four ways to win:
+There are five ways to win:
 
 | Victory | How |
 |---|---|
-| Dominion | Hold enough of all the land: 54% of one land or 49% of continents, 43% and 39% when they are large, 33% among islands, 26% among large islands |
+| Dominion | Hold enough of all the land: 54% of one land or 49% of continents, 43% and 39% when they are large, 35% among islands, 26% among large islands |
 | Conquest | Hold every people's first city, your own included |
 | Space race | Build a launch site and the three parts of a ship, then hold that city for the 10 turns it travels, while everyone comes to stop you |
+| Trade League | Learn Economics and keep trade offices open in half of all foreign cities for 10 turns. Caravans open them, and war shuts them |
 | Score | Have the best one at turn 200 |
 
 | | |

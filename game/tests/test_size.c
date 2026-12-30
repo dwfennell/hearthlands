@@ -118,7 +118,7 @@ static void help_tells_what_wins_here(void)
         begin(&g, 3, kind % WORLDS, kind >= WORLDS ? MAP_LARGE : 0);
         menu_help(&m);
         CHECK(m.count == HELP_TOPICS && m.count <= MENU_ROWS);
-        snprintf(words, sizeof words, "hold %d%%", players_dominion(&g));
+        snprintf(words, sizeof words, "Dominion: %d%%", players_dominion(&g));
         bool said = false, raiders = false;
         for (int topic = 0; topic < HELP_TOPICS; topic++) {
             HelpPage page;

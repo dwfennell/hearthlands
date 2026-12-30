@@ -111,6 +111,8 @@ void tree_describe(TreeText *out, const Game *g, int tech)
     for (int i = 0; i < BUILDING_TYPES && n < TREE_LINES - 1; i++)
         if (BUILDINGS[i].tech == tech) SAY(out->lines[n++], "%s: %s", BUILDINGS[i].name, BUILDINGS[i].help);
     for (int i = 0; i < SHIP_PARTS && n < TREE_LINES - 1; i++) if (SHIP[i].tech == tech) SAY(out->lines[n++], "%s: %s", SHIP[i].name, SHIP[i].help);
+    if (tech == LEAGUE_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Trade League: offices abroad can win");
+    if (tech == PORT_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Caravans sail from port to port");
     if (tech == RAIL_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Railroads: go %d times as far", RAIL_TIMES);
     if (tech == FORT_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Forts: from workers, +%d%% defense", FORT_PERCENT);
     if (tech == CASTLE_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Castles: +%d%% defense. Squads of %d", CASTLE_PERCENT, SQUAD);      // one line, as there is no room for two

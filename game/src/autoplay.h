@@ -7,6 +7,7 @@
 #include <libdragon.h>
 #include "rules/city.h"
 #include "rules/game.h"
+#include "rules/league.h"
 #include "rules/map.h"
 #include "rules/units.h"
 #include "rules/wild.h"
@@ -39,7 +40,7 @@
 #define AUTO_SIZE 0
 #endif
 
-typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_LATE_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_TIES, SIGHT_CROWD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME, SIGHT_RAIL, SIGHT_SQUAD, SIGHT_AIR, SIGHT_FLEET, SIGHT_SHIP, SIGHT_LAUNCH } Sight;
+typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_LATE_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_TIES, SIGHT_CROWD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME, SIGHT_RAIL, SIGHT_SQUAD, SIGHT_AIR, SIGHT_FLEET, SIGHT_SHIP, SIGHT_LAUNCH, SIGHT_LEAGUE } Sight;
 
 typedef struct {
     float at;               // seconds since power-on, or with SIGHTS since the last step
@@ -121,7 +122,9 @@ static const AutoStep AUTO_STEPS[] = {
     {0.5f, "menu", .l = true}, {0.5f, "tree", .a = true}, {0.8f, "air-tree", .shot = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true},
     {0.5f, "menu", .l = true}, {0.4f, "still"}, RIGHT, {0.5f, "city", .a = true}, {0.5f, "still"}, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, {0.6f, "city-modern", .shot = true}, {0.5f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true},
     {0.4f, "ship", .find = SIGHT_SHIP}, {1, "ship-parts", .shot = true}, {0.5f, "menu", .l = true}, {0.4f, "still"}, RIGHT, {0.4f, "still"}, RIGHT, {0.6f, "ship-rivals", .shot = true}, {0.5f, "back", .b = true}, {0.4f, "back", .b = true},
-    {0.4f, "launch", .find = SIGHT_LAUNCH}, {1, "ship-away", .shot = true}, {0.5f, "done"},
+    {0.4f, "launch", .find = SIGHT_LAUNCH}, {1, "ship-away", .shot = true},
+    {0.4f, "league", .find = SIGHT_LEAGUE}, {1, "league-news", .shot = true}, {0.5f, "orders", .a = true}, {0.6f, "league-trade", .shot = true}, {0.5f, "back", .b = true}, {0.4f, "back", .b = true},
+    {0.5f, "menu", .l = true}, {0.4f, "still"}, RIGHT, {0.4f, "still"}, RIGHT, {0.6f, "league-rivals", .shot = true}, {0.5f, "done"},
 #else
     REST(1, SIGHT_VILLAGE, "early"), LOOK(SIGHT_VILLAGE, "village"), PLAY,
     REST(5, SIGHT_CAMP, "camps"), LOOK(SIGHT_CAMP, "camp"), PLAY,
@@ -422,6 +425,20 @@ static void autoplay_look(Game *g, Player *p)
         player_news(p, g);
         p->selected = -1, p->asked = 0, p->plan = (Plan){0}, p->screen = SCREEN_MAP, p->moving_on = 0;
         focus_set(&p->focus, space_spot(g, mine));
+        auto_find = 0;
+        return;
+    }
+    if (auto_find == SIGHT_LEAGUE) {                 // peace, offices in all their cities but one, and a caravan for that
+        g->event_count = 0;
+        int last = -1;
+        for (int o = 1; o < g->player_count; o++) g->players[0].relation[o] = g->players[o].relation[0] = PEACE;
+        for (int i = 0; i < g->city_count; i++) if (g->cities[i].owner && (last >= 0 || g->cities[i].owner != 1)) league_welcome(g, 0, i); else if (g->cities[i].owner) last = i;
+        league_take_turn(g, 0);
+        int home = player_capital(g, 0), unit = home < 0 ? -1 : unit_add(g, U_CARAVAN, 0, g->cities[home].center);
+        p->news_count = 0;
+        player_news(p, g);
+        p->asked = 0, p->plan = (Plan){0}, p->screen = SCREEN_MAP, p->moving_on = 0, p->selected = unit;
+        if (unit >= 0) g->units[unit].home = 1 + home, g->units[unit].moves = 2, focus_set(&p->focus, g->units[unit].at);
         auto_find = 0;
         return;
     }

@@ -13,6 +13,7 @@
 #include "help.h"
 #include "land.h"
 #include "rival_card.h"
+#include "../rules/league.h"
 #include "tree.h"
 #include "../rules/rules.h"
 #include "../rules/space.h"
@@ -155,7 +156,8 @@ static void describe_trip(Menu *m, const Game *g, int unit, const Trip *t)
     int owner = g->cities[t->city].owner;
     if (t->turns) SAY(when, "%d turn%s", t->turns, t->turns == 1 ? "" : "s");
     if (t->help) SAY(m->note, "%s: +%d, %s", item_name(g->cities[t->city].item), t->amount, when);
-    else if (owner != g->units[unit].owner) SAY(m->note, "+%d gold, %s. 50%% more from abroad.", t->amount, when);
+    else if (t->office) SAY(m->note, "+%d gold, %s. Opens a trade office.", t->amount, when);
+    else if (owner != g->units[unit].owner) SAY(m->note, "+%d gold, %s. Half, with an office there.", t->amount, when);
     else SAY(m->note, "+%d gold, %s. Other peoples pay more.", t->amount, when);
 }
 
@@ -341,6 +343,8 @@ void menu_rivals(Menu *m, const Game *g)
     if (g->player_count > 1) SAY(m->info[1], "You hold %d of %d capitals. All of them wins.", player_capitals(g, g->now), g->player_count);
     char ship[MENU_WIDTH + 2];
     if (ship_words(g, g->now, ship, sizeof ship)) SAY(m->info[1], "Your ship: %s", ship);
+    else if (league_words(g, g->now, ship, sizeof ship)) SAY(m->info[1], "Trade League: %s", ship);
+    if (league_leads(g, g->now) && league_words(g, g->now, ship, sizeof ship)) SAY(m->info[1], "Trade League: %s", ship);
     for (int p = 0; p < g->player_count; p++) {
         const Player_State *o = &g->players[p];
         if (p == g->now) continue;
@@ -364,7 +368,8 @@ void menu_rivals(Menu *m, const Game *g)
         if (ship_words(g, p, ship, sizeof ship)) {          // that matters more
             if (!m->about[0][0]) SAY(m->about[0], "They want to win the space race.");
             SAY(m->about[1], "Their ship: %s", ship);
-        }
+        } else if (tech_known(g, p, LEAGUE_TECH) && league_words(g, p, ship, sizeof ship)) SAY(m->about[1], "Trade League: %s", ship);
+        if (league_leads(g, p) && league_words(g, p, ship, sizeof ship)) SAY(m->about[1], "Trade League: %s", ship);
         SAY(m->foot, "A:talk  B:close");
     } else SAY(m->foot, "B:close");
 }
@@ -516,7 +521,7 @@ void menu_help(Menu *m)
 
 void menu_ending(Menu *m, const Game *g)
 {
-    static const char *HOW[] = {"", [WIN_DOMINION] = "holds the most land", [WIN_CONQUEST] = "holds every capital", [WIN_EXHIBITION] = "built the Great Exhibition", [WIN_SCORE] = "has the best score", [WIN_SPACE] = "reached the stars"};
+    static const char *HOW[] = {"", [WIN_DOMINION] = "holds the most land", [WIN_CONQUEST] = "holds every capital", [WIN_EXHIBITION] = "built the Great Exhibition", [WIN_SCORE] = "has the best score", [WIN_SPACE] = "reached the stars", [WIN_LEAGUE] = "leads the Trade League"};
     menu_clear(m, g->winner == g->now ? "You win!" : "The game is over");
     m->team = g->winner;
     SAY(m->info[0], "%s %s.", g->winner == g->now ? "Your people:" : player_name(g, g->winner), HOW[g->win_kind]);

@@ -36,7 +36,7 @@ static void button(HelpPage *p, const char *words) { line(p, "", words, HELP_WID
 
 void help_page(HelpPage *p, const Game *g, int topic)
 {
-    static const char *TITLES[HELP_TOPICS] = {"Your first turns", "Four ways to win", "What a city makes", "How a city grows", "Working the land",
+    static const char *TITLES[HELP_TOPICS] = {"Your first turns", "Five ways to win", "What a city makes", "How a city grows", "Working the land",
                                               "Moving around", "Fighting", "Boats and islands", "Ideas and rule", "The controller"};
     *p = (HelpPage){0};
     snprintf(p->title, sizeof p->title, "%s", TITLES[topic]);
@@ -49,11 +49,12 @@ void help_page(HelpPage *p, const Game *g, int topic)
         say(p, "Visit villages first: each has a gift.");
         break;
     case HELP_WINNING:
-        say(p, "Dominion: hold %d%% of the land.", players_dominion(g));
-        say(p, "Conquest: hold every capital. They have a star (*).");
-        say(p, "Space: build a Launch Site and 3 parts. Hold that city %d turns!", SHIP_TURNS);
-        say(p, "Score: the best on turn %d wins. People, land and ideas count.", LAST_TURN);
-        say(p, "Rivals can win too. Watch them!");
+        say(p, "Dominion: %d%% of the land.", players_dominion(g));
+        say(p, "Conquest: every capital (*).");
+        say(p, "Space: a Launch Site and %d parts. Hold that city %d turns!", SHIP_PARTS, SHIP_TURNS);
+        say(p, "Trade League: with %s, offices in half of all foreign cities for %d turns. Caravans open them.", TECHNOLOGIES[LEAGUE_TECH].name, LEAGUE_TURNS);
+        say(p, "Score: the best on turn %d.", LAST_TURN);
+        say(p, "Rivals can win too!");
         break;
     case HELP_CITIES:
         say(p, "A city makes one thing at a time. Put the cursor on it and press A.");

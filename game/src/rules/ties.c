@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include "ai.h"
 #include "players.h"
+#include "league.h"
 #include "rules.h"
 #include "space.h"
 
@@ -83,7 +84,7 @@ static bool uneasy(const Game *g, int player, int about) { return g->players[pla
 static bool feared(const Game *g, int about)
 {
     if (g->players[about].land * 100 >= players_dominion(g) * 4 / 5 * (g->land ? g->land : 1)) return true;
-    return space_city(g, about) >= 0;
+    return space_city(g, about) >= 0 || league_leads(g, about);
 }
 
 int ties_feeling(const Game *g, int player, int about)

@@ -24,16 +24,19 @@ In Posterity you lead one people from their first huts to the age of flight. You
 
 # How to win
 
-There are four ways to win. Watch for rivals who are close to one of them.
+There are five ways to win. Rivals can win too.
 
 ## Dominion
 Hold enough of all the land: {DOM_LAND}% of one land and {DOM_CONTINENTS}% of continents, or {DOM_LAND_LARGE}% and {DOM_CONTINENTS_LARGE}% of large ones. Among islands it is {DOM_ISLANDS}%, or {DOM_ISLANDS_LARGE}% when they are large. Houses count, and so does the land your people work.
 
 ## Conquest
-Hold every capital, your own included. A capital is the first city a people founded, and has a star by its name.
+Hold every capital, your own included: the first city of each people, with a star by its name.
 
 ## The space race
-Learn {LAUNCH_TECH} and build a Launch Site. Then any of your cities can make the three parts of a ship: the Engine ({ENGINE_TECH}), Guidance ({GUIDANCE_TECH}) and Life Support ({LIFE_TECH}). Each takes {PART_COST} production, and nothing can hurry it. With the third part the ship leaves, and you win when it arrives {SHIP_TURNS} turns later. If the city with the Launch Site is taken before that, the ship and all its parts are lost. Everyone hears how far you are, and all but your friends will come to stop you.
+Learn {LAUNCH_TECH} and build a Launch Site. Then any of your cities can make the three parts of a ship: the Engine ({ENGINE_TECH}), Guidance ({GUIDANCE_TECH}) and Life Support ({LIFE_TECH}). Each takes {PART_COST} production, and nothing can hurry it. With the third part the ship leaves, and you win when it arrives {SHIP_TURNS} turns later. Lose the city with the Launch Site before that, and it is all lost. Everyone hears how far you are, and all but your friends come to stop you.
+
+## The Trade League
+Learn {LEAGUE_TECH}, and have open trade offices in half of all the cities that are not yours, but at least {LEAGUE_LEAST}. Lead like that for {LEAGUE_TURNS} turns, and you win. The turns need not follow each other: a war shuts the offices in that people's cities, and peace opens them again. See *Caravans*.
 
 ## Score
 If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each person, 1 for each tile of land and {TECH_SCORE} for each technology.
@@ -190,17 +193,11 @@ Each city can have one of each. Some cost gold every turn.
 
 "Room" is for people. See *How cities grow*.
 
-# Modern buildings
+- **A power plant** burns coal or oil. Hold one of them, and all your cities can use it.
+- **A hospital** lets a city grow with {HOSPITAL_GROWTH}% less food, and heals units that stay still in it for a turn.
+- **A stock exchange** needs a bank in its city, and **a research lab** a university.
 
-{table buildings-modern}
-
-- **A power plant** burns coal or oil. Your people need to hold one of them, but any of your cities can use it.
-- **A hospital** lets a city grow with {HOSPITAL_GROWTH}% less food, and heals every unit that stays still in it for a turn.
-- **A stock exchange** needs a bank in the same city, and **a research lab** a university. They add to what those bring.
-
-What a city cannot make yet is gray, and says what is missing.
-
-> These cost a lot. Start with the city that makes the most, and let the others follow.
+The later ones are under *The modern age*. What a city cannot make yet is gray, and says what is missing.
 
 # Gold and learning
 
@@ -229,9 +226,11 @@ Choose anything you like, even far away. The game shows what to learn first. Som
 
 {table techs-late}
 
-# Modern technologies
+# The modern age
 
 {table techs-modern}
+
+{table buildings-modern}
 
 # Soldiers
 
@@ -325,19 +324,19 @@ There is one of each in the world, and one to a city. They work for whoever hold
 
 {table wonders}
 
-# Great people and caravans
-
-## Great people
+# Great people
 
 Temples, monuments, libraries and universities each earn 1 renown a turn, and wonders {WONDER_RENOWN}. At {GREAT_FIRST} renown a great person is born. Each one after that needs {GREAT_STEP} more than the last.
 
 Bring them to one of your cities. They can do one great thing, once: **study**, **build** or **trade**. The later in the game, the more it is worth. They cannot work on the parts of a ship.
 
-## Caravans
+# Caravans
 
 Learn Currency, make a caravan and choose a city.
 
 - **Trade** pays {TRADE_BASE} gold and {TRADE_STEP} more for each tile from home, up to {TRADE_FAR} tiles. Cities of other peoples pay {TRADE_ABROAD}% more, but only in peace.
+- **Trade offices** open with the first caravan to a foreign city. Each turn of peace, one pays you {OFFICE_GOLD} gold and the city's owner {OFFICE_HOST_GOLD}. From then on caravans bring only half there. Whoever takes the city shuts all its offices.
+- **Ships** carry them once you know {PORT_TECH}: from any of your ports to any port of a people you have met, at once.
 - **Help a wonder**, and it adds {CARAVAN_COST} production to one that your city is building.
 
 ![A caravan and where it could go](caravan.png)

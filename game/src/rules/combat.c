@@ -142,6 +142,7 @@ static void city_capture(Game *g, int city, int by)
     c->build_store = 0;
     c->automatic = !g->players[by].human;
     city_lose(c, B_WALLS);
+    c->offices = 0;
     if (city_has(c, B_LAUNCH)) { city_lose(c, B_LAUNCH); space_lost(g, from); }
     for (int b = 0; b < BUILDING_TYPES; b++)
         if ((int)(rng_next(&g->rng) % 100) >= CAPTURE_KEEPS) city_lose(c, b);

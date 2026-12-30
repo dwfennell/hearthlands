@@ -79,7 +79,7 @@ def table(name, r):
         first = next(i for i, b in enumerate(r["buildings"]) if b["name"] == MODERN)
         list_ = r["wonders"] if not upkeep else r["buildings"][:first] if name == "buildings" else r["buildings"][first:]
         return rows(["", "Cost", "Needs"] + (["Gold"] if upkeep else []) + ["What it does"],
-                    [[b["name"], b["cost"], b["tech"]] + ([b["upkeep"] or ""] if upkeep else []) + [b["help"]] for b in list_], "buildings" if upkeep else "wonders")
+                    [[b["name"], b["cost"], b["tech"]] + ([b["upkeep"] or ""] if upkeep else []) + [b["help"]] for b in list_], "buildings" if name == "buildings" else "wonders")
     if name in TECH_PAGES:
         techs = sorted(r["techs"], key=lambda t: t["cost"])
         new = {t["name"]: [] for t in techs}

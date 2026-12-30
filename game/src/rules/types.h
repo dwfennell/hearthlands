@@ -103,6 +103,8 @@ typedef struct {
     uint8_t automatic : 1, bought : 1;
     uint8_t tall : 1, steered : 1;      // tall: builds up, not out, as its owner last picked; steered: its owner moved the marker
     uint16_t late_buildings;            // the same for those past the first 16
+    uint8_t offices;                    // trade offices of other peoples, one bit for each; see league.c
+    uint8_t spare;
 } City;
 
 _Static_assert(ITEM_UNIT(UNIT_TYPES) <= 32, "units and buildings would share numbers");
@@ -159,6 +161,7 @@ typedef struct {
     uint8_t warmth[MAX_PLAYERS / 2];            // what others did for it or to it, four bits each; see ties.c
     uint32_t late_techs;                        // those past the first 32
     uint8_t ship, flight;                       // parts that are ready, as bits; 1 + turns until it arrives, or 0. See space.c
+    uint8_t league;                             // turns it has led the Trade League
 } Player_State;
 
 typedef enum { CHANGE_BUILD, CHANGE_SHRINK, CHANGE_ROAD, CHANGE_FARM, CHANGE_RAIL } ChangeKind;
@@ -181,7 +184,9 @@ typedef enum {
     EVENT_FEW,                      // settlers are ready, but too few people live there: what = the city
     EVENT_SHOT_DOWN,              // a plane is lost: who = whose guns, other = its owner, what = its type, foe = the unit that did it, or NOBODY
     EVENT_LAUNCH,                   // someone's ship leaves
-    EVENT_SHIP_LOST                 // someone's launch site was taken: extra = 1 if the ship was on its way
+    EVENT_SHIP_LOST,                // someone's launch site was taken: extra = 1 if the ship was on its way
+    EVENT_OFFICE,                   // someone's trade office opens: other = whose city, what = the city
+    EVENT_LEAGUE                    // someone leads the Trade League for the first time
 } EventKind;
 // War: extra = 1 if it only stands by its ally.
 // Fights: who = attacker, other = defender, what = attacking unit type, extra = 1 if it won,
@@ -189,7 +194,7 @@ typedef enum {
 // Out of money: what = the unit let go, or with extra = 1 the building sold, in city foe.
 typedef struct { uint8_t kind, who, other, what, extra, foe; Point from, at; } Event;
 
-typedef enum { WIN_NONE, WIN_DOMINION, WIN_CONQUEST, WIN_EXHIBITION, WIN_SCORE, WIN_SPACE } WinKind;
+typedef enum { WIN_NONE, WIN_DOMINION, WIN_CONQUEST, WIN_EXHIBITION, WIN_SCORE, WIN_SPACE, WIN_LEAGUE } WinKind;
 
 typedef struct {
     uint32_t seed, rng;
