@@ -14,7 +14,7 @@ ASSETS, SHOTS = ROOT / "game/assets", ROOT / "docs/demo/shots"
 PDF, STAMP = HERE / "posterity-manual.pdf", HERE / "built-from.txt"
 
 SPRITES = {"Settlers": "settler", "Workers": "worker", "Archers": "archer", "Warriors": "warrior", "Spearmen": "spearman", "Horsemen": "horseman",
-           "Swordsmen": "swordsman", "Pikemen": "pikeman", "Knights": "knight", "Musketeers": "musketeer", "Riflemen": "rifleman", "Tanks": "tank", "War Galley": "war_galley", "Great Person": "great"}
+           "Swordsmen": "swordsman", "Pikemen": "pikeman", "Knights": "knight", "Musketeers": "musketeer", "Riflemen": "rifleman", "Tanks": "tank", "Artillery": "artillery", "War Galley": "war_galley", "Great Person": "great"}
 HELPERS = {"Settlers": "Found cities", "Workers": "Improve the land", "Great Person": "Do one great thing", "Caravan": "Trades, or helps a wonder"}
 LAND = ["Ocean", "Shore", "Grassland", "Plains", "Forest", "Hills", "Mountains"]
 BETTER = {"Shore": "Fishery", "Grassland": "Farm", "Plains": "Farm", "Forest": "Lumber camp", "Hills": "Mine"}

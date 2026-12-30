@@ -210,12 +210,12 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 #define ELITE_PERCENT 50
 #endif
 #define SPEAR_PERCENT 60            // spearmen and pikemen against riders
-#define SIEGE_PERCENT 60            // catapults and cannons against a city center or a fort
-#ifndef MILITIA_BASE
-#define MILITIA_BASE 3              // strength of a city with no soldiers
+#define SIEGE_PERCENT 60            // siege weapons against a city center or a fort
+// The people of a city fight for it too, with the arms their people know how to make.
+#ifndef MILITIA_ARMS
+#define MILITIA_ARMS 50             // percent of the defense of the best soldiers on foot
 #endif
 #define MILITIA_PEOPLE 5            // people for each point more
-#define MILITIA_MAX 10
 #define SHOT_MAX 5                  // most damage from range
 #define HEAL_CITY 3
 #define HEAL_FIELD 1
@@ -312,7 +312,7 @@ typedef struct {
     [U_PIKEMAN]   = {8, 14, 2, 1, 42, K_FEUDALISM, U_MUSKETEER, "Pikemen"}, \
     [U_KNIGHT]    = {16, 10, 4, 1, 56, K_CHIVALRY, U_CAVALRY, "Knights"}, \
     [U_MUSKETEER] = {17, 20, 2, 1, 60, K_GUNPOWDER, U_RIFLEMAN, "Musketeers"}, \
-    [U_CANNON]    = {22, 6, 2, 2, 78, K_METALLURGY, U_CANNON, "Cannon"}, \
+    [U_CANNON]    = {22, 6, 2, 2, 78, K_METALLURGY, U_ARTILLERY, "Cannon"}, \
     [U_CAVALRY]   = {26, 16, 4, 1, 84, K_TACTICS, U_TANK, "Cavalry"}, \
     [U_GALLEY]    = {0, GALLEY_DEFENSE, 5, 0, 30, K_SAILING, U_GALLEON, "Galley"}, \
     [U_WAR_GALLEY] = {11, 9, 5, 1, 40, K_NAVIGATION, U_FRIGATE, "War Galley"}, \
@@ -322,7 +322,8 @@ typedef struct {
     [U_IRONCLAD]  = {32, 30, 6, 2, 115, K_STEAM, U_IRONCLAD, "Ironclad"}, \
     [U_CARAVAN]   = {0, 0, 2, 0, CARAVAN_COST, K_CURRENCY, U_CARAVAN, "Caravan"}, \
     [U_RIFLEMAN]  = {24, 27, 2, 1, 80, K_RIFLING, U_RIFLEMAN, "Riflemen"}, \
-    [U_TANK]      = {38, 28, 5, 1, 120, K_COMBUSTION, U_TANK, "Tanks"} }
+    [U_TANK]      = {38, 28, 5, 1, 120, K_COMBUSTION, U_TANK, "Tanks"}, \
+    [U_ARTILLERY] = {36, 10, 2, 2, 110, K_RIFLING, U_ARTILLERY, "Artillery"} }
 // What a unit can become instead, for a person to choose.
 #define ALSO_TABLE {[U_WARRIOR] = U_SWORDSMAN, [U_ARCHER] = U_MUSKETEER}
 #define GALLEY_ROOM 4               // units it can carry

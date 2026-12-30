@@ -220,7 +220,7 @@ Choose anything you like, even far away. The game shows what to learn first. Som
 
 {table soldiers}
 
-**Range 2** units shoot from two tiles away and are not hurt when they do. **Older soldiers** can become newer ones for gold, in one of your cities. They keep their experience.
+**Range 2** units shoot from two tiles away and are not hurt when they do.
 
 # Boats and helpers
 
@@ -249,16 +249,18 @@ Everyone has {HEALTH} health. The two sides trade blows until one is gone. A hur
 | Fort, or castle | +{FORT_PERCENT}%, or +{CASTLE_PERCENT}% defense |
 | City walls, at the center | +{WALLS_PERCENT}% defense |
 | Spearmen and pikemen against riders | +{SPEAR_PERCENT}% defense |
-| Catapults and cannons against a city center or fort | +{SIEGE_PERCENT}% attack |
+| Siege weapons against a city center or fort | +{SIEGE_PERCENT}% attack |
 | Veterans, or the elite | +{VETERAN_PERCENT}%, or +{ELITE_PERCENT}% both ways |
 
 **Experience.** Soldiers learn from each fight they win, attacking or defending. {VETERAN_WINS} wins make a veteran, with one gold chevron on the map, and {ELITE_WINS} make an elite, with two. Barracks train veterans from the start.
+
+**Older soldiers** can become newer ones for gold, in one of your cities. They keep their experience.
 
 **To heal**, stay still: {HEAL_CITY} health a turn in your city or a fort, {HEAL_FIELD} anywhere else.
 
 # Sieges and raiders
 
-**To take a city**, beat the soldiers at its center, then the townspeople, who fight too. Shooting wears them down, but someone has to walk in. The city loses its walls, a quarter of its people and perhaps some buildings.
+**To take a city**, beat the soldier at its center, then the townsfolk, who fight better the more their people know. Catapults, cannon and artillery wear them down, but someone has to walk in. The city loses its walls, a quarter of its people and perhaps some buildings.
 
 **Soldiers on enemy houses burn them down.** They bring home {PLUNDER_GOLD} gold for each. Meet your enemies outside the town.
 

@@ -68,7 +68,7 @@ static void add_attacks(Menu *m, const Game *g, int unit)
         Point at = action_target(g, unit, DO_ATTACK + n);
         if (!combat_can_attack(g, unit, at)) continue;
         int soldier = unit_soldier_at(g, at);
-        const char *who = soldier >= 0 ? UNITS[g->units[soldier].type].name : "militia";
+        const char *who = soldier >= 0 ? UNITS[g->units[soldier].type].name : "townsfolk";
         if (UNITS[u->type].range > 1) menu_add(m, DO_ATTACK + n, true, "Shoot %s", who);
         else menu_add(m, DO_ATTACK + n, true, "Attack %s %d%%", who, combat_odds(g, unit, at));
     }

@@ -16,7 +16,7 @@ SummerCart64.
 
 - **Cities that spread by themselves.** Houses leave rivers and farms free, wrap
   around hills and grow denser as people move in.
-- **22 kinds of unit, 13 buildings, 28 technologies.** Workers add farms, mines,
+- **23 kinds of unit, 13 buildings, 28 technologies.** Workers add farms, mines,
   lumber camps, fisheries or trading posts, and lay roads. Everyone goes twice as far
   along roads and rivers, and cities joined by either trade with each other.
 - **Forts and castles** to hold a pass or a border, built by workers.

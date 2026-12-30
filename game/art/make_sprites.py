@@ -961,6 +961,25 @@ def ironclad(team):
     return o.img
 
 
+def artillery(team):
+    """A long steel gun behind a shield in its owner's color, with one of the crew."""
+    o = Obj()
+    o.poly("SHADOW", (0.1, 0.25), (1.0, 0.25), (1.0, 0.8), (0.1, 0.8))
+    wheel(o, 0.6, 0.24, 4, 4)
+    o.draw.line([o.at(1.0, 0.5, 0), o.at(0.62, 0.5, 5)], fill=PAL["STEEL_DK"], width=3)
+    a, b = o.at(0.74, 0.5, 7), o.at(0.0, 0.5, 11)
+    o.draw.line([a, b], fill=PAL["STEEL_DK"], width=3)
+    o.draw.line([(a[0], a[1] - 1), (b[0], b[1] - 1)], fill=PAL["STEEL"])
+    x, y = o.at(0.5, 0.5, 6)
+    o.draw.polygon([(x - 4, y - 7), (x + 4, y - 3), (x + 4, y + 4), (x - 4, y)], fill=PAL[f"TEAM{team}_DK"])
+    o.draw.polygon([(x - 4, y - 7), (x + 3, y - 4), (x + 3, y + 2), (x - 4, y - 1)], fill=PAL[f"TEAM{team}"])
+    o.draw.line([(x - 1, y - 2), (b[0], b[1])], fill=PAL["STEEL_DK"], width=2)
+    wheel(o, 0.6, 0.78, 4, 4)
+    o.img = outlined(o.img)
+    paint(o.img, "rifleman", 25, 28, team)
+    return o.img
+
+
 def tank(team):
     """Tracks as long as the hull, plates in its owner's color and a turret with one gun."""
     o = Obj()
@@ -992,7 +1011,7 @@ UNIT_SPRITES = {
     "knight": lambda t: squad("knight", t, PAIR), "musketeer": lambda t: squad("musketeer", t, FOOT),
     "cannon": cannon, "cavalry": lambda t: squad("cavalry", t, PAIR),
     "great": great, "galley": galley, "war_galley": war_galley, "frigate": frigate, "galleon": galleon, "ironclad": ironclad,
-    "caravan": caravan, "rifleman": lambda t: squad("rifleman", t, FOOT), "tank": tank,
+    "caravan": caravan, "rifleman": lambda t: squad("rifleman", t, FOOT), "tank": tank, "artillery": artillery,
 }
 
 

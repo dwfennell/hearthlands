@@ -28,7 +28,7 @@ typedef enum {
     U_SETTLER, U_WORKER, U_SCOUT, U_WARRIOR, U_ARCHER, U_SPEARMAN, U_HORSEMAN, U_SWORDSMAN,
     U_CATAPULT, U_PIKEMAN, U_KNIGHT, U_MUSKETEER, U_CANNON, U_CAVALRY,
     U_GALLEY, U_WAR_GALLEY, U_FRIGATE, U_GREAT, U_GALLEON, U_IRONCLAD, U_CARAVAN,
-    U_RIFLEMAN, U_TANK, UNIT_TYPES      // see unit_is_soldier and the like
+    U_RIFLEMAN, U_TANK, U_ARTILLERY, UNIT_TYPES      // see unit_is_soldier and the like
 } UnitType;
 
 typedef enum {

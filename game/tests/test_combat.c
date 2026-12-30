@@ -198,11 +198,39 @@ static void warriors_can_become_swordsmen(void)
     CHECK(!g.units[a].moves);                   // but it takes the rest of the turn
 }
 
+static void townsfolk_have_the_arms_their_people_know(void)
+{
+    world();
+    int city = settle_at(1, 20, 20), last = combat_defense_strength(&g, U_SWORDSMAN, (Point){20, 20});
+    static const uint8_t ARMS[] = {K_BRONZE, K_FEUDALISM, K_GUNPOWDER, K_RIFLING};
+    for (int i = 0; i < 4; i++) {
+        g.players[1].techs |= 1u << ARMS[i];
+        int now = combat_defense_strength(&g, U_SWORDSMAN, g.cities[city].center);
+        CHECK(now > last);
+        last = now;
+    }
+    int soldier = put(U_RIFLEMAN, 1, 20, 20);
+    CHECK(combat_defense_strength(&g, U_SWORDSMAN, g.cities[city].center) > last);     // a real soldier is still better
+    CHECK(g.units[soldier].active);
+}
+
+static void artillery_breaks_cities(void)
+{
+    world();
+    settle_at(1, 20, 20);
+    int cannon = put(U_CANNON, 0, 18, 20), gun = put(U_ARTILLERY, 0, 22, 20);
+    Point at = {20, 20};
+    CHECK(unit_is_soldier(U_ARTILLERY) && !unit_is_boat(U_ARTILLERY) && unit_upgrade_type(U_CANNON, 0) == U_ARTILLERY);
+    CHECK(combat_attack_strength(&g, gun, at) * 100 == UNITS[U_ARTILLERY].attack * (100 + SIEGE_PERCENT) * 100);
+    CHECK(combat_odds(&g, gun, at) > combat_odds(&g, cannon, at));
+}
+
 int main(void)
 {
     RUN(winning_makes_veterans); RUN(defenders_and_archers_learn_too); RUN(a_barracks_is_a_head_start); RUN(warriors_can_become_swordsmen);
     RUN(odds_match_what_happens); RUN(winner_steps_forward_and_loser_dies); RUN(cover_and_spears_help);
     RUN(no_fighting_at_peace); RUN(archers_shoot_from_two_away_unhurt); RUN(a_city_falls_when_its_center_does);
     RUN(shooting_never_takes_a_city); RUN(enemies_burn_outer_houses); RUN(workers_change_sides); RUN(losing_the_last_city_ends_a_player);
+    RUN(townsfolk_have_the_arms_their_people_know); RUN(artillery_breaks_cities);
     return FINISH();
 }

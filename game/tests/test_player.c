@@ -5,6 +5,7 @@
 #include "../src/rules/players.h"
 #include "../src/rules/rules.h"
 #include "../src/rules/units.h"
+#include "../src/view/names.h"
 #include "../src/view/player.h"
 #include "../src/view/unit_card.h"
 #include "../src/view/settings.h"
@@ -399,6 +400,28 @@ static void asks_before_attacking(void)
     CHECK(player_aim(&p, &g).kind == AIM_NONE && g.units[1].active && g.units[0].at.x == 20);
     walk(1, 1);
     CHECK(p.screen == SCREEN_MAP && g.event_count >= 1 && g.events[0].kind == EVENT_FIGHT);
+}
+
+// First the soldier at the center, then the townsfolk, and the screen says so.
+static void a_siege_is_explained(void)
+{
+    char info[60];
+    bool told = false;
+    standoff();
+    int city = unit_found(&g, unit_add(&g, U_SETTLER, 1, (Point){21, 20}));
+    CHECK(city >= 0);
+    g.units[0].type = U_TANK;
+    units_see(&g);
+    walk(1, 1);
+    for (int i = 0; i < p.news_count; i++) told |= strstr(p.news[i], "Now beat the townsfolk") && strstr(p.news[i], city_name(&g, city));
+    CHECK(told && g.cities[city].owner == 1 && !g.units[1].active);
+    g.units[0].moves = 2;
+    player_start(&p, &g);
+    press((Input){.dir = {1, 1}});
+    player_info(&p, &g, info, sizeof info);
+    CHECK_MSG(strstr(info, "% to take ") && strstr(info, city_name(&g, city)), "%s", info);
+    press((Input){.a = true});
+    CHECK(g.cities[city].owner == 0);
 }
 
 // Pressing A again and again walks up to an enemy, and no further.
@@ -1078,7 +1101,7 @@ int main(void)
     RUN(asks_before_attacking); RUN(start_does_nothing_in_a_menu); RUN(city_screen_sets_and_buys);
     RUN(warns_of_the_exhibition_once); RUN(peace_offers_wait_for_an_answer); RUN(long_walks_carry_on); RUN(several_steps_make_a_plan); RUN(a_rolling_thumb_makes_one_step); RUN(a_full_plan_takes_no_more); RUN(a_plan_stops_beside_an_enemy); RUN(a_city_says_what_it_made); RUN(settlers_that_wait_say_so); RUN(a_stray_press_does_not_choose); RUN(z_brings_the_cursor); RUN(the_pad_zooms_and_visits_cities); RUN(mashing_is_safe);
     RUN(news_comes_two_lines_at_a_time); RUN(starts_ready_to_go); RUN(a_step_is_pointed_at_first); RUN(a_direction_with_a_counts_at_once); RUN(letting_go_of_a_diagonal_keeps_it); RUN(soldiers_keep_their_direction); RUN(a_walk_never_ends_in_a_fight); RUN(blocked_settler_keeps_the_cursor);
-    RUN(b_lets_go_and_a_picks_up); RUN(a_founds_a_city); RUN(too_close_says_so); RUN(r_goes_to_the_next_settler);
+    RUN(a_siege_is_explained); RUN(b_lets_go_and_a_picks_up); RUN(a_founds_a_city); RUN(too_close_says_so); RUN(r_goes_to_the_next_settler);
     RUN(r_asks_to_end_the_turn); RUN(the_question_must_be_seen); RUN(the_question_says_who_is_left); RUN(start_ends_the_turn_once); RUN(boxed_in_says_so); RUN(too_few_moves_says_so); RUN(backing_off_is_not_a_step); RUN(no_affordable_step_means_end_turn);
     return FINISH();
 }

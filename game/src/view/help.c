@@ -86,9 +86,9 @@ void help_page(HelpPage *p, const Game *g, int topic)
     case HELP_WAR:
         say(p, "Point at an enemy to see your chances. A attacks.");
         say(p, "%d wins: veteran. %d: elite.", VETERAN_WINS, ELITE_WINS);
-        say(p, "Better arms: in their orders.");
+        say(p, "Cities: beat the soldier, then the townsfolk.");
         say(p, "Hills, forests and forts protect. Digging in adds %d%%.", FORTIFY_PERCENT);
-        say(p, "Enemies on your houses burn them down!");
+        say(p, "Enemies burn your houses!");
         say(p, "Raiders: clear their camps.");
         say(p, "Gifts make friends, and friends never attack. See Rivals.");
         break;

@@ -410,13 +410,25 @@ def tank():
     return p
 
 
+def artillery():
+    """A long gun raised to fire over the hills, behind its shield."""
+    p = land()
+    p.line("STEEL_DK", 5, (24, 36), (45, 44)); p.line("STEEL", 1.6, (24, 34.6), (44, 42.4))
+    p.poly("TEAM0_DK", (16, 16), (37, 20), (37, 38), (16, 35)); p.poly("TEAM0", (16, 16), (31, 19), (31, 37), (16, 35))
+    for x, y in ((18, 19), (28, 21), (18, 32), (28, 33.6)): p.oval("MARK", x, y, x + 1.8, y + 1.8)
+    p.line("INK", 8.4, (28, 27), (5, 7)); p.line("STEEL_DK", 6.4, (28, 27), (5, 7)); p.line("STEEL", 2.6, (27, 24.6), (5, 5.4))
+    p.line("STEEL_DK", 8.4, (8.4, 10), (4, 6)); p.oval("INK", 1.4, 2.6, 6.6, 8.6)
+    wheel(p, 14, 38, 8.4); wheel(p, 34, 40, 8.4)
+    return p
+
+
 def ship(make): return lambda: make(Picture)
 
 
 LEADERS = [ashfolk, tidewardens, oakholders, stonekin, sunfielders, frostmere, anyone]
 UNITS = [settler, worker, scout, warrior, archer, spearman, horseman, swordsman, catapult, pikeman, knight, musketeer,
          ship(ships.cannon), cavalry, ship(ships.galley), ship(ships.war_galley), ship(ships.frigate),
-         great, ship(ships.galleon), ship(ships.ironclad), caravan, rifleman, tank]
+         great, ship(ships.galleon), ship(ships.ironclad), caravan, rifleman, tank, artillery]
 
 
 def fewer(img, most=15):

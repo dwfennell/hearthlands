@@ -258,6 +258,15 @@ static void tell_find(Player *p, const Game *g, const Event *e)
     if (e->what == GIFT_SOLDIERS) tell(p, "Soldiers from the village join you!");
 }
 
+// Has the soldier at the center fallen, and does the city still stand?
+static bool townsfolk_left(const Game *g, Point at)
+{
+    const Tile *t = &g->tiles[at.y][at.x];
+    if (!t->density || g->cities[t->city].owner == g->now || unit_soldier_at(g, at) >= 0) return false;
+    Point c = g->cities[t->city].center;
+    return c.x == at.x && c.y == at.y;
+}
+
 static void attack(Player *p, Game *g, Point at)
 {
     int unit = p->selected, before = g->event_count;
@@ -266,8 +275,9 @@ static void attack(Player *p, Game *g, Point at)
     p->news_count = 0;
     for (int i = before; i < g->event_count; i++) {
         const Event *e = &g->events[i];
-        const char *foe = e->foe == NOBODY ? "militia" : UNITS[e->foe].name;
+        const char *foe = e->foe == NOBODY ? "townsfolk" : UNITS[e->foe].name;
         if (e->kind == EVENT_FIGHT) tell(p, e->extra ? "Your %s beat the %s!" : "Your %s fell to the %s.", UNITS[e->what].name, foe);
+        if (e->foe != NOBODY && e->extra && townsfolk_left(g, at)) tell(p, "Now beat the townsfolk to take %s.", city_name(g, g->tiles[at.y][at.x].city));
         if (e->kind == EVENT_SHOT) tell(p, e->extra ? "Your %s destroy the %s!" : "Your %s hit the %s.", UNITS[e->what].name, foe);
         if (e->kind == EVENT_CAPTURE) tell(p, "%s is yours!", city_name(g, e->what));
         if (e->kind == EVENT_RANK) tell(p, RANK_NEWS, UNITS[e->what].name, rank_name(e->extra), e->extra == RANK_ELITE ? ELITE_PERCENT : VETERAN_PERCENT);
@@ -964,9 +974,9 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_WARY && on_me) tell(p, "The %s are wary of your army.", who);
                 if (e->kind == EVENT_PEACE && (mine || on_me)) tell(p, "You are at peace with the %s.", player_name(g, mine ? e->other : e->who));
                 if (e->kind == EVENT_MET && (mine || on_me)) tell(p, "You meet the %s.", player_name(g, mine ? e->other : e->who));
-                if (e->kind == EVENT_FIGHT && on_me) tell(p, e->extra ? "%s beat your %s." : "%s fail against your %s.", who, e->foe == NOBODY ? "militia" : UNITS[e->foe].name);
+                if (e->kind == EVENT_FIGHT && on_me) tell(p, e->extra ? "%s beat your %s." : "%s fail against your %s.", who, e->foe == NOBODY ? "townsfolk" : UNITS[e->foe].name);
                 if (e->kind == EVENT_SEIZED && on_me) tell(p, "The %s seize your %s.", who, UNITS[e->what].name);
-                if (e->kind == EVENT_SHOT && on_me && e->extra) tell(p, "%s shoot down your %s.", who, e->foe == NOBODY ? "militia" : UNITS[e->foe].name);
+                if (e->kind == EVENT_SHOT && on_me && e->extra) tell(p, "%s shoot down your %s.", who, e->foe == NOBODY ? "townsfolk" : UNITS[e->foe].name);
                 if (e->kind == EVENT_RANK && mine) tell(p, RANK_NEWS, UNITS[e->what].name, rank_name(e->extra), e->extra == RANK_ELITE ? ELITE_PERCENT : VETERAN_PERCENT);
                 if (e->kind == EVENT_BROKE && mine && !e->extra) tell(p, "No gold: %s disbanded.", UNITS[e->what].name);
                 if (e->kind == EVENT_BROKE && mine && e->extra) tell(p, "No gold: %s sold in %s.", BUILDINGS[e->what].name, city_name(g, e->foe));
@@ -1105,8 +1115,9 @@ void player_info(const Player *p, const Game *g, char *out, int size)
     if (aim.kind == AIM_ATTACK) {
         const UnitInfo *t = &UNITS[g->units[p->selected].type];
         int foe = unit_soldier_at(g, aim.at), odds = combat_odds(g, p->selected, aim.at);
-        const char *name = foe >= 0 ? UNITS[g->units[foe].type].name : "the militia";
+        const char *name = foe >= 0 ? UNITS[g->units[foe].type].name : "the townsfolk";
         if (t->range > 1) snprintf(out, size, "%s at %s: about %d of 10 damage", t->name, name, (odds + 5) / 10);
+        else if (foe < 0) snprintf(out, size, "%s: %d%% to take %s", t->name, odds, city_name(g, g->tiles[aim.at.y][aim.at.x].city));
         else snprintf(out, size, "%s against %s: %d%% to win", t->name, name, odds);
         return;
     }

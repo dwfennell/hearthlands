@@ -17,7 +17,7 @@ static int city_center_at(const Game *g, Point at)
 }
 
 static bool is_rider(int type) { return type == U_HORSEMAN || type == U_KNIGHT || type == U_CAVALRY; }
-static bool is_siege(int type) { return type == U_CATAPULT || type == U_CANNON; }
+static bool is_siege(int type) { return type == U_CATAPULT || type == U_CANNON || type == U_ARTILLERY; }
 
 // Who has to be beaten at a tile: a player, or NOBODY if it is not held.
 static int holder(const Game *g, Point at)
@@ -57,6 +57,16 @@ int combat_cover(const Tile *t)
     return walls + (t->terrain == T_FOREST || t->terrain == T_HILLS ? COVER_PERCENT : t->river ? RIVER_PERCENT : 0);
 }
 
+// How well the people of a city fight when no soldier stands in front of them.
+static int militia(const Game *g, const City *c)
+{
+    static const uint8_t FOOT[] = {U_RIFLEMAN, U_MUSKETEER, U_PIKEMAN, U_SPEARMAN};
+    int arms = UNITS[U_WARRIOR].defense;
+    for (int i = 0; c->owner < MAX_PLAYERS && i < (int)sizeof FOOT; i++)
+        if (tech_known(g, c->owner, UNITS[FOOT[i]].tech)) { arms = UNITS[FOOT[i]].defense; break; }
+    return arms * MILITIA_ARMS / 100 + c->population / MILITIA_PEOPLE;
+}
+
 int combat_defense_strength(const Game *g, int attacker_type, Point at)
 {
     const Tile *t = &g->tiles[at.y][at.x];
@@ -73,8 +83,7 @@ int combat_defense_strength(const Game *g, int attacker_type, Point at)
         bonus += unit_rank_percent(u) + player_bonus(g, u->owner, BONUS_DEFENSE) + government_percent(g, u->owner, EFFECT_FIGHT);
         if ((u->type == U_SPEARMAN || u->type == U_PIKEMAN) && is_rider(attacker_type)) bonus += SPEAR_PERCENT;
     } else if (center >= 0) {
-        base = MILITIA_BASE + g->cities[center].population / MILITIA_PEOPLE;
-        if (base > MILITIA_MAX) base = MILITIA_MAX;
+        base = militia(g, &g->cities[center]);
         damage = g->cities[center].damage;
     } else return 0;
     int strength = base * bonus * health_percent(damage) / 100;
