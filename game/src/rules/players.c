@@ -5,6 +5,7 @@
 #include <string.h>
 #include "city.h"
 #include "government.h"
+#include "great.h"
 #include "rules.h"
 #include "ties.h"
 #include "units.h"
@@ -74,14 +75,37 @@ int tech_turns(const Game *g, int player, int tech)
     return p->science_rate > 0 ? (left + p->science_rate - 1) / p->science_rate + wait : -1;
 }
 
+Prize tech_prize(const Game *g, int tech)
+{
+    static const Prize PRIZES[TECHS] = PRIZE_TABLE;
+    for (int i = 0; i < MAX_PLAYERS; i++) if (tech_known(g, i, tech)) return (Prize){0};
+    return PRIZES[tech];
+}
+
+// A unit with nowhere to stand is worth its price in gold.
+static void give_prize(Game *g, int player, Prize prize)
+{
+    Player_State *p = &g->players[player];
+    if (prize.kind == PRIZE_SCIENCE) p->science += prize.amount;
+    if (prize.kind == PRIZE_GOLD) p->gold += prize.amount;
+    if (prize.kind != PRIZE_UNIT) return;
+    int city = player_capital(g, player);
+    if (city < 0 || !city_send_out(g, city, prize.amount)) p->gold += prize.amount == U_GREAT ? great_amount(g, GREAT_TRADE) : UNITS[prize.amount].cost;
+}
+
 static void learn(Game *g, int player)
 {
     Player_State *p = &g->players[player];
     if (p->researching >= TECHS || p->science < tech_cost(g, p->researching)) return;
     p->science -= tech_cost(g, p->researching);
-    p->techs |= 1u << p->researching;
-    event_add(g, (Event){.kind = EVENT_TECH, .who = player, .other = NOBODY, .what = p->researching});
+    int tech = p->researching;
+    Prize prize = tech_prize(g, tech);
+    p->techs |= 1u << tech;
+    event_add(g, (Event){.kind = EVENT_TECH, .who = player, .other = NOBODY, .what = tech});
     p->researching = NO_TECH;
+    if (!prize.kind) return;
+    give_prize(g, player, prize);
+    event_add(g, (Event){.kind = EVENT_FIRST, .who = player, .other = NOBODY, .what = tech});
 }
 
 // --- Treaties ---
@@ -349,6 +373,18 @@ int player_strength(const Game *g, int player)
     return total / HEALTH;
 }
 
+int good_tech(int good)
+{
+    static const uint8_t TECH[GOODS] = GOOD_TECHS;
+    return TECH[good];
+}
+
+int good_seen(const Game *g, int player, const Tile *t)
+{
+    int good = t->late ? GOOD_LATE + t->late - 1 : t->good;
+    return good && tech_known(g, player, good_tech(good)) ? good : GOOD_NONE;
+}
+
 bool player_holds(const Game *g, int player, int good) { return g->players[player].goods >> good & 1; }
 
 void players_count_land(Game *g)
@@ -360,10 +396,10 @@ void players_count_land(Game *g)
             int city = g->tiles[y][x].city;
             if (city != NO_CITY) {
                 g->players[g->cities[city].owner].land++;
-                g->players[g->cities[city].owner].goods |= 1 << g->tiles[y][x].good;
-            } else if (g->tiles[y][x].fort && g->tiles[y][x].good) {
+                g->players[g->cities[city].owner].goods |= 1 << good_seen(g, g->cities[city].owner, &g->tiles[y][x]);
+            } else if (g->tiles[y][x].fort && (g->tiles[y][x].good || g->tiles[y][x].late)) {
                 int soldier = unit_soldier_at(g, (Point){x, y});
-                if (soldier >= 0) g->players[g->units[soldier].owner].goods |= 1 << g->tiles[y][x].good;
+                if (soldier >= 0) g->players[g->units[soldier].owner].goods |= 1 << good_seen(g, g->units[soldier].owner, &g->tiles[y][x]);
             }
         }
     for (int i = 0; i < g->city_count; i++) people[g->cities[i].owner] += g->cities[i].population;

@@ -257,4 +257,104 @@ def navigation(P):
     return p
 
 
-TECHS = [pottery, bronze, archery, riding, masonry, writing, currency, iron, philosophy, mathematics, feudalism, guilds, chivalry, learning, banking, gunpowder, metallurgy, tactics, industry, sailing, navigation]
+def engineering(P):
+    """A water wheel turning at a stone wall."""
+    p = P("ICE", "LEAF_DK")
+    p.poly("STONE_DK", (24, 48), (24, 9), (48, 9), (48, 48)); p.box("STONE", 24, 9, 46, 40)
+    for y, x in ((15, 26), (15, 37), (22, 31), (29, 26), (29, 37), (36, 31)): p.box("STONE_DK", x, y, x + 8, y + 1.2)
+    p.poly("ROOF0", (20, 10), (34, 0), (48, 0), (48, 10))
+    for i in range(8):
+        a = i * pi / 4 + 0.2
+        p.line("WOOD_DK", 2, (20, 26), (20 + 17 * cos(a), 26 + 17 * sin(a))); p.line("WOOD", 4, (20 + 14 * cos(a - .1), 26 + 14 * sin(a - .1)), (20 + 18.6 * cos(a), 26 + 18.6 * sin(a)))
+    for i in range(32):
+        a = i * pi / 16; b = a + pi / 16
+        p.line("WOOD_DK", 2.4, (20 + 15 * cos(a), 26 + 15 * sin(a)), (20 + 15 * cos(b), 26 + 15 * sin(b))); p.line("WOOD", 1.8, (20 + 8 * cos(a), 26 + 8 * sin(a)), (20 + 8 * cos(b), 26 + 8 * sin(b)))
+    p.oval("STEEL_DK", 17, 23, 23, 29); p.oval("STEEL", 17.4, 23.4, 21, 27)
+    p.box("SEA", 0, 41, 48, 48); p.line("OCEAN_LT", 1.6, (2, 43), (14, 43)); p.line("OCEAN_LT", 1.6, (20, 45), (34, 45)); p.line("SNOW", 1.4, (12, 41), (27, 41))
+    return p
+
+
+def agriculture(P):
+    """A plow in turned earth, with ripe wheat behind."""
+    p = P("ICE", "GOLD_HAIR_DK")
+    for x in range(2, 48, 5):
+        p.line("GOLD_HAIR_DK", 1.4, (x, 34), (x + 1, 12)); p.oval("GOLD_HAIR", x - 1, 5 + x % 3, x + 3, 15 + x % 3)
+    p.box("DARK_HAIR", 0, 34, 48, 48)
+    for y in (37, 41, 45): p.line("HORSE_DK", 1.6, (0, y + 1), (18, y), (48, y + 1))
+    p.line("DARK_HAIR_DK", 4.6, (3, 25), (24, 30), (45, 13)); p.line("WOOD", 3, (3, 24.4), (24, 29.4), (45, 12.4)); p.line("WOOD", 2.6, (28, 28), (46, 23))
+    p.poly("STEEL_DK", (20, 28), (30, 28), (27, 42), (9, 43)); p.poly("STEEL", (20, 28), (25, 28), (20, 39), (9, 43)); p.line("SNOW", 1.2, (20, 30), (11, 42))
+    return p
+
+
+def printing(P):
+    """A screw press with a printed sheet."""
+    p = P("WALL_DK", "WOOD_DK")
+    for x in (7, 35): p.box("DARK_HAIR", x, 3, x + 6, 46); p.box("WOOD", x, 3, x + 3, 46)
+    p.box("DARK_HAIR", 4, 3, 44, 10); p.box("WOOD", 4, 3, 44, 6.4)
+    p.box("STEEL_DK", 21, 9, 27, 23); p.box("STEEL", 21, 9, 24, 23)
+    for y in (11, 14, 17): p.line("INK", 1.1, (21, y + 1), (27, y))
+    p.line("DARK_HAIR_DK", 3, (24, 20), (46, 16)); p.line("THATCH", 1.6, (24, 19.4), (46, 15.4))
+    p.box("DARK_HAIR", 13, 23, 35, 28); p.box("THATCH_DK", 13, 23, 35, 25)
+    p.poly("DARK_HAIR", (4, 40), (44, 40), (44, 46), (4, 46)); p.box("WOOD", 4, 40, 44, 42)
+    p.poly("STONE", (11, 31), (37, 31), (41, 41), (7, 41)); p.poly("SNOW", (11, 30), (37, 30), (41, 40), (7, 40))
+    for y, a in ((32, 14), (34.4, 13), (36.8, 12)): p.line("INK", 1, (a, y), (22, y)); p.line("INK", 1, (26, y), (48 - a, y))
+    return p
+
+
+def steam(P):
+    """An engine on its rails, coming on."""
+    p = P("ICE", "GRASS_DK")
+    for x, y, r in ((16, 6, 5), (24, 4, 5.4), (33, 5, 5), (41, 3, 5)): p.oval("STONE", x - r, y - r, x + r, y + r)
+    for x, y, r in ((15, 5, 3.6), (23, 3, 4), (32, 4, 3.6)): p.oval("SNOW", x - r, y - r, x + r, y + r)
+    p.poly("INK", (11, 21), (9, 9), (20, 9), (18, 21)); p.box("STEEL_DK", 9, 8, 20, 11)
+    p.poly("ROOF0_DK", (29, 38), (29, 12), (47, 12), (47, 38)); p.box("ROOF0", 29, 14, 40, 38); p.box("INK", 27, 10, 48, 13); p.box("MARK", 32, 17, 42, 25); p.box("GOLD_HAIR_DK", 37, 17, 42, 25)
+    p.box("INK", 6, 20, 30, 37); p.box("STEEL_DK", 6, 21, 30, 28); p.box("STEEL", 6, 22, 30, 24); p.box("MARK", 14, 20, 16, 36); p.box("MARK", 23, 20, 25, 36)
+    p.poly("ROOF0_DK", (0, 43), (6, 34), (11, 34), (11, 43)); p.poly("ROOF0", (0, 43), (6, 34), (8, 34), (5, 43))
+    for x, r in ((15, 5), (26, 5), (40, 7)): ring(p, "STEEL", "INK", x, 43 - r, r, "ROOF0_DK", 1.8); p.oval("STEEL", x - 1, 42 - r, x + 1, 44 - r)
+    p.line("STEEL", 1.6, (15, 38), (40, 36.6)); p.box("DARK_HAIR", 0, 43, 48, 45); p.box("STEEL", 0, 43, 48, 44)
+    for x in range(1, 48, 7): p.box("DARK_HAIR", x, 45, x + 4, 48)
+    return p
+
+
+def rifling(P):
+    """Down a barrel, with its turning grooves, and two of the bullets."""
+    p = P("LEAF", "LEAF_DK")
+    ring(p, "STEEL", "STEEL_DK", 20, 21, 19, "INK", 6)
+    for i in range(6):
+        a = i * pi / 3
+        p.line("STEEL_DK", 3.4, *[(20 + r * cos(a + (13 - r) * .1), 21 + r * sin(a + (13 - r) * .1)) for r in (13, 10, 7, 4)])
+    p.oval("ICE", 17, 18, 23, 24); p.oval("SNOW", 18, 19, 21, 22)
+    for x, y in ((33, 24), (41, 27)):
+        p.poly("GOLD_HAIR_DK", (x - 3.4, 47), (x - 3.4, y + 8), (x + 3.4, y + 8), (x + 3.4, 47)); p.box("GOLD_HAIR", x - 3.4, y + 8, x, 47); p.box("GOLD_HAIR_DK", x - 4, 44.6, x + 4, 47)
+        p.poly("STEEL_DK", (x - 3, y + 8), (x - 2.4, y + 3), (x, y - 2), (x + 2.4, y + 3), (x + 3, y + 8)); p.poly("SNOW", (x - 3, y + 8), (x - 2.4, y + 3), (x, y - 2), (x - 0.4, y + 8))
+    return p
+
+
+def combustion(P):
+    """An early motor car."""
+    p = P("GOLD_HAIR", "SAND_DK")
+    p.box("DARK_HAIR", 0, 42, 48, 48)
+    p.box("INK", 20, 7, 47, 10); p.line("INK", 1.4, (22, 9), (20, 24)); p.line("INK", 1.4, (33, 9), (33, 24)); p.line("INK", 1.4, (45, 9), (45, 24)); p.poly("ICE", (22, 10), (32, 10), (32, 22), (20.6, 22))
+    p.poly("ROOF0_DK", (3, 37), (3, 24), (19, 22), (47, 22), (47, 37)); p.poly("ROOF0", (3, 32), (3, 24), (19, 22), (44, 22), (44, 32)); p.line("INK", 1, (20, 23), (20, 36)); p.line("INK", 1, (33, 23), (33, 36))
+    p.box("GOLD_HAIR_DK", 1, 23, 4, 37); p.oval("GOLD_HAIR_DK", 1, 25, 8, 32); p.oval("SNOW", 1, 25.6, 6, 31)
+    for x in (7, 11, 15): p.line("ROOF0_DK", 1, (x + 2, 25), (x + 2, 31))
+    p.line("INK", 2, (2, 36), (8, 32), (18, 36), (30, 38), (35, 32), (46, 36)); p.line("INK", 1.6, (26, 20), (23, 25))
+    for x in (11, 38): ring(p, "DARK_HAIR", "INK", x, 38.4, 7.6, "GOLD_HAIR", 2); p.line("WOOD_DK", 1, (x - 5, 38.4), (x + 5, 38.4)); p.line("WOOD_DK", 1, (x, 33.4), (x, 43.4)); p.oval("GOLD_HAIR_DK", x - 1.6, 36.8, x + 1.6, 40)
+    return p
+
+
+def electricity(P):
+    """A glowing lamp against the night."""
+    p = P("NIGHT", "NIGHT_LT")
+    for i in range(12):
+        a = i * pi / 6
+        p.line("GOLD_HAIR_DK", 1.8, (24 + 18.6 * cos(a), 18 + 18.6 * sin(a)), (24 + 23 * cos(a), 18 + 23 * sin(a)))
+    p.poly("GOLD_HAIR", (12, 24), (36, 24), (30, 36), (18, 36)); p.oval("GOLD_HAIR", 9, 3, 39, 33); p.oval("MARK", 11, 5, 34, 29); p.oval("SNOW", 13, 7, 23, 17)
+    p.line("ROOF0_DK", 1.5, (20, 36), (19, 20), (22, 24), (24, 19), (26, 24), (29, 20), (28, 36))
+    for y in (36, 39.4, 42.8): p.poly("STEEL_DK", (17, y), (31, y), (30, y + 3), (18, y + 3)); p.box("STEEL", 17.6, y, 25, y + 1.8)
+    p.box("INK", 21, 45.8, 27, 48)
+    return p
+
+
+TECHS = [pottery, bronze, archery, riding, masonry, writing, currency, iron, philosophy, mathematics, feudalism, guilds, chivalry, learning, banking, gunpowder, metallurgy, tactics, industry, sailing, navigation,
+         engineering, agriculture, printing, steam, rifling, combustion, electricity]

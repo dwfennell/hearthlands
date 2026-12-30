@@ -16,7 +16,7 @@ The words of the Posterity manual. Edit this file, then run: python3 docs/manual
 
 It starts with a fire on a hill and two families of settlers. Everything after that is up to you.
 
-In Posterity you lead one people from their first huts to the age of steam. Your cities spread over the land by themselves. You choose where they stand, what they make, what your people learn, and whom they trust.
+In Posterity you lead one people from their first huts to the age of steam and beyond. Your cities spread over the land by themselves. You choose where they stand, what they make, what your people learn, and whom they trust.
 
 {contents}
 
@@ -109,9 +109,9 @@ Press L to open it. Left and right turn its pages. **Realm** has what you learn,
 
 # The land
 
-**A city's size**, beside its name, is how many people live there. They work the land around their houses. Each works one tile, and eats 1 food. They walk up to {FIELD_RANGE} tiles from the nearest house, so a city that spreads reaches more. Between two cities, the nearer houses decide.
+**A city's size**, beside its name, is how many people live there. They work the land around their houses. Each works one tile, and eats 1 food. They walk up to {FIELD_RANGE} tiles from the nearest house. Between two cities, the nearer houses decide.
 
-Put the cursor on a tile, and the card in the corner says which city works it or could. The city screen dims land out of reach.
+Put the cursor on a tile to see which city works it or could.
 
 {table land}
 
@@ -119,13 +119,14 @@ Put the cursor on a tile, and the card in the corner says which city works it or
 
 ## Things worth finding
 
-{sprites good0:Wheat good1:Horses good2:Iron}
+{sprites good0:Wheat good1:Horses good2:Iron good3:Saltpeter good4:Coal good5:Oil}
 
 - **Wheat** gives 2 more food.
 - **Horses** make all your riders {GOODS_SAVE}% cheaper.
-- **Iron** makes swordsmen, and all later soldiers on foot and siege engines, {GOODS_SAVE}% cheaper.
+- **Iron** does the same for swordsmen, pikemen and catapults.
+- **Later ideas show more**, with the same saving: saltpeter ({SALTPETER_TECH}) for guns, coal ({COAL_TECH}) for factories and ironclads, oil ({OIL_TECH}) for tanks.
 
-They are yours when your people work the tile, or when your soldier stands in a fort on it.
+Work the tile, or put a soldier in a fort on it, and it is yours.
 
 # Workers
 
@@ -190,7 +191,7 @@ Each city can have one of each. Some cost gold every turn.
 
 # Gold and learning
 
-Trade becomes gold and science. Press L and change *Trade* to choose how much becomes gold: *balanced* is {GOLD0}%, *gold* is {GOLD1}% and *science* is {GOLD2}%. The rest is science. The gold, the science and the turns left change at once, so you can compare before you decide.
+Trade becomes gold and science. Press L and change *Trade* to choose how much becomes gold: *balanced* is {GOLD0}%, *gold* is {GOLD1}% and *science* is {GOLD2}%. The rest is science. The numbers change at once, so you can compare.
 
 ## What costs gold
 
@@ -201,7 +202,7 @@ When the gold runs out, your cheapest soldiers leave. With none left, a building
 
 ## The technology tree
 
-Choose anything you like, even far away. The game shows what to learn first.
+Choose anything you like, even far away. The game shows what to learn first. Some ideas have a prize for whoever is first.
 
 ![The tree shows what each idea gives](tree.png)
 
@@ -219,7 +220,7 @@ Choose anything you like, even far away. The game shows what to learn first.
 
 {table soldiers}
 
-**Range 2** units shoot from two tiles away and are not hurt when they do. **Older soldiers** can become newer ones for gold, inside one of your cities. It takes the rest of their turn, and they keep their experience. Their orders list what they can become, and what is missing. Warriors can choose: spearmen to stand, or swordsmen to attack.
+**Range 2** units shoot from two tiles away and are not hurt when they do. **Older soldiers** can become newer ones for gold, in one of your cities. They keep their experience.
 
 # Boats and helpers
 

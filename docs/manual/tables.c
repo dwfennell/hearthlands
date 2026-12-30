@@ -14,6 +14,8 @@ static const GovernmentInfo governments[] = GOVERNMENT_TABLE;
 static const Yield land[] = YIELD_TABLE, better[] = IMPROVE_TABLE, center = YIELD_CENTER, river = YIELD_RIVER;
 static const uint8_t dominion[WORLDS][2] = DOMINION_TABLE, quiet[] = RAID_QUIET, grace[] = GRACE_TURNS, gold[] = GOLD_SHARE;
 
+static const Prize prizes[COUNT(techs)] = PRIZE_TABLE;
+static const uint8_t shown_by[] = GOOD_TECHS;
 static const char *tech(int t) { return t == NO_TECH ? "" : techs[t].name; }
 static void yield(Yield y) { printf("[%d, %d, %d]", y.food, y.production, y.trade); }
 
@@ -39,7 +41,10 @@ int main(void)
     printf(",\n\"techs\": [");
     for (int i = 0; i < COUNT(techs); i++) {
         int cost = techs[i].cost;                   // as in tech_cost
-        printf("%s{\"name\": \"%s\", \"cost\": %d, \"needs\": [\"%s\", \"%s\"]}", i ? ", " : "", techs[i].name, cost * (TECH_FIRST + cost * TECH_SLOPE / 100) / 100, tech(techs[i].needs[0]), tech(techs[i].needs[1]));
+        printf("%s{\"name\": \"%s\", \"cost\": %d, \"prize\": \"", i ? ", " : "", techs[i].name, cost * (TECH_FIRST + cost * TECH_SLOPE / 100) / 100);
+        if (prizes[i].kind == PRIZE_UNIT) printf("%s", units[prizes[i].amount].name);
+        else if (prizes[i].kind) printf("%d %s", prizes[i].amount, prizes[i].kind == PRIZE_GOLD ? "gold" : "science");
+        printf("\", \"needs\": [\"%s\", \"%s\"]}", tech(techs[i].needs[0]), tech(techs[i].needs[1]));
     }
     printf("],\n\"peoples\": [");
     for (int i = 0; i < COUNT(peoples); i++) printf("%s{\"name\": \"%s\", \"amount\": %d, \"good_at\": \"%s\", \"way\": \"%s\"}", i ? ", " : "", peoples[i].name, peoples[i].amount, peoples[i].good_at, peoples[i].way);
@@ -51,6 +56,8 @@ int main(void)
     printf(",\n\"river\": "); yield(river);
     printf(",\n\"DOM_LAND\": %d, \"DOM_LAND_LARGE\": %d, \"DOM_ISLANDS\": %d, \"DOM_ISLANDS_LARGE\": %d, \"DOM_CONTINENTS\": %d, \"DOM_CONTINENTS_LARGE\": %d", dominion[0][0], dominion[0][1], dominion[1][0], dominion[1][1], dominion[2][0], dominion[2][1]);
     for (int i = 0; i < 3; i++) printf(", \"QUIET%d\": %d, \"GRACE%d\": %d, \"GOLD%d\": %d", i, quiet[i], i, grace[i], i, gold[i]);
+    printf(",\n\"SALTPETER_TECH\": \"%s\", \"COAL_TECH\": \"%s\", \"OIL_TECH\": \"%s\"", tech(shown_by[GOOD_SALTPETER]), tech(shown_by[GOOD_COAL]), tech(shown_by[GOOD_OIL]));
+    N(ENGINEERING_MORE); N(AGRICULTURE_MORE); N(PRINTING_MORE); N(ELECTRICITY_PERCENT);
     N(LAST_TURN); N(CITY_SPACING); N(FIELD_RANGE); N(CONTENT_BASE); N(CONTENT_TEMPLE); N(CONTENT_LANDMARK); N(CONTENT_LINK); N(LINKS_MAX);
     N(DRY_POPULATION); N(SETTLER_PEOPLE); N(SETTLER_CITY_MIN); N(BUY_GOLD); N(BUY_WONDER); N(BUY_FEE); N(WEALTH_PERCENT); N(IMPROVE_TURNS); N(POST_TRADE); N(POST_RIVER_TRADE);
     N(ROAD_TURNS); N(FORT_TURNS); N(LINK_TRADE); N(GOODS_SAVE); N(HELP_PRODUCTION); N(TOUCHING_TRADE); N(FREE_UNITS); N(UNIT_LIMIT); N(START_GOLD);

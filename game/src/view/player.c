@@ -239,6 +239,12 @@ static void after_order(Player *p, const Game *g)
 
 // --- Orders ---
 
+static void tell_first(Player *p, int tech)
+{
+    char prize[MENU_WIDTH];
+    if (tree_prize(prize, sizeof prize, tech)) tell(p, "First to learn %s: %s!", TECHNOLOGIES[tech].name, prize);
+}
+
 // What a unit came upon.
 static void tell_find(Player *p, const Game *g, const Event *e)
 {
@@ -976,6 +982,9 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_GOVERNMENT && mine) tell(p, "Your people are a %s now.", GOVERNMENT[e->what].name);
                 for (int i = 0; i < GOVERNMENTS && e->kind == EVENT_TECH && mine; i++)
                     if (GOVERNMENT[i].tech == e->what) tell(p, "You can now be a %s: see the menu", GOVERNMENT[i].name);
+                if (e->kind == EVENT_FIRST && mine) tell_first(p, e->what);
+                for (int good = GOOD_LATE; good < GOODS && e->kind == EVENT_TECH && mine; good++)
+                    if (good_tech(good) == e->what) tell(p, "You can now see %s in the land.", good_name(good));
                 if (e->kind == EVENT_TECH && mine) SAY(p->learned, "Learned: %s", TECHNOLOGIES[e->what].name);
             } else {
                 if (e->kind == EVENT_CAPTURE && !mine && known && is_capital(g, e->what)) {
@@ -1114,7 +1123,7 @@ void player_info(const Player *p, const Game *g, char *out, int size)
         else if (u->type == U_WORKER && p->selected >= 0) {
             char gives[MENU_WIDTH + 2];
             const Tile *here = &g->tiles[u->at.y][u->at.x];
-            yield_words(gives, sizeof gives, improve_yield(here, false));
+            yield_words(gives, sizeof gives, improve_yield(g, u->owner, here, false));
             if (here->density && u->order == ORDER_FORTIFY) snprintf(out, size, "%s  helping in town", UNITS[u->type].name);
             else if (here->density) snprintf(out, size, "%s  Moves %d  Can't build on houses", UNITS[u->type].name, u->moves);
             else if (here->improved || here->fort) snprintf(out, size, "%s  Moves %d", UNITS[u->type].name, u->moves);
@@ -1135,7 +1144,7 @@ void player_info(const Player *p, const Game *g, char *out, int size)
     } else if (!(t->seen >> g->now & 1)) snprintf(out, size, "Unexplored");
     else if (t->hut) snprintf(out, size, "A village, with a gift for the first to come");
     else if (t->camp) snprintf(out, size, "Raiders come from here. Clear it for %d gold", CAMP_GOLD);
-    else if (t->good) snprintf(out, size, "%s", good_help(t->good));
+    else if (good_seen(g, g->now, t)) snprintf(out, size, "%s", good_help(good_seen(g, g->now, t)));
     else if (t->worked && t->city != NO_CITY) snprintf(out, size, "%s works this land", city_name(g, t->city));
     else snprintf(out, size, "%s", map_buildable(g, at.x, at.y) ? "Nobody works this land" : "");
 }

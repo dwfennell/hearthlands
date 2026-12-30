@@ -424,9 +424,9 @@ static void a_farm_is_all_that_worked_land_wants(void)
     p.selected = w;
     LandView v = player_land(&p, &g);
     Point at = first(v, MARK_TO_DO);
-    Yield before = tile_yield(&g.tiles[at.y][at.x]);
+    Yield before = tile_yield(&g, 0, &g.tiles[at.y][at.x]);
     g.tiles[at.y][at.x].road = 1;                   // a road alone pays nothing
-    CHECK(tile_yield(&g.tiles[at.y][at.x]).trade == before.trade && land_mark(&g, v, at.x, at.y) == MARK_TO_DO);
+    CHECK(tile_yield(&g, 0, &g.tiles[at.y][at.x]).trade == before.trade && land_mark(&g, v, at.x, at.y) == MARK_TO_DO);
     g.tiles[at.y][at.x].road = 0;
     g.tiles[at.y][at.x].improved = 1;
     g.units[w].at = p.focus.cursor = at;
@@ -583,7 +583,7 @@ static void land_takes_a_farm_or_a_trading_post(void)
     int w = town();
     Point at = g.units[w].at = (Point){23, 20};
     Tile *t = &g.tiles[at.y][at.x];
-    Yield bare = tile_yield(t);
+    Yield bare = tile_yield(&g, 0, t);
     p.selected = w;
     press((Input){.a = true});
     int farm = order_line(DO_IMPROVE), post = order_line(DO_POST);
@@ -592,12 +592,12 @@ static void land_takes_a_farm_or_a_trading_post(void)
     press((Input){.a = true});
     CHECK(g.units[w].order == ORDER_POST);
     for (int i = 0; i < IMPROVE_TURNS; i++) units_refresh(&g);
-    Yield now = tile_yield(t);
+    Yield now = tile_yield(&g, 0, t);
     CHECK(t->improved && t->post && now.trade == bare.trade + POST_TRADE && now.food == bare.food && now.production == bare.production);
     TileCard c;
     CHECK(land_card(&g, at, &c) && !strcmp(c.built, "Trading post"));
     t->river = 1;
-    CHECK(tile_yield(t).trade == now.trade + 1 + POST_RIVER_TRADE);
+    CHECK(tile_yield(&g, 0, t).trade == now.trade + 1 + POST_RIVER_TRADE);
     t->river = 0;
     // And back again, but not by pressing A twice.
     t->worked = 1;
@@ -608,7 +608,7 @@ static void land_takes_a_farm_or_a_trading_post(void)
     CHECK(strstr(p.menu.note, "not the trading post"));
     press((Input){.a = true});
     for (int i = 0; i < IMPROVE_TURNS; i++) units_refresh(&g);
-    CHECK(t->improved && !t->post && tile_yield(t).food == bare.food + 2 && tile_yield(t).trade == bare.trade);
+    CHECK(t->improved && !t->post && tile_yield(&g, 0, t).food == bare.food + 2 && tile_yield(&g, 0, t).trade == bare.trade);
     // Not at sea, and a fort takes its place.
     t->post = 1;
     t->fort = 1;
@@ -810,7 +810,7 @@ static void the_lines_of_the_tree_can_be_told_apart(void)
                       TECHNOLOGIES[from[j]].name, TECHNOLOGIES[to[j]].name);
             crossed += crossings(a, b) + crossings(b, a);
         }
-    CHECK_MSG(crossed <= 6, "%d crossings", crossed);
+    CHECK_MSG(crossed <= 7, "%d crossings", crossed);
 }
 
 static void the_stick_reaches_every_technology(void)
@@ -839,7 +839,7 @@ static void technologies_say_what_they_do(void)
     CHECK(described(K_BRONZE, "Spearmen: attack 5 defense 8") && described(K_BRONZE, "Barracks: Soldiers fight 25% better"));
     CHECK(described(K_WRITING, "Library: +50% science") && described(K_WRITING, "Leads to Philosophy, Mathematics"));
     CHECK(described(K_MATHEMATICS, "Catapult") && described(K_MATHEMATICS, "Aqueduct") && described(K_MATHEMATICS, "Needs Writing, Masonry"));
-    CHECK(described(K_SAILING, "Carries 4") && described(K_POTTERY, "Known"));
+    CHECK(described(K_SAILING, "carries 4") && described(K_POTTERY, "Known"));
     for (int t = 0; t < TECHS; t++) {
         TreeText words;
         tree_describe(&words, &g, t);

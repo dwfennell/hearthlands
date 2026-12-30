@@ -278,7 +278,7 @@ static void warships_are_refitted_in_port(void)
     settle_at(0, 19, 20);
     int b = put(U_WAR_GALLEY, 0, 22, 20);
     everyone(K_METALLURGY);
-    everyone(K_INDUSTRY);
+    everyone(K_STEAM);
     g.players[0].gold = 2000;
     CHECK(unit_upgrade_state(&g, b, U_FRIGATE) == UPGRADE_AWAY);
     CHECK(unit_move(&g, b, -1, 0) && unit_move(&g, b, -1, 0) && g.units[b].moves > 0);
@@ -294,7 +294,7 @@ static void ironclads_rule_the_late_sea(void)
     int port = settle_at(0, 19, 20);
     everyone(K_METALLURGY);
     CHECK(city_can_make(&g, port, ITEM_UNIT(U_FRIGATE)) && !city_can_make(&g, port, ITEM_UNIT(U_IRONCLAD)));
-    everyone(K_INDUSTRY);
+    everyone(K_STEAM);
     CHECK(!city_can_make(&g, port, ITEM_UNIT(U_FRIGATE)) && city_can_make(&g, port, ITEM_UNIT(U_IRONCLAD)));
     CHECK(unit_is_boat(U_IRONCLAD) && !unit_capacity(U_IRONCLAD) && UNITS[U_FRIGATE].becomes == U_IRONCLAD);
     int i = put(U_IRONCLAD, 0, 20, 30), f = put(U_FRIGATE, 1, 22, 30);
@@ -318,7 +318,7 @@ static void rivals_use_the_new_boats(void)
         for (int i = 0; i < g.unit_count; i++) {
             const Unit *u = &g.units[i];
             galleons += u->active && u->type == U_GALLEON;
-            galleys += u->active && u->type == U_GALLEY && tech_known(&g, u->owner, K_INDUSTRY);
+            galleys += u->active && u->type == U_GALLEY && tech_known(&g, u->owner, K_STEAM);
         }
     }
     CHECK_MSG(galleons >= 12 && galleys * 4 <= galleons, "%d galleons, %d ironclads, %d old galleys", galleons, ironclads, galleys);

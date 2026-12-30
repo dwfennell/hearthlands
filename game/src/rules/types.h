@@ -20,24 +20,27 @@
 
 typedef enum { T_OCEAN, T_COAST, T_GRASS, T_PLAINS, T_FOREST, T_HILLS, T_MOUNTAIN } Terrain;
 typedef enum { WORLD_LAND, WORLD_ISLANDS, WORLD_CONTINENTS, WORLDS } World;      // saved games keep these numbers
-typedef enum { GOOD_NONE, GOOD_WHEAT, GOOD_HORSES, GOOD_IRON, GOODS } Good;
+// Those from GOOD_LATE on are in the land from the start, but nobody sees them before the idea in GOOD_TECHS.
+typedef enum { GOOD_NONE, GOOD_WHEAT, GOOD_HORSES, GOOD_IRON, GOOD_SALTPETER, GOOD_COAL, GOOD_OIL, GOODS, GOOD_LATE = GOOD_SALTPETER } Good;
 typedef struct { int8_t x, y; } Point;
 
 typedef enum {
     U_SETTLER, U_WORKER, U_SCOUT, U_WARRIOR, U_ARCHER, U_SPEARMAN, U_HORSEMAN, U_SWORDSMAN,
     U_CATAPULT, U_PIKEMAN, U_KNIGHT, U_MUSKETEER, U_CANNON, U_CAVALRY,
-    U_GALLEY, U_WAR_GALLEY, U_FRIGATE, U_GREAT, U_GALLEON, U_IRONCLAD, U_CARAVAN, UNIT_TYPES      // see unit_is_soldier and the like
+    U_GALLEY, U_WAR_GALLEY, U_FRIGATE, U_GREAT, U_GALLEON, U_IRONCLAD, U_CARAVAN,
+    U_RIFLEMAN, U_TANK, UNIT_TYPES      // see unit_is_soldier and the like
 } UnitType;
 
 typedef enum {
     B_GRANARY, B_TEMPLE, B_BARRACKS, B_WALLS, B_LIBRARY, B_MARKET, B_WORKSHOP, B_MONUMENT,
-    B_AQUEDUCT, B_UNIVERSITY, B_BANK, B_EXHIBITION, BUILDING_TYPES
+    B_AQUEDUCT, B_UNIVERSITY, B_BANK, B_EXHIBITION, B_FACTORY, BUILDING_TYPES
 } BuildingType;
 
 typedef enum {
     K_POTTERY, K_BRONZE, K_ARCHERY, K_RIDING, K_MASONRY, K_WRITING, K_CURRENCY, K_IRON,
     K_PHILOSOPHY, K_MATHEMATICS, K_FEUDALISM, K_GUILDS, K_CHIVALRY, K_LEARNING, K_BANKING, K_GUNPOWDER,
-    K_METALLURGY, K_TACTICS, K_INDUSTRY, K_SAILING, K_NAVIGATION, TECHS, NO_TECH = 0xFF
+    K_METALLURGY, K_TACTICS, K_INDUSTRY, K_SAILING, K_NAVIGATION,
+    K_ENGINEERING, K_AGRICULTURE, K_PRINTING, K_STEAM, K_RIFLING, K_COMBUSTION, K_ELECTRICITY, TECHS, NO_TECH = 0xFF
 } Tech;
 
 // Only one city in the world can have each of these.
@@ -49,16 +52,19 @@ typedef enum {
 #define WONDERS_ROOM 12             // the first ones; saves have those in one place and the later ones in another
 #define LATE_WONDERS 3
 
-// What a city is making: nothing, a unit, a building, gold, or a wonder.
+// What a city is making: nothing, a unit, a building, gold, or a wonder. Saves have these numbers,
+// so buildings past the first twelve come after everything else.
+#define BUILDINGS_ROOM 12
 #define ITEM_NONE 0
 #define ITEM_UNIT(u) (1 + (u))
-#define ITEM_BUILDING(b) (32 + (b))
+#define ITEM_BUILDING(b) ((b) < BUILDINGS_ROOM ? 32 + (b) : 64 + (b) - BUILDINGS_ROOM)
+#define BUILDING_OF(i) ((i) < 64 ? (i) - 32 : (i) - 64 + BUILDINGS_ROOM)
 #define ITEM_IS_UNIT(i) ((i) >= 1 && (i) < 1 + UNIT_TYPES)
-#define ITEM_IS_BUILDING(i) ((i) >= 32 && (i) < 32 + BUILDING_TYPES)
-#define ITEM_WEALTH (32 + BUILDING_TYPES)       // production becomes gold, for as long as wanted
+#define ITEM_IS_BUILDING(i) (((i) >= 32 && (i) < 32 + BUILDINGS_ROOM) || ((i) >= 64 && (i) < ITEM_COUNT))
+#define ITEM_WEALTH (32 + BUILDINGS_ROOM)       // production becomes gold, for as long as wanted
 #define ITEM_WONDER(w) (ITEM_WEALTH + 1 + (w))
 #define ITEM_IS_WONDER(i) ((i) > ITEM_WEALTH && (i) <= ITEM_WEALTH + WONDERS)
-#define ITEM_COUNT (ITEM_WEALTH + 1 + WONDERS)
+#define ITEM_COUNT (64 + BUILDING_TYPES - BUILDINGS_ROOM)
 
 typedef struct {
     uint8_t terrain : 3, river : 1, road : 1, improved : 1, ruins : 1, worked : 1;
@@ -71,6 +77,7 @@ typedef struct {
     uint8_t good : 2;       // what can be found here, a Good
     uint8_t hut : 1, camp : 1;          // a village with a gift; where raiders come from
     uint8_t post : 1;                   // improved: a trading post, not the farm or mine that the land is good for
+    uint8_t late : 2;                   // 1 + a Good from GOOD_LATE on, or 0; see good_seen
 } Tile;
 
 typedef struct {
@@ -152,6 +159,7 @@ typedef enum {
     EVENT_RANK,                     // a person's unit got better at fighting: what = its type, extra = its Rank
     EVENT_CARAVAN,                  // it arrived: what = the city, extra = gold, or production with foe = the wonder's item (else NOBODY)
     EVENT_ALLIED, EVENT_ALLY_LEFT,  // who = the one who left
+    EVENT_FIRST,                    // the first of all to learn something with a prize: what = the technology
     EVENT_FEW                       // settlers are ready, but too few people live there: what = the city
 } EventKind;
 // War: extra = 1 if it only stands by its ally.

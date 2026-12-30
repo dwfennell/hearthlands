@@ -78,13 +78,21 @@
 // 3 on any land made farms pointless: this way it matters where they are.
 #define POST_TRADE 2
 #define POST_RIVER_TRADE 2          // more on a river
+// Later ideas make all land that is already improved a little better.
+#define ENGINEERING_MORE 1          // production, for each mine and lumber mill
+#define AGRICULTURE_MORE 1          // food, for each farm and fishery
+#define PRINTING_MORE 1             // trade, for each trading post
 #define LINK_TRADE 2                // in a city, for each one joined to it by road or river, up to LINKS_MAX
 
 // Found here and there on the map. A city that works the tile holds what is there, and
 // so does a soldier in a fort on it.
-#define GOOD_TABLE { [GOOD_WHEAT] = {2, 0, 0}, [GOOD_HORSES] = {0, 1, 0}, [GOOD_IRON] = {0, 1, 0} }
+#define GOOD_TABLE { [GOOD_WHEAT] = {2, 0, 0}, [GOOD_HORSES] = {0, 1, 0}, [GOOD_IRON] = {0, 1, 0}, \
+    [GOOD_SALTPETER] = {0, 1, 1}, [GOOD_COAL] = {0, 3, 0}, [GOOD_OIL] = {0, 3, 1} }
+// What a player must know to see it, and to get anything from it.
+#define GOOD_TECHS { [GOOD_NONE] = NO_TECH, [GOOD_WHEAT] = NO_TECH, [GOOD_HORSES] = NO_TECH, [GOOD_IRON] = NO_TECH, \
+    [GOOD_SALTPETER] = K_GUNPOWDER, [GOOD_COAL] = K_STEAM, [GOOD_OIL] = K_COMBUSTION }
 #ifndef GOODS_SAVE
-#define GOODS_SAVE 30               // percent off riders with horses, off other soldiers with iron
+#define GOODS_SAVE 30               // percent off what unit_needs says, and off factories with coal
 #endif
 #define GOOD_CELL 9                 // one of each at most in every square of this many tiles
 #define GOOD_PERCENT 60             // how many of those squares have it
@@ -116,6 +124,8 @@
 #define BUY_FEE 10
 #define WEALTH_PERCENT 50            // of production, as gold
 #define WORKSHOP_PERCENT 50
+#define FACTORY_PERCENT 50
+#define ELECTRICITY_PERCENT 25       // production, in every city
 #define GRANARY_KEEPS 50            // percent of the food store kept after growing
 #define IMPROVE_TURNS 3
 #define ROAD_TURNS 1
@@ -264,7 +274,7 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 #define DOMINION_TABLE {[WORLD_LAND] = {45, 36}, [WORLD_ISLANDS] = {32, 25}, [WORLD_CONTINENTS] = {45, 36}}
 #endif
 #ifndef EXHIBITION_COST
-#define EXHIBITION_COST 5000
+#define EXHIBITION_COST 7500
 #endif
 
 #ifndef GALLEY_DEFENSE
@@ -301,16 +311,18 @@ typedef struct {
     [U_CATAPULT]  = {11, 3, 2, 2, 42, K_MATHEMATICS, U_CANNON, "Catapult"}, \
     [U_PIKEMAN]   = {8, 14, 2, 1, 42, K_FEUDALISM, U_MUSKETEER, "Pikemen"}, \
     [U_KNIGHT]    = {16, 10, 4, 1, 56, K_CHIVALRY, U_CAVALRY, "Knights"}, \
-    [U_MUSKETEER] = {17, 20, 2, 1, 60, K_GUNPOWDER, U_MUSKETEER, "Musketeers"}, \
+    [U_MUSKETEER] = {17, 20, 2, 1, 60, K_GUNPOWDER, U_RIFLEMAN, "Musketeers"}, \
     [U_CANNON]    = {22, 6, 2, 2, 78, K_METALLURGY, U_CANNON, "Cannon"}, \
-    [U_CAVALRY]   = {26, 16, 4, 1, 84, K_TACTICS, U_CAVALRY, "Cavalry"}, \
+    [U_CAVALRY]   = {26, 16, 4, 1, 84, K_TACTICS, U_TANK, "Cavalry"}, \
     [U_GALLEY]    = {0, GALLEY_DEFENSE, 5, 0, 30, K_SAILING, U_GALLEON, "Galley"}, \
     [U_WAR_GALLEY] = {11, 9, 5, 1, 40, K_NAVIGATION, U_FRIGATE, "War Galley"}, \
     [U_FRIGATE]   = {20, 18, 6, 2, 80, K_METALLURGY, U_IRONCLAD, "Frigate"}, \
     [U_GREAT]     = {0, 0, 4, 0, 0, NO_TECH, U_GREAT, "Great Person"}, \
     [U_GALLEON]   = {0, 18, 6, 0, 55, K_GUNPOWDER, U_GALLEON, "Galleon"}, \
-    [U_IRONCLAD]  = {32, 30, 6, 2, 115, K_INDUSTRY, U_IRONCLAD, "Ironclad"}, \
-    [U_CARAVAN]   = {0, 0, 2, 0, CARAVAN_COST, K_CURRENCY, U_CARAVAN, "Caravan"} }
+    [U_IRONCLAD]  = {32, 30, 6, 2, 115, K_STEAM, U_IRONCLAD, "Ironclad"}, \
+    [U_CARAVAN]   = {0, 0, 2, 0, CARAVAN_COST, K_CURRENCY, U_CARAVAN, "Caravan"}, \
+    [U_RIFLEMAN]  = {24, 27, 2, 1, 80, K_RIFLING, U_RIFLEMAN, "Riflemen"}, \
+    [U_TANK]      = {38, 28, 5, 1, 120, K_COMBUSTION, U_TANK, "Tanks"} }
 // What a unit can become instead, for a person to choose.
 #define ALSO_TABLE {[U_WARRIOR] = U_SWORDSMAN, [U_ARCHER] = U_MUSKETEER}
 #define GALLEY_ROOM 4               // units it can carry
@@ -329,7 +341,8 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
     [B_AQUEDUCT]   = {80, K_MATHEMATICS, 1, "Aqueduct", "Needed past 20 people"}, \
     [B_UNIVERSITY] = {300, K_LEARNING, 2, "University", "+75% science"}, \
     [B_BANK]       = {300, K_BANKING, 0, "Bank", "+50% gold"}, \
-    [B_EXHIBITION] = {EXHIBITION_COST, K_INDUSTRY, 0, "Great Exhibition", "Wins, unless you are stopped"} }
+    [B_EXHIBITION] = {EXHIBITION_COST, K_INDUSTRY, 0, "Great Exhibition", "Wins, unless you are stopped"}, \
+    [B_FACTORY]    = {240, K_INDUSTRY, 2, "Factory", "+50% production"} }
 
 // One of each in the world. They work for whoever holds the city: most in all their cities, two only where they stand.
 #define GREAT_WALL_PERCENT 50       // at the center of each city, on top of its own walls
@@ -398,9 +411,23 @@ typedef struct { uint16_t cost; uint8_t needs[2]; const char *name; } TechInfo;
     [K_GUNPOWDER]   = {320, {K_FEUDALISM, K_LEARNING}, "Gunpowder"}, \
     [K_METALLURGY]  = {380, {K_GUNPOWDER, K_GUILDS}, "Metallurgy"}, \
     [K_TACTICS]     = {420, {K_GUNPOWDER, K_CHIVALRY}, "Tactics"}, \
-    [K_INDUSTRY]    = {600, {K_BANKING, K_METALLURGY}, "Industry"}, \
+    [K_INDUSTRY]    = {600, {K_BANKING, K_STEAM}, "Industry"}, \
     [K_SAILING]     = {30, {K_POTTERY, NO_TECH}, "Sailing"}, \
-    [K_NAVIGATION]  = {130, {K_SAILING, K_IRON}, "Navigation"} }
+    [K_NAVIGATION]  = {130, {K_SAILING, K_IRON}, "Navigation"}, \
+    [K_ENGINEERING] = {160, {K_GUILDS, NO_TECH}, "Engineering"}, \
+    [K_AGRICULTURE] = {190, {K_FEUDALISM, NO_TECH}, "Agriculture"}, \
+    [K_PRINTING]    = {270, {K_LEARNING, NO_TECH}, "Printing"}, \
+    [K_STEAM]       = {450, {K_METALLURGY, K_ENGINEERING}, "Steam"}, \
+    [K_RIFLING]     = {480, {K_TACTICS, NO_TECH}, "Rifling"}, \
+    [K_COMBUSTION]  = {640, {K_INDUSTRY, K_RIFLING}, "Combustion"}, \
+    [K_ELECTRICITY] = {640, {K_INDUSTRY, NO_TECH}, "Electricity"} }
+
+// For the first of all to learn some of them: a unit, gold, or science toward the next.
+typedef enum { PRIZE_NONE, PRIZE_UNIT, PRIZE_GOLD, PRIZE_SCIENCE } PrizeKind;
+typedef struct { uint8_t kind, amount; } Prize;         // amount: for a unit, its type
+#define PRIZE_TABLE { \
+    [K_PHILOSOPHY] = {PRIZE_SCIENCE, 100}, [K_NAVIGATION] = {PRIZE_GOLD, 100}, [K_ENGINEERING] = {PRIZE_UNIT, U_CARAVAN}, \
+    [K_CHIVALRY] = {PRIZE_UNIT, U_KNIGHT}, [K_PRINTING] = {PRIZE_UNIT, U_GREAT}, [K_STEAM] = {PRIZE_GOLD, 200} }
 
 extern const UnitInfo UNITS[];
 extern const BuildingInfo BUILDINGS[], WONDERS_OF_THE_WORLD[];

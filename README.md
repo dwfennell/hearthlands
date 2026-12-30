@@ -16,11 +16,12 @@ SummerCart64.
 
 - **Cities that spread by themselves.** Houses leave rivers and farms free, wrap
   around hills and grow denser as people move in.
-- **20 kinds of unit, 12 buildings, 21 technologies.** Workers add farms, mines,
+- **22 kinds of unit, 13 buildings, 28 technologies.** Workers add farms, mines,
   lumber camps, fisheries or trading posts, and lay roads. Everyone goes twice as far
   along roads and rivers, and cities joined by either trade with each other.
 - **Forts and castles** to hold a pass or a border, built by workers.
-- **Wheat, horses and iron** worth settling for: more food, or cheaper soldiers.
+- **Wheat, horses and iron** worth settling for: more food, or cheaper soldiers. Later ideas
+  show saltpeter, coal and oil that were in the land all along.
 - **Four governments.** Everyone starts as a Chiefdom. Monarchy fights harder, a Republic earns
   and learns more, and a Guild Council makes things faster. Each has a cost, and changing
   brings two turns of unrest.
@@ -30,7 +31,8 @@ SummerCart64.
 - **Caravans** that trade for gold, more the further they go and half as much again in other
   peoples' cities while there is peace. Or they add 40 production to a wonder one of your cities is building.
 - **Villages with gifts, and raider camps** that send trouble until someone clears them.
-- **A technology tree** that shows what each idea gives you and where it leads.
+- **A technology tree** that shows what each idea gives you and where it leads, with a prize
+  for the first people to learn some of them.
 - **Rivals worth playing against.** Six peoples with different temperaments scout,
   settle, gather armies, lay siege, make peace and land troops from the sea. Each likes some
   peoples more than others: win them over with gifts, make an ally, pay off a threat or call

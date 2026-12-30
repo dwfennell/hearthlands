@@ -39,7 +39,7 @@ enum {
     SPR_SCAFFOLD = SPR_GROUND_END, SPR_RUINS, SPR_FARM, SPR_FISHERY, SPR_FORT, SPR_CASTLE, SPR_POST,
     SPR_FOREST, SPR_HILLS = SPR_FOREST + VARIANTS, SPR_MOUNTAIN = SPR_HILLS + VARIANTS,
     SPR_MINE = SPR_MOUNTAIN + 3, SPR_LUMBER = SPR_MINE + 2,
-    SPR_GOOD = SPR_LUMBER + 2,                      // wheat, horses, iron: in front of what is built there
+    SPR_GOOD = SPR_LUMBER + 2,                      // in front of what is built there
     SPR_WONDER = SPR_GOOD + 3,
     SPR_BUILDING = SPR_WONDER + WONDERS,            // 4 players x 3 densities x 4 variants
     SPR_CAMP = SPR_BUILDING + MAX_PLAYERS * 12, SPR_VILLAGE,
@@ -115,7 +115,7 @@ void map_view_init(void)
 {
     static const char *DENSITY[] = {"huts", "houses", "dense"};
     static const char *UNIT[UNIT_TYPES] = {"settler", "worker", "scout", "warrior", "archer", "spearman", "horseman",
-        "swordsman", "catapult", "pikeman", "knight", "musketeer", "cannon", "cavalry", "galley", "war_galley", "frigate", "great", "galleon", "ironclad", "caravan"};
+        "swordsman", "catapult", "pikeman", "knight", "musketeer", "cannon", "cavalry", "galley", "war_galley", "frigate", "great", "galleon", "ironclad", "caravan", "rifleman", "tank"};
     static const struct { uint16_t sprite; const char *name; } ONE[] = {
         {SPR_COAST, "coast"}, {SPR_FOREST_FLOOR, "forest"}, {SPR_HILL_FLOOR, "hills"}, {SPR_MOUNTAIN_FLOOR, "mountain"},
         {SPR_ROAD_ACROSS, "road_across"}, {SPR_ROAD_DOWN, "road_down"}, {SPR_CURSOR, "cursor"}, {SPR_CURSOR_HOLDING, "cursor_holding"}, {SPR_MARK_WORKED, "mark_worked"}, {SPR_MARK_TO_DO, "mark_to_do"}, {SPR_SHADE, "shade0"}, {SPR_SHADE + 1, "shade1"}, {SPR_PLUS, "plus"}, {SPR_RISE, "rise"},
@@ -124,7 +124,7 @@ void map_view_init(void)
         {SPR_OCEAN, 0, 4, "ocean"}, {SPR_GRASS, 0, 2, "grass"}, {SPR_PLAINS, 0, 2, "plains"}, {SPR_FIELD, 0, 2, "field"},
         {SPR_SHORE, 1, 16, "shore"}, {SPR_RIVER, 0, 16, "river"}, {SPR_ROAD, 0, 16, "road"}, {SPR_FOG_EDGE, 1, 16, "fog_edge"},
         {SPR_FOREST, 0, 4, "obj_forest"}, {SPR_HILLS, 0, 4, "obj_hills"}, {SPR_MOUNTAIN, 0, 3, "obj_mountain"},
-        {SPR_MINE, 0, 2, "mine"}, {SPR_LUMBER, 0, 2, "lumber"}, {SPR_GOOD, 0, 3, "good"}, {SPR_WONDER, 0, WONDERS, "wonder"}, {SPR_SMOKE, 0, 4, "smoke"}};
+        {SPR_MINE, 0, 2, "mine"}, {SPR_LUMBER, 0, 2, "lumber"}, {SPR_GOOD, 0, GOODS - 1, "good"}, {SPR_WONDER, 0, WONDERS, "wonder"}, {SPR_SMOKE, 0, 4, "smoke"}};
     for (unsigned i = 0; i < sizeof ONE / sizeof *ONE; i++) prepare(ONE[i].sprite, load(ONE[i].name), 0);
     for (unsigned i = 0; i < sizeof SET / sizeof *SET; i++) load_set(SET[i].sprite, SET[i].name, SET[i].from, SET[i].to);
     for (int i = 0; i < 12; i++) {
@@ -458,6 +458,7 @@ static void find_marked(const MapPicture *p, int row0, int row1, int col0, int c
 static void draw_yields(const MapPicture *p)
 {
     if (!marked_count) return;
+    const Game *g = p->game;
     static const uint32_t COLORS[] = {PAL_FOOD, PAL_PRODUCTION, PAL_TRADE};
     // A city marks many tiles, so its dots are small, each with only a shadow.
     bool small = p->land.mode == LAND_CITY;
@@ -469,7 +470,7 @@ static void draw_yields(const MapPicture *p)
             rdpq_set_fill_color(RGBA32(c >> 16 & 255, c >> 8 & 255, c & 255, 255));
             for (int m = 0; m < marked_count; m++) {
                 const Tile *t = &p->game->tiles[marked[m].at.y][marked[m].at.x];
-                Yield gives = p->land.mode == LAND_CITY ? tile_yield(t) : improve_yield(t, false);
+                Yield gives = p->land.mode == LAND_CITY ? tile_yield(g, g->now, t) : improve_yield(g, g->now, t, false);
                 int amounts[] = {gives.food, gives.production, gives.trade}, all = amounts[0] + amounts[1] + amounts[2];
                 int left = marked[m].x + 16 - all * step / 2, top = marked[m].y + 7;
                 for (int k = 0; k < kind; k++) left += amounts[k] * step;
@@ -586,7 +587,8 @@ void map_view_draw(const MapPicture *p)
             if (hidden) add(SPR_FOG_EDGE + hidden, sx, sy, false);
             int spr = object_sprite(g, t, x, y, p->anims);
             if (spr >= 0) noted[noted_count++] = note(spr, sx, sy - (OBJECT_H - TILE_H), dim);
-            if (t->good && !t->density) noted[noted_count++] = note(SPR_GOOD + t->good - 1, sx, sy - (OBJECT_H - TILE_H), dim);
+            int good = t->density ? GOOD_NONE : good_seen(g, g->now, t);
+            if (good) noted[noted_count++] = note(SPR_GOOD + good - 1, sx, sy - (OBJECT_H - TILE_H), dim);
             if (t->density == DENSITY_MAX && !dim && variant(x, y) == 1 && chimney_count < 24) {
                 chimneys[chimney_count].x = sx;
                 chimneys[chimney_count++].y = sy;

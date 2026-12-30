@@ -34,12 +34,16 @@ static bool in_city(const Game *g, int city, int x, int y)
     return map_inside(x, y) && g->tiles[y][x].density && g->tiles[y][x].city == city;
 }
 
-Yield improve_yield(const Tile *t, bool post)
+Yield improve_yield(const Game *g, int player, const Tile *t, bool post)
 {
-    return post ? (Yield){.trade = POST_TRADE + (t->river ? POST_RIVER_TRADE : 0)} : IMPROVED_YIELD[t->terrain];
+    if (post) return (Yield){.trade = POST_TRADE + (t->river ? POST_RIVER_TRADE : 0) + (tech_known(g, player, K_PRINTING) ? PRINTING_MORE : 0)};
+    Yield y = IMPROVED_YIELD[t->terrain];
+    if (y.food && tech_known(g, player, K_AGRICULTURE)) y.food += AGRICULTURE_MORE;
+    if (y.production && tech_known(g, player, K_ENGINEERING)) y.production += ENGINEERING_MORE;
+    return y;
 }
 
-Yield tile_yield(const Tile *t)
+Yield tile_yield(const Game *g, int player, const Tile *t)
 {
     Yield y = TERRAIN_YIELD[t->terrain];
     if (t->river) {
@@ -48,15 +52,16 @@ Yield tile_yield(const Tile *t)
         y.trade += RIVER_YIELD.trade;
     }
     if (t->improved) {
-        Yield adds = improve_yield(t, t->post);
+        Yield adds = improve_yield(g, player, t, t->post);
         y.food += adds.food;
         y.production += adds.production;
         y.trade += adds.trade;
     }
-    if (t->good) {
-        y.food += GOOD_YIELD[t->good].food;
-        y.production += GOOD_YIELD[t->good].production;
-        y.trade += GOOD_YIELD[t->good].trade;
+    int good = good_seen(g, player, t);
+    if (good) {
+        y.food += GOOD_YIELD[good].food;
+        y.production += GOOD_YIELD[good].production;
+        y.trade += GOOD_YIELD[good].trade;
     }
     return y;
 }
@@ -151,7 +156,7 @@ void workers_city(Game *g, int city)
         int soldier = g->player_count > 1 ? unit_soldier_at(g, (Point){x, y}) : -1;
         if (soldier >= 0 && at_war(g, c->owner, g->units[soldier].owner)) continue;
         int dx = x - c->center.x, dy = y - c->center.y;
-        choices[count++] = (Choice){{x, y}, tile_yield(&g->tiles[y][x]), dx * dx + dy * dy + (city_middle(c, x, y) ? MIDDLE_LAST : 0)};
+        choices[count++] = (Choice){{x, y}, tile_yield(g, c->owner, &g->tiles[y][x]), dx * dx + dy * dy + (city_middle(c, x, y) ? MIDDLE_LAST : 0)};
     }
 
     int food = CENTER_YIELD.food - c->population, production = CENTER_YIELD.production + (helped[city] ? HELP_PRODUCTION : 0);
@@ -264,7 +269,7 @@ static void move_improvement(Game *g, int city, Point from)
         Tile *t = &g->tiles[y][x];
         if (t->density || t->improved || t->fort || !suits(old->post, old->terrain, t->terrain) || !map_buildable(g, x, y)) continue;
         if (city_middle(c, x, y) || city_reaching(g, x, y) != city) continue;
-        Yield land = tile_yield(t);
+        Yield land = tile_yield(g, c->owner, t);
         int dx = x - from.x, dy = y - from.y;
         int score = 1000 + (land.food * 4 + land.production + land.trade) * FERTILE_PULL - (dx * dx + dy * dy);
         if (score > best) best = score, to = t, at = (Point){x, y};
@@ -313,7 +318,7 @@ static bool in_the_way(const Game *g, int player, Point at)
 static bool built_over(const Tile *t) { return t->fort || t->hut || t->camp; }
 
 // Better left to the farmers, unless the player picks it.
-static bool good_land(const Tile *t) { return !t->density && (t->river || t->good || t->improved); }
+static bool good_land(const Game *g, int player, const Tile *t) { return !t->density && (t->river || t->improved || good_seen(g, player, t)); }
 
 static bool pick_claim(Game *g, int city, bool any, Point *out)
 {
@@ -322,7 +327,7 @@ static bool pick_claim(Game *g, int city, bool any, Point *out)
     const City *c = &g->cities[city];
     EACH_NEAR(c, 1, x, y) {
         const Tile *t = &g->tiles[y][x];
-        if (t->density || built_over(t) || (!any && good_land(t)) || !map_buildable(g, x, y)) continue;
+        if (t->density || built_over(t) || (!any && good_land(g, c->owner, t)) || !map_buildable(g, x, y)) continue;
         int neighbors = 0;
         bool road = false;
         for (int d = 0; d < 4; d++) {
@@ -400,9 +405,9 @@ void city_plan(Game *g, int city)
     City *c = &g->cities[city];
     Point at = NOWHERE, was = city_spot(c);         // nowhere, if the city is full
     bool open = city_can_build_at(g, city, was);
-    if (open && (c->steered || !good_land(&g->tiles[was.y][was.x]))) return;
+    if (open && (c->steered || !good_land(g, c->owner, &g->tiles[was.y][was.x]))) return;
     bool found = pick_spot(g, city, &at);
-    if (open && (!found || good_land(&g->tiles[at.y][at.x]))) return;   // no better than before
+    if (open && (!found || good_land(g, c->owner, &g->tiles[at.y][at.x]))) return;   // no better than before
     move_marker(c, at, false);
 }
 
@@ -527,14 +532,16 @@ int city_item_cost(const Game *g, int city, int item)
         return good && player_holds(g, g->cities[city].owner, good) ? cost * (100 - GOODS_SAVE) / 100 : cost;
     }
     if (ITEM_IS_WONDER(item)) return WONDERS_OF_THE_WORLD[item - ITEM_WONDER(0)].cost;
-    return ITEM_IS_BUILDING(item) ? BUILDINGS[item - 32].cost : 0;
+    if (!ITEM_IS_BUILDING(item)) return 0;
+    int cost = BUILDINGS[BUILDING_OF(item)].cost;
+    return item == ITEM_BUILDING(B_FACTORY) && player_holds(g, g->cities[city].owner, GOOD_COAL) ? cost * (100 - GOODS_SAVE) / 100 : cost;
 }
 
 const char *item_name(int item)
 {
     if (ITEM_IS_UNIT(item)) return UNITS[item - 1].name;
     if (ITEM_IS_WONDER(item)) return WONDERS_OF_THE_WORLD[item - ITEM_WONDER(0)].name;
-    return ITEM_IS_BUILDING(item) ? BUILDINGS[item - 32].name : item == ITEM_WEALTH ? "Wealth" : "Nothing";
+    return ITEM_IS_BUILDING(item) ? BUILDINGS[BUILDING_OF(item)].name : item == ITEM_WEALTH ? "Wealth" : "Nothing";
 }
 
 bool city_dock(const Game *g, int city, bool must_be_free, Point *out)
@@ -570,12 +577,13 @@ bool city_can_make(const Game *g, int city, int item)
     if (item == ITEM_WEALTH) return true;
     if (ITEM_IS_WONDER(item)) return wonder_city(g, item - ITEM_WONDER(0)) < 0 && !wonder_in(g, city) && tech_known(g, c->owner, WONDERS_OF_THE_WORLD[item - ITEM_WONDER(0)].tech);
     if (!ITEM_IS_BUILDING(item)) return false;
-    return !city_has(c, item - 32) && tech_known(g, c->owner, BUILDINGS[item - 32].tech);
+    return !city_has(c, BUILDING_OF(item)) && tech_known(g, c->owner, BUILDINGS[BUILDING_OF(item)].tech);
 }
 
 int city_production(const Game *g, const City *c)
 {
-    int percent = income_percent(g, c->owner) + (city_has(c, B_WORKSHOP) ? WORKSHOP_PERCENT : 0) + player_bonus(g, c->owner, BONUS_PRODUCTION) +
+    int percent = income_percent(g, c->owner) + (city_has(c, B_WORKSHOP) ? WORKSHOP_PERCENT : 0) + (city_has(c, B_FACTORY) ? FACTORY_PERCENT : 0) +
+                  (tech_known(g, c->owner, K_ELECTRICITY) ? ELECTRICITY_PERCENT : 0) + player_bonus(g, c->owner, BONUS_PRODUCTION) +
                   government_percent(g, c->owner, EFFECT_PRODUCTION) +
                   (wonder_holder(g, W_FOUNDRY) == c->owner ? FOUNDRY_PERCENT : 0);
     int made = c->production * percent / 100;
@@ -636,7 +644,10 @@ static bool place_unit(const Game *g, const City *c, bool civilian, Point *out)
 bool city_send_out(Game *g, int city, int type)
 {
     Point at;
-    return place_unit(g, &g->cities[city], unit_is_civilian(type), &at) && unit_add(g, type, g->cities[city].owner, at) >= 0;
+    if (!place_unit(g, &g->cities[city], unit_is_civilian(type), &at)) return false;
+    int unit = unit_add(g, type, g->cities[city].owner, at);
+    if (unit >= 0 && type == U_CARAVAN) g->units[unit].home = 1 + city;
+    return unit >= 0;
 }
 
 void city_produce(Game *g, int city)
@@ -687,7 +698,7 @@ void city_produce(Game *g, int city)
         g->units[unit].veteran = type > U_SCOUT && (city_has(c, B_BARRACKS) || wonder_holder(g, W_ACADEMY) == c->owner);
         if (type == U_SETTLER) for (int i = 0; i < SETTLER_PEOPLE; i++) city_shrink(g, city, false);
     } else if (ITEM_IS_WONDER(made)) wonder_place(g, made - ITEM_WONDER(0), city);
-    else c->buildings |= 1 << (made - 32);
+    else c->buildings |= 1 << BUILDING_OF(made);
     c->build_store -= cost;
     if (c->build_store > cost / 2) c->build_store = cost / 2;
     event_add(g, (Event){.kind = EVENT_BUILT, .who = c->owner, .other = city, .what = made, .at = c->center});

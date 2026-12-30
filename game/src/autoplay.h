@@ -38,7 +38,7 @@
 #define AUTO_SIZE 0
 #endif
 
-typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_TIES, SIGHT_CROWD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME } Sight;
+typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_LATE_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_TIES, SIGHT_CROWD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME } Sight;
 
 typedef struct {
     float at;               // seconds since power-on, or with SIGHTS since the last step
@@ -129,6 +129,7 @@ static const AutoStep AUTO_STEPS[] = {
     PAGES,
     {1.2f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true}, PLAY,
     REST(82, SIGHT_FORT, "castles"), LOOK(SIGHT_FORT, "fort"),
+    PLAY, REST(104, SIGHT_LATE_GOOD, "deep"), LOOK(SIGHT_LATE_GOOD, "late-good"),
 #ifdef AUTO_ISLANDS
     PLAY, REST(110, SIGHT_GALLEON, "fleet"), LOOK(SIGHT_GALLEON, "galleon"), PLAY, REST(130, SIGHT_IRONCLAD, "iron"), LOOK(SIGHT_IRONCLAD, "ironclad"),
 #endif
@@ -190,6 +191,11 @@ static const AutoStep AUTO_STEPS[] = {
     {44.2f, "right", .dir = {1, 0}},
     {44.3f, "stop"},
     {44.8f, "tree-end", .shot = true},
+    {45.4f, "right", .dir = {1, 0}},
+    {45.5f, "stop"},
+    {45.8f, "right", .dir = {1, 0}},
+    {45.9f, "stop"},
+    {46.3f, "tree-late", .shot = true},
     {46.8f, "back", .b = true},
     {47.05f, "back", .b = true},
     {47.3f, "cities", .l = true},
@@ -300,6 +306,7 @@ static bool auto_is(const Game *g, int what, Point at)
     case SIGHT_CAMP: return t->camp;
     case SIGHT_RAIDER: return unit >= 0 && (t->visible & 1) && g->units[unit].owner == WILD && !t->camp;
     case SIGHT_GOOD: return t->good && t->worked && !t->density;
+    case SIGHT_LATE_GOOD: return good_seen(g, 0, t) >= GOOD_LATE && !t->density && (t->seen & 1);
     case SIGHT_ROAD:                        // that leads over a corner
         return t->road && at.x + 1 < map_size && at.y + 1 < map_size && t[MAP_MAX + 1].road && !t[1].road && !t[MAP_MAX].road && !t[1].density && !t[MAP_MAX].density;
     case SIGHT_POST: return t->post && t->city != NO_CITY && g->cities[t->city].owner == 0;

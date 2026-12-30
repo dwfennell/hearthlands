@@ -427,14 +427,14 @@ void map_regions(const Game *g, bool walkable, uint8_t out[MAP_MAX][MAP_MAX])
 
 static bool good_suits(int good, int terrain)
 {
-    return good == GOOD_IRON ? terrain == T_HILLS || terrain == T_FOREST : terrain == T_GRASS || terrain == T_PLAINS;
+    if (good == GOOD_SALTPETER) return terrain == T_PLAINS || terrain == T_HILLS;
+    return good == GOOD_IRON || good == GOOD_COAL ? terrain == T_HILLS || terrain == T_FOREST : terrain == T_GRASS || terrain == T_PLAINS;
 }
 
 // Has its own random numbers, so that each map number still gives the land it always did.
-void map_place_goods(Game *g)
+static void place(Game *g, uint32_t rng, int first, int end)
 {
-    uint32_t rng = g->seed ^ 0x600D5;
-    for (int good = GOOD_WHEAT; good < GOODS; good++)
+    for (int good = first; good < end; good++)
         for (int top = 0; top < map_size; top += GOOD_CELL)
             for (int left = 0; left < map_size; left += GOOD_CELL) {
                 Point fit[GOOD_CELL * GOOD_CELL];
@@ -442,13 +442,20 @@ void map_place_goods(Game *g)
                 bool any = rng_below(&rng, 100) < GOOD_PERCENT;
                 for (int y = top; y < top + GOOD_CELL && y < map_size; y++)
                     for (int x = left; x < left + GOOD_CELL && x < map_size; x++)
-                        if (good_suits(good, g->tiles[y][x].terrain) && !g->tiles[y][x].good) fit[count++] = (Point){x, y};
+                    {
+                        const Tile *t = &g->tiles[y][x];
+                        if (good_suits(good, t->terrain) && !t->good && !t->late && !t->density && !t->hut && !t->camp) fit[count++] = (Point){x, y};
+                    }
                 int pick = rng_below(&rng, GOOD_CELL * GOOD_CELL);
                 if (!any || count < 3) continue;
                 Point at = fit[pick % count];
-                g->tiles[at.y][at.x].good = good;
+                if (good < GOOD_LATE) g->tiles[at.y][at.x].good = good;
+                else g->tiles[at.y][at.x].late = good - GOOD_LATE + 1;
             }
 }
+
+void map_place_goods(Game *g) { place(g, g->seed ^ 0x600D5, GOOD_WHEAT, GOOD_LATE); }
+void map_place_late(Game *g) { place(g, g->seed ^ 0x1A7E5, GOOD_LATE, GOODS); }
 
 void map_generate(Game *g, uint32_t seed)
 {
@@ -465,4 +472,5 @@ void map_generate(Game *g, uint32_t seed)
     }
     map_mark_sea(g);
     map_place_goods(g);
+    map_place_late(g);
 }

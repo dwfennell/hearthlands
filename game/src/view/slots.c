@@ -48,11 +48,13 @@ static void game_parts(Game *g, int across, int cities, int units, PackPart part
     parts[4] = (PackPart){g->units, sizeof(Unit), units, 0};
 }
 
-// Games saved before there was wheat, horses and iron have none, so they get some.
+// Games saved before there was wheat, horses and iron, or before coal and oil, have none, so they get some.
 static void add_goods(Game *g)
 {
-    for (int y = 0; y < map_size; y++) for (int x = 0; x < map_size; x++) if (g->tiles[y][x].good) return;
-    map_place_goods(g);
+    bool good = false, late = false;
+    for (int y = 0; y < map_size; y++) for (int x = 0; x < map_size; x++) good |= g->tiles[y][x].good != 0, late |= g->tiles[y][x].late != 0;
+    if (!good) map_place_goods(g);
+    if (!late) map_place_late(g);
 }
 
 static bool load_copy(Slots *s, int copy)       // into `packed`

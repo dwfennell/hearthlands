@@ -4,9 +4,9 @@
 
 #include "menu.h"
 
-#define TREE_COLUMNS 7
+#define TREE_COLUMNS 9
 #define TREE_ROWS 6
-#define TREE_LINES 5
+#define TREE_LINES 6
 #define TREE_WIDE 90                // pixels from one column to the next
 #define TREE_HIGH 17
 #define TREE_BOX 70
@@ -21,6 +21,7 @@ TreePlace tree_place(int tech);
 TreePath tree_path(int need, int tech);                         // the line between two boxes; pixels from the first box's corner
 int  tree_move(int tech, Point step);                           // the one that way, or the same
 int  tree_start(const Game *g, int player, int tech);           // what to study first on the way there; -1 if known
+bool tree_prize(char *out, int size, int tech);                 // what the first to learn it gets; false if nothing
 void tree_describe(TreeText *out, const Game *g, int tech);     // state, what it gives, what it leads to
 bool research_words(const Game *g, char *out, int size);        // for the top of the screen; false when all is known
 

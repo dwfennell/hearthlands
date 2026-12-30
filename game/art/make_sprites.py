@@ -574,6 +574,19 @@ ttTTW....
 .l.L.....
 .l.L.....
 .k.k.....""",
+    "rifleman": """
+......h..
+.tTT..h..
+ttTTT.h..
+kkkk..W..
+.sS...W..
+WttT.WW..
+WttTTsW..
+WttTT.W..
+.kkkk.W..
+.l.L.....
+.l.L.....
+.k.k.....""",
     "scout": """
 ..tT....w
 .ttTT...w
@@ -948,6 +961,28 @@ def ironclad(team):
     return o.img
 
 
+def tank(team):
+    """Tracks as long as the hull, plates in its owner's color and a turret with one gun."""
+    o = Obj()
+    light, dark = PAL[f"TEAM{team}"], PAL[f"TEAM{team}_DK"]
+    o.poly("SHADOW", (0.05, 0.2), (1.0, 0.2), (1.0, 0.85), (0.05, 0.85))
+    o.draw.polygon([(3, 19), (13, 14), (28, 21), (28, 24), (18, 29), (3, 22)], fill=PAL["INK"])                # both tracks
+    o.draw.polygon([(3, 18), (6, 17), (21, 24), (21, 28), (18, 29), (3, 22)], fill=PAL["STEEL_DK"])
+    for i in range(5):
+        x, y = 5 + i * 3, 20 + i * 3 // 2
+        o.draw.rectangle([x, y, x + 1, y + 1], fill=PAL["STEEL"])
+    o.draw.polygon([(6, 16), (14, 12), (27, 18), (27, 20), (20, 23), (6, 17)], fill=dark)                     # hull
+    o.draw.polygon([(6, 15), (14, 11), (26, 17), (19, 21)], fill=light)
+    o.draw.polygon([(10, 12), (15, 9), (21, 12), (21, 16), (16, 18), (10, 15)], fill=dark)                     # turret
+    o.draw.polygon([(10, 11), (15, 8), (21, 11), (16, 14)], fill=light)
+    o.draw.line([(19, 14), (29, 18)], fill=PAL["INK"], width=2)
+    o.draw.line([(19, 13), (29, 17)], fill=PAL["STEEL"])
+    o.draw.rectangle([13, 8, 16, 10], fill=PAL["STEEL_DK"])
+    o.draw.line([(13, 8), (16, 8)], fill=PAL["STEEL"])
+    o.img = outlined(o.img)
+    return o.img
+
+
 UNIT_SPRITES = {
     "settler": settler, "worker": lambda t: squad("worker", t, PAIR + [(23, 26)]),
     "scout": scout, "warrior": lambda t: squad("warrior", t, FOOT),
@@ -957,7 +992,7 @@ UNIT_SPRITES = {
     "knight": lambda t: squad("knight", t, PAIR), "musketeer": lambda t: squad("musketeer", t, FOOT),
     "cannon": cannon, "cavalry": lambda t: squad("cavalry", t, PAIR),
     "great": great, "galley": galley, "war_galley": war_galley, "frigate": frigate, "galleon": galleon, "ironclad": ironclad,
-    "caravan": caravan,
+    "caravan": caravan, "rifleman": lambda t: squad("rifleman", t, FOOT), "tank": tank,
 }
 
 
@@ -980,6 +1015,23 @@ def good(kind):
             o.draw.line([(x + 6, y - 7), (x + 6, y - 5)], fill=PAL[coat])
             o.draw.line([(x + 7, y - 7), (x + 8, y - 6)], fill=PAL[coat])
             o.draw.point([(x + 5, y - 7), (x + 5, y - 6), (x - 1, y - 4), (x - 1, y - 3)], fill=PAL["INK"])
+    elif kind == 3:                                 # white crystals in a crust
+        o.draw.ellipse([13, 23, 28, 29], fill=PAL["SAND_DK"])
+        for x, y, h in ((16, 26, 5), (21, 24, 8), (25, 26, 6), (20, 28, 4)):
+            o.draw.polygon([(x - 2, y), (x - 1, y - h), (x, y - h - 1), (x + 2, y - h + 2), (x + 2, y)], fill=PAL["STONE"])
+            o.draw.polygon([(x - 2, y), (x - 1, y - h), (x, y - h - 1), (x, y)], fill=PAL["SNOW"])
+        o.img = outlined(o.img)
+    elif kind == 4:                                 # a heap of black lumps, with light on their edges
+        for x, y, r in ((21, 20, 4), (16, 25, 4), (26, 25, 4), (21, 27, 4)):
+            o.draw.polygon([(x - r, y), (x - r + 1, y - r + 1), (x, y - r), (x + r - 1, y - r + 1), (x + r, y), (x + 2, y + 2), (x - 2, y + 2)], fill=PAL["INK"])
+            o.draw.line([(x - r + 1, y - r + 2), (x - 1, y - r + 1)], fill=PAL["STEEL"])
+            o.draw.point([(x - r + 1, y - 1), (x + 1, y - 1)], fill=PAL["STEEL_DK"])
+    elif kind == 5:                                 # a black pool with a small derrick over it
+        o.draw.ellipse([12, 23, 29, 30], fill=PAL["INK"])
+        o.draw.line([(15, 26), (20, 25)], fill=PAL["STEEL_DK"])
+        for a, b in (((17, 27), (21, 10)), ((26, 27), (22, 10))): o.draw.line([a, b], fill=PAL["WOOD_DK"])
+        for a, b in (((18, 23), (25, 19)), ((25, 23), (19, 19)), ((20, 16), (23, 13)), ((23, 16), (20, 13))): o.draw.line([a, b], fill=PAL["WOOD"])
+        o.draw.line([(19, 10), (24, 10)], fill=PAL["THATCH_DK"], width=2)
     else:                                           # broken rock with bright metal in it
         for x, y, r in ((23, 21, 4), (17, 25, 4), (25, 27, 4)):
             o.draw.polygon([(x - r, y), (x - r + 1, y - r), (x, y - r - 2), (x + r - 1, y - r + 1), (x + r, y)], fill=PAL["STEEL_DK"])
@@ -1302,8 +1354,8 @@ def main():
         sprites[f"smoke{i}"] = smoke(i)
         sprites[f"huts{i}"], sprites[f"houses{i}"] = huts(i), houses(i)
         sprites[f"dense{i}"] = dense(i)
+    for i in range(6): sprites[f"good{i}"] = good(i)
     for i in range(3):
-        sprites[f"good{i}"] = good(i)
         sprites[f"obj_mountain{i}"] = mountain(i)
     for i in range(15):
         sprites[f"wonder{i}"] = wonder(i)

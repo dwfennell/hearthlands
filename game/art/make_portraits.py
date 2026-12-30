@@ -386,13 +386,37 @@ def catapult():
     return p
 
 
+def rifleman():
+    """A cap with a peak, straps crossed on the coat, and a rifle with its bayonet."""
+    p = land(); tunic(p); p.line("SNOW", 2.2, (15, 37), (27, 48)); p.line("SNOW", 2.2, (33, 37), (21, 48)); p.box("MARK", 22, 41, 26, 45)
+    face(p, "SKIN"); p.poly("DARK_HAIR", (17, 28), (22, 27), (24, 28.4), (26, 27), (31, 28), (30, 31), (24, 30), (18, 31))
+    p.poly("DARK_HAIR", (14, 26), (14, 16), (17, 16), (16.6, 26)); p.poly("DARK_HAIR", (34, 26), (34, 16), (31, 16), (31.4, 26))
+    p.poly("TEAM0_DK", (14, 15), (16, 3), (31, 2), (34, 15)); p.poly("TEAM0", (14, 15), (16, 3), (26, 2.4), (25, 15)); p.box("MARK", 14, 11.4, 34, 13.4)
+    p.poly("INK", (12, 16), (15, 13.6), (33, 13.6), (36, 16), (24, 18.4)); p.oval("MARK", 21.4, 5, 26.6, 10)
+    p.line("WOOD_DK", 3.6, (41, 24), (41, 48)); p.line("WOOD", 1.4, (40, 24), (40, 48)); p.line("STEEL_DK", 2.2, (41, 13), (41, 30)); p.poly("STEEL", (39.6, 14), (41, 0), (42.6, 14))
+    return p
+
+
+def tank():
+    """From the front and a little to the side, over broken ground."""
+    p = land()
+    p.poly("INK", (1, 45), (1, 27), (6, 22), (16, 22), (18, 45)); p.poly("INK", (33, 45), (33, 24), (41, 22), (47, 28), (47, 45))
+    for y in (26, 30, 34, 38, 42): p.box("STEEL_DK", 2.4, y, 12, y + 2.2); p.box("STEEL", 2.4, y, 7, y + 1); p.box("STEEL_DK", 38, y, 46, y + 2.2)
+    p.poly("TEAM0_DK", (12, 42), (12, 26), (38, 26), (38, 42)); p.poly("TEAM0", (9, 28), (14, 21), (36, 21), (40, 28)); p.box("TEAM0", 12, 28, 26, 42)
+    p.box("INK", 15, 31, 23, 34); p.box("INK", 28, 31, 34, 34)
+    for x in (14, 24, 34): p.oval("STEEL", x, 37, x + 2.4, 39.4)
+    p.poly("TEAM0_DK", (13, 21), (15, 9), (35, 9), (37, 21)); p.poly("TEAM0", (13, 21), (15, 9), (26, 9), (26, 21)); p.poly("STEEL_DK", (18, 9), (20, 4), (31, 4), (32, 9)); p.poly("STEEL", (18, 9), (20, 4), (26, 4), (26, 9))
+    p.line("STEEL_DK", 6, (25, 16), (13, 25)); p.line("STEEL", 2.4, (24, 14.6), (12, 23.6)); p.oval("STEEL", 8, 21, 16, 29); p.oval("INK", 9.4, 22.4, 14.6, 27.6)
+    return p
+
+
 def ship(make): return lambda: make(Picture)
 
 
 LEADERS = [ashfolk, tidewardens, oakholders, stonekin, sunfielders, frostmere, anyone]
 UNITS = [settler, worker, scout, warrior, archer, spearman, horseman, swordsman, catapult, pikeman, knight, musketeer,
          ship(ships.cannon), cavalry, ship(ships.galley), ship(ships.war_galley), ship(ships.frigate),
-         great, ship(ships.galleon), ship(ships.ironclad), caravan]
+         great, ship(ships.galleon), ship(ships.ironclad), caravan, rifleman, tank]
 
 
 def fewer(img, most=15):

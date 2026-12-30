@@ -188,7 +188,7 @@ static void describe_order(Menu *m, const Game *g, int unit)
         else SAY(m->note, "Needs open land, %d tiles from other cities.", CITY_SPACING);
         break;
     case DO_IMPROVE: case DO_POST:
-        yield_words(gives, sizeof gives, improve_yield(here, value == DO_POST));
+        yield_words(gives, sizeof gives, improve_yield(g, u->owner, here, value == DO_POST));
         if (line->on && here->improved) SAY(m->note, "+%s, not the %s. %d turns.", gives, built_name(here), IMPROVE_TURNS);
         else if (line->on) SAY(m->note, "+%s. Takes %d turns.", gives, IMPROVE_TURNS);
         else SAY(m->note, u->moves ? "Not on this land." : "No moves left this turn.");
@@ -264,7 +264,7 @@ static void describe(Menu *m, int item)
         else if (item - 1 == U_CARAVAN) SAY(m->note, "Trades far away, or adds %d to a wonder.", CARAVAN_COST);
         else if (unit_capacity(item - 1)) SAY(m->note, "Carries %d units over the sea.", unit_capacity(item - 1));
         else SAY(m->note, "Attack %d  Defense %d  Moves %d%s", t->attack, t->defense, t->moves, t->range > 1 ? "  Shoots" : "");
-    } else if (ITEM_IS_BUILDING(item)) SAY(m->note, "%s", BUILDINGS[item - 32].help);
+    } else if (ITEM_IS_BUILDING(item)) SAY(m->note, "%s", BUILDINGS[BUILDING_OF(item)].help);
     else if (ITEM_IS_WONDER(item)) SAY(m->note, "Wonder: %s.", WONDERS_OF_THE_WORLD[item - ITEM_WONDER(0)].help);
     else if (item == ITEM_WEALTH) SAY(m->note, "Turns half of production into gold.");
 }
@@ -274,8 +274,9 @@ void menu_city(Menu *m, const Game *g, int city)
     const City *c = &g->cities[city];
     menu_clear(m, city_name(g, city));
     m->team = c->owner;
-    for (int n = 1; n < ITEM_COUNT; n++) {
-        int item = n < ITEM_WEALTH ? n : n < ITEM_COUNT - 1 ? n + 1 : ITEM_WEALTH;       // gold comes last
+    enum { FIRST = ITEM_WEALTH, LATE = BUILDING_TYPES - BUILDINGS_ROOM, ALL = FIRST + LATE + WONDERS };
+    for (int n = 1; n <= ALL; n++) {        // units, buildings, wonders, and gold comes last
+        int item = n < FIRST ? n : n < FIRST + LATE ? ITEM_BUILDING(BUILDINGS_ROOM + n - FIRST) : n < ALL ? ITEM_WONDER(n - FIRST - LATE) : ITEM_WEALTH;
         if (!city_can_make(g, city, item)) continue;
         const char *mark = item == c->item ? ">" : " ";
         if (item == ITEM_WEALTH) menu_add(m, item, true, "%s%s", mark, item_name(item));

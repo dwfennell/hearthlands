@@ -55,13 +55,14 @@ void yield_words(char *out, int size, Yield y)
 
 const char *good_name(int good)
 {
-    static const char *NAMES[GOODS] = {"", "wheat", "horses", "iron"};
+    static const char *NAMES[GOODS] = {"", "wheat", "horses", "iron", "saltpeter", "coal", "oil"};
     return NAMES[good];
 }
 
 const char *good_help(int good)
 {
-    static const char *HELP[GOODS] = {"", "Wheat: +2 food for the city that works it", "Horses: all your riders are 30% cheaper", "Iron: swordsmen and later are 30% cheaper"};
+    static const char *HELP[GOODS] = {"", "Wheat: +2 food for the city that works it", "Horses: all your riders are 30% cheaper", "Iron: swords, pikes, catapults 30% cheaper",
+        "Saltpeter: guns and cannon are 30% cheaper", "Coal: factories, ironclads 30% cheaper", "Oil: tanks are 30% cheaper"};
     _Static_assert(GOODS_SAVE == 30, "say the right number");
     return HELP[good];
 }

@@ -367,7 +367,7 @@ static void an_army_does_not_get_stuck_behind_itself(void)
 static void rivals_bring_engines_and_spend_their_gold(void)
 {
     int soldiers[PEOPLES] = {0}, shooters[PEOPLES] = {0}, all = 0, shoot = 0, gold = 0, players = 0;
-    for (int seed = 1; seed <= 10; seed++) {
+    for (int seed = 1; seed <= 24; seed++) {
         game_setup(&g, seed, 4, 1);
         g.players[0].human = 0;
         while (g.turn < 100 && !g.win_kind) game_end_turn(&g);

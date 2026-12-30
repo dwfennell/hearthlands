@@ -14,7 +14,7 @@ ASSETS, SHOTS = ROOT / "game/assets", ROOT / "docs/demo/shots"
 PDF, STAMP = HERE / "posterity-manual.pdf", HERE / "built-from.txt"
 
 SPRITES = {"Settlers": "settler", "Workers": "worker", "Archers": "archer", "Warriors": "warrior", "Spearmen": "spearman", "Horsemen": "horseman",
-           "Swordsmen": "swordsman", "Pikemen": "pikeman", "Knights": "knight", "Musketeers": "musketeer", "War Galley": "war_galley", "Great Person": "great"}
+           "Swordsmen": "swordsman", "Pikemen": "pikeman", "Knights": "knight", "Musketeers": "musketeer", "Riflemen": "rifleman", "Tanks": "tank", "War Galley": "war_galley", "Great Person": "great"}
 HELPERS = {"Settlers": "Found cities", "Workers": "Improve the land", "Great Person": "Do one great thing", "Caravan": "Trades, or helps a wonder"}
 LAND = ["Ocean", "Shore", "Grassland", "Plains", "Forest", "Hills", "Mountains"]
 BETTER = {"Shore": "Fishery", "Grassland": "Farm", "Plains": "Farm", "Forest": "Lumber camp", "Hills": "Mine"}
@@ -72,13 +72,20 @@ def table(name, r):
                     [[b["name"], b["cost"], b["tech"]] + ([b["upkeep"] or ""] if upkeep else []) + [b["help"]] for b in r[name]])
     if name in ("techs-early", "techs-late"):
         techs = sorted(r["techs"], key=lambda t: t["cost"])
-        half = 11
+        half = 14
         new = {t["name"]: [] for t in techs}
         for list_ in ("units", "buildings", "wonders", "governments"):
             for thing in r[list_]:
                 if thing["tech"]: new[thing["tech"]].append(thing["name"])
         new["Masonry"].append("Forts")
         new["Feudalism"].append("Castles")
+        new["Engineering"].append(f'+{r["ENGINEERING_MORE"]} production from mines and lumber camps')
+        new["Agriculture"].append(f'+{r["AGRICULTURE_MORE"]} food from farms and fisheries')
+        new["Printing"].append(f'+{r["PRINTING_MORE"]} trade from trading posts')
+        new["Electricity"].append(f'+{r["ELECTRICITY_PERCENT"]}% production in all cities')
+        for good in ("Saltpeter", "Coal", "Oil"): new[r[good.upper() + "_TECH"]].append(f"shows {good.lower()}")
+        for t in techs:
+            if t["prize"]: new[t["name"]].append(f'<i>first: {t["prize"]}</i>')
         part = techs[:half] if name == "techs-early" else techs[half:]
         return rows(["", "Science", "First learn", "What it gives you"],
                     [[t["name"], t["cost"], ", ".join(n for n in t["needs"] if n), ", ".join(new[t["name"]])] for t in part])
@@ -157,7 +164,7 @@ def markdown(text, r, titles):
 
 def fill(text, r):
     def number(m):
-        if not isinstance(r.get(m[1]), int): stop(f"manual.md asks for {{{m[1]}}}, which tables.c does not print")
+        if not isinstance(r.get(m[1]), (int, str)): stop(f"manual.md asks for {{{m[1]}}}, which tables.c does not print")
         return str(r[m[1]])
     return re.sub(r"\{([A-Z][A-Z0-9_]*)\}", number, text)
 

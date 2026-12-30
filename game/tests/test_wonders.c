@@ -95,16 +95,16 @@ static void each_does_what_it_says(void)
     finish(a, W_WALL);
     CHECK(combat_defense_strength(&g, g.units[attacker].type, (Point){12, 12}) == bare * (100 + GREAT_WALL_PERCENT) / 100);
 
-    g.cities[a].item = ITEM_UNIT(U_MUSKETEER);
+    g.cities[a].item = ITEM_UNIT(U_RIFLEMAN);
     g.cities[a].build_store = 500;
     finish(b, W_ACADEMY);
     city_produce(&g, a);
     CHECK(!g.units[unit_soldier_at(&g, (Point){12, 12})].veteran);
     g.cities[b].owner = 0;
-    g.cities[a].item = ITEM_UNIT(U_MUSKETEER);
+    g.cities[a].item = ITEM_UNIT(U_RIFLEMAN);
     g.cities[a].build_store = 500;
     city_produce(&g, a);
-    CHECK(g.units[g.unit_count - 1].type == U_MUSKETEER && g.units[g.unit_count - 1].veteran);
+    CHECK(g.units[g.unit_count - 1].type == U_RIFLEMAN && g.units[g.unit_count - 1].veteran);
 
     two_cities(&a, &b);
     g.cities[a].trade = 80;

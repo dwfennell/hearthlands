@@ -217,7 +217,7 @@ static int site_worth(const Game *g, int x, int y, bool *tight)
             if (!map_inside(x + u, y + v)) continue;
             const Tile *t = &g->tiles[y + v][x + u];
             if (t->city != NO_CITY) continue;
-            total += WORTH[t->terrain] + (t->river ? 1 : 0) + (t->good ? 4 : 0);
+            total += WORTH[t->terrain] + (t->river ? 1 : 0) + (good_seen(g, ai.player, t) ? 4 : 0);
         }
     total = total * 2 / 3 + (g->tiles[y][x].river ? 5 : 0);
     return total > 127 ? 127 : total;
@@ -791,8 +791,8 @@ static void assign_guards(const Game *g)
 static int best_soldier(const Game *g, int city, bool attack, bool siege)
 {
     int best = ITEM_NONE, best_score = 0;
-    for (int u = U_WARRIOR; unit_is_soldier(u); u++) {
-        if (!city_can_make(g, city, ITEM_UNIT(u))) continue;
+    for (int u = U_WARRIOR; u < UNIT_TYPES; u++) {
+        if (!unit_is_soldier(u) || !city_can_make(g, city, ITEM_UNIT(u))) continue;
         const UnitInfo *t = &UNITS[u];
         bool shoots = t->range > 1;
         if (siege != shoots) continue;
@@ -856,7 +856,7 @@ static int plain_worth(const Game *g, int city, int b)
     case B_UNIVERSITY: return 20 + c->trade * 2 + n->science * 2;
     case B_MARKET: return 20 + c->trade * 3;
     case B_BANK: return 14 + c->trade * 2;
-    case B_WORKSHOP: return 20 + c->production * 3;
+    case B_WORKSHOP: case B_FACTORY: return 20 + c->production * 3;
     case B_AQUEDUCT: return c->population >= DRY_POPULATION - 4 ? 88 : 5;
     case B_EXHIBITION:
         for (int i = 0; i < g->city_count; i++)
@@ -873,7 +873,7 @@ static int building_worth(const Game *g, int city, int b)
     int owner = g->cities[city].owner, worth = plain_worth(g, city, b);
     if (habit(g, owner, TRADES) && (b == B_MARKET || b == B_BANK)) worth += 25;
     if (habit(g, owner, LEARNS) && (b == B_LIBRARY || b == B_UNIVERSITY)) worth += 8;
-    if (habit(g, owner, BUILDS) && (b == B_WORKSHOP || b == B_WALLS || b == B_MONUMENT || b == B_TEMPLE)) worth += 15;
+    if (habit(g, owner, BUILDS) && (b == B_WORKSHOP || b == B_FACTORY || b == B_WALLS || b == B_MONUMENT || b == B_TEMPLE)) worth += 15;
     if (habit(g, owner, HOLDS) && b == B_WALLS) worth += HOLD_WALLS;
     return worth;
 }
@@ -1027,6 +1027,7 @@ static void run_city(Game *g, int city)
 
 #define TECH_PATIENCE 200
 #define LATE_TURN 65                // from here on it heads for the Great Exhibition,
+#define PRIZE_PULL 25               // more for being the first
 #define FIGHT_LONGER 30             // but those who live by taking land do so this much later
 int ai_pick_tech(const Game *g, int player)
 {
@@ -1037,7 +1038,8 @@ int ai_pick_tech(const Game *g, int player)
         [K_PHILOSOPHY] = {0, 8, 7}, [K_MATHEMATICS] = {5, 9, 4}, [K_FEUDALISM] = {7, 1, 1}, [K_GUILDS] = {3, 9, 4},
         [K_CHIVALRY] = {8, 0, 0}, [K_LEARNING] = {1, 3, 9}, [K_BANKING] = {1, 6, 5}, [K_GUNPOWDER] = {9, 1, 3},
         [K_METALLURGY] = {8, 1, 3}, [K_TACTICS] = {8, 0, 0}, [K_INDUSTRY] = {0, 6, 12},
-        [K_SAILING] = {1, 1, 0}, [K_NAVIGATION] = {1, 0, 0}};
+        [K_SAILING] = {1, 1, 0}, [K_NAVIGATION] = {1, 0, 0}, [K_ENGINEERING] = {1, 8, 2}, [K_AGRICULTURE] = {0, 8, 1},
+        [K_PRINTING] = {0, 2, 7}, [K_STEAM] = {2, 5, 5}, [K_RIFLING] = {10, 0, 0}, [K_COMBUSTION] = {11, 1, 0}, [K_ELECTRICITY] = {1, 9, 3}};
     static const uint8_t AT_SEA[TECHS][3] = {[K_SAILING] = {7, 12, 5}, [K_NAVIGATION] = {6, 0, 0}};      // more, where there is a sea to cross
     const Player_State *p = &g->players[player];
     const Nature *nature = nature_of(g, player);
@@ -1055,6 +1057,7 @@ int ai_pick_tech(const Game *g, int player)
             if (!(needs >> n & 1)) continue;
             const uint8_t *helps = g->world != WORLD_LAND && AT_SEA[n][0] ? AT_SEA[n] : HELPS[n];
             int worth = helps[0] * war + helps[1] * (nature->expand + 3) + helps[2] * (nature->science + 4), score = worth * 1000 / (tech_cost(g, n) + TECH_PATIENCE);
+            if (tech_prize(g, n).kind) worth += PRIZE_PULL;
             total += worth; cost += tech_cost(g, n);
             if (tech_available(g, player, n) && score > first_score) first_score = score, first = n;
         }
@@ -1203,7 +1206,7 @@ static void plan_forts(const Game *g)
                 const Tile *t = &g->tiles[y][x];
                 if (t->density || city_middle(&g->cities[i], x, y)) continue;
                 if (t->city != NO_CITY && !mine(g, t->city)) continue;
-                int score = t->fort ? 100 : combat_cover(t) / 10 + (t->road ? 2 : 0) - (t->worked ? 2 : 0) - (t->improved ? 4 : 0) + (t->good && !t->worked ? 4 : 0) - far(at, foe) - far(at, c);
+                int score = t->fort ? 100 : combat_cover(t) / 10 + (t->road ? 2 : 0) - (t->worked ? 2 : 0) - (t->improved ? 4 : 0) + (!t->worked && good_seen(g, ai.player, t) ? 4 : 0) - far(at, foe) - far(at, c);
                 if (score > best_score) best_score = score, best = at;
             }
         const Tile *t = &g->tiles[best.y][best.x];

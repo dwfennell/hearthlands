@@ -7,18 +7,22 @@
 #include "../rules/players.h"
 #include "../rules/rules.h"
 #include "../rules/units.h"
+#include "names.h"
 
 #define SAY(where, ...) snprintf(where, sizeof where, __VA_ARGS__)
 
 // Each one stands to the right of what it needs, no box covers a line, and few lines cross. The last number is
 // the lane where the lines from it go up or down. A search found this order; a test checks any change to it.
 static const TreePlace PLACES[TECHS] = {
-    [K_BRONZE] = {0, 0, 1},     [K_ARCHERY] = {0, 1, 1},    [K_POTTERY] = {0, 2, 0},     [K_MASONRY] = {0, 4, 3},   [K_RIDING] = {0, 5, 0},
-    [K_CURRENCY] = {1, 0, 3},   [K_IRON] = {1, 1, 1},       [K_SAILING] = {1, 2, 0},     [K_WRITING] = {1, 3, 0},
-    [K_GUILDS] = {2, 0, 0},     [K_NAVIGATION] = {2, 1, 1}, [K_PHILOSOPHY] = {2, 2, 1},  [K_MATHEMATICS] = {2, 3, 0}, [K_FEUDALISM] = {2, 4, 1},
-    [K_BANKING] = {3, 1, 2},    [K_LEARNING] = {3, 3, 0},
-    [K_GUNPOWDER] = {4, 3, 0},  [K_CHIVALRY] = {4, 4, 2},
-    [K_METALLURGY] = {5, 2, 3}, [K_TACTICS] = {5, 3, 0},    [K_INDUSTRY] = {6, 1, 3}};
+    [K_BRONZE] = {0, 0, 0}, [K_POTTERY] = {0, 2, 1}, [K_ARCHERY] = {0, 3, 0}, [K_MASONRY] = {0, 4, 2}, [K_RIDING] = {0, 5, 3},
+    [K_CURRENCY] = {1, 0, 1}, [K_IRON] = {1, 1, 0}, [K_SAILING] = {1, 2, 3}, [K_WRITING] = {1, 3, 1},
+    [K_GUILDS] = {2, 0, 3}, [K_NAVIGATION] = {2, 1, 3}, [K_PHILOSOPHY] = {2, 2, 1}, [K_MATHEMATICS] = {2, 3, 0}, [K_FEUDALISM] = {2, 4, 2},
+    [K_BANKING] = {3, 1, 0}, [K_LEARNING] = {3, 2, 2}, [K_AGRICULTURE] = {3, 3, 1}, [K_CHIVALRY] = {3, 5, 3},
+    [K_PRINTING] = {4, 2, 2}, [K_GUNPOWDER] = {4, 3, 2},
+    [K_ENGINEERING] = {5, 0, 3}, [K_METALLURGY] = {5, 2, 2}, [K_TACTICS] = {5, 3, 2},
+    [K_STEAM] = {6, 2, 1},
+    [K_INDUSTRY] = {7, 2, 2}, [K_RIFLING] = {7, 3, 0},
+    [K_ELECTRICITY] = {8, 2, 3}, [K_COMBUSTION] = {8, 3, 2}};
 
 TreePlace tree_place(int tech) { return PLACES[tech]; }
 
@@ -65,8 +69,20 @@ static void add_name(char *line, int size, const char *start, const char *name)
     snprintf(line + n, size - n, "%s%s", n ? ", " : start, name);
 }
 
+bool tree_prize(char *out, int size, int tech)
+{
+    static const Prize PRIZES[TECHS] = PRIZE_TABLE;
+    const Prize *p = &PRIZES[tech];
+    if (p->kind == PRIZE_UNIT) snprintf(out, size, "a free %s", p->amount == U_KNIGHT ? "team of Knights" : UNITS[p->amount].name);
+    else if (p->kind) snprintf(out, size, "%d %s", p->amount, p->kind == PRIZE_GOLD ? "gold" : "science");
+    return p->kind;
+}
+
 void tree_describe(TreeText *out, const Game *g, int tech)
 {
+    static const struct { uint8_t tech; const char *what; const char *gives; uint8_t amount; } MORE[] = {
+        {K_ENGINEERING, "Mines, lumber mills", "production", ENGINEERING_MORE}, {K_AGRICULTURE, "Farms, fisheries", "food", AGRICULTURE_MORE},
+        {K_PRINTING, "Trading posts", "trade", PRINTING_MORE}, {K_ELECTRICITY, "All cities", "% production", ELECTRICITY_PERCENT}};
     const TechInfo *t = &TECHNOLOGIES[tech];
     memset(out, 0, sizeof *out);
     int turns = tech_turns(g, g->now, tech), n = 1;
@@ -83,17 +99,23 @@ void tree_describe(TreeText *out, const Game *g, int tech)
         const UnitInfo *u = &UNITS[i];
         if (u->tech != tech) continue;
         if (i == U_CARAVAN) SAY(out->lines[n++], "%s: Trades far away or helps a wonder", u->name);
-        else if (unit_capacity(i)) SAY(out->lines[n++], "%s: Carries %d units over the sea", u->name, unit_capacity(i));
+        else if (unit_capacity(i)) SAY(out->lines[n++], "%s: carries %d over the sea", u->name, unit_capacity(i));
         else SAY(out->lines[n++], "%s: attack %d defense %d%s", u->name, u->attack, u->defense, u->range > 1 ? " shoots" : u->moves > 2 && !unit_is_boat(i) ? " fast" : "");
     }
     for (int i = 0; i < BUILDING_TYPES && n < TREE_LINES - 1; i++)
         if (BUILDINGS[i].tech == tech) SAY(out->lines[n++], "%s: %s", BUILDINGS[i].name, BUILDINGS[i].help);
-    if (tech == FORT_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Forts: built by workers, +%d%% defense", FORT_PERCENT);
-    if (tech == CASTLE_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Castles: built by workers, +%d%% defense", CASTLE_PERCENT);
+    if (tech == FORT_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Forts: from workers, +%d%% defense", FORT_PERCENT);
+    if (tech == CASTLE_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Castles: from workers, +%d%% defense", CASTLE_PERCENT);
+    for (unsigned i = 0; i < sizeof MORE / sizeof *MORE && n < TREE_LINES - 1; i++)
+        if (MORE[i].tech == tech) SAY(out->lines[n++], "%s: +%d%s%s", MORE[i].what, MORE[i].amount, MORE[i].gives[0] == '%' ? "" : " ", MORE[i].gives);
+    for (int good = GOOD_LATE; good < GOODS && n < TREE_LINES - 1; good++)
+        if (good_tech(good) == tech) SAY(out->lines[n++], "Shows %s on the map", good_name(good));
     for (int i = 0; i < GOVERNMENTS && n < TREE_LINES - 1; i++)
         if (GOVERNMENT[i].tech == tech) SAY(out->lines[n++], "%s: %s", GOVERNMENT[i].name, GOVERNMENT[i].good);
     for (int w = 0; w < WONDERS && n < TREE_LINES - 1; w++)
         if (WONDERS_OF_THE_WORLD[w].tech == tech) SAY(out->lines[n++], "%s: %s", WONDERS_OF_THE_WORLD[w].name, WONDERS_OF_THE_WORLD[w].help);
+    char prize[MENU_WIDTH];
+    if (n < TREE_LINES - 1 && tech_prize(g, tech).kind && tree_prize(prize, sizeof prize, tech)) SAY(out->lines[n++], "First to learn it: %s", prize);
     for (int i = 0; i < TECHS; i++)
         if (TECHNOLOGIES[i].needs[0] == tech || TECHNOLOGIES[i].needs[1] == tech) add_name(out->lines[n], sizeof out->lines[n], "Leads to ", TECHNOLOGIES[i].name);
 }

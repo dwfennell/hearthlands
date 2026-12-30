@@ -2,7 +2,7 @@
 #ifndef PLAYERS_H
 #define PLAYERS_H
 
-#include "types.h"
+#include "rules.h"
 
 int  players_dominion(const Game *g);                       // percent of the land that wins
 bool at_war(const Game *g, int a, int b);
@@ -32,6 +32,9 @@ void player_take_turn(Game *g, int player);                 // gold, science, up
 void players_count_land(Game *g);                           // also scores
 void players_check_alive(Game *g);
 void players_check_win(Game *g);
+int  good_tech(int good);                                    // what shows it, or NO_TECH
+int  good_seen(const Game *g, int player, const Tile *t);   // the Good here, if they know how to find it
+Prize tech_prize(const Game *g, int tech);                 // for whoever learns it first; none once someone has
 bool player_holds(const Game *g, int player, int good);     // as of the last turn's end
 int  player_cities(const Game *g, int player);
 int  player_strength(const Game *g, int player);            // of all its soldiers

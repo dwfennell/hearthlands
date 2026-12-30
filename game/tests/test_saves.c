@@ -133,7 +133,7 @@ static void a_game_from_before_slots_becomes_the_first(void)
     CHECK(slots_newest(&slots) == 0 && slots_info(&slots, 0).turn == g.turn && !slots_info(&slots, 1).used && !slots_info(&slots, 2).used);
     CHECK(slots_read(&slots, 0, &copy));
     int found = 0;                                              // wheat and the rest came later, so they are added now
-    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) { found += copy.tiles[y][x].good != 0; copy.tiles[y][x].good = 0; }
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) { found += copy.tiles[y][x].good != 0; copy.tiles[y][x].good = copy.tiles[y][x].late = 0; }
     CHECK(found > 10 && memcmp(&copy, &g, offsetof(Game, units)) == 0);
     a_game(&copy, 51, 3, 0);
     CHECK(slots_write(&slots, 0, &copy));
