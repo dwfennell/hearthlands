@@ -16,6 +16,7 @@
 #include "players.h"
 #include "roads.h"
 #include "rules.h"
+#include "ties.h"
 #include "units.h"
 #include "wild.h"
 
@@ -151,7 +152,7 @@ static void look_for_gathering(Game *g)
     }
     for (int p = 0; p < g->player_count; p++)
         if ((seen & ~me->wary) >> p & 1 && g->players[p].human && !at_war(g, ai.player, p)) event_add(g, (Event){.kind = EVENT_WARY, .who = ai.player, .other = p});
-    me->wary = seen;
+    me->wary = (me->wary & 0xF0) | seen;             // the upper half: allies
 }
 
 static void look(const Game *g)
@@ -279,6 +280,7 @@ static bool building_exhibition(const Game *g, int player)
 
 static bool is_capital(const Game *g, int city) { return player_capital(g, g->cities[city].name / 16) == city; }
 
+#define TOO_CLOSE 50                // to winning, for anyone to sell them peace or stay their friend
 // How close someone is to winning, 0 to 100. Rivals gang up on the leader.
 static int menace(const Game *g, int player)
 {
@@ -346,8 +348,8 @@ static int riches(const Game *g, int player)
     return over < 0 ? 0 : over > 40 ? 40 : over;
 }
 
-#define BOLD 10                     // what every rival adds to its wish for war
-#define RESTLESS_FROM 15            // turns of peace with everyone, after which it wants war more each turn
+#define FEELING_WISH 10              // how much less it wants a war for each step of its feelings
+#define RESTLESS_FROM 15            // turns of peace with everyone, after which it wants war more each turn with those it does not like
 #define RESTLESS_MOST 30
 static int restless(const Game *g, int player)
 {
@@ -370,7 +372,8 @@ static int wish_for_war(const Game *g, int other)
     int gap = gap_between(g, me, other);
     static const uint8_t GRACE[] = GRACE_TURNS;
     if (g->players[other].human && g->turn < GRACE[g->difficulty % 3]) return 0;
-    int greed = ambition(g, me, other);
+    int greed = ambition(g, me, other), feeling = ties_feeling(g, me, other), alarm = race_to_stop(g, other);
+    if (feeling >= FRIENDLY_FROM) return 0;
     bool by_sea = !within_walking(g, other);
     if (by_sea && !can_sail(g)) return 0;
     if (gap > (by_sea ? SEA_REACH : greed ? 30 : 18)) return 0;
@@ -385,7 +388,7 @@ static int wish_for_war(const Game *g, int other)
     if (habit(g, me, LEARNS)) temper = -LEARN_PEACE;
     if (habit(g, me, SPREADS)) temper = ai.sites ? 0 : SPREAD_WISH;                          // no more room of its own
     if (habit(g, me, HOLDS)) temper = -HOLD_PEACE;
-    return BOLD + restless(g, me) + temper + fierce + riches(g, me) * RICH_WAR / 100 + (ai.sites ? 0 : 20) + (ratio - 100) / 3 - gap + g->turn / 5 + menace(g, other) + race_to_stop(g, other) + greed;
+    return (feeling < COOL_BELOW ? restless(g, me) : 0) - feeling * FEELING_WISH + temper + fierce + riches(g, me) * RICH_WAR / 100 + (ai.sites ? 0 : 20) + (ratio - 100) / 3 - gap + g->turn / 5 + menace(g, other) + alarm + greed;
 }
 
 // Wars over the sea take longer to get going.
@@ -416,7 +419,6 @@ bool ai_accepts_peace(const Game *g, int player, int from)
 #define PRICE_FRESH 5               // how much more it lacks for each turn before PEACE_SOONEST
 #define PRICE_TURNS 40              // the price of the first turn doubles in this many
 #define PRICE_MOST 9990
-#define TOO_CLOSE 50                // to winning, for anyone to sell them peace
 int ai_peace_price(const Game *g, int player, int from)
 {
     if (!at_war(g, player, from)) return PEACE_NEVER;
@@ -444,7 +446,8 @@ JoinAnswer ai_joins_war(const Game *g, int player, int from, int against)
     if (gap_between(g, player, against) >= map_size || (!within_walking(g, against) && !can_sail(g))) return JOIN_FAR;
     int both = player_strength(g, player) + player_strength(g, from);
     if (both * 100 < (player_strength(g, against) + 10) * JOIN_READY) return JOIN_WEAK;
-    return wish_for_war(g, against) >= JOIN_WISH ? JOIN_YES : JOIN_NO;
+    if (ties_allied(g, player, from)) return JOIN_YES;
+    return wish_for_war(g, against) + ties_feeling(g, player, from) * FEELING_WISH >= JOIN_WISH ? JOIN_YES : JOIN_NO;
 }
 
 #define EASY 20                     // most that adds to the wish for war, or takes from it
@@ -485,6 +488,41 @@ static void join_the_race(Game *g)
         if (g->players[o].alive && war_allowed(g, me, o) && race_to_stop(g, o) && wish_for_war(g, o) >= 60) { war_declare(g, me, o); return; }
 }
 
+// Would it be, or stay, the ally of someone?
+static bool trusts(const Game *g, int player, int other, int least)
+{
+    return ties_feeling(g, player, other) >= least;
+}
+
+bool ai_accepts_ally(const Game *g, int player, int from) { return ties_ally_allowed(g, player, from) && trusts(g, player, from, FRIENDLY_FROM); }
+
+static void keep_friends(Game *g)
+{
+    int me = ai.player, ally = ties_ally(g, me);
+    if (ally >= 0) {
+        if (!trusts(g, me, ally, COOL_BELOW)) ties_ally_end(g, me, ally);
+        return;
+    }
+    for (int o = 0; o < g->player_count; o++) {
+        if (!g->players[o].alive || !ai_accepts_ally(g, me, o)) continue;
+        if (!g->players[o].human) { if (ai_accepts_ally(g, o, me)) { ties_ally_make(g, me, o); return; } }
+        else if (!g->players[me].patience && g->players[me].since[o] >= TRUCE_TURNS) g->players[me].offers |= 1 << o;
+    }
+}
+
+// Raiders do not ask. Others would rather have gold than a war with a person, unless the world is at stake.
+#define STRONG_ENOUGH 25            // percent stronger than usual, to attack someone who said no
+#define ASK_WISH 45                 // it takes less than a war does
+#define ASK_READY 100               // percent of their strength
+static bool ask_for_gold(Game *g, int target)
+{
+    const Player_State *p = &g->players[ai.player];
+    if (!g->players[target].human || habit(g, ai.player, RAIDS) || p->patience || race_to_stop(g, target)) return false;
+    if (!ties_demand_price(g, target)) return false;
+    ties_demand(g, ai.player, target);
+    return true;
+}
+
 static void talk(Game *g)
 {
     int me = ai.player;
@@ -492,6 +530,8 @@ static void talk(Game *g)
     Player_State *p = &g->players[me];
     int wars = 0;
     ai.eyed = -1;
+    keep_friends(g);
+    for (int o = 0; o < g->player_count; o++) if (ties_demands(g, me, o)) ties_demand_answer(g, me, o, false);      // no answer is an answer
     for (int o = 0; o < g->player_count; o++) wars += g->players[o].alive && at_war(g, me, o);
     for (int o = 0; o < g->player_count; o++) {
         if (o == me || !g->players[o].alive) continue;
@@ -516,8 +556,11 @@ static void talk(Game *g)
     int ready = player_strength(g, me) * 100 / (player_strength(g, target) + 10);
     int enough = g->world == WORLD_ISLANDS || (g->world == WORLD_CONTINENTS && !within_walking(g, target)) ? SEA_READY : 110;
     if (habit(g, me, RAIDS)) enough -= 25;
+    if (g->players[target].human && p->patience) enough += STRONG_ENOUGH;
     if (race_to_stop(g, target)) enough = STOP_READY;
-    if (most >= 60 && ready >= enough && player_strength(g, me) >= (habit(g, me, RAIDS) ? 25 : 40)) war_declare(g, me, target);
+    if (most >= ASK_WISH && ready >= ASK_READY && ask_for_gold(g, target)) return;
+    if (most < 60 || ready < enough || player_strength(g, me) < (habit(g, me, RAIDS) ? 25 : 40)) return;
+    war_declare(g, me, target);
 }
 
 // The enemy city that is worth the most for the least trouble.

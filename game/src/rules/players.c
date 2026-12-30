@@ -6,6 +6,7 @@
 #include "city.h"
 #include "government.h"
 #include "rules.h"
+#include "ties.h"
 #include "units.h"
 
 const UnitInfo UNITS[] = UNIT_TABLE;
@@ -91,6 +92,8 @@ static void set_relation(Game *g, int a, int b, Relation r)
     g->players[a].since[b] = g->players[b].since[a] = 0;
     g->players[a].offers &= ~(1 << b);
     g->players[b].offers &= ~(1 << a);
+    g->players[a].offers &= ~(16 << b);
+    g->players[b].offers &= ~(16 << a);
 }
 
 void players_meet(Game *g, int a, int b)
@@ -102,14 +105,22 @@ void players_meet(Game *g, int a, int b)
 
 bool war_allowed(const Game *g, int a, int b)
 {
-    return a != b && g->players[a].relation[b] == PEACE && g->players[a].since[b] >= TRUCE_TURNS;
+    return a != b && g->players[a].relation[b] == PEACE && g->players[a].since[b] >= TRUCE_TURNS && !ties_allied(g, a, b);
 }
 
 void war_declare(Game *g, int a, int b)
 {
     if (!war_allowed(g, a, b)) return;
     set_relation(g, a, b, WAR);
+    ties_warm(g, b, a, -WAR_GRUDGE);
     event_add(g, (Event){.kind = EVENT_WAR, .who = a, .other = b});
+    // A rival stands by its ally. A person decides for themselves.
+    int ally = ties_ally(g, b);
+    if (ally < 0) return;
+    ties_warm(g, ally, a, -WAR_GRUDGE);
+    if (g->players[ally].human || !war_allowed(g, ally, a)) return;
+    set_relation(g, ally, a, WAR);
+    event_add(g, (Event){.kind = EVENT_WAR, .who = ally, .other = a, .extra = 1});
 }
 
 // Soldiers inside a city they may no longer enter walk out to the nearest free land.
@@ -298,6 +309,7 @@ void player_take_turn(Game *g, int player)
     learn(g, player);
     government_take_turn(g, player);
     if (p->patience) p->patience--;
+    ties_fade(g, player);
     for (int i = 0; i < MAX_PLAYERS; i++) if (p->since[i] < 255) p->since[i]++;
 }
 

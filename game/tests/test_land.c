@@ -603,7 +603,7 @@ static void land_takes_a_farm_or_a_trading_post(void)
     t->worked = 1;
     p.selected = w;
     press((Input){.a = true});
-    CHECK(p.menu.at < order_line(DO_IMPROVE) && !strstr(p.menu.info[0], "Nobody") && order_line(DO_POST) < 0 && !strcmp(p.menu.lines[order_line(DO_IMPROVE)].text, "Change to a farm"));
+    CHECK(p.menu.at < order_line(DO_IMPROVE) && !strstr(p.menu.info[0], "Nobody") && order_line(DO_POST) < 0 && !strcmp(p.menu.lines[order_line(DO_IMPROVE)].text, "To a farm"));
     while (p.menu.at < order_line(DO_IMPROVE)) { press((Input){.dir = {0, 1}}); press((Input){0}); }
     CHECK(strstr(p.menu.note, "not the trading post"));
     press((Input){.a = true});

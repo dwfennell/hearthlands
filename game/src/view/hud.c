@@ -358,7 +358,7 @@ static void leader(const RivalCard *c, int player, int x, int y)
 // A little label for war or peace. Returns where it ends; y: the line the letters stand on.
 static int ties(const RivalCard *c, int x, int y)
 {
-    static const uint32_t PAL[] = {[TIES_UNMET] = PAL_STONE_DK, [TIES_GONE] = PAL_STONE_DK, [TIES_TREATY] = PAL_OCEAN, [TIES_PEACE] = PAL_FOREST, [TIES_WAR] = PAL_BANNER};
+    static const uint32_t PAL[] = {[TIES_UNMET] = PAL_STONE_DK, [TIES_GONE] = PAL_STONE_DK, [TIES_TREATY] = PAL_OCEAN, [TIES_PEACE] = PAL_FOREST, [TIES_WAR] = PAL_BANNER, [TIES_ANGRY] = PAL_WOOD_DK, [TIES_ALLY] = PAL_FOREST};
     int right = x + small_width(c->ties) + 6;
     shape(FLAT, x, y - 8, right, y + 3, ALL_ROUND, 2, PAL_INK);
     shape(FLAT, x + 1, y - 7, right - 1, y + 2, ALL_ROUND, 1, PAL[c->kind]);
@@ -421,7 +421,7 @@ static void draw_talk(const Menu *m, const Game *g, int player, bool letter)
     } else {
         int after = ties(&c, right, y + 20);
         small(after + 6, y + 20, STYLE_SOFT, c.army);
-        small(right, y + 33, STYLE_SOFT, c.land);
+        small(right, y + 33, STYLE_SOFT, c.mood[0] ? c.mood : c.land);
         small(right, y + 44, STYLE_SOFT, c.wars);
     }
     y += PORTRAIT_SIZE + 6;

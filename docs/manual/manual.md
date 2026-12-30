@@ -33,7 +33,7 @@ Hold enough of all the land: {DOM_LAND}% of one land and {DOM_CONTINENTS}% of co
 Hold every capital, your own included. A capital is the first city a people founded, and has a star by its name.
 
 ## The Great Exhibition
-Learn Industry, then build the Great Exhibition in one of your cities. It takes {EXHIBITION_COST} production, and neither gold nor a great person can hurry it. Rivals drop their other wars to stop whoever builds it, so guard that city well.
+Learn Industry, then build the Great Exhibition in one of your cities. It takes {EXHIBITION_COST} production, and neither gold nor a great person can hurry it. All but your friends will come to stop you, so guard that city well.
 
 ## Score
 If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each person, 1 for each tile of land and {TECH_SCORE} for each technology.
@@ -308,17 +308,21 @@ Learn Currency, make a caravan and choose a city.
 
 # Rivals and friends
 
-You are at peace with everyone you meet. For {TRUCE_TURNS} turns after meeting or making peace, nobody can declare war on the other.
+You are at peace with everyone you meet. For {TRUCE_TURNS} turns after that, or after a war, a treaty holds.
 
-**Rivals** in the menu tells who is stronger, what they are like and whom they fight. Press A to talk to one of them:
+**Rivals** in the menu tells who is stronger and how they feel about you. Press A to talk to one:
 
-- **Make peace.** Those tired of the war agree for nothing. Others name a price in gold, which falls as the war goes on. Nobody sells peace to someone about to win.
-- **Ask to join a war.** A friend may fight your enemy too, if it has no war of its own and the two of you are strong enough. Keep your army away from its border.
+- **Give a gift.** They like you more for a while.
+- **Alliance.** Someone friendly may agree. They fight whoever attacks you. One ally each.
+- **Make peace.** Those tired of the war ask nothing. Others name a price, which falls as the war goes on.
+- **Ask to join a war.** They may, if they have none of their own and you are strong together.
 - **Declare war.** On anyone, once the treaty has run out.
 
-**Rivals watch their borders.** If they see an army near a city, even in peace, they call up guards and build walls. In a war they bring catapults.
+**Feelings** run from hostile to friendly, and differ in every game. Gifts and a shared enemy help. Attacks, refusals and an army near their cities hurt, and so does being close to winning. *Someone friendly never attacks you.*
 
-![Asking a friend for help](talk.png)
+**A demand for gold** often comes before a war. Pay for a new treaty, or refuse and risk it. They may not dare if you look strong. Ashfolk never ask.
+
+![Talking to a friendly rival](talk-close.png)
 
 # Good advice
 

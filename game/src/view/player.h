@@ -62,6 +62,7 @@ typedef struct {
     uint8_t screen;
     uint8_t made[MAX_CITIES];   // what each city has finished since its last orders, or ITEM_NONE
     int city, offer;            // the city or the player that a screen is about; offer: -1 if none
+    bool demand;                // what they want is gold
     int talk;                   // whom SCREEN_TALK is with
     int speaker;                // whose picture a letter shows, or -1
     Menu menu;

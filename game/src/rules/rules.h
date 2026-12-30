@@ -243,7 +243,14 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 #define TECH_SCORE 16               // points for each discovery; 2 a person, 1 a tile
 #endif
 #define GRACE_TURNS {35, 22, 12}    // by difficulty: no rival attacks a person sooner
-#define PATIENCE_TURNS 12           // after a person refuses peace
+#define PATIENCE_TURNS 12           // after a person refuses peace, an alliance or a demand
+#define PRESENT_GOLD 40             // the first gift to a rival, and one more for each turn of the game
+#define PRESENT_WARMTH 2
+#define DEMAND_LEAST 20
+#define DEMAND_GOLD 20              // and one more for each turn of the game, or whatever there is
+#define REFUSED_GRUDGE 2
+#define LEFT_GRUDGE 3               // for ending an alliance
+#define WAR_GRUDGE 4                // for declaring war, on them or on their ally
 #define PEACE_SOONEST 8             // turns before a rival at war ends it for nothing
 #define TRUCE_TURNS 10              // no new war sooner than this after peace or meeting
 
@@ -255,7 +262,7 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 #define DOMINION_TABLE {[WORLD_LAND] = {45, 36}, [WORLD_ISLANDS] = {32, 25}, [WORLD_CONTINENTS] = {45, 36}}
 #endif
 #ifndef EXHIBITION_COST
-#define EXHIBITION_COST 4400
+#define EXHIBITION_COST 5000
 #endif
 
 #ifndef GALLEY_DEFENSE

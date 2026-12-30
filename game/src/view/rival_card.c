@@ -6,6 +6,7 @@
 #include "title.h"
 #include "../rules/players.h"
 #include "../rules/rules.h"
+#include "../rules/ties.h"
 
 #define SAY(where, ...) snprintf(where, sizeof where, __VA_ARGS__)
 
@@ -45,6 +46,13 @@ void rival_card(const Game *g, int player, RivalCard *out)
     out->kind = at_war(g, g->now, player) ? TIES_WAR : left > 0 ? TIES_TREATY : TIES_PEACE;
     if (out->kind == TIES_TREATY) SAY(out->ties, "treaty %d", left);
     else SAY(out->ties, out->kind == TIES_WAR ? "WAR" : "peace");
+    static const char *MOODS[] = {[MOOD_HOSTILE] = "hostile", [MOOD_COOL] = "cool", [MOOD_NEUTRAL] = "neutral", [MOOD_FRIENDLY] = "friendly"};
+    Mood mood = ties_mood(g, player, g->now);
+    if (mood == MOOD_ALLY) { out->kind = TIES_ALLY; SAY(out->ties, "ALLY"); }
+    if (!o->human && out->kind != TIES_WAR) {
+        if (out->kind == TIES_PEACE) { SAY(out->ties, "%s", MOODS[mood]); if (mood < MOOD_NEUTRAL) out->kind = TIES_ANGRY; }
+        SAY(out->mood, "%s", ties_reason(g, player, g->now));
+    }
     SAY(out->land, "%d%% land, %d capital%s", land, capitals, capitals == 1 ? "" : "s");
     SAY(out->army, "Army: %s", ratio > 130 ? "stronger" : ratio < 75 ? "weaker" : "equal");
     say_wars(g, player, out->wars, sizeof out->wars);

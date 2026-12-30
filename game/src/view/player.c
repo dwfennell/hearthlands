@@ -20,6 +20,7 @@
 #include "tree.h"
 #include "unit_card.h"
 #include "../rules/rules.h"
+#include "../rules/ties.h"
 #include "../rules/units.h"
 
 #define SAY(where, ...) snprintf(where, sizeof where, __VA_ARGS__)
@@ -509,7 +510,7 @@ static void update_menu(Player *p, Game *g)
     case SCREEN_LETTER:
         menu_clear(m, p->letter[0]);
         SAY(m->info[0], "%s", p->letter[1]);
-        SAY(m->foot, p->offer >= 0 ? "A:accept  B:refuse" : "A:go on");
+        SAY(m->foot, p->offer < 0 ? "A:go on" : p->demand ? "A:pay  B:refuse" : "A:accept  B:refuse");
         if (p->speaker >= 0) m->team = p->speaker;
         break;
     case SCREEN_DISBAND:
@@ -528,6 +529,7 @@ static void write_letter(Player *p, int offer, const char *title, const char *te
     SAY(p->letter[0], "%s", title);
     SAY(p->letter[1], "%s", text);
     p->offer = p->speaker = offer;
+    p->demand = false;
     open_screen(p, SCREEN_LETTER);
 }
 
@@ -559,10 +561,36 @@ static void talk_join(Player *p, Game *g, int other, int foe)
     p->speaker = other;
 }
 
+static void talk_gift(Player *p, Game *g, int other)
+{
+    static const char *THANKS[] = {[MOOD_HOSTILE] = "We take it, but we do not forget.", [MOOD_COOL] = "We thank you. Perhaps we misjudged you.",
+                                   [MOOD_NEUTRAL] = "We thank you. This is kind.", [MOOD_FRIENDLY] = "We thank you, our friends!", [MOOD_ALLY] = "We thank you, our allies!"};
+    char title[MENU_WIDTH + 2];
+    if (!ties_give(g, g->now, other)) return;
+    SAY(title, "The %s answer", player_name(g, other));
+    write_letter(p, -1, title, THANKS[ties_mood(g, other, g->now)]);
+    p->speaker = other;
+}
+
+static void talk_ally(Player *p, Game *g, int other, bool leave)
+{
+    char title[MENU_WIDTH + 2], text[MENU_WIDTH + 2];
+    if (leave) ties_ally_end(g, g->now, other);
+    else if (ai_accepts_ally(g, other, g->now)) ties_ally_make(g, g->now, other);
+    else return;
+    SAY(title, "The %s answer", player_name(g, other));
+    if (leave) SAY(text, "So be it. A treaty holds for %d turns.", TRUCE_TURNS);
+    else SAY(text, "Who attacks you will fight us both.");
+    write_letter(p, -1, title, text);
+    p->speaker = other;
+}
+
 static void talk(Player *p, Game *g, int value)
 {
     int other = p->talk;
     if (value == TALK_PEACE) talk_peace(p, g, other);
+    else if (value == TALK_GIFT) talk_gift(p, g, other);
+    else if (value == TALK_ALLY || value == TALK_LEAVE) talk_ally(p, g, other, value == TALK_LEAVE);
     else if (value == TALK_WAR && war_allowed(g, g->now, other)) {
         char text[MENU_WIDTH + 2];
         war_declare(g, g->now, other);
@@ -612,7 +640,9 @@ static void choose(Player *p, Game *g)
         p->screen = SCREEN_MAP;
         break;
     case SCREEN_LETTER:
-        if (p->offer >= 0) peace_make(g, g->now, p->offer);
+        if (p->offer >= 0 && p->demand) ties_demand_answer(g, p->offer, g->now, true);
+        else if (p->offer >= 0 && at_war(g, g->now, p->offer)) peace_make(g, g->now, p->offer);
+        else if (p->offer >= 0) ties_ally_make(g, g->now, p->offer);
         p->offer = -1;
         p->screen = SCREEN_MAP;
         break;
@@ -627,7 +657,8 @@ static void choose(Player *p, Game *g)
 
 static void back(Player *p, Game *g)
 {
-    if (p->screen == SCREEN_LETTER && p->offer >= 0) {
+    if (p->screen == SCREEN_LETTER && p->offer >= 0 && p->demand) ties_demand_answer(g, p->offer, g->now, false);
+    else if (p->screen == SCREEN_LETTER && p->offer >= 0) {
         g->players[p->offer].offers &= ~(1 << g->now);
         g->players[p->offer].patience = PATIENCE_TURNS;
     }
@@ -655,8 +686,21 @@ static void raise_matters(Player *p, Game *g)
     for (int o = 0; o < g->player_count; o++)
         if ((g->players[o].offers >> g->now & 1) && g->players[o].alive) {
             char title[MENU_WIDTH + 2];
-            SAY(title, "The %s want peace", player_name(g, o));
-            write_letter(p, o, title, "Will you end the war?");
+            bool war = at_war(g, g->now, o);
+            if (!war && !ties_ally_allowed(g, g->now, o)) { g->players[o].offers &= ~(1 << g->now); continue; }
+            SAY(title, war ? "The %s want peace" : "The %s want an alliance", player_name(g, o));
+            write_letter(p, o, title, war ? "Will you end the war?" : "Shall we stand together? Who attacks one fights both.");
+            return;
+        }
+    for (int o = 0; o < g->player_count; o++)
+        if (ties_demands(g, o, g->now) && g->players[o].alive) {
+            char title[MENU_WIDTH + 2], text[MENU_WIDTH + 2];
+            int price = ties_demand_price(g, g->now);
+            if (!price) { ties_demand_answer(g, o, g->now, false); continue; }
+            SAY(title, "The %s want gold", player_name(g, o));
+            SAY(text, "Pay us %d gold, and we keep the peace. Or else!", price);
+            write_letter(p, o, title, text);
+            p->demand = true;
             return;
         }
     if (p->learned[0]) open_research(p, g);
@@ -859,7 +903,7 @@ static bool is_capital(const Game *g, int city) { return player_capital(g, g->ci
 // What this player should know about, out of everything that happened.
 static bool concerns(const Event *e, int player)
 {
-    return e->who == player || (e->other == player && e->kind != EVENT_BUILT) || e->kind == EVENT_CAPTURE || e->kind == EVENT_DESTROYED || e->kind == EVENT_WAR ||
+    return e->who == player || (e->other == player && e->kind != EVENT_BUILT) || e->kind == EVENT_CAPTURE || e->kind == EVENT_DESTROYED || e->kind == EVENT_WAR || e->kind == EVENT_ALLIED ||
            (e->kind == EVENT_BUILT && ITEM_IS_WONDER(e->what));
 }
 
@@ -908,7 +952,9 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_CAPTURE && on_me) tell(p, "The %s take %s!", who, city_name(g, e->what));
                 if (e->kind == EVENT_SACKED && on_me) tell(p, "Raiders sack %s: %d gold lost!", city_name(g, e->what), e->extra);
                 if (mine) tell_find(p, g, e);
-                if (e->kind == EVENT_WAR && on_me) tell(p, "The %s declare war on you!", who);
+                if (e->kind == EVENT_WAR && on_me) tell(p, e->extra ? "The %s stand by their ally against you!" : "The %s declare war on you!", who);
+                if (e->kind == EVENT_ALLIED && (mine || on_me)) tell(p, "The %s are your allies.", player_name(g, mine ? e->other : e->who));
+                if (e->kind == EVENT_ALLY_LEFT && on_me) tell(p, "The %s end the alliance!", who);
                 if (e->kind == EVENT_WARY && on_me) tell(p, "The %s are wary of your army.", who);
                 if (e->kind == EVENT_PEACE && (mine || on_me)) tell(p, "You are at peace with the %s.", player_name(g, mine ? e->other : e->who));
                 if (e->kind == EVENT_MET && (mine || on_me)) tell(p, "You meet the %s.", player_name(g, mine ? e->other : e->who));
@@ -938,7 +984,9 @@ void player_news(Player *p, const Game *g)
                 }
                 if (e->kind == EVENT_BUILT && mine) tell(p, "%s: %s ready", city_name(g, e->other), item_name(e->what));
                 if (e->kind == EVENT_DESTROYED && !mine && known) tell(p, "The %s are no more.", who);
-                if (e->kind == EVENT_WAR && !on_me && !mine && known) tell(p, "The %s attack the %s.", who, player_name(g, e->other));
+                bool ally = e->other < MAX_PLAYERS && ties_allied(g, g->now, e->other);
+                if (e->kind == EVENT_WAR && !on_me && !mine && known) tell(p, ally ? "The %s attack your ally!" : "The %s attack the %s.", who, player_name(g, e->other));
+                if (e->kind == EVENT_ALLIED && !on_me && !mine && known && g->players[g->now].relation[e->other] != UNMET) tell(p, "The %s and the %s are allies.", who, player_name(g, e->other));
             }
         }
     p->heard_count = 0;

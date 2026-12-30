@@ -11,6 +11,7 @@
 #include "rules/units.h"
 #include "rules/wild.h"
 #include "rules/players.h"
+#include "rules/ties.h"
 #include "view/player.h"
 #include "view/timing.h"
 
@@ -37,7 +38,7 @@
 #define AUTO_SIZE 0
 #endif
 
-typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME } Sight;
+typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_TIES, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME } Sight;
 
 typedef struct {
     float at;               // seconds since power-on, or with SIGHTS since the last step
@@ -112,7 +113,7 @@ static const AutoStep AUTO_STEPS[] = {
     {2, "begin", .start = true},
     {1.5f, "robot", .robot = 1, .mash = true},
 #ifdef AUTO_MENUS                       // "MENUS=1" as well: only the menu
-    REST(70, 0, "menus"), {0.5f, "menu", .l = true}, {0.6f, "game-menu", .shot = true}, {1, "still"}, PAGES, {0.5f, "done"},
+    REST(70, 0, "menus"), {0.3f, "ties", .find = SIGHT_TIES}, {0.8f, "demand", .shot = true}, {0.4f, "refuse", .b = true}, {0.6f, "close", .b = true}, {0.4f, "close", .b = true}, {0.4f, "close", .b = true}, {0.5f, "menu", .l = true}, {0.6f, "game-menu", .shot = true}, {1, "still"}, PAGES, {0.5f, "done"},
 #else
     REST(1, SIGHT_VILLAGE, "early"), LOOK(SIGHT_VILLAGE, "village"), PLAY,
     REST(5, SIGHT_CAMP, "camps"), LOOK(SIGHT_CAMP, "camp"), PLAY,
@@ -324,6 +325,14 @@ static void autoplay_wait(const Game *g)
 // Puts the cursor on whatever was asked for that is nearest the first city.
 static void autoplay_look(Game *g, Player *p)
 {
+    if (auto_find == SIGHT_TIES) {                   // one neighbor wants gold, and another is a friend
+        for (int o = 1; o < g->player_count; o++) g->players[0].relation[o] = g->players[o].relation[0] = PEACE, g->players[0].since[o] = g->players[o].since[0] = 20;
+        g->players[0].gold = 500;
+        ties_warm(g, 1, 0, -3), ties_warm(g, 2, 0, 15);
+        ties_demand(g, 1, 0);
+        p->selected = -1, p->plan = (Plan){0}, p->screen = SCREEN_MAP, auto_find = 0;
+        return;
+    }
     Point home = p->focus.cursor, best = home;
     for (int i = g->city_count - 1; i >= 0; i--) if (!g->cities[i].owner) home = g->cities[i].center;
     int nearest = 9999;

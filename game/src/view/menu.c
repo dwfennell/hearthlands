@@ -15,6 +15,7 @@
 #include "rival_card.h"
 #include "tree.h"
 #include "../rules/rules.h"
+#include "../rules/ties.h"
 #include "../rules/units.h"
 
 #define SAY(where, ...) snprintf(where, sizeof where, __VA_ARGS__)
@@ -94,7 +95,7 @@ static void change_orders(Menu *m, const Game *g, int unit)
     const Unit *u = &g->units[unit];
     const Tile *here = &g->tiles[u->at.y][u->at.x];
     if (!here->improved || here->fort || here->density || unit_aboard(g, unit)) return;
-    if (here->post) menu_add(m, DO_IMPROVE, unit_can_improve(g, unit) && u->moves, "Change to a %s", improve_name(here));
+    if (here->post) menu_add(m, DO_IMPROVE, unit_can_improve(g, unit) && u->moves, "To a %s", improve_name(here));
     else if (land_takes_post(here->terrain)) menu_add(m, DO_POST, unit_can_post(g, unit) && u->moves, "To a trading post");
 }
 
@@ -363,7 +364,17 @@ void menu_talk(Menu *m, const Game *g, int other)
             if (g->players[foe].alive && at_war(g, g->now, foe) && !at_war(g, other, foe))
                 menu_add(m, TALK_JOIN + foe, !busy, "Ask to join\twar on the %s", player_name(g, foe));
         if (busy && m->count) SAY(m->note, "They join no war while they have their own.");
-        if (left > 0) menu_add(m, TALK_WAR, false, "Declare war\tin %d turn%s", left, left == 1 ? "" : "s");
+        if (!g->players[other].human) {
+            int price = ties_gift_price(g, g->now, other);
+            menu_add(m, TALK_GIFT, me->gold >= price, "Give a gift\t%d gold", price);
+            if (!ties_allied(g, g->now, other)) {
+                int mine = ties_ally(g, g->now), theirs = ties_ally(g, other);
+                bool friendly = ties_mood(g, other, g->now) == MOOD_FRIENDLY;
+                menu_add(m, TALK_ALLY, mine < 0 && theirs < 0 && friendly, "Alliance\t%s", mine >= 0 ? "you have an ally" : theirs >= 0 ? "they have an ally" : friendly ? "they are willing" : "if they are friendly");
+            }
+        }
+        if (ties_allied(g, g->now, other)) menu_add(m, TALK_LEAVE, true, "End the alliance");
+        else if (left > 0) menu_add(m, TALK_WAR, false, "Declare war\tin %d turn%s", left, left == 1 ? "" : "s");
         else menu_add(m, TALK_WAR, true, "Declare war");
     }
     menu_move(m, 0);

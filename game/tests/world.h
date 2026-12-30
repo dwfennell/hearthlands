@@ -13,6 +13,7 @@
 #include "../src/rules/players.h"
 #include "../src/rules/roads.h"
 #include "../src/rules/rules.h"
+#include "../src/rules/ties.h"
 #include "../src/rules/units.h"
 #include "check.h"
 

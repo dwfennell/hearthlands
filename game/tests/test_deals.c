@@ -143,10 +143,143 @@ static void a_long_peace_does_not_last(void)
             three(people / PEOPLES + 2, 6, people / PEOPLES + 2);
             for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) if (i != j) { g.players[i].relation[j] = PEACE; g.players[i].since[j] = longer ? 45 : 12; }
             g.players[1].nature = people % PEOPLES;
+            for (int o = 0; o < 3; o += 2) while (ties_feeling(&g, 1, o) != -1) ties_warm(&g, 1, o, ties_feeling(&g, 1, o) < -1 ? 1 : -1);
             game_end_turn(&g);
-            wars[longer] += at_war(&g, 1, 0) || at_war(&g, 1, 2);
+            wars[longer] += at_war(&g, 1, 0) || at_war(&g, 1, 2) || ties_demands(&g, 1, 0);
         }
     CHECK_MSG(wars[1] > wars[0], "%d after a long peace, %d after a short one", wars[1], wars[0]);
+}
+
+// All at peace, and 1 feels this way about you, whatever it felt before.
+static void feels(int about_you)
+{
+    three(4, 6, 4);
+    g.players[0].relation[2] = g.players[2].relation[0] = PEACE;
+    g.players[0].since[2] = g.players[2].since[0] = 30;
+    for (int i = 0; i < 16 && ties_feeling(&g, 1, 0) != about_you; i++) ties_warm(&g, 1, 0, ties_feeling(&g, 1, 0) < about_you ? 1 : -1);
+    CHECK(ties_feeling(&g, 1, 0) == about_you);
+}
+
+static void gifts_win_friends(void)
+{
+    feels(1);
+    g.players[0].gold = 1000;
+    int first = ties_gift_price(&g, 0, 1), theirs = g.players[1].gold;
+    talk_to(1);
+    CHECK(!p.menu.lines[line_with("Alliance")].on);
+    choose_line("gift");
+    CHECK(p.screen == SCREEN_LETTER && g.players[0].gold == 1000 - first && g.players[1].gold == theirs + first);
+    CHECK(ties_feeling(&g, 1, 0) == 1 + PRESENT_WARMTH && ties_gift_price(&g, 0, 1) >= first);
+    talk_to(1);
+    choose_line("gift");
+    CHECK(ties_mood(&g, 1, 0) == MOOD_FRIENDLY);
+    talk_to(1);
+    choose_line("Alliance");
+    CHECK(ties_allied(&g, 0, 1) && ties_allied(&g, 1, 0) && ties_ally(&g, 0) == 1 && !war_allowed(&g, 1, 0));
+    talk_to(1);
+    CHECK(line_with("Declare war") < 0);
+    g.players[0].gold = 0;
+    CHECK(!ties_give(&g, 0, 1));
+}
+
+static void allies_stand_together(void)
+{
+    feels(FRIENDLY_FROM);
+    ties_ally_make(&g, 0, 1);
+    CHECK(!ties_ally_allowed(&g, 1, 2) && !ties_ally_allowed(&g, 2, 0));           // one is enough
+    war_declare(&g, 2, 0);
+    CHECK(at_war(&g, 2, 0) && at_war(&g, 1, 2) && !at_war(&g, 0, 1));
+    feels(FRIENDLY_FROM);
+    ties_ally_make(&g, 0, 1);
+    war_declare(&g, 2, 1);                                      // you decide for yourself
+    CHECK(at_war(&g, 2, 1) && !at_war(&g, 0, 2));
+    talk_to(1);
+    choose_line("End the alliance");
+    CHECK(!ties_allied(&g, 0, 1) && g.players[0].since[1] == 0 && !war_allowed(&g, 1, 0));
+}
+
+// However strong it is, and even when you are about to win.
+static void friends_never_attack(void)
+{
+    for (int friendly = 0; friendly < 2; friendly++) {
+        feels(0);
+        for (int i = 0; i < 8; i++) put(U_SWORDSMAN, 1, 14 + i, 32);
+        g.cities[0].item = ITEM_BUILDING(B_EXHIBITION);
+        g.players[0].techs |= 1u << K_INDUSTRY;
+        while ((ties_feeling(&g, 1, 0) >= FRIENDLY_FROM) != friendly) { g.seed++; ties_warm(&g, 1, 0, friendly ? 1 : -1); }
+        ties_warm(&g, 2, 0, 15);
+        CHECK((ties_feeling(&g, 1, 0) >= FRIENDLY_FROM) == friendly);
+        for (int i = 0; i < 3; i++) game_end_turn(&g);
+        CHECK_MSG(at_war(&g, 1, 0) == !friendly, "friendly %d", friendly);
+    }
+}
+
+static void gold_or_war(void)
+{
+    for (int pays = 0; pays < 2; pays++) {
+        feels(-3);
+        for (int i = 0; i < 4; i++) put(U_SWORDSMAN, 1, 14 + i, 32);
+        g.players[1].since[0] = g.players[0].since[1] = 40;
+        g.players[0].gold = 200;
+        game_end_turn(&g);
+        CHECK(!at_war(&g, 0, 1) && ties_demands(&g, 1, 0));
+        int gold = g.players[0].gold, price = ties_demand_price(&g, 0), felt = ties_feeling(&g, 1, 0);
+        p.screen = SCREEN_MAP;
+        press((Input){0});
+        CHECK(p.screen == SCREEN_LETTER && p.demand && strstr(p.menu.foot, "pay"));
+        press(pays ? (Input){.a = true} : (Input){.b = true});
+        CHECK(!ties_demands(&g, 1, 0) && g.players[0].gold == gold - (pays ? price : 0));
+        CHECK(pays ? !war_allowed(&g, 1, 0) : ties_feeling(&g, 1, 0) < felt);
+        for (int i = 0; i < 4; i++) game_end_turn(&g);
+        CHECK_MSG(at_war(&g, 0, 1) == !pays, "pays %d", pays);
+    }
+}
+
+static void raiders_do_not_ask(void)
+{
+    feels(-3);
+    for (int i = 0; i < 4; i++) put(U_SWORDSMAN, 1, 14 + i, 32);
+    g.players[1].nature = ASHFOLK;
+    g.players[0].gold = 200;
+    game_end_turn(&g);
+    CHECK(at_war(&g, 0, 1) && !ties_demands(&g, 1, 0));
+}
+
+static void a_rival_may_offer_an_alliance(void)
+{
+    for (int yes = 0; yes < 2; yes++) {
+        feels(FRIENDLY_FROM + 1);
+        for (int i = 0; i < 9; i++) if (ties_feeling(&g, 1, 2) > 0) ties_warm(&g, 1, 2, -1);
+        game_end_turn(&g);
+        CHECK(g.players[1].offers & 1);
+        p.screen = SCREEN_MAP;
+        press((Input){0});
+        CHECK(p.screen == SCREEN_LETTER && p.offer == 1 && !p.demand);
+        press(yes ? (Input){.a = true} : (Input){.b = true});
+        CHECK(ties_allied(&g, 0, 1) == yes && !(g.players[1].offers & 1));
+    }
+}
+
+// Who likes whom is not the same every time, and deeds are forgotten.
+static void feelings_differ_and_fade(void)
+{
+    int friendly = 0, hostile = 0;
+    for (int seed = 1; seed <= 100; seed++) {
+        three(4, 4, 4);
+        g.seed = seed;
+        g.players[0].relation[2] = g.players[2].relation[0] = PEACE;
+        friendly += ties_mood(&g, 1, 0) == MOOD_FRIENDLY;
+        hostile += ties_mood(&g, 1, 0) == MOOD_HOSTILE;
+        CHECK(ties_feeling(&g, 1, 0) == ties_feeling(&g, 0, 1));
+    }
+    CHECK_MSG(friendly > 8 && friendly < 35 && hostile > 8 && hostile < 35, "%d friendly, %d hostile", friendly, hostile);
+    three(4, 4, 4);
+    int before = ties_feeling(&g, 1, 0);
+    ties_warm(&g, 1, 0, -3);
+    ties_warm(&g, 1, 2, 7);
+    CHECK(ties_feeling(&g, 1, 0) == before - 3);
+    for (g.turn = 1; g.turn <= 100; g.turn++) ties_fade(&g, 1);
+    CHECK(ties_feeling(&g, 1, 0) == before);
 }
 
 static void friends_have_reasons_to_refuse(void)
@@ -257,5 +390,7 @@ int main(void)
     RUN(who_is_losing_takes_peace_for_nothing); RUN(a_friend_joins_a_war); RUN(friends_have_reasons_to_refuse); RUN(words_fit_in_the_talk); RUN(one_war_at_a_time);
     RUN(only_asks_what_makes_sense); RUN(asking_is_free); RUN(a_rival_has_a_card);
     RUN(rivals_drop_a_quarrel_to_stop_the_exhibition); RUN(a_long_peace_does_not_last);
+    RUN(gifts_win_friends); RUN(allies_stand_together); RUN(friends_never_attack); RUN(gold_or_war); RUN(raiders_do_not_ask);
+    RUN(a_rival_may_offer_an_alliance); RUN(feelings_differ_and_fade);
     return FINISH();
 }

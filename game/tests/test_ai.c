@@ -315,7 +315,7 @@ static void peoples_have_their_own_ways(void)
             game_end_turn(&g);
             for (int i = 0; i < g.event_count; i++) {
                 const Event *e = &g.events[i];
-                if (e->kind != EVENT_WAR || e->who > 3) continue;
+                if (e->kind != EVENT_WAR || e->who > 3 || e->extra) continue;       // extra: only standing by an ally
                 wars[g.players[e->who].nature]++;
                 if (!fought[e->who]) first[g.players[e->who].nature] += 90 - g.turn;
                 fought[e->who] = true;

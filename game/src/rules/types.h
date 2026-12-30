@@ -119,7 +119,7 @@ typedef struct {
     uint8_t researching;
     uint8_t relation[MAX_PLAYERS], since[MAX_PLAYERS];      // since: turns, stops at 255
     uint8_t patience;                           // turns before a refused rival asks for peace again
-    uint8_t offers;                             // peace offered to these players, as bits
+    uint8_t offers;                             // to these players, as bits: peace, or in peace an alliance. Upper half: gold demanded
     uint16_t land, score;
     // What a rival is planning.
     uint8_t stance, target_city, marching;
@@ -131,8 +131,9 @@ typedef struct {
     uint16_t renown;                            // toward the next
     uint8_t government, becoming, changing;     // becoming: the next one, after `changing` more turns
     uint8_t by_hand;                            // a person who goes to the next city or unit with R; else it comes by itself
-    uint8_t wary;                               // a rival that has seen soldiers of these players gather near its cities, as bits
+    uint8_t wary;                               // a rival that has seen soldiers of these players gather near its cities, as bits. Upper half: its allies
     uint8_t hide_work;                          // a person who does not want to see on the map what each city makes
+    uint8_t warmth[MAX_PLAYERS / 2];            // what others did for it or to it, four bits each; see ties.c
 } Player_State;
 
 typedef enum { CHANGE_BUILD, CHANGE_SHRINK, CHANGE_ROAD, CHANGE_FARM } ChangeKind;
@@ -150,8 +151,10 @@ typedef enum {
     EVENT_WARY,                     // who = a rival, other = the person whose soldiers are near its cities
     EVENT_RANK,                     // a person's unit got better at fighting: what = its type, extra = its Rank
     EVENT_CARAVAN,                  // it arrived: what = the city, extra = gold, or production with foe = the wonder's item (else NOBODY)
+    EVENT_ALLIED, EVENT_ALLY_LEFT,  // who = the one who left
     EVENT_FEW                       // settlers are ready, but too few people live there: what = the city
 } EventKind;
+// War: extra = 1 if it only stands by its ally.
 // Fights: who = attacker, other = defender, what = attacking unit type, extra = 1 if it won,
 // foe = defending unit type, or NOBODY for a militia.
 // Out of money: what = the unit let go, or with extra = 1 the building sold, in city foe.

@@ -25,6 +25,8 @@ bool ai_accepts_peace(const Game *g, int player, int from);     // for nothing
 #define PEACE_NEVER -1
 int  ai_peace_price(const Game *g, int player, int from);       // gold, 0 for nothing, or PEACE_NEVER
 
+bool ai_accepts_ally(const Game *g, int player, int from);
+
 // What a rival says when a friend asks it to join a war.
 typedef enum { JOIN_YES, JOIN_STRANGERS, JOIN_BUSY, JOIN_TREATY, JOIN_WARY, JOIN_FAR, JOIN_WEAK, JOIN_NO, JOIN_ANSWERS } JoinAnswer;
 JoinAnswer ai_joins_war(const Game *g, int player, int from, int against);     // only between turns: it shares what ai_step remembers
