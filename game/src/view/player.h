@@ -12,7 +12,8 @@
 #define NEWS_SECONDS 3.5f
 
 typedef struct {
-    Point dir, pan;             // screen directions held
+    Point dir, pan;             // screen directions held: the stick or the D-pad, and the C-buttons
+    Point pad;                  // the D-pad alone, which has its own work on the map
     bool a, b, r, start, l, z;  // pressed this frame
     bool hurry;                 // B or Start held
 } Input;
@@ -37,6 +38,8 @@ typedef struct { Point at; Plan plan; } Walk;               // the way a unit st
 
 typedef struct {
     Focus focus;
+    bool close;                 // the map is shown twice as big
+    Point pad;                  // held since the last frame
     float aside;                // 0 to 1: how far the map has moved over for the city or orders screen
     Stepper stepper, marker;    // marker: for the C-buttons on the city screen
     uint32_t passed_units[(MAX_UNITS + 31) / 32];       // visited this turn, as bits

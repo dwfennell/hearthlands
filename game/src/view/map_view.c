@@ -36,7 +36,7 @@ enum {
     SPR_CURSOR, SPR_CURSOR_HOLDING,
     SPR_MARK_WORKED, SPR_MARK_TO_DO, SPR_SHADE, SPR_PLUS = SPR_SHADE + 2, SPR_RISE,
     SPR_GROUND_END,
-    SPR_SCAFFOLD = SPR_GROUND_END, SPR_RUINS, SPR_FARM, SPR_FISHERY, SPR_FORT, SPR_CASTLE,
+    SPR_SCAFFOLD = SPR_GROUND_END, SPR_RUINS, SPR_FARM, SPR_FISHERY, SPR_FORT, SPR_CASTLE, SPR_POST,
     SPR_FOREST, SPR_HILLS = SPR_FOREST + VARIANTS, SPR_MOUNTAIN = SPR_HILLS + VARIANTS,
     SPR_MINE = SPR_MOUNTAIN + 3, SPR_LUMBER = SPR_MINE + 2,
     SPR_GOOD = SPR_LUMBER + 2,                      // wheat, horses, iron: in front of what is built there
@@ -119,7 +119,7 @@ void map_view_init(void)
     static const struct { uint16_t sprite; const char *name; } ONE[] = {
         {SPR_COAST, "coast"}, {SPR_FOREST_FLOOR, "forest"}, {SPR_HILL_FLOOR, "hills"}, {SPR_MOUNTAIN_FLOOR, "mountain"},
         {SPR_ROAD_ACROSS, "road_across"}, {SPR_ROAD_DOWN, "road_down"}, {SPR_CURSOR, "cursor"}, {SPR_CURSOR_HOLDING, "cursor_holding"}, {SPR_MARK_WORKED, "mark_worked"}, {SPR_MARK_TO_DO, "mark_to_do"}, {SPR_SHADE, "shade0"}, {SPR_SHADE + 1, "shade1"}, {SPR_PLUS, "plus"}, {SPR_RISE, "rise"},
-        {SPR_SCAFFOLD, "scaffold"}, {SPR_RUINS, "ruins"}, {SPR_FARM, "farm"}, {SPR_FISHERY, "fishery"}, {SPR_FORT, "fort"}, {SPR_CASTLE, "castle"}, {SPR_CAMP, "camp"}, {SPR_VILLAGE, "village"}, {SPR_CLASH, "clash"}};
+        {SPR_SCAFFOLD, "scaffold"}, {SPR_RUINS, "ruins"}, {SPR_FARM, "farm"}, {SPR_FISHERY, "fishery"}, {SPR_POST, "post"}, {SPR_FORT, "fort"}, {SPR_CASTLE, "castle"}, {SPR_CAMP, "camp"}, {SPR_VILLAGE, "village"}, {SPR_CLASH, "clash"}};
     static const struct { uint16_t sprite; uint8_t from, to; const char *name; } SET[] = {
         {SPR_OCEAN, 0, 4, "ocean"}, {SPR_GRASS, 0, 2, "grass"}, {SPR_PLAINS, 0, 2, "plains"}, {SPR_FIELD, 0, 2, "field"},
         {SPR_SHORE, 1, 16, "shore"}, {SPR_RIVER, 0, 16, "river"}, {SPR_ROAD, 0, 16, "road"}, {SPR_FOG_EDGE, 1, 16, "fog_edge"},
@@ -236,8 +236,8 @@ static inline int ground_sprite(const Tile *t, int x, int y, int waves)
     static const uint8_t FLOOR[] = {[T_COAST] = SPR_COAST, [T_FOREST] = SPR_FOREST_FLOOR, [T_HILLS] = SPR_HILL_FLOOR, [T_MOUNTAIN] = SPR_MOUNTAIN_FLOOR};
     switch (t->terrain) {
     case T_OCEAN: return SPR_OCEAN + ((x * 5 + y * 3 + waves) & 3);
-    case T_GRASS: return (t->improved ? SPR_FIELD : SPR_GRASS) + (variant(x, y) & 1);
-    case T_PLAINS: return (t->improved ? SPR_FIELD : SPR_PLAINS) + (variant(x, y) & 1);
+    case T_GRASS: return (t->improved && !t->post ? SPR_FIELD : SPR_GRASS) + (variant(x, y) & 1);
+    case T_PLAINS: return (t->improved && !t->post ? SPR_FIELD : SPR_PLAINS) + (variant(x, y) & 1);
     }
     return FLOOR[t->terrain];
 }
@@ -257,6 +257,7 @@ static inline int object_sprite(const Game *g, const Tile *t, int x, int y, cons
     if (t->camp) return SPR_CAMP;
     if (t->hut) return SPR_VILLAGE;
     if (t->ruins) return SPR_RUINS;
+    if (t->post) return SPR_POST;
     if (t->improved) {
         static const uint8_t WORKS[] = {[T_COAST] = SPR_FISHERY, [T_GRASS] = SPR_FARM, [T_PLAINS] = SPR_FARM,
                                         [T_FOREST] = SPR_LUMBER, [T_HILLS] = SPR_MINE, [T_MOUNTAIN] = SPR_MINE};
@@ -276,10 +277,30 @@ static inline int object_sprite(const Game *g, const Tile *t, int x, int y, cons
 #define SCREEN_X (origin_x + col * (TILE_W / 2))
 #define SCREEN_Y (origin_y + row * (TILE_H / 2))
 
-void map_view_place(Camera cam, float x, float y, int *left, int *top)
+static void place(Camera cam, float x, float y, int *left, int *top)
 {
     *left = CENTER_X - TILE_W / 2 + (int)lroundf((x - y - cam.x + cam.y) * (TILE_W / 2));
     *top = CENTER_Y - TILE_H / 2 + (int)lroundf((x + y - cam.x - cam.y) * (TILE_H / 2));
+}
+
+void map_view_place(Camera cam, float x, float y, int *left, int *top)
+{
+    place(cam, x, y, left, top);
+    if (cam.close) *left = *left * 2 - CENTER_X, *top = *top * 2 - CENTER_Y;
+}
+
+// Everything here is placed as if nothing were bigger. Up close the pictures and these boxes
+// grow away from the middle of the screen, and only the land around it is looked at.
+static bool twice;
+
+static void fill(int x0, int y0, int x1, int y1)
+{
+    if (twice) x0 = x0 * 2 - CENTER_X, x1 = x1 * 2 - CENTER_X, y0 = y0 * 2 - CENTER_Y, y1 = y1 * 2 - CENTER_Y;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > 320) x1 = 320;
+    if (y1 > 240) y1 = 240;
+    if (x0 < x1 && y0 < y1) rdpq_fill_rectangle(x0, y0, x1, y1);
 }
 
 typedef struct { int16_t x, y, unit, next; } Standing;
@@ -303,7 +324,7 @@ static void find_units(const MapPicture *p, int row0, int row1)
         float across = p->motion->x[i] - p->motion->y[i] - p->cam.x + p->cam.y, down = p->motion->x[i] + p->motion->y[i];
         if (across < -12 || across > 12 || down < row0 - 1 || down > row1 + 1) continue;
         int x, y, row = (int)ceilf(down - 0.01f);
-        map_view_place(p->cam, p->motion->x[i], p->motion->y[i], &x, &y);
+        place(p->cam, p->motion->x[i], p->motion->y[i], &x, &y);
         if (row < row0 || row > row1 || x < -TILE_W || x > 320) continue;
         if (crowd[u->at.y][u->at.x] > 1) x += unit_is_civilian(u->type) ? -7 : 7;
         if (i == p->selected && fmodf(p->motion->time, 0.6f) < 0.3f) y--;       // ready to go
@@ -315,24 +336,24 @@ static void find_units(const MapPicture *p, int row0, int row1)
 static void draw_bar(int x, int y, int left)
 {
     rdpq_set_fill_color(RGBA32(20, 18, 16, 255));
-    rdpq_fill_rectangle(x - 1, y - 1, x + HEALTH + 1, y + 2);
+    fill(x - 1, y - 1, x + HEALTH + 1, y + 2);
     if (left <= 0) return;
     rdpq_set_fill_color(left > 6 ? RGBA32(110, 200, 80, 255) : left > 3 ? RGBA32(240, 190, 60, 255) : RGBA32(226, 72, 50, 255));
-    rdpq_fill_rectangle(x, y, x + left, y + 1);
+    fill(x, y, x + left, y + 1);
 }
 
 // One chevron for veterans, two for the elite.
 static void draw_rank(int x, int y, Rank rank)
 {
     rdpq_set_fill_color(RGBA32(20, 18, 16, 255));
-    rdpq_fill_rectangle(x - 1, y - rank * 3, x + 6, y + 2);
+    fill(x - 1, y - rank * 3, x + 6, y + 2);
     rdpq_set_fill_color(RGBA32(PAL_CURSOR >> 16 & 255, PAL_CURSOR >> 8 & 255, PAL_CURSOR & 255, 255));
     for (int i = 0; i < (int)rank; i++) {
         int top = y - 1 - i * 3;
-        rdpq_fill_rectangle(x + 2, top - 1, x + 3, top);
-        rdpq_fill_rectangle(x + 1, top, x + 4, top + 1);
-        rdpq_fill_rectangle(x, top + 1, x + 1, top + 2);
-        rdpq_fill_rectangle(x + 4, top + 1, x + 5, top + 2);
+        fill(x + 2, top - 1, x + 3, top);
+        fill(x + 1, top, x + 4, top + 1);
+        fill(x, top + 1, x + 1, top + 2);
+        fill(x + 4, top + 1, x + 5, top + 2);
     }
 }
 
@@ -348,9 +369,9 @@ static void draw_health(const MapPicture *p)
         for (int n = 0; n < aboard; n++) {          // a mark for each passenger
             int x = standing[i].x + 16 - aboard * 2 + n * 4, y = standing[i].y + 29;
             rdpq_set_fill_color(RGBA32(20, 18, 16, 255));
-            rdpq_fill_rectangle(x - 1, y - 1, x + 3, y + 3);
+            fill(x - 1, y - 1, x + 3, y + 3);
             rdpq_set_fill_color(RGBA32(255, 243, 176, 255));
-            rdpq_fill_rectangle(x, y, x + 2, y + 2);
+            fill(x, y, x + 2, y + 2);
         }
     }
 }
@@ -359,19 +380,19 @@ static void draw_pointer(int x, int y, uint32_t color)
 {
     if (x < 0 || x > 320 - TILE_W || y < 0 || y > 230) return;
     rdpq_set_fill_color(RGBA32(33, 29, 26, 255));
-    for (int i = 0; i < 8; i++) rdpq_fill_rectangle(x + 8 + i, y - 3 + i, x + 24 - i, y + i);
+    for (int i = 0; i < 8; i++) fill(x + 8 + i, y - 3 + i, x + 24 - i, y + i);
     rdpq_set_fill_color(RGBA32(color >> 16 & 255, color >> 8 & 255, color & 255, 255));
-    for (int i = 0; i < 7; i++) rdpq_fill_rectangle(x + 9 + i, y - 2 + i, x + 23 - i, y - 1 + i);
+    for (int i = 0; i < 7; i++) fill(x + 9 + i, y - 2 + i, x + 23 - i, y - 1 + i);
     rdpq_set_fill_color(RGBA32(255, 250, 230, 255));
-    for (int i = 0; i < 3; i++) rdpq_fill_rectangle(x + 13 + i, y - 1 + i, x + 19 - i, y + i);
+    for (int i = 0; i < 3; i++) fill(x + 13 + i, y - 1 + i, x + 19 - i, y + i);
 }
 
 static void draw_dot(int x, int y, int r, uint32_t color)
 {
     if (x < r || x > 320 - r || y < r || y > 240 - r) return;
     rdpq_set_fill_color(RGBA32(color >> 16 & 255, color >> 8 & 255, color & 255, 255));
-    rdpq_fill_rectangle(x - r, y - r + 1, x + r, y + r - 1);
-    rdpq_fill_rectangle(x - r + 1, y - r, x + r - 1, y + r);
+    fill(x - r, y - r + 1, x + r, y + r - 1);
+    fill(x - r + 1, y - r, x + r - 1, y + r);
 }
 
 // The way that A would go: dots from the unit from place to place, gray where it only gets next
@@ -382,9 +403,9 @@ static void draw_aim(const MapPicture *p, int bob)
     uint32_t color = COLORS[p->aim_look];
     Point from = p->game->units[p->selected].at;
     int x0, y0, x1 = 0, y1 = 0;
-    map_view_place(p->cam, from.x, from.y, &x0, &y0);
+    place(p->cam, from.x, from.y, &x0, &y0);
     for (int n = 0; n < p->way_count; n++, x0 = x1, y0 = y1) {
-        map_view_place(p->cam, p->way[n].x, p->way[n].y, &x1, &y1);
+        place(p->cam, p->way[n].x, p->way[n].y, &x1, &y1);
         uint32_t dots = n == p->way_count - 1 && p->aim_look != LOOK_GO ? color : n < p->way_today ? PAL_MARK : PAL_STONE;
         for (int i = n ? -1 : 0; i < 3; i++) {
             int x = x0 + 16 + (x1 - x0) * (4 + i * 2) / 10, y = y0 + 8 + (y1 - y0) * (4 + i * 2) / 10;
@@ -403,14 +424,14 @@ static void draw_arrow(const MapPicture *p)
     if (p->planning) {
         Point spot = city_spot(&p->game->cities[p->planning - 1]);
         if (!city_can_build_at(p->game, p->planning - 1, spot)) return;
-        map_view_place(p->cam, spot.x, spot.y, &x, &y);
+        place(p->cam, spot.x, spot.y, &x, &y);
         draw_pointer(x, y + bob + (tile_at(p->game, spot.x, spot.y)->density ? 0 : 12), PAL_MARK);
         return;
     }
     if (p->aim_look && p->selected >= 0) { draw_aim(p, bob); return; }
     const Tile *t = tile_at(p->game, p->cursor.x, p->cursor.y);
     if (p->hide_cursor || (p->selected < 0 && !t->density && unit_at(p->game, p->cursor) < 0)) return;
-    map_view_place(p->cam, p->cursor.x, p->cursor.y, &x, &y);
+    place(p->cam, p->cursor.x, p->cursor.y, &x, &y);
     for (int i = 0; i < standing_count; i++) if (standing[i].unit == p->selected) x = standing[i].x;
     draw_pointer(x, y + bob, p->selected >= 0 ? PAL_MARK : PAL_STONE_DK);
 }
@@ -448,14 +469,14 @@ static void draw_yields(const MapPicture *p)
             rdpq_set_fill_color(RGBA32(c >> 16 & 255, c >> 8 & 255, c & 255, 255));
             for (int m = 0; m < marked_count; m++) {
                 const Tile *t = &p->game->tiles[marked[m].at.y][marked[m].at.x];
-                Yield gives = p->land.mode == LAND_CITY ? tile_yield(t) : improve_yield(t);
+                Yield gives = p->land.mode == LAND_CITY ? tile_yield(t) : improve_yield(t, false);
                 int amounts[] = {gives.food, gives.production, gives.trade}, all = amounts[0] + amounts[1] + amounts[2];
                 int left = marked[m].x + 16 - all * step / 2, top = marked[m].y + 7;
                 for (int k = 0; k < kind; k++) left += amounts[k] * step;
                 if (!amounts[kind] || left < 1 || left + amounts[kind] * step > 319 || top < 1 || top > 235) continue;
-                if (ink && !small) { rdpq_fill_rectangle(left - 1, top - 1, left + amounts[kind] * step, top + 4); continue; }
+                if (ink && !small) { fill(left - 1, top - 1, left + amounts[kind] * step, top + 4); continue; }
                 for (int i = 0, d = ink; i < amounts[kind]; i++)
-                    rdpq_fill_rectangle(left + i * step + d, top + d, left + i * step + d + size, top + d + size);
+                    fill(left + i * step + d, top + d, left + i * step + d + size, top + d + size);
             }
         }
     }
@@ -504,21 +525,27 @@ void map_view_draw(const MapPicture *p)
 {
     const Game *g = p->game;
     eye = 1 << g->now;
+    twice = p->cam.close;
+    int edge_x = twice ? CENTER_X / 2 : 0, edge_y = twice ? CENTER_Y / 2 : 0;           // how much of each side is out of the picture
     int origin_x, origin_y;                         // of tile (0, 0)
-    map_view_place(p->cam, 0, 0, &origin_x, &origin_y);
+    place(p->cam, 0, 0, &origin_x, &origin_y);
 
     // Objects reach 16 px above their tile, so start and end a little off screen.
-    int row0 = (int)floorf((float)(-TILE_H - origin_y) / (TILE_H / 2));
-    int row1 = (int)ceilf((float)(240 + OBJECT_H - TILE_H - origin_y) / (TILE_H / 2));
-    int col0 = (int)floorf((float)(-TILE_W - origin_x) / (TILE_W / 2));
-    int col1 = (int)ceilf((float)(320 - origin_x) / (TILE_W / 2));
+    int row0 = (int)floorf((float)(edge_y - TILE_H - origin_y) / (TILE_H / 2));
+    int row1 = (int)ceilf((float)(240 - edge_y + OBJECT_H - TILE_H - origin_y) / (TILE_H / 2));
+    int col0 = (int)floorf((float)(edge_x - TILE_W - origin_x) / (TILE_W / 2));
+    int col1 = (int)ceilf((float)(320 - edge_x - origin_x) / (TILE_W / 2));
 
     assert(row1 - row0 < MAX_ROWS && col1 - col0 < 26);
 
     // Nothing is drawn on land nobody has seen, so its color goes down first.
     rdpq_set_mode_fill(RGBA32(PAL_FOG >> 16 & 255, PAL_FOG >> 8 & 255, PAL_FOG & 255, 255));
     rdpq_fill_rectangle(0, 0, 320, 240);
-    rdpq_set_mode_copy(true);
+    if (twice) {
+        rdpq_set_mode_standard();
+        rdpq_mode_combiner(RDPQ_COMBINER_TEX);
+        rdpq_mode_alphacompare(1);
+    } else rdpq_set_mode_copy(true);
     rdpq_mode_tlut(TLUT_RGBA16);
 
     // Each tile is looked at once. Its ground is queued: tiles never overlap, so they
@@ -567,7 +594,7 @@ void map_view_draw(const MapPicture *p)
         }
     }
     objects[row1 - row0 + 1] = noted_count;
-    drawlist_begin();
+    drawlist_begin(twice);
     flush();
 
     find_marked(p, row0, row1, col0, col1, origin_x, origin_y);
@@ -579,7 +606,7 @@ void map_view_draw(const MapPicture *p)
     // The cursor lies on the ground, so whatever is there stands on top of it.
     if (!p->hide_cursor && !p->planning) {
         int x, y;
-        map_view_place(p->cam, p->cursor.x, p->cursor.y, &x, &y);
+        place(p->cam, p->cursor.x, p->cursor.y, &x, &y);
         add(p->selected >= 0 ? SPR_CURSOR_HOLDING : SPR_CURSOR, x, y, false);
         flush();
     }
@@ -598,13 +625,13 @@ void map_view_draw(const MapPicture *p)
     int user = p->hide_cursor || p->planning ? -1 : land_user(g, p->cursor);
     if (user >= 0) {                        // the city that works the land under the cursor
         int x, y;
-        map_view_place(p->cam, g->cities[user].center.x, g->cities[user].center.y, &x, &y);
+        place(p->cam, g->cities[user].center.x, g->cities[user].center.y, &x, &y);
         if (x > -TILE_W && x < 320 && y > -TILE_H && y < 240) add(SPR_MARK_WORKED, x, y, false);
         flush();
     }
     if (p->aim_look && p->selected >= 0) {  // where they would go: over the trees, or nobody would see it
         int x, y;
-        map_view_place(p->cam, p->aim.x, p->aim.y, &x, &y);
+        place(p->cam, p->aim.x, p->aim.y, &x, &y);
         if (x > -TILE_W && x < 320 && y > -TILE_H && y < 240) add(p->aim_look == LOOK_CANNOT ? SPR_SHADE : SPR_CURSOR, x, y, false);
         flush();
     }
@@ -620,7 +647,7 @@ void map_view_draw(const MapPicture *p)
     for (int i = 0; i < MAX_CLASHES; i++) {
         const Clash *c = &p->motion->clashes[i];
         int x, y;
-        map_view_place(p->cam, c->at.x, c->at.y, &x, &y);
+        place(p->cam, c->at.x, c->at.y, &x, &y);
         if (c->left > 0 && x > -TILE_W && x < 320 && y > -TILE_H && y < 256) add(SPR_CLASH, x, y - 18, false);
     }
     flush();
@@ -637,7 +664,7 @@ void map_view_scene(int team, const uint8_t unit[2], bool coast, int x, int y)
     const struct { int sprite, x, y; } GROUND[] = {{SPR_FIELD, 16, 16}, {SPR_GRASS, 48, 16}, {SPR_GRASS + 1, 0, 24}, {SPR_GRASS, 32, 24}, {sea, 64, 24}};
     rdpq_set_mode_copy(true);
     rdpq_mode_tlut(TLUT_RGBA16);
-    drawlist_begin();
+    drawlist_begin(false);
     for (int i = 0; i < 5; i++) drawlist_add(pixels[GROUND[i].sprite], colors[GROUND[i].sprite][0], TILE_H, x + GROUND[i].x, y + GROUND[i].y);
     const struct { int sprite, x, y; } THINGS[] = {{SPR_FARM, 48, 16}, {town, 16, 16}, {SPR_UNIT + unit[0] * SEATS + team, 32, 24}, {SPR_UNIT + unit[1] * SEATS + team, 64, 24}, {town + 1, 0, 24}};
     for (int i = 0; i < 5; i++) drawlist_add(pixels[THINGS[i].sprite], colors[THINGS[i].sprite][0], OBJECT_H, x + THINGS[i].x, y + THINGS[i].y - up);

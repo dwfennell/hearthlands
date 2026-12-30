@@ -70,7 +70,7 @@ static void apply(Playback *p, const Change *c)
 {
     Tile *t = &p->shown.tiles[c->at.y][c->at.x];
     if (c->kind == CHANGE_ROAD) t->road = 1;
-    if (c->kind == CHANGE_FARM) t->improved = 1;
+    if (c->kind == CHANGE_FARM) t->improved = 1, t->post = p->after->tiles[c->at.y][c->at.x].post;
     if (c->kind == CHANGE_BUILD) { t->density++; t->city = c->city; t->worked = t->ruins = 0; }
     if (c->kind == CHANGE_SHRINK && t->density && --t->density == 0) t->ruins = 1;
 }
@@ -109,5 +109,5 @@ Camera playback_camera(const Playback *p)
     float out = fminf(p->time, p->total - p->time) / PAN_SECONDS;
     out = fmaxf(0, fminf(1, out));
     out = out * out * (3 - 2 * out);
-    return (Camera){p->home.x + (p->away.x - p->home.x) * out, p->home.y + (p->away.y - p->home.y) * out};
+    return (Camera){p->home.x + (p->away.x - p->home.x) * out, p->home.y + (p->away.y - p->home.y) * out, p->home.close};
 }

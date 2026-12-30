@@ -445,6 +445,27 @@ def smoke(step):
     return o.img
 
 
+def post():
+    """A small market stall under plain canvas. It stands back from the middle, so a river still shows."""
+    o = Obj()
+    d = o.draw
+    d.ellipse([8, 19, 22, 24], fill=PAL["SAND_DK"])                     # trodden ground
+    d.line([(10, 13), (10, 21)], fill=PAL["WOOD_DK"])
+    d.line([(20, 13), (20, 21)], fill=PAL["WOOD_DK"])
+    d.rectangle([11, 18, 19, 21], fill=PAL["WOOD"])                     # the counter, and what lies on it
+    d.line([(11, 18), (19, 18)], fill=PAL["THATCH"])
+    for x, color in ((12, "BANNER"), (15, "MARK"), (18, "SNOW")):
+        d.point([(x, 17), (x + 1, 17)], fill=PAL[color])
+    for i in range(6):                                                  # the awning, higher at the back
+        left = 8 + i * 2
+        d.polygon([(left + 1, 10), (left + 2, 10), (left + 1, 14), (left, 14)], fill=PAL["THATCH" if i % 2 == 0 else "WALL"])
+    d.line([(8, 15), (19, 15)], fill=PAL["THATCH_DK"])
+    d.rectangle([21, 19, 24, 22], fill=PAL["WOOD_DK"])                  # a crate and a sack
+    d.rectangle([22, 20, 23, 21], fill=PAL["WOOD"])
+    d.ellipse([6, 19, 9, 23], fill=PAL["THATCH_DK"])
+    return o.img
+
+
 def fishery():
     o = Obj()
     o.house(0.1, 0.35, 0.45, 0.7, 4, 4, WOOD, THATCH)
@@ -1266,7 +1287,7 @@ def main():
         "scaffold": scaffold(),
         "cursor": cursor("CURSOR"), "cursor_holding": cursor("BANNER"),
         "mark_worked": mark("SNOW"), "shade0": shade(0), "shade1": shade(1), "plus": plus(), "rise": rise(), "mark_to_do": mark("MARK"), "ruins": ruins(), "fort": outlined(fort()), "castle": outlined(castle()), "camp": camp(), "village": village(),
-        "farm": farm(), "mine0": mine(0), "mine1": mine(1), "lumber0": lumber(0), "lumber1": lumber(1), "fishery": fishery(), "clash": clash(),
+        "farm": farm(), "mine0": mine(0), "mine1": mine(1), "lumber0": lumber(0), "lumber1": lumber(1), "fishery": fishery(), "post": post(), "clash": clash(),
     }
     for mask in range(16):
         sprites[f"river{mask}"] = ground(path(mask, RIVER))

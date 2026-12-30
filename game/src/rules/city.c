@@ -34,6 +34,11 @@ static bool in_city(const Game *g, int city, int x, int y)
     return map_inside(x, y) && g->tiles[y][x].density && g->tiles[y][x].city == city;
 }
 
+Yield improve_yield(const Tile *t, bool post)
+{
+    return post ? (Yield){.trade = POST_TRADE + (t->river ? POST_RIVER_TRADE : 0)} : IMPROVED_YIELD[t->terrain];
+}
+
 Yield tile_yield(const Tile *t)
 {
     Yield y = TERRAIN_YIELD[t->terrain];
@@ -43,9 +48,10 @@ Yield tile_yield(const Tile *t)
         y.trade += RIVER_YIELD.trade;
     }
     if (t->improved) {
-        y.food += IMPROVED_YIELD[t->terrain].food;
-        y.production += IMPROVED_YIELD[t->terrain].production;
-        y.trade += IMPROVED_YIELD[t->terrain].trade;
+        Yield adds = improve_yield(t, t->post);
+        y.food += adds.food;
+        y.production += adds.production;
+        y.trade += adds.trade;
     }
     if (t->good) {
         y.food += GOOD_YIELD[t->good].food;
@@ -73,8 +79,6 @@ int city_crafts(const Game *g, int city)
 }
 
 static int links_used(const City *c) { return c->links < LINKS_MAX ? c->links : LINKS_MAX; }
-
-Yield improve_yield(const Tile *t) { return IMPROVED_YIELD[t->terrain]; }
 
 void change_add(Game *g, ChangeKind kind, Point at, int city)
 {
@@ -227,9 +231,10 @@ void city_assign_workers(Game *g)
 
 // --- Growing and shrinking ---
 
-// Farms go on any open ground; the rest need the same kind of land.
-static bool suits(int from, int to)
+// Farms go on any open ground, a trading post on any land; the rest need the same kind.
+static bool suits(bool post, int from, int to)
 {
+    if (post) return land_takes_post(to);
     return from == to || (from == T_GRASS && to == T_PLAINS) || (from == T_PLAINS && to == T_GRASS);
 }
 
@@ -257,19 +262,21 @@ static void move_improvement(Game *g, int city, Point from)
     Point at = from;
     EACH_NEAR(c, FIELD_RANGE, x, y) {
         Tile *t = &g->tiles[y][x];
-        if (t->density || t->improved || t->fort || !suits(old->terrain, t->terrain) || !map_buildable(g, x, y)) continue;
+        if (t->density || t->improved || t->fort || !suits(old->post, old->terrain, t->terrain) || !map_buildable(g, x, y)) continue;
         if (city_middle(c, x, y) || city_reaching(g, x, y) != city) continue;
         Yield land = tile_yield(t);
         int dx = x - from.x, dy = y - from.y;
         int score = 1000 + (land.food * 4 + land.production + land.trade) * FERTILE_PULL - (dx * dx + dy * dy);
         if (score > best) best = score, to = t, at = (Point){x, y};
     }
-    old->improved = 0;
+    bool post = old->post;
+    old->improved = old->post = 0;
     if (to) {
         to->improved = 1;
+        to->post = post;
         to->work = 0;
         change_add(g, CHANGE_FARM, at, city);
-    } else if (g->players[c->owner].human) event_add(g, (Event){.kind = EVENT_COVERED, .who = c->owner, .other = NOBODY, .what = city, .foe = old->terrain, .at = from});
+    } else if (g->players[c->owner].human) event_add(g, (Event){.kind = EVENT_COVERED, .who = c->owner, .other = NOBODY, .what = city, .foe = old->terrain, .extra = post, .at = from});
 }
 
 static void build_up(Game *g, int city, Point at)

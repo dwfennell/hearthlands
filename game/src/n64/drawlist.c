@@ -25,6 +25,7 @@ static struct { const void *pixels; uint32_t used; int palette; } places[PLACES]
 static const uint16_t *palettes[PALETTE_PLACES];
 static int next_palette, last_place, last_palette;
 static uint32_t clock_now;
+static bool twice;
 
 static inline void put(uint32_t high, uint32_t low) { list[length++] = (uint64_t)high << 32 | low; }
 
@@ -58,8 +59,9 @@ static void start_list(void)
     }
 }
 
-void drawlist_begin(void)
+void drawlist_begin(bool twice_as_big)
 {
+    twice = twice_as_big;
     turn = (turn + 1) % LISTS;
     list = UncachedAddr(lists[turn]);
     start_list();
@@ -105,8 +107,10 @@ static int place_pixels(const void *pixels, int height)
 void drawlist_add(const void *pixels, const uint16_t *colors, int height, int x, int y)
 {
     assert(PhysicalAddr(pixels) % 8 == 0 && PhysicalAddr(colors) % 8 == 0);
+    int size = twice ? 2 : 1;
+    if (twice) x = x * 2 - SCREEN_W / 2, y = y * 2 - SCREEN_H / 2;
     int left = x < 0 ? 0 : x, top = y < 0 ? 0 : y;
-    if (x <= -PICTURE_W || x >= SCREEN_W || y <= -height || y >= SCREEN_H) return;
+    if (x <= -PICTURE_W * size || x >= SCREEN_W || y <= -height * size || y >= SCREEN_H) return;
     if (length > ROOM - MOST) {
         send();
         rspq_wait();
@@ -118,6 +122,11 @@ void drawlist_add(const void *pixels, const uint16_t *colors, int height, int x,
         put(0xE8000000, 0);
         put(0xF5400000 | 2 << 9 | at * PLACE_WORDS, at << 24 | palette << 20 | 1 << 19 | 1 << 9);
         places[at].palette = palette;
+    }
+    if (twice) {                                    // half a step in the picture for each pixel
+        put(0xE4000000 | (x + PICTURE_W * 2) << 14 | (y + height * 2) << 2, at << 24 | left << 14 | top << 2);
+        put((left - x) << 20 | (top - y) << 4, 1 << 25 | 1 << 9);
+        return;
     }
     // Copy mode counts the last pixel in, and takes four at a time.
     put(0xE4000000 | (x + PICTURE_W - 1) << 14 | (y + height - 1) << 2, at << 24 | left << 14 | top << 2);

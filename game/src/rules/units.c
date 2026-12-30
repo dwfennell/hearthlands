@@ -297,7 +297,7 @@ int unit_found(Game *g, int unit)
     Tile *t = &g->tiles[u->at.y][u->at.x];
     t->density = 1;
     t->city = city;
-    t->worked = t->ruins = t->improved = t->work = t->fort = t->castle = 0;
+    t->worked = t->ruins = t->improved = t->post = t->work = t->fort = t->castle = 0;
     t->claimed = ++g->claims;
     u->active = false;
     event_add(g, (Event){.kind = EVENT_FOUNDED, .who = u->owner, .other = NOBODY, .what = city, .at = u->at});
@@ -350,7 +350,13 @@ static bool can_dig(const Game *g, int unit)
 bool unit_can_improve(const Game *g, int unit)
 {
     const Tile *t = &g->tiles[g->units[unit].at.y][g->units[unit].at.x];
-    return can_dig(g, unit) && !t->improved && !t->fort;
+    return can_dig(g, unit) && (!t->improved || t->post) && !t->fort;
+}
+
+bool unit_can_post(const Game *g, int unit)
+{
+    const Tile *t = &g->tiles[g->units[unit].at.y][g->units[unit].at.x];
+    return can_dig(g, unit) && land_takes_post(t->terrain) && !t->post && !t->fort;
 }
 
 bool unit_can_fort(const Game *g, int unit)
@@ -369,13 +375,14 @@ void unit_order(Game *g, int unit, Order order)
 {
     Unit *u = &g->units[unit];
     if (order == ORDER_IMPROVE && !unit_can_improve(g, unit)) return;
+    if (order == ORDER_POST && !unit_can_post(g, unit)) return;
     if (order == ORDER_ROAD && !unit_can_road(g, unit)) return;
     if (order == ORDER_FORT && !unit_can_fort(g, unit)) return;
     if (order != u->order && order != ORDER_AUTO) g->tiles[u->at.y][u->at.x].work = 0;
     if (order == ORDER_AUTO) u->automatic = 1;
     if (order == ORDER_NONE) u->automatic = 0;
     u->order = order;
-    if (order == ORDER_IMPROVE || order == ORDER_ROAD || order == ORDER_FORT) u->moves = 0;
+    if (order == ORDER_IMPROVE || order == ORDER_POST || order == ORDER_ROAD || order == ORDER_FORT) u->moves = 0;
 }
 
 // One stretch of a long road: on to the next bare tile, which is dug when the turn ends.
@@ -395,7 +402,7 @@ void unit_route(Game *g, int unit)
 static void dig(Game *g, Unit *u)
 {
     Tile *t = &g->tiles[u->at.y][u->at.x];
-    bool fort = u->order == ORDER_FORT, road = !fort && u->order != ORDER_IMPROVE;
+    bool fort = u->order == ORDER_FORT, post = u->order == ORDER_POST, road = !fort && !post && u->order != ORDER_IMPROVE;
     Order after = u->order == ORDER_ROUTE ? ORDER_ROUTE : u->automatic ? ORDER_AUTO : ORDER_NONE;
     if (t->density || (road && (t->road || t->river))) { u->order = after; return; }
     if (++t->work < (road ? ROAD_TURNS : fort ? FORT_TURNS : IMPROVE_TURNS)) return;
@@ -404,9 +411,12 @@ static void dig(Game *g, Unit *u)
         change_add(g, CHANGE_ROAD, u->at, t->city == NO_CITY ? 0 : t->city);
     } else if (fort) {                              // on what was a farm or a mine, if there was one
         t->fort = 1;
-        t->improved = 0;
+        t->improved = t->post = 0;
         t->castle = tech_known(g, u->owner, CASTLE_TECH);
-    } else t->improved = 1;
+    } else {
+        t->improved = 1;
+        t->post = post;
+    }
     t->work = 0;
     u->order = after;
 }
@@ -426,7 +436,7 @@ void units_refresh(Game *g)
     for (int i = 0; i < g->unit_count; i++) {
         Unit *u = &g->units[i];
         if (!u->active) continue;
-        if (u->order == ORDER_IMPROVE || u->order == ORDER_ROAD || u->order == ORDER_ROUTE || u->order == ORDER_FORT) dig(g, u);
+        if (u->order == ORDER_IMPROVE || u->order == ORDER_POST || u->order == ORDER_ROAD || u->order == ORDER_ROUTE || u->order == ORDER_FORT) dig(g, u);
         if (!u->acted) {
             int heal = at_home(g, u) || g->tiles[u->at.y][u->at.x].fort ? HEAL_CITY : HEAL_FIELD;
             if (wonder_holder(g, W_HOSPITAL) == u->owner) heal *= HOSPITAL_TIMES;

@@ -54,7 +54,7 @@ int tech_cost(const Game *g, int tech)
 {
     (void)g;
     int cost = TECHNOLOGIES[tech].cost;
-    return cost * (100 + cost * TECH_SLOPE / 100) / 100;
+    return cost * (TECH_FIRST + cost * TECH_SLOPE / 100) / 100;
 }
 
 int tech_progress(const Game *g, int player)

@@ -69,8 +69,9 @@ void help_page(HelpPage *p, const Game *g, int topic)
         say(p, "More trade, ways to other cities and temples make room for more people.");
         break;
     case HELP_LAND:
-        say(p, "People work land near their houses. The card in the corner says whose it is.");
-        say(p, "Workers build farms, mines and more. A marker shows where.");
+        say(p, "People work land near their houses. The card says whose it is.");
+        say(p, "Workers build farms and mines. A marker shows where.");
+        say(p, "Or trading posts: %d trade, %d on a river.", POST_TRADE, POST_TRADE + POST_RIVER_TRADE);
         say(p, "Everyone goes twice as far along roads and rivers.");
         say(p, "Each city joined by road or river brings %d trade, up to %d cities.", LINK_TRADE, LINKS_MAX);
         break;
@@ -109,6 +110,7 @@ void help_page(HelpPage *p, const Game *g, int topic)
         button(p, "R:next city or unit, next turn");
         button(p, "Z:hold, or wait a turn");
         button(p, "C:look around the map");
+        button(p, "D-pad:closer, or your cities");
         button(p, "L:this menu");
         button(p, "START:end the turn at once");
         button(p, "");

@@ -39,7 +39,7 @@ int main(void)
     printf(",\n\"techs\": [");
     for (int i = 0; i < COUNT(techs); i++) {
         int cost = techs[i].cost;                   // as in tech_cost
-        printf("%s{\"name\": \"%s\", \"cost\": %d, \"needs\": [\"%s\", \"%s\"]}", i ? ", " : "", techs[i].name, cost * (100 + cost * TECH_SLOPE / 100) / 100, tech(techs[i].needs[0]), tech(techs[i].needs[1]));
+        printf("%s{\"name\": \"%s\", \"cost\": %d, \"needs\": [\"%s\", \"%s\"]}", i ? ", " : "", techs[i].name, cost * (TECH_FIRST + cost * TECH_SLOPE / 100) / 100, tech(techs[i].needs[0]), tech(techs[i].needs[1]));
     }
     printf("],\n\"peoples\": [");
     for (int i = 0; i < COUNT(peoples); i++) printf("%s{\"name\": \"%s\", \"amount\": %d, \"good_at\": \"%s\", \"way\": \"%s\"}", i ? ", " : "", peoples[i].name, peoples[i].amount, peoples[i].good_at, peoples[i].way);
@@ -52,7 +52,7 @@ int main(void)
     printf(",\n\"DOM_LAND\": %d, \"DOM_LAND_LARGE\": %d, \"DOM_ISLANDS\": %d, \"DOM_ISLANDS_LARGE\": %d, \"DOM_CONTINENTS\": %d, \"DOM_CONTINENTS_LARGE\": %d", dominion[0][0], dominion[0][1], dominion[1][0], dominion[1][1], dominion[2][0], dominion[2][1]);
     for (int i = 0; i < 3; i++) printf(", \"QUIET%d\": %d, \"GRACE%d\": %d, \"GOLD%d\": %d", i, quiet[i], i, grace[i], i, gold[i]);
     N(LAST_TURN); N(CITY_SPACING); N(FIELD_RANGE); N(CONTENT_BASE); N(CONTENT_TEMPLE); N(CONTENT_LANDMARK); N(CONTENT_LINK); N(LINKS_MAX);
-    N(DRY_POPULATION); N(SETTLER_PEOPLE); N(SETTLER_CITY_MIN); N(BUY_GOLD); N(BUY_WONDER); N(BUY_FEE); N(WEALTH_PERCENT); N(IMPROVE_TURNS);
+    N(DRY_POPULATION); N(SETTLER_PEOPLE); N(SETTLER_CITY_MIN); N(BUY_GOLD); N(BUY_WONDER); N(BUY_FEE); N(WEALTH_PERCENT); N(IMPROVE_TURNS); N(POST_TRADE); N(POST_RIVER_TRADE);
     N(ROAD_TURNS); N(FORT_TURNS); N(LINK_TRADE); N(GOODS_SAVE); N(HELP_PRODUCTION); N(TOUCHING_TRADE); N(FREE_UNITS); N(UNIT_LIMIT); N(START_GOLD);
     N(HEALTH); N(WOUND); N(HURT_PERCENT); N(COVER_PERCENT); N(RIVER_PERCENT); N(HOUSES_PERCENT); N(WALLS_PERCENT); N(FORT_PERCENT); N(CASTLE_PERCENT);
     N(FORTIFY_PERCENT); N(VETERAN_PERCENT); N(VETERAN_WINS); N(ELITE_PERCENT); N(ELITE_WINS); N(SPEAR_PERCENT); N(SIEGE_PERCENT); N(HEAL_CITY); N(HEAL_FIELD); N(PLUNDER_GOLD); N(CAPTURE_KEEPS);

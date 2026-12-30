@@ -306,8 +306,8 @@ void hud_draw_cities(const Game *g, Camera cam)
         snprintf(label, sizeof label, "%s%s %d", player_capital(g, c->name / 16) == i ? "*" : "", city_name(g, i), c->population);
         int width = small_width(label);
         map_view_place(cam, c->center.x, c->center.y, &x, &y);
-        x += 16 - width / 2;
-        y += 15;
+        x += (cam.close ? 32 : 16) - width / 2;
+        y += cam.close ? 30 : 15;
         box(x - 2, y - 1, x + width + 2, y, team(TEAM, c->owner));
         shape(GLASS, x - 3, y, x + width + 3, y + 10, BOTTOM_LEFT | BOTTOM_RIGHT, 2, team(TEAM_DARK, c->owner));
         if (c->damage) {

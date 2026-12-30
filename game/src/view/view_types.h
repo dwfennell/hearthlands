@@ -4,7 +4,7 @@
 
 #include "../rules/types.h"
 
-typedef struct { float x, y; } Camera;                              // the tile at screen center
+typedef struct { float x, y; bool close; } Camera;                  // the tile at screen center; close: everything twice as big
 
 #define MAX_ANIMS 16
 typedef struct { Point at; float progress; } BuildAnim;             // progress 0 to 1

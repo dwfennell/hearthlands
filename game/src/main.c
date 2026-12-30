@@ -62,6 +62,7 @@ static Input read_input(int passing_to)
     joypad_inputs_t in = joypad_get_inputs(port);
     return (Input){
         .dir = {axis(in.stick_x, held.d_right, held.d_left), axis(-in.stick_y, held.d_down, held.d_up)},
+        .pad = {held.d_right - held.d_left, held.d_down - held.d_up},
         .pan = {held.c_right - held.c_left, held.c_down - held.c_up},
         .a = pressed.a, .b = pressed.b, .r = pressed.r, .start = pressed.start,
         .l = pressed.l, .z = pressed.z, .hurry = held.b || held.start,

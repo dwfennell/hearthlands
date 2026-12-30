@@ -17,7 +17,7 @@ SummerCart64.
 - **Cities that spread by themselves.** Houses leave rivers and farms free, wrap
   around hills and grow denser as people move in.
 - **20 kinds of unit, 12 buildings, 21 technologies.** Workers add farms, mines,
-  lumber camps and fisheries, and lay roads. Everyone goes twice as far
+  lumber camps, fisheries or trading posts, and lay roads. Everyone goes twice as far
   along roads and rivers, and cities joined by either trade with each other.
 - **Forts and castles** to hold a pass or a border, built by workers.
 - **Wheat, horses and iron** worth settling for: more food, or cheaper soldiers.
@@ -74,8 +74,9 @@ On other systems, open `game/game.z64` in Ares.
 
 | N64 | `./play` keyboard | What it does |
 |---|---|---|
-| Stick or D-pad | Arrows (two together for a diagonal) | Move the cursor, or point where the selected unit should go |
+| Stick | Arrows (two together for a diagonal) | Move the cursor, or point where the selected unit should go |
 | C-buttons | W A S D | Look around the map |
+| D-pad | I J K L | Up and down: closer or further. Left and right: your cities |
 | A | Space | Go where you point; select; open a unit's orders or a city |
 | B | X | Cancel, let go or go back; hold to hurry the rivals |
 | R | R | Next idle city, then the next unit that needs you, then "Next turn?": again ends the turn; in a city, buy |

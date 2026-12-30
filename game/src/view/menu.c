@@ -79,11 +79,23 @@ static void worker_orders(Menu *m, const Game *g, int unit)
     const Tile *here = &g->tiles[u->at.y][u->at.x];
     if (here->density) SAY(m->info[0], "Can't build on houses. Go to marked land.");
     else if (land_for_houses(g, u->at)) SAY(m->info[0], "Houses will go here. Farm further out.");
-    else if (unit_can_improve(g, unit) && !land_needs_work(g, u->at)) SAY(m->info[0], "Nobody works this land yet.");
-    if (!here->density && !here->improved && !here->fort && !unit_aboard(g, unit))
+    else if (unit_can_improve(g, unit) && !here->worked) SAY(m->info[0], "Nobody works this land yet.");
+    if (!here->density && !here->improved && !here->fort && !unit_aboard(g, unit)) {
         menu_add(m, DO_IMPROVE, unit_can_improve(g, unit) && u->moves, "Build a %s", improve_name(here));
+        if (land_takes_post(here->terrain)) menu_add(m, DO_POST, unit_can_post(g, unit) && u->moves, "Build a trading post");
+    }
     if (here->density && g->cities[here->city].owner == u->owner) menu_add(m, DO_HELP, true, "Help %s", city_name(g, here->city));
     if (!here->density && !here->road && !here->river && !unit_aboard(g, unit)) menu_add(m, DO_ROAD, unit_can_road(g, unit) && u->moves, "Build a road here");
+}
+
+// What is there can be changed. This comes late in the list, so that nobody does it by accident.
+static void change_orders(Menu *m, const Game *g, int unit)
+{
+    const Unit *u = &g->units[unit];
+    const Tile *here = &g->tiles[u->at.y][u->at.x];
+    if (!here->improved || here->fort || here->density || unit_aboard(g, unit)) return;
+    if (here->post) menu_add(m, DO_IMPROVE, unit_can_improve(g, unit) && u->moves, "Change to a %s", improve_name(here));
+    else if (land_takes_post(here->terrain)) menu_add(m, DO_POST, unit_can_post(g, unit) && u->moves, "To a trading post");
 }
 
 static void great_orders(Menu *m, const Game *g, int unit)
@@ -168,15 +180,16 @@ static void describe_order(Menu *m, const Game *g, int unit)
         if (line->on) SAY(m->note, "A new city, right here.");
         else SAY(m->note, "Needs open land, %d tiles from other cities.", CITY_SPACING);
         break;
-    case DO_IMPROVE:
-        yield_words(gives, sizeof gives, improve_yield(here));
-        if (line->on) SAY(m->note, "+%s. Takes %d turns.", gives, IMPROVE_TURNS);
+    case DO_IMPROVE: case DO_POST:
+        yield_words(gives, sizeof gives, improve_yield(here, value == DO_POST));
+        if (line->on && here->improved) SAY(m->note, "+%s, not the %s. %d turns.", gives, built_name(here), IMPROVE_TURNS);
+        else if (line->on) SAY(m->note, "+%s. Takes %d turns.", gives, IMPROVE_TURNS);
         else SAY(m->note, u->moves ? "Not on this land." : "No moves left this turn.");
         break;
     case DO_ROAD: SAY(m->note, "Everyone goes twice as far along roads."); break;
     case DO_FORT: {
         int percent = tech_known(g, u->owner, CASTLE_TECH) ? CASTLE_PERCENT : FORT_PERCENT;
-        if (here->improved) SAY(m->note, "+%d%% defense, %d turns, replaces the %s", percent, FORT_TURNS, improve_name(here));
+        if (here->improved) SAY(m->note, "+%d%% defense, %d turns, replaces the %s", percent, FORT_TURNS, built_name(here));
         else SAY(m->note, "+%d%% defense for whoever is in it. %d turns.", percent, FORT_TURNS);
         break;
     }
@@ -216,14 +229,15 @@ void menu_orders(Menu *m, const Game *g, int unit)
     if (!m->info[0][0] && u->type == U_SETTLER) SAY(m->info[0], "Rivers and the sea make good homes.");
     if (!m->info[0][0] && u->type == U_WORKER) SAY(m->info[0], "Farms, mines and roads.");
     if ((u->type == U_SCOUT || boat) && !unit_aboard(g, unit)) menu_add(m, DO_AUTO, true, "Explore by itself");
-    if (u->type == U_WORKER && unit_can_fort(g, unit))              // below, so that nobody loses a farm by pressing A
-        menu_add(m, DO_FORT, u->moves, "Build a %s", tech_known(g, u->owner, CASTLE_TECH) ? "castle" : "fort");
     if (!unit_is_civilian(u->type)) {
         menu_add(m, DO_FORTIFY, true, boat ? "Hold until called" : "Hold and dig in");
         if (u->damage) menu_add(m, DO_HEAL, true, "Rest until healed");
         add_upgrades(m, g, unit);
     }
     menu_add(m, DO_GOTO, u->moves, "Go to...");
+    if (u->type == U_WORKER && unit_can_fort(g, unit))              // below, so that nobody loses a farm by pressing A
+        menu_add(m, DO_FORT, u->moves, "Build a %s", tech_known(g, u->owner, CASTLE_TECH) ? "castle" : "fort");
+    if (u->type == U_WORKER) change_orders(m, g, unit);
     if (unit_is_civilian(u->type)) menu_add(m, DO_FORTIFY, true, "Hold until called");
     menu_add(m, DO_SKIP, true, "Wait this turn");
     if (u->type == U_WORKER && !unit_aboard(g, unit)) menu_add(m, DO_AUTO, true, "Work by themselves");

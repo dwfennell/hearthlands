@@ -139,6 +139,23 @@ static void bench_world(const char *name, int map, int world, int turns)
         bench_frame(&pan, start, player, (Camera){way, map_size / 2}, NULL);
     }
     bench_say("scrolling", &pan);
+    // Up close everything is drawn at twice the size.
+    BenchTimes close = {0}, close_pan = {0};
+    Camera near = {cam.x, cam.y, .close = true};
+    bench_whole(player, near);
+    for (int i = 0; i < 60; i++) {
+        uint32_t start = bench_ready = TICKS_READ();
+        snprintf(shot, sizeof shot, "%s-close", name);
+        if (i == 30) auto_shot = shot;
+        bench_frame(&close, start, player, near, NULL);
+        if (i == 30) close = (BenchTimes){0};
+    }
+    bench_say("close", &close);
+    for (int i = 0; i < 180; i++) {
+        uint32_t start = bench_ready = TICKS_READ();
+        bench_frame(&close_pan, start, player, (Camera){i / 180.0f * map_size, map_size / 2, .close = true}, NULL);
+    }
+    bench_say("close scrolling", &close_pan);
     memset(auto_longest, 0, sizeof auto_longest);
     memset(auto_thought, 0, sizeof auto_thought);
     memset(auto_thinking, 0, sizeof auto_thinking);

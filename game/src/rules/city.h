@@ -8,7 +8,8 @@ typedef struct { int8_t food, production, trade; } Yield;
 typedef enum { LIMIT_NONE, LIMIT_CONTENT, LIMIT_WATER } CityLimit;
 
 Yield tile_yield(const Tile *t);                // what a citizen working it brings in
-Yield improve_yield(const Tile *t);             // what improving it adds
+Yield improve_yield(const Tile *t, bool post);  // what improving it adds, or a trading post there
+static inline bool land_takes_post(int terrain) { return terrain >= T_GRASS && terrain <= T_HILLS; }
 bool city_middle(const City *c, int x, int y);   // beside the center: kept for houses, not farms
 bool city_has(const City *c, BuildingType b);
 void city_helpers(const Game *g, bool helped[MAX_CITIES]);   // which ones have workers in town, lending a hand

@@ -71,3 +71,5 @@ const char *improve_name(const Tile *t)
     static const char *NAMES[] = {"", "fishery", "farm", "farm", "lumber camp", "mine", ""};
     return NAMES[t->terrain];
 }
+
+const char *built_name(const Tile *t) { return t->post ? "trading post" : improve_name(t); }

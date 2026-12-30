@@ -75,7 +75,7 @@ TESTS = $(patsubst tests/%.c,$(HOST)/%,$(wildcard tests/test_*.c))
 test: $(TESTS)
 	@fail=0; for t in $(TESTS); do echo "== $$t"; $$t || fail=1; done; exit $$fail
 
-$(HOST)/%: tests/%.c $(PURE) $(wildcard src/*/*.h) tests/check.h tests/world.h
+$(HOST)/%: tests/%.c $(PURE) $(wildcard src/*/*.h) $(wildcard tests/*.h)
 	@mkdir -p $(dir $@)
 	cc $(HOST_FLAGS) -o $@ $< $(PURE) -lm
 

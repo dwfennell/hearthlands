@@ -49,9 +49,9 @@
 #define CRAFT_TRADE 1
 #endif
 #define HELP_PRODUCTION 2           // from workers who stay in town, one team for each city
-#define STORE_BASE 6                // food needed to grow: base + a share of population
+#define STORE_BASE 8                // food needed to grow: base + a share of population
 #ifndef STORE_PERCENT
-#define STORE_PERCENT 200           // that share, in percent
+#define STORE_PERCENT 350           // that share, in percent
 #endif
 #define DENSITY_MAX 3
 #define WIDE_UP 3                   // a wide city builds up once in this many times
@@ -74,6 +74,10 @@
 #define IMPROVE_TABLE { \
     [T_COAST] = {2, 0, 0}, [T_GRASS] = {2, 0, 0}, [T_PLAINS] = {2, 0, 0}, \
     [T_FOREST] = {0, 2, 0}, [T_HILLS] = {0, 3, 0} }
+// Or a trading post, on any of these but the coast. Everywhere they lose to farms and mines, and
+// 3 on any land made farms pointless: this way it matters where they are.
+#define POST_TRADE 2
+#define POST_RIVER_TRADE 2          // more on a river
 #define LINK_TRADE 2                // in a city, for each one joined to it by road or river, up to LINKS_MAX
 
 // Found here and there on the map. A city that works the tile holds what is there, and
@@ -135,10 +139,10 @@ typedef struct { const char *name; uint8_t bonus, amount; const char *good_at, *
 extern const PeopleInfo PEOPLE[PEOPLES];
 #define PEOPLE_TABLE { \
     [ASHFOLK]     = {"Ashfolk", BONUS_ATTACK, 15, "Soldiers attack harder", "Raids early, and burns houses"}, \
-    [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 30, "Cities earn more gold", "Would rather trade than fight"}, \
-    [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 10, "Cities learn faster", "Races to learn everything"}, \
+    [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 22, "Cities earn more gold", "Would rather trade than fight"}, \
+    [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 20, "Cities learn faster", "Races to learn everything"}, \
     [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 6, "Cities make things faster", "A few tall cities, and wonders"}, \
-    [SUNFIELDERS] = {"Sunfielders", BONUS_SETTLING, 25, "Settlers and workers cost less", "Settles every open place"}, \
+    [SUNFIELDERS] = {"Sunfielders", BONUS_SETTLING, 16, "Settlers and workers cost less", "Settles every open place"}, \
     [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 40, "Soldiers defend harder", "Slow to anger, slow to forgive"} }
 
 // Governments, in percent.
@@ -251,7 +255,7 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 #define DOMINION_TABLE {[WORLD_LAND] = {45, 36}, [WORLD_ISLANDS] = {32, 25}, [WORLD_CONTINENTS] = {45, 36}}
 #endif
 #ifndef EXHIBITION_COST
-#define EXHIBITION_COST 2100
+#define EXHIBITION_COST 3600
 #endif
 
 #ifndef GALLEY_DEFENSE
@@ -360,9 +364,10 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
 #define GREAT_GROWTH 2
 #define GREAT_SCIENCE 2             // times as much when it goes to science
 
-// The real cost is cost x (100 + cost x slope / 100) / 100: later ideas take much longer.
+// The real cost is cost x (first + cost x slope / 100) / 100: later ideas take much longer.
+#define TECH_FIRST 30
 #ifndef TECH_SLOPE
-#define TECH_SLOPE 270
+#define TECH_SLOPE 140
 #endif
 typedef struct { uint16_t cost; uint8_t needs[2]; const char *name; } TechInfo;
 #define TECH_TABLE { \

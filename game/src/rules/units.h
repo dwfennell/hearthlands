@@ -35,6 +35,7 @@ void unit_reveal(Game *g, int player, Point around, int range);
 void unit_look(Game *g, int unit);                          // reveals, and meets other players
 void units_see(Game *g);                                    // works out what everyone sees now
 bool unit_can_improve(const Game *g, int unit);
+bool unit_can_post(const Game *g, int unit);               // a trading post, also in place of what is there
 bool unit_can_fort(const Game *g, int unit);         // or make a castle of one
 bool unit_can_road(const Game *g, int unit);
 void unit_order(Game *g, int unit, Order order);

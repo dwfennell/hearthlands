@@ -70,6 +70,7 @@ typedef struct {
     uint16_t claimed;       // built: order it was built in; ruins: turn it fell; else 0
     uint8_t good : 2;       // what can be found here, a Good
     uint8_t hut : 1, camp : 1;          // a village with a gift; where raiders come from
+    uint8_t post : 1;                   // improved: a trading post, not the farm or mine that the land is good for
 } Tile;
 
 typedef struct {
@@ -86,7 +87,8 @@ typedef struct {
 } City;
 
 typedef enum { ORDER_NONE, ORDER_FORTIFY, ORDER_IMPROVE, ORDER_ROAD, ORDER_AUTO, ORDER_SLEEP, ORDER_GOTO, ORDER_ROUTE, ORDER_FORT,
-               ORDER_TRADE, ORDER_SUPPLY } Order;       // a caravan on its way to trade, or to help with a wonder
+               ORDER_TRADE, ORDER_SUPPLY,          // a caravan on its way to trade, or to help with a wonder
+               ORDER_POST } Order;
 
 // A land unit on a sea tile is aboard the boat there.
 // All zeros after `active` is a healthy settler of the first player.

@@ -37,12 +37,12 @@
 #define AUTO_SIZE 0
 #endif
 
-typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_ROAD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME } Sight;
+typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME } Sight;
 
 typedef struct {
     float at;               // seconds since power-on, or with SIGHTS since the last step
     const char *label;
-    Point dir, pan;         // held until the next step
+    Point dir, pan, pad;    // held until the next step
     bool a, b, r, l, z, start;
     bool mash;              // Start every frame until the next step, hurrying
     bool shot;              // write this frame to the log as a picture
@@ -116,7 +116,8 @@ static const AutoStep AUTO_STEPS[] = {
 #else
     REST(1, SIGHT_VILLAGE, "early"), LOOK(SIGHT_VILLAGE, "village"), PLAY,
     REST(5, SIGHT_CAMP, "camps"), LOOK(SIGHT_CAMP, "camp"), PLAY,
-    REST(40, SIGHT_RAIDER, "raids"), LOOK(SIGHT_ROAD, "road"), LOOK(SIGHT_RAIDER, "raider"), LOOK(SIGHT_GOOD, "good"), PLAY,
+    REST(40, SIGHT_RAIDER, "raids"), LOOK(SIGHT_ROAD, "road"), LOOK(SIGHT_RAIDER, "raider"), LOOK(SIGHT_GOOD, "good"), LOOK(SIGHT_POST, "post"),
+    {0.3f, "closer", .pad = {0, -1}}, {1, "post-close", .shot = true}, {0.3f, "further", .pad = {0, 1}}, PLAY,
     REST(45, SIGHT_GREAT, "born"), LOOK(SIGHT_GREAT, "great"), {0.3f, "orders", .a = true}, {0.6f, "great-orders", .shot = true}, {1, "back", .b = true}, PLAY,
     REST(66, SIGHT_CARAVAN, "trade"), LOOK(SIGHT_CARAVAN, "caravan"), {0.3f, "orders", .a = true}, {0.6f, "caravan-orders", .shot = true}, {1, "back", .b = true}, PLAY,
     REST(80, SIGHT_WONDER, "late"), LOOK(SIGHT_WONDER, "wonder"), LOOK(SIGHT_LAWS, "laws"),
@@ -141,13 +142,13 @@ static const AutoStep AUTO_STEPS[] = {
     PICTURE(17, "setup-0"), TAP(19, "next", .a = true), PICTURE(19.3f, "setup-1"), TAP(21, "next", .a = true), PICTURE(21.3f, "setup-2"),
     TAP(23, "next", .a = true), PICTURE(23.3f, "setup-3"), TAP(25, "next", .a = true), PICTURE(25.3f, "setup-4"), TAP(27, "next", .a = true), PICTURE(27.3f, "setup-5"),
     TAP(29, "down", .dir = {0, 1}), PICTURE(29.4f, "setup-rival"), {31, "begin", .start = true},
-    TAP(33, "point", .dir = {1, 1}), PICTURE(33.5f, "aim"), TAP(35.5f, "point", .dir = {1, 0}), PICTURE(36, "aim-side"), TAP(38, "point", .dir = {0, -1}), PICTURE(38.5f, "aim-up"),
+    TAP(33, "point", .dir = {1, 1}), PICTURE(33.5f, "aim"), TAP(35.5f, "point", .dir = {1, 0}), PICTURE(36, "aim-side"), TAP(38, "point", .dir = {0, -1}), PICTURE(38.5f, "aim-up"), TAP(39.2f, "closer", .pad = {0, -1}), PICTURE(39.6f, "aim-close"),
     {40, "undo", .b = true}, {40.3f, "undo", .b = true}, {40.6f, "undo", .b = true}, {41, "orders", .a = true}, PICTURE(41.6f, "orders-settler"), {43.6f, "back", .b = true},
     {44, "next", .r = true}, {44.4f, "next", .r = true}, {45, "orders", .a = true}, PICTURE(45.6f, "orders-warrior"),
     TAP(47.6f, "down", .dir = {0, 1}), TAP(47.9f, "down", .dir = {0, 1}), PICTURE(48.3f, "orders-upgrade"), {50.3f, "back", .b = true},
     {50.7f, "next", .r = true}, {51.1f, "next", .r = true}, PICTURE(51.6f, "next-turn"), {53.6f, "end", .r = true}, PICTURE(56, "turn-2"),
     {58, "robot", .robot = 1, .mash = true}, {82, "rest", .robot = -1}, {85, "close", .b = true}, {85.4f, "close", .b = true}, {85.8f, "close", .b = true},
-    PICTURE(86.5f, "later"), {88.5f, "next", .r = true}, {89, "close", .b = true}, {89.4f, "next", .r = true}, {90, "orders", .a = true}, PICTURE(90.6f, "orders-later"), {92.6f, "done"},
+    PICTURE(86.5f, "later-close"), TAP(87.4f, "back", .pad = {0, 1}), PICTURE(87.8f, "later"), {88.5f, "next", .r = true}, {89, "close", .b = true}, {89.4f, "next", .r = true}, {90, "orders", .a = true}, PICTURE(90.6f, "orders-later"), {92.6f, "done"},
 };
 #elif defined(AUTO_TOUR)
 // "make AUTOPLAY=1 TOUR=1" shows the land, a worker's orders and the tree.
@@ -161,6 +162,7 @@ static const AutoStep AUTO_STEPS[] = {
     {29.5f, "close", .b = true},
     {30, "hold", .worker = true},
     {30.5f, "next", .r = true},
+    {31, "pick", .a = true},
     {31.5f, "land-worker", .shot = true},
     {33.5f, "orders", .a = true},
     {34, "land-orders", .shot = true},
@@ -282,6 +284,7 @@ static Input autoplay(void)
     in.hurry = now.mash;
     in.dir = now.dir;
     in.pan = now.pan;
+    in.pad = now.pad;
     return in;
 }
 
@@ -297,6 +300,7 @@ static bool auto_is(const Game *g, int what, Point at)
     case SIGHT_GOOD: return t->good && t->worked && !t->density;
     case SIGHT_ROAD:                        // that leads over a corner
         return t->road && at.x + 1 < map_size && at.y + 1 < map_size && t[MAP_MAX + 1].road && !t[1].road && !t[MAP_MAX].road && !t[1].density && !t[MAP_MAX].density;
+    case SIGHT_POST: return t->post && t->city != NO_CITY && g->cities[t->city].owner == 0;
     case SIGHT_FORT: return (t->castle || t->fort) && (t->visible & 1) && unit < 0 && !t->density;
     case SIGHT_WONDER: for (int w = 0; w < WONDERS; w++) { Point spot; if (wonder_spot(g, w, &spot) && spot.x == at.x && spot.y == at.y) return true; } return false;
     case SIGHT_LAWS: for (int w = W_HALL; w < WONDERS; w++) { Point spot; if (wonder_spot(g, w, &spot) && spot.x == at.x && spot.y == at.y) return true; } return false;

@@ -1115,6 +1115,17 @@ static bool man_fort(Game *g, int unit)
     return walk(g, unit, field);
 }
 
+#define FED 2                       // spare food that is enough to trade instead
+
+// A trading post rather than a farm or a mine: on rivers, unless the city is short of food,
+// and where more food could not make it grow.
+static bool wants_post(const Game *g, const Tile *t)
+{
+    const City *c = &g->cities[t->city];
+    bool farm = t->terrain == T_GRASS || t->terrain == T_PLAINS;
+    return land_takes_post(t->terrain) && ((t->river && c->food >= FED) || (farm && city_limit(g, c) != LIMIT_NONE));
+}
+
 // Worked land with no farm, mine or fort yet.
 static bool wants_work(const Game *g, int player, int x, int y)
 {
@@ -1248,14 +1259,14 @@ static bool work(Game *g, int unit)
     static PathField field;
     static Point goals[MAP_MAX * MAP_MAX];
     Unit *u = &g->units[unit];
-    if (u->order == ORDER_IMPROVE || u->order == ORDER_ROAD || u->order == ORDER_FORT || !u->moves) return false;
+    if (u->order == ORDER_IMPROVE || u->order == ORDER_POST || u->order == ORDER_ROAD || u->order == ORDER_FORT || !u->moves) return false;
     if (enemy_near(g, u->owner, u->at, 3)) return go_home(g, unit);
     if (road_wanted(u->at.x, u->at.y) && unit_can_road(g, unit)) {
         unit_order(g, unit, ORDER_ROAD);
         return false;
     }
     if (wants_work(g, u->owner, u->at.x, u->at.y) && unit_can_improve(g, unit)) {
-        unit_order(g, unit, ORDER_IMPROVE);
+        unit_order(g, unit, wants_post(g, &g->tiles[u->at.y][u->at.x]) ? ORDER_POST : ORDER_IMPROVE);
         return false;
     }
     if (fort_wanted(u->at) && unit_can_fort(g, unit)) {

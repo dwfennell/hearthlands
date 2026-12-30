@@ -210,7 +210,7 @@ static bool wait_to_move_on(Player *p, const Game *g, Input in, float dt)
 {
     if (p->moving_on <= 0) return false;
     bool held = in.dir.x || in.dir.y, fresh = p->moving_on == MOVE_ON_WAIT;
-    bool looks = in.pan.x || in.pan.y || in.b;
+    bool looks = in.pan.x || in.pan.y || in.pad.x || in.pad.y || in.b;
     if (in.a || in.r || in.l || in.z || in.start || (held && !fresh) || (looks && (p->selected >= 0 || next_city(p, g) < 0))) { p->moving_on = 0; return false; }
     if (looks) { p->moving_on = LOOK_WAIT; return false; }
     if (held) return true;
@@ -296,6 +296,7 @@ static void obey(Player *p, Game *g, int action)
     switch ((UnitAction)action) {
     case DO_FOUND: { int city = unit_found(g, unit); if (city >= 0) { open_city(p, g, city); move_on(p, g); return; } break; }
     case DO_IMPROVE: unit_order(g, unit, ORDER_IMPROVE); break;
+    case DO_POST: unit_order(g, unit, ORDER_POST); break;
     case DO_FORT: unit_order(g, unit, ORDER_FORT); break;
     case DO_ROAD: unit_order(g, unit, ORDER_ROAD); break;
     case DO_AUTO: unit_order(g, unit, ORDER_AUTO); if (u->type == U_WORKER) ai_worker(g, unit); else ai_scout(g, unit); break;       // boats look around too
@@ -747,7 +748,45 @@ static void greet(Player *p, const Game *g)
 // The city and orders screens have a list on the right, so what they are about goes to the left of it.
 Camera player_camera(const Player *p)
 {
-    return (Camera){p->focus.cam.x + ASIDE_X * p->aside, p->focus.cam.y + ASIDE_Y * p->aside};
+    bool close = p->close && p->screen != SCREEN_CITY;          // a city shows all the land it can reach
+    float aside = close ? p->aside / 2 : p->aside;
+    return (Camera){p->focus.cam.x + ASIDE_X * aside, p->focus.cam.y + ASIDE_Y * aside, close};
+}
+
+// Puts the cursor on the next of the player's cities, or the one before. From open land it
+// starts at the nearest.
+static void visit_city(Player *p, const Game *g, int by)
+{
+    int from = my_city_at(g, p->focus.cursor), to = -1;
+    if (from >= 0) {
+        for (to = from; ; ) {
+            to = (to + by + g->city_count) % g->city_count;
+            if (g->cities[to].owner == g->now) break;               // at the latest, itself
+        }
+    } else {
+        int nearest = 0;
+        for (int i = 0; i < g->city_count; i++) {
+            int dx = g->cities[i].center.x - p->focus.cursor.x, dy = g->cities[i].center.y - p->focus.cursor.y, away = dx * dx + dy * dy;
+            if (g->cities[i].owner == g->now && (to < 0 || away < nearest)) to = i, nearest = away;
+        }
+    }
+    if (to < 0) return;
+    let_go(p);
+    p->asked = 0;
+    focus_move(&p->focus, g->cities[to].center);
+}
+
+// On the map the D-pad does not move anything: up and down come closer and go back, left and
+// right go through the cities.
+static Input take_pad(Player *p, const Game *g, Input in)
+{
+    Point tap = {p->pad.x ? 0 : in.pad.x, p->pad.y ? 0 : in.pad.y};
+    p->pad = in.pad;
+    if ((p->screen != SCREEN_MAP && p->screen != SCREEN_GOTO) || (!in.pad.x && !in.pad.y)) return in;
+    in.dir = (Point){0};
+    if (tap.y) p->close = tap.y < 0;
+    else if (tap.x && p->screen == SCREEN_MAP) visit_city(p, g, tap.x);
+    return in;
 }
 
 static void pass_news(Player *p, float dt)
@@ -765,6 +804,7 @@ bool player_update(Player *p, Game *g, Input in, float dt)
     if (p->selected >= 0 && (!g->units[p->selected].active || g->units[p->selected].owner != g->now)) let_go(p);
     greet(p, g);
     raise_matters(p, g);
+    in = take_pad(p, g, in);
     bool city = p->screen == SCREEN_CITY;           // there the C-buttons move the marker
     focus_update(&p->focus, city ? (Point){0} : in.pan, dt);
     p->aside += ((city || p->screen == SCREEN_ORDERS ? 1 : -1) * dt) / ASIDE_TIME;      // both have a list on the right
@@ -880,7 +920,7 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_BROKE && mine && e->extra) tell(p, "No gold: %s sold in %s.", BUILDINGS[e->what].name, city_name(g, e->foe));
                 if (e->kind == EVENT_FULL && mine) tell(p, "%s waits: too many units.", city_name(g, e->what));
                 if (e->kind == EVENT_FEW && mine) tell(p, "%s: Settlers wait for %d people.", city_name(g, e->what), SETTLER_CITY_MIN);
-                if (e->kind == EVENT_COVERED && mine) tell(p, "%s built over a %s.", city_name(g, e->what), improve_name(&(Tile){.terrain = e->foe}));
+                if (e->kind == EVENT_COVERED && mine) tell(p, "%s built over a %s.", city_name(g, e->what), built_name(&(Tile){.terrain = e->foe, .post = e->extra}));
                 if (e->kind == EVENT_GREAT && mine) tell(p, "A great person is born in %s!", city_name(g, e->what));
                 if (e->kind == EVENT_BEATEN && mine) tell(p, "Too late: %s gets %d gold.", city_name(g, e->foe), e->extra);
                 if (e->kind == EVENT_BUILT && !mine && ITEM_IS_WONDER(e->what)) {
@@ -1013,7 +1053,7 @@ void player_info(const Player *p, const Game *g, char *out, int size)
         else snprintf(out, size, "%s against %s: %d%% to win", t->name, name, odds);
         return;
     }
-    static const char *DOING[] = {"", "  holding", "  building", "  road", "  automatic", "  resting", "  on the way", "  road to a city", "  building", "  off to trade", "  off to a wonder"};
+    static const char *DOING[] = {"", "  holding", "  building", "  road", "  automatic", "  resting", "  on the way", "  road to a city", "  building", "  off to trade", "  off to a wonder", "  building"};
     Point at = p->focus.cursor;
     const Tile *t = &g->tiles[at.y][at.x];
     int unit = p->selected >= 0 && p->screen != SCREEN_GOTO ? p->selected : my_unit_at(g, at);
@@ -1026,7 +1066,7 @@ void player_info(const Player *p, const Game *g, char *out, int size)
         else if (u->type == U_WORKER && p->selected >= 0) {
             char gives[MENU_WIDTH + 2];
             const Tile *here = &g->tiles[u->at.y][u->at.x];
-            yield_words(gives, sizeof gives, improve_yield(here));
+            yield_words(gives, sizeof gives, improve_yield(here, false));
             if (here->density && u->order == ORDER_FORTIFY) snprintf(out, size, "%s  helping in town", UNITS[u->type].name);
             else if (here->density) snprintf(out, size, "%s  Moves %d  Can't build on houses", UNITS[u->type].name, u->moves);
             else if (here->improved || here->fort) snprintf(out, size, "%s  Moves %d", UNITS[u->type].name, u->moves);

@@ -42,12 +42,13 @@ If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each pe
 
 | Button | What it does |
 |---|---|
-| **Stick, D‑pad** | Moves the cursor. With a unit, each push adds a step |
+| **Stick** | Moves the cursor. With a unit, each push adds a step |
+| **D‑pad** | Up and down: closer or further. Left and right: your cities |
 | **A** | Goes the way you pointed, or attacks. Otherwise selects, shows orders, or opens a city |
 | **B** | Takes back the last step, lets go, or goes back. Hold it to hurry your rivals |
 | **R** | Next idle city, then next unit that needs orders, then *Next turn?* Press again to end the turn |
 | **Z** | Soldiers dig in, others wait. Nobody selected: brings the cursor |
-| **C buttons** | Look around the map |
+| **C buttons** | Look around the map |
 | **L** | Opens the menu: your realm, cities, rivals, wonders and help |
 | **START** | Ends the turn at once, at any time |
 
@@ -128,15 +129,14 @@ They are yours when your people work the tile, or when your soldier stands in a 
 
 # Workers
 
-{sprites worker:Workers field0:Farm lumber0:Lumber mine0:Mine fishery:Fishery}
+{sprites worker:Workers field0:Farm lumber0:Lumber mine0:Mine fishery:Fishery post:Post}
 
 - **Improve the land.** It takes {IMPROVE_TURNS} turns. Do it where people work: a marker shows the way.
+- **Or build a trading post.** {POST_TRADE} trade instead of food or production, and {POST_RIVER_TRADE} more on a river. Not at sea. You can change it later.
 - **Lay roads.** One tile takes {ROAD_TURNS} turn. Everyone goes twice as far along them, and each city earns {LINK_TRADE} trade for every city joined to it, up to {LINKS_MAX}. Rivers do the same by themselves.
 - **Build forts.** A fort takes {FORT_TURNS} turns and needs Masonry. With Feudalism it is a castle.
 - **Help in town.** One team in each city can add {HELP_PRODUCTION} production.
 - **Work by themselves.** Choose this and they find their own jobs.
-
-> Houses keep off farms while they can. If they cover one, it moves to other land.
 
 ![The orders for workers](orders.png)
 

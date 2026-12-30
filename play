@@ -2,6 +2,7 @@
 # Plays the game in Ares with keyboard controls:
 #   arrows      move the cursor (two together for a diagonal)
 #   W A S D     look around (the C-buttons)
+#   I J K L     the D-pad: I closer, K further, J and L your cities
 #   Space       A        X   B
 #   R           R        Return   Start
 #   Q           L        Z        Z
@@ -23,6 +24,7 @@ source, target = map(pathlib.Path, sys.argv[1:])
 # Key numbers are positions in Ares' own keyboard list (ruby/input/keyboard/quartz.cpp).
 keys = {"L-Up": 92, "L-Down": 93, "L-Left": 94, "L-Right": 95,   # arrow keys
         "R-Up": 62, "R-Left": 40, "R-Down": 58, "R-Right": 43,   # W, A, S, D
+        "Pad.Up": 48, "Pad.Left": 49, "Pad.Down": 50, "Pad.Right": 51,           # I, J, K, L
         "A..South": 98, "X..West": 63,                           # Space is A, X is B
         "R-Bumper": 57, "Start": 97,                             # R, Return
         "L-Bumper": 56, "R-Trigger": 65}                         # Q is L, Z is Z

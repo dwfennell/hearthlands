@@ -571,6 +571,51 @@ static void a_worker_on_worked_land_can_build(void)
     CHECK(hint_has("Nobody works here"));
 }
 
+static int order_line(int value)
+{
+    for (int i = 0; i < p.menu.count; i++) if (p.menu.lines[i].value == value) return i;
+    return -1;
+}
+
+// The same land can feed people or bring trade, and that can be changed later.
+static void land_takes_a_farm_or_a_trading_post(void)
+{
+    int w = town();
+    Point at = g.units[w].at = (Point){23, 20};
+    Tile *t = &g.tiles[at.y][at.x];
+    Yield bare = tile_yield(t);
+    p.selected = w;
+    press((Input){.a = true});
+    int farm = order_line(DO_IMPROVE), post = order_line(DO_POST);
+    CHECK(farm == 0 && post == 1 && !strcmp(p.menu.lines[post].text, "Build a trading post"));
+    p.menu.at = post;
+    press((Input){.a = true});
+    CHECK(g.units[w].order == ORDER_POST);
+    for (int i = 0; i < IMPROVE_TURNS; i++) units_refresh(&g);
+    Yield now = tile_yield(t);
+    CHECK(t->improved && t->post && now.trade == bare.trade + POST_TRADE && now.food == bare.food && now.production == bare.production);
+    TileCard c;
+    CHECK(land_card(&g, at, &c) && !strcmp(c.built, "Trading post"));
+    t->river = 1;
+    CHECK(tile_yield(t).trade == now.trade + 1 + POST_RIVER_TRADE);
+    t->river = 0;
+    // And back again, but not by pressing A twice.
+    t->worked = 1;
+    p.selected = w;
+    press((Input){.a = true});
+    CHECK(p.menu.at < order_line(DO_IMPROVE) && !strstr(p.menu.info[0], "Nobody") && order_line(DO_POST) < 0 && !strcmp(p.menu.lines[order_line(DO_IMPROVE)].text, "Change to a farm"));
+    while (p.menu.at < order_line(DO_IMPROVE)) { press((Input){.dir = {0, 1}}); press((Input){0}); }
+    CHECK(strstr(p.menu.note, "not the trading post"));
+    press((Input){.a = true});
+    for (int i = 0; i < IMPROVE_TURNS; i++) units_refresh(&g);
+    CHECK(t->improved && !t->post && tile_yield(t).food == bare.food + 2 && tile_yield(t).trade == bare.trade);
+    // Not at sea, and a fort takes its place.
+    t->post = 1;
+    t->fort = 1;
+    CHECK(!unit_can_post(&g, w) && !unit_can_improve(&g, w));
+    CHECK(!land_takes_post(T_COAST) && !land_takes_post(T_MOUNTAIN) && land_takes_post(T_HILLS) && land_takes_post(T_FOREST));
+}
+
 // The jobs at hand come first, and what gives the worker away comes near the end.
 static void a_workers_orders_begin_with_the_land(void)
 {
@@ -872,7 +917,7 @@ int main(void)
     RUN(the_city_screen_says_what_comes_next); RUN(the_city_screen_fits); RUN(long_words_wrap); RUN(the_camera_makes_room_for_the_list); RUN(a_farm_is_all_that_worked_land_wants); RUN(joined_cities_trade); RUN(the_card_says_which_land_is_in_reach);
     RUN(workers_in_town_help); RUN(the_menu_offers_to_help); RUN(idle_workers_go_and_help);
     RUN(nobody_is_sent_to_farm_the_middle); RUN(a_worker_among_houses_is_told_why);
-    RUN(a_worker_on_worked_land_can_build); RUN(a_workers_orders_begin_with_the_land); RUN(the_card_describes_the_land); RUN(the_card_names_the_city_that_works_it);
+    RUN(a_worker_on_worked_land_can_build); RUN(a_workers_orders_begin_with_the_land); RUN(land_takes_a_farm_or_a_trading_post); RUN(the_card_describes_the_land); RUN(the_card_names_the_city_that_works_it);
     RUN(the_card_shows_only_over_the_map); RUN(the_line_below_adds_to_the_card); RUN(research_is_never_a_mystery);
     RUN(a_new_split_shows_at_once); RUN(a_city_opens_in_its_place);
     RUN(the_tree_is_drawn_soundly); RUN(the_lines_of_the_tree_can_be_told_apart); RUN(the_stick_reaches_every_technology); RUN(technologies_say_what_they_do);

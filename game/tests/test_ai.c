@@ -108,6 +108,21 @@ static void settlers_do_not_share_a_site(void)
     CHECK_MSG(g.city_count >= before + 2, "%d cities", g.city_count);
 }
 
+// Rivals trade on rivers once they are fed, and still farm.
+static void rivals_choose_what_to_build(void)
+{
+    int posts = 0, on_rivers = 0, others = 0;
+    for (int seed = 1; seed <= 4; seed++) {
+        game_setup(&g, seed, 4, 1);
+        for (int i = 0; i < 70 && !g.win_kind; i++) game_end_turn(&g);
+        for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) {
+            const Tile *t = &g.tiles[y][x];
+            if (t->post) { posts++; on_rivers += t->river; CHECK(t->improved && !t->fort && !t->density); } else others += t->improved;
+        }
+    }
+    CHECK_MSG(posts > 20 && others > posts && on_rivers * 2 > posts, "%d posts, %d on rivers, %d others", posts, on_rivers, others);
+}
+
 // The last soldier in a city does not run out at one enemy while another waits to walk in.
 static void guards_stay_when_more_enemies_are_near(void)
 {
@@ -384,6 +399,6 @@ int main(void)
     RUN(only_a_few_go_looking_for_an_enemy);
     RUN(people_get_a_grace_period);
     RUN(rivals_play_sound_games); RUN(island_games_are_sound_too); RUN(rivals_defend_and_take_open_cities); RUN(automatic_workers_keep_going);
-    RUN(workers_do_not_all_go_to_the_same_place); RUN(settlers_do_not_share_a_site); RUN(guards_stay_when_more_enemies_are_near); RUN(same_seed_same_game);
+    RUN(workers_do_not_all_go_to_the_same_place); RUN(settlers_do_not_share_a_site); RUN(rivals_choose_what_to_build); RUN(guards_stay_when_more_enemies_are_near); RUN(same_seed_same_game);
     return FINISH();
 }

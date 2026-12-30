@@ -47,7 +47,8 @@ void motion_update(Motion *m, const Game *g, float dt)
 bool motion_in_view(Camera cam, float x, float y)
 {
     float dx = x - cam.x, dy = y - cam.y;
-    return fabsf(dx - dy) * 16 < 150 && fabsf(dx + dy) * 8 < 100;
+    int size = cam.close ? 2 : 1;
+    return fabsf(dx - dy) * 16 * size < 150 && fabsf(dx + dy) * 8 * size < 100;
 }
 
 bool motion_busy(const Motion *m, const Game *g, Camera cam)

@@ -69,7 +69,7 @@ static void a_worker_lays_only_what_the_river_leaves(void)
 {
     for (int by_itself = 0; by_itself < 2; by_itself++) {
         world();
-        int a = settle_at(0, 20, 20), b = settle_at(0, 27, 20), w = put(U_WORKER, 0, 20, 20), turns = 0;
+        int a = settle_at(0, 20, 20), b = settle_at(0, 26, 20), w = put(U_WORKER, 0, 20, 20), turns = 0;
         river(21, 23, 20);
         g.units[w].goal = g.cities[b].center;
         unit_order(&g, w, by_itself ? ORDER_AUTO : ORDER_ROUTE);

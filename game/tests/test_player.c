@@ -504,6 +504,39 @@ static void z_brings_the_cursor(void)
     CHECK_MSG(cursor_at(x, y) && x > 25 && p.selected == -1, "%d,%d", p.focus.cursor.x, p.focus.cursor.y);
 }
 
+// The D-pad has its own work on the map, and moves about in lists like the stick.
+static void the_pad_zooms_and_visits_cities(void)
+{
+    meadow();
+    g.land = MAP_SIZE * MAP_SIZE;
+    CHECK(!player_camera(&p).close);
+    press((Input){.dir = {0, -1}, .pad = {0, -1}});
+    CHECK(player_camera(&p).close && !player_aim(&p, &g).kind && p.selected == 0);          // the unit keeps waiting
+    press((Input){.dir = {0, 1}, .pad = {0, 1}});
+    CHECK(!player_camera(&p).close);
+    press((Input){.dir = {1, 0}, .pad = {1, 0}});
+    CHECK(p.selected == 0);                                                                   // there is no city yet
+    unit_found(&g, 0);
+    int second = 1, theirs = unit_add(&g, U_SETTLER, 1, (Point){25, 30});
+    unit_found(&g, theirs);
+    unit_found(&g, second);
+    g.cities[0].item = g.cities[2].item = ITEM_UNIT(U_WARRIOR);
+    p.selected = -1;
+    p.focus.cursor = (Point){28, 20};
+    press((Input){.pad = {1, 0}});
+    CHECK(cursor_at(30, 20));                                                                 // the nearest
+    press((Input){.pad = {1, 0}});
+    CHECK(cursor_at(20, 20));                                                                 // round again, past the rival's
+    press((Input){.pad = {-1, 0}});
+    CHECK(cursor_at(30, 20));
+    p.close = true;
+    press((Input){.a = true});
+    CHECK(p.screen == SCREEN_CITY && !player_camera(&p).close);                                // to see all its land
+    int row = p.menu.at;
+    press((Input){.dir = {0, 1}, .pad = {0, 1}});
+    CHECK(p.menu.at != row && p.close);
+}
+
 static void start_does_nothing_in_a_menu(void)
 {
     standoff();
@@ -1043,7 +1076,7 @@ int main(void)
     RUN(a_seized_unit_is_let_go); RUN(refusing_peace_lasts_a_while); RUN(disbanding_asks_first);
     RUN(shots_and_meetings_are_told); RUN(the_defeated_still_see_the_ending); RUN(small_cities_cannot_pick_settlers);
     RUN(asks_before_attacking); RUN(start_does_nothing_in_a_menu); RUN(city_screen_sets_and_buys);
-    RUN(warns_of_the_exhibition_once); RUN(peace_offers_wait_for_an_answer); RUN(long_walks_carry_on); RUN(several_steps_make_a_plan); RUN(a_rolling_thumb_makes_one_step); RUN(a_full_plan_takes_no_more); RUN(a_plan_stops_beside_an_enemy); RUN(a_city_says_what_it_made); RUN(settlers_that_wait_say_so); RUN(a_stray_press_does_not_choose); RUN(z_brings_the_cursor); RUN(mashing_is_safe);
+    RUN(warns_of_the_exhibition_once); RUN(peace_offers_wait_for_an_answer); RUN(long_walks_carry_on); RUN(several_steps_make_a_plan); RUN(a_rolling_thumb_makes_one_step); RUN(a_full_plan_takes_no_more); RUN(a_plan_stops_beside_an_enemy); RUN(a_city_says_what_it_made); RUN(settlers_that_wait_say_so); RUN(a_stray_press_does_not_choose); RUN(z_brings_the_cursor); RUN(the_pad_zooms_and_visits_cities); RUN(mashing_is_safe);
     RUN(news_comes_two_lines_at_a_time); RUN(starts_ready_to_go); RUN(a_step_is_pointed_at_first); RUN(a_direction_with_a_counts_at_once); RUN(letting_go_of_a_diagonal_keeps_it); RUN(soldiers_keep_their_direction); RUN(a_walk_never_ends_in_a_fight); RUN(blocked_settler_keeps_the_cursor);
     RUN(b_lets_go_and_a_picks_up); RUN(a_founds_a_city); RUN(too_close_says_so); RUN(r_goes_to_the_next_settler);
     RUN(r_asks_to_end_the_turn); RUN(the_question_must_be_seen); RUN(the_question_says_who_is_left); RUN(start_ends_the_turn_once); RUN(boxed_in_says_so); RUN(too_few_moves_says_so); RUN(backing_off_is_not_a_step); RUN(no_affordable_step_means_end_turn);
