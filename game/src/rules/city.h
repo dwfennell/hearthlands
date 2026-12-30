@@ -25,6 +25,7 @@ CityLimit city_limit(const Game *g, const City *c);            // what stops it 
 int  city_turns_to_grow(const City *c);         // 0: no room, -1: not enough food
 void city_assign_workers(Game *g);              // every city; also refreshes their yields
 void workers_prepare(Game *g);                  // the same in parts: once, then each city
+unsigned workers_times(void);        // how often the land has been handed out, to know when it has been again
 void workers_city(Game *g, int city);
 void city_take_turn(Game *g, int city);         // eat, then grow or shrink
 bool city_join(Game *g, int city, int unit);                // settlers standing in it stay and live there; false if they cannot

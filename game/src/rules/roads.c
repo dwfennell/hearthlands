@@ -111,16 +111,17 @@ static void search(const Game *g, int player, Point goal, Point other)
     static uint8_t effort[MAP_MAX][MAP_MAX];      // or 0 where no road can go
     int x0 = at_least(smaller(goal.x, other.x) - ROAD_RANGE), x1 = at_most(larger(goal.x, other.x) + ROAD_RANGE);
     int y0 = at_least(smaller(goal.y, other.y) - ROAD_RANGE), y1 = at_most(larger(goal.y, other.y) + ROAD_RANGE);
-    int width = x1 - x0 + 1, height = y1 - y0 + 1;
+    int tiles = (x1 - x0 + 1) * (y1 - y0 + 1);
     for (int y = y0; y <= y1; y++)
         for (int x = x0; x <= x1; x++) effort[y][x] = path_open(g, player, x, y) ? road_effort(&g->tiles[y][x]) : 0;
     memset(cost, 0xFF, sizeof cost);
     cost[goal.y][goal.x] = 0;
     for (bool changed = true; changed;) {
         changed = false;
-        for (int pass = 0; pass < 2; pass++)
-            for (int i = 0; i < width * height; i++) {
-                int x = pass ? x1 - i % width : x0 + i % width, y = pass ? y1 - i / width : y0 + i / width;
+        for (int pass = 0; pass < 2; pass++)        // from one corner, then from the other
+            for (int i = 0, x = pass ? x1 : x0, y = pass ? y1 : y0; i < tiles; i++, x += pass ? -1 : 1) {
+                if (x < x0) { x = x1; y--; }
+                if (x > x1) { x = x0; y++; }
                 if (!effort[y][x]) continue;
                 for (int d = 0; d < 4; d++) {
                     int u = x + SIDES[d].x, v = y + SIDES[d].y;

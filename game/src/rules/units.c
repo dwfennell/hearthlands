@@ -1,6 +1,8 @@
 #include "units.h"
 
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "city.h"
 #include "map.h"
 #include "path.h"
@@ -50,16 +52,62 @@ void unit_remove(Game *g, int unit)
     g->units[unit].active = false;
 }
 
+// Units by where they stand: a short list for each of these. Tiles side by side have lists of their own.
+#define CROWDS 256
+#define NEXT_NONE 0xFFFF
+static uint16_t crowd[CROWDS], crowd_next[MAX_UNITS];
+static const Game *crowd_of;
+
+static unsigned crowd_at(Point p) { return (unsigned)(p.x + p.y * 37) % CROWDS; }
+
+static void join_crowd(int unit, Point at)
+{
+    uint16_t *list = &crowd[crowd_at(at)];
+    crowd_next[unit] = *list;
+    *list = unit;
+}
+
+void units_index(const Game *g)
+{
+    memset(crowd, 0xFF, sizeof crowd);
+    for (int i = 0; i < g->unit_count; i++) join_crowd(i, g->units[i].at);
+    crowd_of = g;
+}
+
+void units_index_end(void) { crowd_of = NULL; }
+
+void unit_place(Game *g, int unit, Point to)
+{
+    Unit *u = &g->units[unit];
+    if (crowd_of == g) {
+        for (uint16_t *link = &crowd[crowd_at(u->at)]; *link != NEXT_NONE; link = &crowd_next[*link]) if (*link == unit) { *link = crowd_next[unit]; break; }
+        join_crowd(unit, to);
+    }
+    u->at = to;
+}
+
 // Whoever is aboard a boat is out of sight: at sea, only the boat is found.
+static bool found(const Unit *u, Point at, bool civilian, bool sea)
+{
+    return u->at.x == at.x && u->at.y == at.y && u->active && unit_is_civilian(u->type) == civilian && (!sea || unit_is_boat(u->type));
+}
+
+static int look_for(const Game *g, Point at, bool civilian, bool sea)
+{
+    for (int i = 0; i < g->unit_count; i++) if (found(&g->units[i], at, civilian, sea)) return i;
+    return -1;
+}
+
 static int find_at(const Game *g, Point at, bool civilian)
 {
-    const Unit *u = g->units, *end = u + g->unit_count;
     bool sea = map_inside(at.x, at.y) && g->tiles[at.y][at.x].sea;
-    for (; u < end; u++) {
-        if (u->at.x != at.x || u->at.y != at.y || !u->active || unit_is_civilian(u->type) != civilian) continue;
-        if (!sea || unit_is_boat(u->type)) return u - g->units;
-    }
-    return -1;
+    if (crowd_of != g) return look_for(g, at, civilian, sea);
+    int best = -1;                                  // the first, as without the lists
+    for (int i = crowd[crowd_at(at)]; i != NEXT_NONE; i = crowd_next[i]) if ((best < 0 || i < best) && found(&g->units[i], at, civilian, sea)) best = i;
+#ifdef SELF_CHECK
+    if (best != look_for(g, at, civilian, sea)) { fprintf(stderr, "a unit at %d,%d was moved without unit_place\n", at.x, at.y); abort(); }
+#endif
+    return best;
 }
 
 int unit_soldier_at(const Game *g, Point at) { return find_at(g, at, false); }
@@ -83,8 +131,11 @@ int unit_add(Game *g, int type, int player, Point at)
     int n = 0;
     while (n < g->unit_count && g->units[n].active) n++;
     if (n == MAX_UNITS || !units_room(g, player)) return -1;
-    if (n == g->unit_count) g->unit_count++;
-    g->units[n] = (Unit){.at = at, .moves = UNITS[type].moves, .active = true, .type = type, .owner = player};
+    bool more = n == g->unit_count;
+    Point last = g->units[n].at;                    // an old unit's place, which its list knows it by
+    g->units[n] = (Unit){.at = last, .moves = UNITS[type].moves, .active = true, .type = type, .owner = player};
+    if (more) { g->unit_count++; if (crowd_of == g) join_crowd(n, last); }
+    unit_place(g, n, at);
     unit_look(g, n);
     return n;
 }
@@ -141,9 +192,20 @@ void unit_look(Game *g, int unit)
 void units_see(Game *g)
 {
     for (int y = 0; y < map_size; y++) for (int x = 0; x < map_size; x++) g->tiles[y][x].visible = 0;
+    // Houses in a row see for the same player all at once.
     for (int y = 0; y < map_size; y++)
-        for (int x = 0; x < map_size; x++)
-            if (g->tiles[y][x].density) unit_reveal(g, g->cities[g->tiles[y][x].city].owner, (Point){x, y}, SIGHT);
+        for (int x = 0; x < map_size; x++) {
+            if (!g->tiles[y][x].density) continue;
+            int owner = g->cities[g->tiles[y][x].city].owner, from = x;
+            while (x + 1 < map_size && g->tiles[y][x + 1].density && g->cities[g->tiles[y][x + 1].city].owner == owner) x++;
+            if (owner >= MAX_PLAYERS) continue;
+            for (int v = y - SIGHT; v <= y + SIGHT; v++)
+                for (int u = from - SIGHT; u <= x + SIGHT; u++)
+                    if (map_inside(u, v)) {
+                        g->tiles[v][u].seen |= 1 << owner;
+                        g->tiles[v][u].visible |= 1 << owner;
+                    }
+        }
     for (int i = 0; i < g->unit_count; i++)
         if (g->units[i].active) unit_reveal(g, g->units[i].owner, g->units[i].at, sight(g->units[i].type));
 }
@@ -195,14 +257,14 @@ bool unit_move(Game *g, int unit, int dx, int dy)
     if (!g->tiles[to.y][to.x].sea) seize(g, u->owner, to);
     for (int i = unit_cargo(g, unit, -1), next; i >= 0; i = next) {
         next = unit_cargo(g, unit, i);
-        g->units[i].at = to;
+        unit_place(g, i, to);
     }
     // Along a road or a river, every other step is free.
     if (!afloat && !unit_is_boat(u->type) && unit_on_road(g, unit, to)) {
         u->strode = !u->strode;
         if (u->strode) cost = 0;
     }
-    u->at = to;
+    unit_place(g, unit, to);
     u->moves = afloat ? 0 : u->moves - cost;
     u->acted = 1;
     bool under_way = u->order == ORDER_AUTO || u->order == ORDER_GOTO || u->order == ORDER_ROUTE || u->order == ORDER_TRADE || u->order == ORDER_SUPPLY;

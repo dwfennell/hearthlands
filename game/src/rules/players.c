@@ -130,7 +130,7 @@ static void send_home(Game *g)
                 best = d;
                 out = to;
             }
-        u->at = out;
+        unit_place(g, i, out);
         u->order = ORDER_NONE;
     }
 }

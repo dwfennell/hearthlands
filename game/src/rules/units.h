@@ -14,6 +14,11 @@ int  unit_cargo(const Game *g, int boat, int after);        // the next unit it 
 int  unit_cargo_count(const Game *g, int boat);
 void unit_remove(Game *g, int unit);                        // and whoever it carries
 int  unit_at(const Game *g, Point at);                      // a unit there, soldiers first, or -1
+// While a rival thinks, who stands where is asked thousands of times. Between units_index and
+// units_index_end they are kept in lists by place, so whoever moves a unit must use unit_place.
+void units_index(const Game *g);
+void units_index_end(void);
+void unit_place(Game *g, int unit, Point to);
 int  unit_soldier_at(const Game *g, Point at);
 int  unit_civilian_at(const Game *g, Point at);
 bool units_room(const Game *g, int player);      // below the limit for one player

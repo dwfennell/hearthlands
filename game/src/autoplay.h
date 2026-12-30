@@ -355,8 +355,11 @@ static void autoplay_world(Game *g, Player *p)
 
 // The longest single piece of work in each part of a turn.
 static uint32_t auto_longest[TURN_DONE + 1];
-static void autoplay_step(int phase, uint32_t ticks)
+static uint32_t auto_thought[AI_PHASES + 1], auto_thinking[AI_PHASES + 1];       // the same for each part of a rival's, and all of it
+static void autoplay_step(int phase, int thought, uint32_t ticks)
 {
+    if (ticks > auto_thought[thought]) auto_thought[thought] = ticks;
+    auto_thinking[thought] += ticks;
     if (ticks > auto_longest[phase]) auto_longest[phase] = ticks;
 }
 

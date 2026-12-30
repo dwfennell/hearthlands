@@ -260,13 +260,14 @@ bool turn_step(Game *g, TurnWork *w)
         w->phase++;
         return true;
     case TURN_WORKERS:
-        if (!w->ready) { units_refresh(g); workers_prepare(g); w->ready = true; return true; }
+        if (!w->unit) { units_refresh(g); w->unit = 1; return true; }
+        if (!w->ready) { workers_prepare(g); w->ready = true; return true; }
         if (w->index < g->city_count) workers_city(g, w->index);
         next_index(w, g->city_count);
         if (w->phase != TURN_WORKERS) w->ready = false;
         return true;
     case TURN_FINISH:
-        units_see(g);
+        if (!w->ready) { units_see(g); w->ready = true; return true; }
         players_count_land(g);
         players_check_alive(g);
         players_check_win(g);

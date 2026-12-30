@@ -3,6 +3,7 @@
 
 #include "n64/save.h"
 #include "n64/sound.h"
+#include "rules/ai.h"
 #include "rules/map.h"
 #include "rules/game.h"
 #include "view/hud.h"
@@ -15,7 +16,7 @@
 #include "autoplay.h"
 #else
 #define autoplay_world(g, p) ((void)0)
-#define autoplay_step(phase, ticks) ((void)0)
+#define autoplay_step(phase, thought, ticks) ((void)0)
 #define autoplay_part(part) ((void)0)
 #define autoplay_save(ticks) ((void)(ticks))
 #endif
@@ -110,8 +111,10 @@ static bool think(Camera cam, bool watch)
         int phase = work.phase;
         uint32_t step = TICKS_READ();
         (void)step;
+        int thought = phase == TURN_RIVALS && work.ready ? ai_phase() : AI_PHASES;
+        (void)thought;
         bool more = turn_step(&game, &work);
-        autoplay_step(phase, TICKS_SINCE(step));
+        autoplay_step(phase, thought, TICKS_SINCE(step));
         if (phase == TURN_RIVALS && work.phase > TURN_RIVALS) before = game;       // for showing what the cities do
         if (!more) return false;
         if (work.phase > TURN_RIVALS || !watch) continue;

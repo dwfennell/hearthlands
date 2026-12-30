@@ -85,6 +85,17 @@ void change_add(Game *g, ChangeKind kind, Point at, int city)
 
 #define MIDDLE_LAST 10000           // among equals, land that will soon be houses
 
+// Houses of the same city on all four sides.
+static bool indoors(const Game *g, int x, int y)
+{
+    const Tile *t = &g->tiles[y][x];
+    for (int d = 0; d < 4; d++) {
+        int u = x + SIDES[d].x, v = y + SIDES[d].y;
+        if (!map_inside(u, v) || !g->tiles[v][u].density || g->tiles[v][u].city != t->city) return false;
+    }
+    return true;
+}
+
 // For every open tile a citizen could work: the nearest city, older first.
 static void find_owners(const Game *g, uint8_t owner[MAP_MAX][MAP_MAX])
 {
@@ -94,6 +105,7 @@ static void find_owners(const Game *g, uint8_t owner[MAP_MAX][MAP_MAX])
     EACH_TILE(x, y) {
         if (!g->tiles[y][x].density) continue;
         int city = g->tiles[y][x].city;
+        if (indoors(g, x, y)) continue;             // the houses around it are nearer to everywhere
         for (int v = -FIELD_RANGE; v <= FIELD_RANGE; v++)
             for (int u = -FIELD_RANGE; u <= FIELD_RANGE; u++) {
                 int tx = x + u, ty = y + v, d = u * u + v * v;
@@ -182,8 +194,12 @@ void city_helpers(const Game *g, bool out[MAX_CITIES])
     }
 }
 
+static unsigned times;
+unsigned workers_times(void) { return times; }
+
 void workers_prepare(Game *g)
 {
+    times++;
     static uint8_t owner[MAP_MAX][MAP_MAX];
     EACH_TILE(x, y) {
         Tile *t = &g->tiles[y][x];

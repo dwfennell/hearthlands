@@ -62,7 +62,7 @@ static bool habit(const Game *g, int player, Habit h) { return nature_of(g, play
 // others. On a march, soldiers who found their own people in the way try again, twice.
 typedef enum { ROUND_SHOOT, ROUND_MOVE, ROUND_AGAIN, ROUND_LAST } Round;
 
-typedef enum { AI_LOOK, AI_GUARD, AI_SITES, AI_PLAN, AI_ROUTE, AI_CITIES, AI_ROADS, AI_FORTS, AI_UNITS, AI_DONE } AiPhase;
+typedef enum { AI_LOOK, AI_LANDS, AI_GUARD, AI_SITES, AI_PLAN, AI_ROUTE, AI_CITIES, AI_ROADS, AI_FORTS, AI_UNITS, AI_DONE } AiPhase;
 
 // Rebuilt every turn, so none of it needs saving.
 static struct {
@@ -1126,45 +1126,115 @@ static bool wants_work(const Game *g, int player, int x, int y)
 #define WORK_FAR 3                  // what each tile of walking takes off
 #define WORK_NEAR 8                 // tiles further than this score less than 0, whatever they gain
 
-// The tile that gains the most for the walk, among those no further than `reach`.
+#define WORK_LOOK 3                 // moves further to look each time
+
+// Land that somebody works and nobody has improved, listed once for all the workers of a turn.
+// Whose it is can change under way, so wants_work has the last word.
+static Point idle_land[MAP_MAX * MAP_MAX];
+static int idle_count;
+static unsigned idle_as_of;         // workers_times when it was
+
+static void list_idle_land(const Game *g)
+{
+    idle_count = 0;
+    idle_as_of = workers_times();
+    for (int y = 0; y < map_size; y++)
+        for (int x = 0; x < map_size; x++) {
+            const Tile *t = &g->tiles[y][x];
+            if (t->worked && !(t->improved || t->fort)) idle_land[idle_count++] = (Point){x, y};
+        }
+}
+
+static const uint8_t WORK_GAIN[] = {[T_GRASS] = WORK_FARM, [T_PLAINS] = WORK_FARM, [T_FOREST] = WORK_WOOD, [T_HILLS] = WORK_MINE, [T_MOUNTAIN] = 0};
+#define WORK_HUNGRY 6               // more for a farm where food is short
+#define WORK_EXTRA (9 + WORK_HUNGRY)        // the most that is added to the gain, with 9 for more to do around it
+
+static int work_worth(const Game *g, int player, Point at, int away)
+{
+    const Tile *t = &g->tiles[at.y][at.x];
+    int score = WORK_GAIN[t->terrain] - away * WORK_FAR / PATH_MOVE;
+    for (int v = -1; v <= 1; v++) for (int w = -1; w <= 1; w++) score += map_inside(at.x + w, at.y + v) && wants_work(g, player, at.x + w, at.y + v);     // more to do beside it
+    return score + (g->cities[t->city].food < 2 && (t->terrain == T_GRASS || t->terrain == T_PLAINS) ? WORK_HUNGRY : 0);
+}
+
+static int most_worth(const Game *g, Point at, int away) { return WORK_GAIN[g->tiles[at.y][at.x].terrain] + WORK_EXTRA - away * WORK_FAR / PATH_MOVE; }
+
+// The tile that gains the most for the walk, among those no further than `reach`. It looks a
+// little further at a time, and stops when nothing out there could be worth more.
 static bool best_within(const Game *g, int unit, const Point *open, int count, int reach, int least, Point *out)
 {
-    static PathField field;
-    static const uint8_t GAIN[] = {[T_GRASS] = WORK_FARM, [T_PLAINS] = WORK_FARM, [T_FOREST] = WORK_WOOD, [T_HILLS] = WORK_MINE, [T_MOUNTAIN] = 0};
     const Unit *u = &g->units[unit];
-    int best = least - 1;
-    path_field(g, u->owner, &u->at, 1, reach, field);
-    for (int i = 0; i < count; i++) {
-        Point at = open[i];
-        if (field[at.y][at.x] == PATH_FAR) continue;
-        const Tile *t = &g->tiles[at.y][at.x];
-        int score = GAIN[t->terrain] - field[at.y][at.x] * WORK_FAR / PATH_MOVE;
-        if (score + 15 <= best) continue;           // the most that the rest can add
-        for (int v = -1; v <= 1; v++) for (int w = -1; w <= 1; w++) score += map_inside(at.x + w, at.y + v) && wants_work(g, u->owner, at.x + w, at.y + v);     // more to do beside it
-        if (g->cities[t->city].food < 2 && (t->terrain == T_GRASS || t->terrain == T_PLAINS)) score += 6;
-        // What takes long to find out is only asked about a tile that would win.
-        if (score <= best || enemy_near(g, u->owner, at, 2)) continue;
-        best = score;
-        *out = at;
+    int best = least - 1, winner = count, seen = -1;
+    path_begin(g, u->owner, false, &u->at, 1, reach);
+    for (int look = WORK_LOOK; ; look += WORK_LOOK) {
+        int edge = look < reach ? look * PATH_MOVE : PATH_FAR - 1;
+        bool more = false;                          // something further away could still be worth as much
+        path_reach(look);
+        for (int i = 0; i < count; i++) {
+            int away = path_away(open[i]);
+            if (away <= seen) continue;
+            if (away > edge) {
+                int least_away = far(u->at, open[i]);           // a step costs half a move or more
+                if (least_away <= edge) least_away = edge + 1;
+                more |= least_away <= reach * PATH_MOVE && most_worth(g, open[i], least_away) >= best;
+                continue;
+            }
+            if (most_worth(g, open[i], away) < best) continue;
+            int score = work_worth(g, u->owner, open[i], away);
+            // What takes long to find out is only asked about a tile that would win.
+            if (score < best || score < least || (score == best && i > winner) || unit_civilian_at(g, open[i]) >= 0 || enemy_near(g, u->owner, open[i], 2)) continue;
+            best = score;
+            winner = i;
+        }
+        seen = edge;
+        if (look >= reach || !more) break;
     }
-    return best >= least;
+    if (winner < count) *out = open[winner];
+    return winner < count;
+}
+
+// Which tile each worker is on its way to this turn, so that they do not all walk to the same one.
+static struct {
+    uint32_t seed;
+    int turn, player, count;
+    struct { Point at; int16_t unit; } list[UNIT_LIMIT];
+} claims;
+
+static bool claimed(int unit, Point at)
+{
+    for (int i = 0; i < claims.count; i++) if (claims.list[i].unit != unit && claims.list[i].at.x == at.x && claims.list[i].at.y == at.y) return true;
+    return false;
+}
+
+static void claim(int unit, Point at)
+{
+    int i = 0;
+    while (i < claims.count && claims.list[i].unit != unit) i++;
+    if (i == UNIT_LIMIT) return;
+    if (i == claims.count) claims.count++;
+    claims.list[i].at = at;
+    claims.list[i].unit = unit;
 }
 
 static bool best_work(const Game *g, int unit, Point *out)
 {
     static Point open[MAP_MAX * MAP_MAX];
-    static bool taken[MAP_MAX][MAP_MAX];
-    Point from = g->units[unit].at;
+    const Unit *u = &g->units[unit];
     int count = 0;
     bool near = false;
-    memset(taken, 0, sizeof taken);
-    for (int i = 0; i < g->unit_count; i++) if (g->units[i].active && unit_is_civilian(g->units[i].type)) taken[g->units[i].at.y][g->units[i].at.x] = true;
-    for (int y = 0; y < map_size; y++)
-        for (int x = 0; x < map_size; x++) {
-            if (taken[y][x] || !wants_work(g, g->units[unit].owner, x, y)) continue;
-            near |= far(from, (Point){x, y}) <= WORK_NEAR / 2;
-            open[count++] = (Point){x, y};
-        }
+    if (idle_as_of != workers_times()) list_idle_land(g);       // a city was founded or taken
+    if (claims.turn != g->turn || claims.player != u->owner || claims.seed != g->seed) {
+        claims.turn = g->turn;
+        claims.player = u->owner;
+        claims.seed = g->seed;
+        claims.count = 0;
+    }
+    for (int i = 0; i < idle_count; i++) {
+        Point at = idle_land[i];
+        if (!wants_work(g, u->owner, at.x, at.y) || claimed(unit, at)) continue;
+        near = near || (far(u->at, at) <= WORK_NEAR / 2 && unit_civilian_at(g, at) < 0);
+        open[count++] = at;
+    }
     // Most have something good nearby, and looking for that is quick.
     return count && ((near && best_within(g, unit, open, count, WORK_NEAR, 0, out)) || best_within(g, unit, open, count, 24, -999, out));
 }
@@ -1195,6 +1265,7 @@ static bool work(Game *g, int unit)
         if (job == LAND) {
             Point best;
             if (!best_work(g, unit, &best)) continue;
+            claim(unit, best);
             path_for(g, unit, &best, 1, 40, field);
             if (walk(g, unit, field)) return true;
             continue;
@@ -1216,7 +1287,10 @@ void ai_worker(Game *g, int unit)
 {
     roads_plan(g, g->units[unit].owner);
     ai.fort_count = 0;                              // people choose their own places for those
+    list_idle_land(g);
+    units_index(g);
     for (int i = 0; i < UNIT_STEPS && work(g, unit); i++) {}
+    units_index_end();
 }
 
 // --- At sea ---
@@ -1697,13 +1771,15 @@ void ai_start(Game *g, int player)
     ai.round = ROUND_SHOOT;
 }
 
+int ai_phase(void) { return ai.phase; }
 static void next_phase(void) { ai.phase++; ai.index = ai.steps = 0; }
 
-bool ai_step(Game *g)
+static bool one_step(Game *g)
 {
     switch ((AiPhase)ai.phase) {
     case AI_LOOK: look(g); look_for_gathering(g); next_phase(); return true;
-    case AI_GUARD: look_at_lands(g); assign_guards(g); next_phase(); return true;
+    case AI_LANDS: look_at_lands(g); next_phase(); return true;
+    case AI_GUARD: assign_guards(g); next_phase(); return true;
     case AI_SITES:
         weigh_sites(g, ai.index);
         ai.index += SITE_ROWS;
@@ -1727,7 +1803,7 @@ bool ai_step(Game *g)
         run_city(g, ai.index++);
         return true;
     case AI_ROADS: roads_plan(g, ai.player); next_phase(); return true;
-    case AI_FORTS: plan_forts(g); next_phase(); return true;
+    case AI_FORTS: plan_forts(g); list_idle_land(g); next_phase(); return true;
     case AI_UNITS:
         while (ai.index < g->unit_count && !in_round(g, ai.index)) ai.index++;
         if (ai.index >= g->unit_count) { if (!next_round(g)) next_phase(); return true; }
@@ -1736,4 +1812,12 @@ bool ai_step(Game *g)
     case AI_DONE: break;
     }
     return false;
+}
+
+bool ai_step(Game *g)
+{
+    units_index(g);
+    bool more = one_step(g);
+    units_index_end();
+    return more;
 }

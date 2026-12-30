@@ -6,6 +6,8 @@
 #include "rules/players.h"
 
 static uint32_t bench_ready;               // when the thinking was done
+static LandView bench_land;                // what the picture shows about the land
+static int bench_selected = -1;
 typedef struct { uint32_t frames, map, hud, cpu, worst, begun, sound; } BenchTimes;
 
 // Shown like the game shows it: the graphics chip works on while the next frame starts.
@@ -16,7 +18,7 @@ static void bench_frame(BenchTimes *b, uint32_t start, const Player *player, Cam
     uint32_t waited = TICKS_READ();         // for a free picture, which is not work
     uint32_t before_wait = TICKS_DISTANCE(start, bench_ready);
     rdpq_attach(frame, NULL);
-    map_view_draw(&(MapPicture){.game = &game, .motion = &motion, .cam = cam, .cursor = player->focus.cursor, .selected = -1});
+    map_view_draw(&(MapPicture){.game = &game, .motion = &motion, .cam = cam, .cursor = player->focus.cursor, .selected = bench_selected, .planning = bench_land.mode == LAND_CITY ? bench_land.city + 1 : 0, .land = bench_land});
     uint32_t map = TICKS_SINCE(waited);
     hud_draw(&game, player, &game, cam, status);
     uint32_t hud = TICKS_SINCE(waited) - map, cpu = before_wait + TICKS_SINCE(waited);
@@ -99,6 +101,23 @@ static void bench_world(const char *name, int map, int world, int turns)
         if (i == 60) still = (BenchTimes){0};       // the picture took long to write
     }
     bench_say("still", &still);
+    // With workers waiting for orders, and on a city's own screen, the land is marked.
+    for (int scene = 0; scene < 2; scene++) {
+        BenchTimes marks = {0};
+        bench_land = scene ? (LandView){.mode = LAND_CITY, .city = capital} : (LandView){.mode = LAND_WORK};
+        for (int i = 0; i < game.unit_count && !scene; i++) if (game.units[i].active && !game.units[i].owner && game.units[i].type == U_WORKER) bench_selected = i;
+        if (capital < 0) break;
+        for (int i = 0; i < 60; i++) {
+            uint32_t start = bench_ready = TICKS_READ();
+            snprintf(shot, sizeof shot, "%s-%s", name, scene ? "city" : "worker");
+            if (i == 30) auto_shot = shot;
+            bench_frame(&marks, start, player, cam, NULL);
+            if (i == 30) marks = (BenchTimes){0};
+        }
+        bench_say(scene ? "city land" : "worker", &marks);
+        bench_selected = -1;
+    }
+    bench_land = (LandView){0};
     for (int i = 0; i < 120; i++) {                 // eight units nearby, always between two tiles
         uint32_t start = TICKS_READ();
         motion_update(&motion, &game, 1 / 60.0f);
@@ -120,6 +139,9 @@ static void bench_world(const char *name, int map, int world, int turns)
         bench_frame(&pan, start, player, (Camera){way, map_size / 2}, NULL);
     }
     bench_say("scrolling", &pan);
+    memset(auto_longest, 0, sizeof auto_longest);
+    memset(auto_thought, 0, sizeof auto_thought);
+    memset(auto_thinking, 0, sizeof auto_thinking);
     uint32_t begun = TICKS_READ();
     for (int turn = 0; turn < 5; turn++) {
         game.win_kind = WIN_NONE;
@@ -137,6 +159,9 @@ static void bench_world(const char *name, int map, int world, int turns)
     debugf("BENCH a rival round: %lu ms, longest step", (unsigned long)took / 5);
     for (int i = 0; i < TURN_DONE; i++) debugf(" %lu", (unsigned long)TICKS_TO_US(auto_longest[i]));
     debugf(" us\n");
+    static const char *PARTS[AI_PHASES] = {"look", "lands", "guard", "sites", "plan", "route", "cities", "roads", "forts", "units"};
+    for (int i = 0; i < AI_PHASES; i++)
+        debugf("BENCH   %-6s %6lu us a round, longest %5lu us\n", PARTS[i], (unsigned long)TICKS_TO_US(auto_thinking[i]) / 5, (unsigned long)TICKS_TO_US(auto_thought[i]));
 }
 
 static void bench(void)

@@ -208,7 +208,7 @@ FightResult combat_attack(Game *g, int unit, Point at)
     if (center >= 0 && u->owner == WILD) sack(g, center, unit);
     else if (center >= 0) {
         city_capture(g, center, u->owner);
-        u->at = at;
+        unit_place(g, unit, at);
         unit_look(g, unit);
     } else if (unit_can_step(g, unit, at)) {
         u->moves = unit_step_cost(g, unit, at);          // follow up, then stop

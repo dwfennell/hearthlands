@@ -14,6 +14,8 @@ typedef struct {
 extern Nature NATURE[PEOPLES];              // not const, so the simulator can tune it
 
 void ai_start(Game *g, int player);
+#define AI_PHASES 10
+int  ai_phase(void);                         // what the next step is about, for timing
 bool ai_step(Game *g);                      // one small piece of work; false when finished
 int  ai_pick_item(const Game *g, int city, bool soldiers);  // also runs the human's automatic cities
 int  ai_pick_tech(const Game *g, int player);

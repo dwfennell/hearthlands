@@ -93,14 +93,14 @@ static void begin(const Game *g, int player, bool sea, const Point *goals, int g
 }
 
 // Goes on for about this many tiles. True when done.
-static bool carry_on(int tiles)
+static bool carry_on(int tiles, int limit)
 {
     static const int8_t AROUND[8] = {-WIDE - 1, -WIDE, -WIDE + 1, -1, 1, WIDE - 1, WIDE, WIDE + 1};
     uint16_t *head = search.head;
     int entries = search.entries, last = search.last;
     unsigned d = search.d;
     bool done = true;
-    for (; search.empty < BUCKETS && (int)d < search.limit; d++) {
+    for (; search.empty < BUCKETS && (int)d < limit; d++) {
         unsigned b = d % BUCKETS;
         if (head[b] == 0xFFFF) { search.empty++; continue; }
         if (tiles <= 0) { done = false; break; }
@@ -139,7 +139,7 @@ static void read_out(PathField out) { for (int y = 0; y < map_size; y++) memcpy(
 static void fill(const Game *g, int player, bool sea, const Point *goals, int goal_count, int limit, const Point *until, PathField out)
 {
     begin(g, player, sea, goals, goal_count, limit, until);
-    carry_on(QUEUE * 3);
+    carry_on(QUEUE * 3, search.limit);
     read_out(out);
 }
 
@@ -150,10 +150,18 @@ void path_begin(const Game *g, int player, bool sea, const Point *goals, int goa
 
 bool path_continue(int tiles, PathField out)
 {
-    if (!carry_on(tiles)) return false;
+    if (!carry_on(tiles, search.limit)) return false;
     read_out(out);
     return true;
 }
+
+void path_reach(int moves)
+{
+    int limit = moves * PATH_MOVE + 1;              // the last of them settled too
+    carry_on(QUEUE * 3, limit < search.limit ? limit : search.limit);
+}
+
+int path_away(Point at) { return moves[AT(at.x, at.y)]; }
 
 void path_field(const Game *g, int player, const Point *goals, int goal_count, int limit, PathField out)
 {

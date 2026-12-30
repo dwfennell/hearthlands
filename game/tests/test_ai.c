@@ -77,6 +77,20 @@ static void rivals_defend_and_take_open_cities(void)
     CHECK_MSG(g.cities[city].owner == 1, "not taken in %d turns", turn);
 }
 
+// Two teams side by side once walked to the same tile, one behind the other.
+static void workers_do_not_all_go_to_the_same_place(void)
+{
+    world();
+    settle_at(0, 20, 20);
+    crowd(0, 6);
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].worked = 0;
+    g.tiles[17][34] = g.tiles[29][34] = (Tile){.terrain = T_GRASS, .city = 0, .worked = 1};
+    int a = put(U_WORKER, 0, 34, 23), b = put(U_WORKER, 0, 35, 23);
+    ai_worker(&g, a);
+    ai_worker(&g, b);
+    CHECK((g.units[a].at.y - 23) * (g.units[b].at.y - 23) < 0);         // one up, one down
+}
+
 static void automatic_workers_keep_going(void)
 {
     world();
@@ -338,6 +352,7 @@ int main(void)
     RUN(settlers_with_no_room_go_home);
     RUN(only_a_few_go_looking_for_an_enemy);
     RUN(people_get_a_grace_period);
-    RUN(rivals_play_sound_games); RUN(island_games_are_sound_too); RUN(rivals_defend_and_take_open_cities); RUN(automatic_workers_keep_going); RUN(same_seed_same_game);
+    RUN(rivals_play_sound_games); RUN(island_games_are_sound_too); RUN(rivals_defend_and_take_open_cities); RUN(automatic_workers_keep_going);
+    RUN(workers_do_not_all_go_to_the_same_place); RUN(same_seed_same_game);
     return FINISH();
 }

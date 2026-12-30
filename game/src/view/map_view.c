@@ -402,11 +402,28 @@ static void draw_arrow(const MapPicture *p)
     draw_pointer(x, y + bob, p->selected >= 0 ? PAL_MARK : PAL_STONE_DK);
 }
 
+// The marked land in the picture, found once and drawn in several passes.
+static struct { Point at; int16_t x, y; } marked[MAX_CELLS];
+static int marked_count;
+
+static void find_marked(const MapPicture *p, int row0, int row1, int col0, int col1, int origin_x, int origin_y)
+{
+    marked_count = 0;
+    if (p->land.mode == LAND_PLAIN) return;
+    for (int row = row0; row <= row1; row++)
+        EACH_COLUMN(row, x, y) {
+            if (!map_inside(x, y) || !land_mark(p->game, p->land, x, y)) continue;
+            marked[marked_count].at = (Point){x, y};
+            marked[marked_count].x = SCREEN_X;
+            marked[marked_count++].y = SCREEN_Y;
+        }
+}
+
 // Dots on marked land: green food, orange production, yellow trade. A city shows
 // what each tile brings in; a worker, what building there would add.
-static void draw_yields(const MapPicture *p, int row0, int row1, int col0, int col1, int origin_x, int origin_y)
+static void draw_yields(const MapPicture *p)
 {
-    if (p->land.mode == LAND_PLAIN) return;
+    if (!marked_count) return;
     static const uint32_t COLORS[] = {PAL_FOOD, PAL_PRODUCTION, PAL_TRADE};
     // A city marks many tiles, so its dots are small, each with only a shadow.
     bool small = p->land.mode == LAND_CITY;
@@ -416,19 +433,17 @@ static void draw_yields(const MapPicture *p, int row0, int row1, int col0, int c
         for (int kind = 0; kind < 3; kind++) {
             uint32_t c = ink ? PAL_INK : COLORS[kind];
             rdpq_set_fill_color(RGBA32(c >> 16 & 255, c >> 8 & 255, c & 255, 255));
-            for (int row = row0; row <= row1; row++)
-                EACH_COLUMN(row, x, y) {
-                    if (!map_inside(x, y) || !land_mark(p->game, p->land, x, y)) continue;
-                    const Tile *t = &p->game->tiles[y][x];
-                    Yield gives = p->land.mode == LAND_CITY ? tile_yield(t) : improve_yield(t);
-                    int amounts[] = {gives.food, gives.production, gives.trade}, all = amounts[0] + amounts[1] + amounts[2];
-                    int left = SCREEN_X + 16 - all * step / 2, top = SCREEN_Y + 7;
-                    for (int k = 0; k < kind; k++) left += amounts[k] * step;
-                    if (!amounts[kind] || left < 1 || left + amounts[kind] * step > 319 || top < 1 || top > 235) continue;
-                    if (ink && !small) { rdpq_fill_rectangle(left - 1, top - 1, left + amounts[kind] * step, top + 4); continue; }
-                    for (int i = 0, d = ink; i < amounts[kind]; i++)
-                        rdpq_fill_rectangle(left + i * step + d, top + d, left + i * step + d + size, top + d + size);
-                }
+            for (int m = 0; m < marked_count; m++) {
+                const Tile *t = &p->game->tiles[marked[m].at.y][marked[m].at.x];
+                Yield gives = p->land.mode == LAND_CITY ? tile_yield(t) : improve_yield(t);
+                int amounts[] = {gives.food, gives.production, gives.trade}, all = amounts[0] + amounts[1] + amounts[2];
+                int left = marked[m].x + 16 - all * step / 2, top = marked[m].y + 7;
+                for (int k = 0; k < kind; k++) left += amounts[k] * step;
+                if (!amounts[kind] || left < 1 || left + amounts[kind] * step > 319 || top < 1 || top > 235) continue;
+                if (ink && !small) { rdpq_fill_rectangle(left - 1, top - 1, left + amounts[kind] * step, top + 4); continue; }
+                for (int i = 0, d = ink; i < amounts[kind]; i++)
+                    rdpq_fill_rectangle(left + i * step + d, top + d, left + i * step + d + size, top + d + size);
+            }
         }
     }
 }
@@ -447,22 +462,29 @@ static void draw_city_land(const MapPicture *p, int row0, int row1, int col0, in
     const Game *g = p->game;
     int city = p->land.city;
     Point spot = city_spot(&g->cities[city]);
-    enum { DIMMED, WORKED, COULD, NEXT };
     int shade = SPR_SHADE + ((origin_x + origin_y) & 1);        // its dots stay put on the screen when the land moves, or they would flicker
-    for (int pass = p->planning ? DIMMED : WORKED; pass <= (p->planning ? NEXT : WORKED); pass++) {
-        for (int row = row0; row <= row1; row++)
-            EACH_COLUMN(row, x, y) {
-                if (!map_inside(x, y) || !(g->tiles[y][x].seen & eye)) continue;
-                const Tile *t = &g->tiles[y][x];
-                bool worked = land_mark(g, p->land, x, y), could = pass != WORKED && city_can_build_at(g, city, (Point){x, y});
-                bool next = could && x == spot.x && y == spot.y;
-                if (pass == DIMMED && !worked && !could && !(t->density && t->city == city) && !reached(g, city, x, y)) add(shade, SCREEN_X, SCREEN_Y, false);
-                if (pass == WORKED && worked) add(SPR_MARK_WORKED, SCREEN_X, SCREEN_Y, false);
-                if (pass == COULD && could && !next) add(t->density ? SPR_RISE : SPR_PLUS, SCREEN_X, SCREEN_Y - (t->density ? 8 : 0), false);
-                if (pass == NEXT && next) add(SPR_MARK_TO_DO, SCREEN_X, SCREEN_Y, false);
-            }
-        flush();
-    }
+    static struct { int16_t sprite, x, y; } later[MAX_CELLS];
+    int count = 0, next = -1;
+    // The shade goes down first, then the outlines, and the marks for houses on top.
+    for (int row = row0; row <= row1 && p->planning; row++)
+        EACH_COLUMN(row, x, y) {
+            if (!map_inside(x, y) || !(g->tiles[y][x].seen & eye)) continue;
+            const Tile *t = &g->tiles[y][x];
+            if (city_can_build_at(g, city, (Point){x, y})) {
+                bool chosen = x == spot.x && y == spot.y;
+                if (chosen) next = count;
+                later[count].sprite = chosen ? SPR_MARK_TO_DO : t->density ? SPR_RISE : SPR_PLUS;
+                later[count].x = SCREEN_X;
+                later[count++].y = SCREEN_Y - (t->density && !chosen ? 8 : 0);
+            } else if (!land_mark(g, p->land, x, y) && !(t->density && t->city == city) && !reached(g, city, x, y)) add(shade, SCREEN_X, SCREEN_Y, false);
+        }
+    flush();
+    for (int i = 0; i < marked_count; i++) if (g->tiles[marked[i].at.y][marked[i].at.x].seen & eye) add(SPR_MARK_WORKED, marked[i].x, marked[i].y, false);
+    flush();
+    for (int i = 0; i < count; i++) if (i != next) add(later[i].sprite, later[i].x, later[i].y, false);
+    flush();
+    if (next >= 0) add(later[next].sprite, later[next].x, later[next].y, false);
+    flush();
 }
 
 void map_view_draw(const MapPicture *p)
@@ -531,11 +553,9 @@ void map_view_draw(const MapPicture *p)
     drawlist_begin();
     flush();
 
+    find_marked(p, row0, row1, col0, col1, origin_x, origin_y);
     if (p->land.mode == LAND_WORK) {
-        for (int row = row0; row <= row1; row++)
-            EACH_COLUMN(row, x, y) {
-                if (map_inside(x, y) && land_mark(g, p->land, x, y)) add(SPR_MARK_TO_DO, SCREEN_X, SCREEN_Y, false);
-            }
+        for (int i = 0; i < marked_count; i++) add(SPR_MARK_TO_DO, marked[i].x, marked[i].y, false);
         flush();
     }
 
@@ -588,7 +608,7 @@ void map_view_draw(const MapPicture *p)
     }
     flush();
     drawlist_end();
-    draw_yields(p, row0, row1, col0, col1, origin_x, origin_y);
+    draw_yields(p);
     draw_health(p);
     draw_arrow(p);
 }
