@@ -364,12 +364,27 @@ static void draw_rank(int x, int y, Rank rank)
     }
 }
 
+// The banner of a squad.
+static void draw_banner(int x, int y, int owner)
+{
+    static const uint32_t CLOTH[SEATS] = {PAL_TEAM0, PAL_TEAM1, PAL_TEAM2, PAL_TEAM3, PAL_STONE_DK};
+    rdpq_set_fill_color(RGBA32(20, 18, 16, 255));
+    fill(x - 1, y - 1, x + 9, y + 7);
+    fill(x + 6, y + 7, x + 9, y + 17);
+    rdpq_set_fill_color(RGBA32(CLOTH[owner] >> 16 & 255, CLOTH[owner] >> 8 & 255, CLOTH[owner] & 255, 255));
+    fill(x, y, x + 7, y + 6);
+    rdpq_set_fill_color(RGBA32(PAL_CURSOR >> 16 & 255, PAL_CURSOR >> 8 & 255, PAL_CURSOR & 255, 255));
+    fill(x + 7, y, x + 8, y + 16);
+    for (int i = 0; i < SQUAD; i++) fill(x + 1 + i * 2, y + 2, x + 2 + i * 2, y + 4);       // one mark for each of them
+}
+
 static void draw_health(const MapPicture *p)
 {
     rdpq_set_mode_fill(RGBA32(0, 0, 0, 255));
     for (int i = 0; i < standing_count; i++) {
         const Unit *u = &p->game->units[standing[i].unit];
         if (u->damage) draw_bar(standing[i].x + 11, standing[i].y + 4, HEALTH - u->damage);
+        if (u->squad) draw_banner(standing[i].x, standing[i].y + 5, u->owner);
         Rank rank = unit_rank(u);
         if (rank && !unit_is_civilian(u->type)) draw_rank(standing[i].x + 3, standing[i].y + 27, rank);
         int aboard = u->owner == p->game->now ? unit_cargo_count(p->game, standing[i].unit) : 0;

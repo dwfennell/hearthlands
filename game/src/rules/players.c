@@ -267,7 +267,7 @@ static int upkeep(const Game *g, int player)
             if (g->cities[i].buildings >> b & 1) total += BUILDINGS[b].upkeep;
     }
     for (int i = 0; i < g->unit_count; i++)
-        soldiers += g->units[i].active && g->units[i].owner == player && !unit_is_civilian(g->units[i].type);
+        if (g->units[i].active && g->units[i].owner == player && !unit_is_civilian(g->units[i].type)) soldiers += unit_men(&g->units[i]);
     int extra = soldiers - government_free_units(g, player) * cities;
     return total + (extra > 0 ? extra : 0);
 }
@@ -293,7 +293,7 @@ static void disband_one(Game *g, int player)
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
         if (!u->active || u->owner != player || unit_is_civilian(u->type) || unit_cargo_count(g, i)) continue;
-        if (worst < 0 || UNITS[u->type].cost < UNITS[g->units[worst].type].cost) worst = i;
+        if (worst < 0 || UNITS[u->type].cost * unit_men(u) < UNITS[g->units[worst].type].cost * unit_men(&g->units[worst])) worst = i;
     }
     if (worst < 0) { sell_one(g, player); return; }
     unit_remove(g, worst);
@@ -368,7 +368,7 @@ int player_strength(const Game *g, int player)
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
         if (!u->active || u->owner != player || !unit_is_soldier(u->type)) continue;
-        total += (UNITS[u->type].attack + UNITS[u->type].defense) * (HEALTH - u->damage / 2);
+        total += (UNITS[u->type].attack + UNITS[u->type].defense) * unit_men(u) * (HEALTH - u->damage / 2);
     }
     return total / HEALTH;
 }

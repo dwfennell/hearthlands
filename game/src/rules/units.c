@@ -127,7 +127,7 @@ int unit_at(const Game *g, Point at)
 bool units_room(const Game *g, int player)
 {
     int count = 0;
-    for (int i = 0; i < g->unit_count; i++) count += g->units[i].active && g->units[i].owner == player;
+    for (int i = 0; i < g->unit_count; i++) if (g->units[i].active && g->units[i].owner == player) count += unit_men(&g->units[i]);
     return count < (player == WILD ? WILD_LIMIT : UNIT_LIMIT);
 }
 
@@ -523,6 +523,59 @@ void unit_won(Game *g, int unit)
     event_add(g, (Event){.kind = EVENT_RANK, .who = u->owner, .other = NOBODY, .what = u->type, .extra = unit_rank(u), .at = u->at});
 }
 
+// --- Squads ---
+
+_Static_assert(SQUAD == SQUAD_MATES + 1, "a squad is a unit and its mates");
+
+int unit_men(const Unit *u) { return u->squad ? SQUAD : 1; }
+
+static bool may_join(const Game *g, int unit)
+{
+    const Unit *u = &g->units[unit];
+    return u->active && !u->squad && u->moves && unit_is_soldier(u->type) && !unit_aboard(g, unit);
+}
+
+int unit_mates(const Game *g, int unit, int mates[SQUAD_MATES])
+{
+    const Unit *u = &g->units[unit];
+    int count = 0;
+    for (int y = u->at.y - 1; y <= u->at.y + 1; y++)
+        for (int x = u->at.x - 1; x <= u->at.x + 1 && count < SQUAD_MATES; x++) {
+            int n = map_inside(x, y) ? unit_soldier_at(g, (Point){x, y}) : -1;
+            if (n >= 0 && n != unit && g->units[n].type == u->type && g->units[n].owner == u->owner && may_join(g, n)) mates[count++] = n;
+        }
+    return count;
+}
+
+bool unit_can_join(const Game *g, int unit)
+{
+    int mates[SQUAD_MATES];
+    const Unit *u = &g->units[unit];
+    return may_join(g, unit) && u->owner < MAX_PLAYERS && tech_known(g, u->owner, SQUAD_TECH) && unit_mates(g, unit, mates) == SQUAD_MATES;
+}
+
+bool unit_join(Game *g, int unit)
+{
+    int mates[SQUAD_MATES];
+    if (!unit_can_join(g, unit)) return false;
+    unit_mates(g, unit, mates);
+    Unit *u = &g->units[unit];
+    int wins = unit_wins(u), damage = u->damage;
+    for (int i = 0; i < SQUAD_MATES; i++) {
+        wins += unit_wins(&g->units[mates[i]]);
+        damage += g->units[mates[i]].damage;
+        unit_remove(g, mates[i]);
+    }
+    u->squad = 1;                                   // as skilled and as hurt as they were on average
+    u->veteran = 0;
+    u->wins = wins / SQUAD;
+    u->damage = damage / SQUAD;
+    u->moves = 0;
+    u->acted = 1;
+    u->order = ORDER_NONE;
+    return true;
+}
+
 // --- Upgrades ---
 
 int unit_upgrade_type(int type, int choice)
@@ -532,7 +585,7 @@ int unit_upgrade_type(int type, int choice)
     return ALSO[type] ? ALSO[type] : type;
 }
 
-int unit_upgrade_price(int from, int to) { return BUY_FEE + (UNITS[to].cost - UNITS[from].cost) * BUY_GOLD; }
+int unit_upgrade_price(const Unit *u, int to) { return BUY_FEE + (UNITS[to].cost - UNITS[u->type].cost) * BUY_GOLD * unit_men(u); }
 
 UpgradeState unit_upgrade_state(const Game *g, int unit, int to)
 {
@@ -547,7 +600,7 @@ bool unit_upgrade_to(Game *g, int unit, int to)
 {
     Unit *u = &g->units[unit];
     if (unit_upgrade_state(g, unit, to) != UPGRADE_READY) return false;
-    int cost = unit_upgrade_price(u->type, to);
+    int cost = unit_upgrade_price(u, to);
     if (g->players[u->owner].gold < cost) return false;
     g->players[u->owner].gold -= cost;
     u->type = to;
@@ -559,7 +612,7 @@ bool unit_upgrade_to(Game *g, int unit, int to)
 int unit_upgrade_cost(const Game *g, int unit)
 {
     int type = g->units[unit].type, to = unit_upgrade_type(type, 0);
-    return unit_upgrade_state(g, unit, to) == UPGRADE_READY ? unit_upgrade_price(type, to) : 0;
+    return unit_upgrade_state(g, unit, to) == UPGRADE_READY ? unit_upgrade_price(&g->units[unit], to) : 0;
 }
 
 bool unit_upgrade(Game *g, int unit) { return unit_upgrade_to(g, unit, unit_upgrade_type(g->units[unit].type, 0)); }

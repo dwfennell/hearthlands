@@ -20,6 +20,7 @@ SummerCart64.
   lumber camps, fisheries or trading posts, and lay roads. Everyone goes twice as far
   along roads and rivers, and cities joined by either trade with each other. With Steam they
   lay railroads, which carry their owner four times as far.
+- **Squads.** Three soldiers of a kind can join and fight as one, which keeps late armies off the map.
 - **Forts and castles** to hold a pass or a border, built by workers.
 - **Wheat, horses and iron** worth settling for: more food, or cheaper soldiers. Later ideas
   show saltpeter, coal and oil that were in the land all along.

@@ -206,6 +206,15 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 #define FORT_TECH K_MASONRY
 #define CASTLE_TECH K_FEUDALISM
 #define FORTIFY_PERCENT 40
+// Three of a kind side by side can join for good. They cost and count as much as before.
+#define SQUAD 3
+#ifndef SQUAD_TECH
+#define SQUAD_TECH K_FEUDALISM
+#endif
+#ifndef SQUAD_PERCENT
+#define SQUAD_PERCENT 75            // better, both ways
+#endif
+#define SQUAD_SHOTS 2               // times the damage from afar
 // Whoever wins this many fights becomes a veteran, and later elite. Percent better, both ways.
 #define VETERAN_WINS 2
 #define VETERAN_PERCENT 25

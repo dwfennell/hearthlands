@@ -12,6 +12,8 @@ const char *rank_name(Rank rank)
     return NAMES[rank];
 }
 
+const char *squad_word(const Unit *u) { return u->squad ? " squad" : ""; }
+
 void unit_card(const Game *g, int unit, UnitCard *out)
 {
     const Unit *u = &g->units[unit];
@@ -20,8 +22,10 @@ void unit_card(const Game *g, int unit, UnitCard *out)
     Rank rank = unit_rank(u);
     *out = (UnitCard){.fights = !unit_is_civilian(u->type), .health = HEALTH - u->damage};
     out->learned = rank == RANK_ELITE ? 100 : rank == RANK_VETERAN ? (wins - VETERAN_WINS) * 100 / (ELITE_WINS - VETERAN_WINS) : wins * 100 / VETERAN_WINS;
-    SAY(out->attack, "Attack %d", t->attack);
-    SAY(out->defense, "Defense %d", t->defense);
+    char more[8] = "";
+    if (u->squad) SAY(more, " +%d%%", SQUAD_PERCENT);
+    SAY(out->attack, "Attack %d%s", t->attack, more);
+    SAY(out->defense, "Defense %d%s", t->defense, more);
     SAY(out->moves, "Moves %d of %d", u->moves, t->moves);
     if (better) SAY(out->rank, "%s +%d%%", rank_name(rank), better);
     else SAY(out->rank, "%s", rank_name(rank));

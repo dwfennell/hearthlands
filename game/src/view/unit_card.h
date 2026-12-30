@@ -15,5 +15,6 @@ typedef struct {
 
 void unit_card(const Game *g, int unit, UnitCard *out);
 const char *rank_name(Rank rank);
+const char *squad_word(const Unit *u);       // to put after its name
 
 #endif

@@ -55,7 +55,11 @@ int  unit_rank_percent(const Unit *u);                      // how much better i
 void unit_won(Game *g, int unit);                           // one more fight
 typedef enum { UPGRADE_READY, UPGRADE_NEVER, UPGRADE_TECH, UPGRADE_AWAY, UPGRADE_TIRED } UpgradeState;
 int  unit_upgrade_type(int type, int choice);               // choice 0 or 1; the same type if there is none
-int  unit_upgrade_price(int from, int to);
+int  unit_upgrade_price(const Unit *u, int to);
+int  unit_men(const Unit *u);                    // how many units it costs and counts as: SQUAD or 1
+int  unit_mates(const Game *g, int unit, int mates[SQUAD_MATES]);    // those beside it that could join it now
+bool unit_can_join(const Game *g, int unit);
+bool unit_join(Game *g, int unit);               // forms a squad; the others are gone, and its turn is over
 UpgradeState unit_upgrade_state(const Game *g, int unit, int to);   // what stands in the way, apart from gold
 bool unit_upgrade_to(Game *g, int unit, int to);
 // The usual way, which rivals take:

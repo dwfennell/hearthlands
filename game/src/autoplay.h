@@ -38,7 +38,7 @@
 #define AUTO_SIZE 0
 #endif
 
-typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_LATE_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_TIES, SIGHT_CROWD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME, SIGHT_RAIL } Sight;
+typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_LATE_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_TIES, SIGHT_CROWD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME, SIGHT_RAIL, SIGHT_SQUAD } Sight;
 
 typedef struct {
     float at;               // seconds since power-on, or with SIGHTS since the last step
@@ -129,6 +129,7 @@ static const AutoStep AUTO_STEPS[] = {
     PAGES,
     {1.2f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true}, PLAY,
     REST(82, SIGHT_FORT, "castles"), LOOK(SIGHT_FORT, "fort"),
+    PLAY, REST(92, SIGHT_SQUAD, "squads"), LOOK(SIGHT_SQUAD, "squad"), {0.3f, "select", .a = true}, {0.5f, "orders", .a = true}, {0.6f, "squad-orders", .shot = true}, {1, "back", .b = true},
     PLAY, REST(104, SIGHT_LATE_GOOD, "deep"), LOOK(SIGHT_LATE_GOOD, "late-good"), PLAY, REST(116, SIGHT_RAIL, "steam"), LOOK(SIGHT_RAIL, "rail"),
 #ifdef AUTO_ISLANDS
     PLAY, REST(110, SIGHT_GALLEON, "fleet"), LOOK(SIGHT_GALLEON, "galleon"), PLAY, REST(130, SIGHT_IRONCLAD, "iron"), LOOK(SIGHT_IRONCLAD, "ironclad"),
@@ -309,6 +310,7 @@ static bool auto_is(const Game *g, int what, Point at)
     case SIGHT_LATE_GOOD: return good_seen(g, 0, t) >= GOOD_LATE && !t->density && (t->seen & 1);
     case SIGHT_ROAD:                        // that leads over a corner
         return t->road && at.x + 1 < map_size && at.y + 1 < map_size && t[MAP_MAX + 1].road && !t[1].road && !t[MAP_MAX].road && !t[1].density && !t[MAP_MAX].density;
+    case SIGHT_SQUAD: return unit >= 0 && (t->visible & 1) && !g->units[unit].owner && g->units[unit].squad && !t->density;
     case SIGHT_RAIL: {                      // two in a row that nobody stands on
         const Point on[] = {{at.x + 1, at.y}, {at.x, at.y + 1}, {at.x + 1, at.y + 1}};
         if (!t->rail || t->density || t->improved || unit >= 0) return false;

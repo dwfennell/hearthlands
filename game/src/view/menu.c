@@ -17,6 +17,7 @@
 #include "../rules/rules.h"
 #include "../rules/ties.h"
 #include "../rules/units.h"
+#include "unit_card.h"
 
 #define SAY(where, ...) snprintf(where, sizeof where, __VA_ARGS__)
 
@@ -126,7 +127,7 @@ static void add_upgrades(Menu *m, const Game *g, int unit)
     for (int i = 0; i < 2; i++) {
         int to = unit_upgrade_type(u->type, i);
         if (to == u->type) continue;
-        bool on = unit_upgrade_state(g, unit, to) == UPGRADE_READY && g->players[u->owner].gold >= unit_upgrade_price(u->type, to);
+        bool on = unit_upgrade_state(g, unit, to) == UPGRADE_READY && g->players[u->owner].gold >= unit_upgrade_price(u, to);
         menu_add(m, DO_UPGRADE + i, on, "Become %s", UNITS[to].name);
     }
 }
@@ -134,7 +135,7 @@ static void add_upgrades(Menu *m, const Game *g, int unit)
 static void describe_upgrade(Menu *m, const Game *g, int unit, int to)
 {
     const Unit *u = &g->units[unit];
-    int price = unit_upgrade_price(u->type, to), gold = g->players[u->owner].gold;
+    int price = unit_upgrade_price(u, to), gold = g->players[u->owner].gold;
     switch (unit_upgrade_state(g, unit, to)) {
     case UPGRADE_TECH: SAY(m->note, "First learn %s.", TECHNOLOGIES[UNITS[to].tech].name); break;
     case UPGRADE_AWAY: SAY(m->note, unit_is_boat(u->type) ? "%d gold, beside one of your cities." : "%d gold, in one of your cities.", price); break;
@@ -210,6 +211,10 @@ static void describe_order(Menu *m, const Game *g, int unit)
         break;
     case DO_HEAL: SAY(m->note, "%d health a turn in a city or fort, else %d.", HEAL_CITY, HEAL_FIELD); break;
     case DO_UPGRADE: case DO_UPGRADE_ALSO: describe_upgrade(m, g, unit, unit_upgrade_type(u->type, value - DO_UPGRADE)); break;
+    case DO_JOIN:
+        if (line->on) SAY(m->note, "Three become one: +%d%%, and it is for good.", SQUAD_PERCENT);
+        else SAY(m->note, "Needs 2 more %s beside it, with moves.", t->name);
+        break;
     case DO_GOTO: SAY(m->note, "Point at a place. They find the way."); break;
     case DO_SKIP: SAY(m->note, "Done for now. Back again next turn."); break;
     case DO_WAKE: SAY(m->note, "Ready for new orders."); break;
@@ -225,7 +230,9 @@ static void describe_order(Menu *m, const Game *g, int unit)
 void menu_orders(Menu *m, const Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
-    menu_clear(m, UNITS[u->type].name);
+    char name[MENU_WIDTH];
+    SAY(name, "%s%s", UNITS[u->type].name, squad_word(u));
+    menu_clear(m, name);
     bool boat = unit_is_boat(u->type);
     add_attacks(m, g, unit);
     for (int i = unit_cargo(g, unit, -1); i >= 0; i = unit_cargo(g, unit, i))
@@ -241,6 +248,7 @@ void menu_orders(Menu *m, const Game *g, int unit)
     if (!unit_is_civilian(u->type)) {
         menu_add(m, DO_FORTIFY, true, boat ? "Hold until called" : "Hold and dig in");
         if (u->damage) menu_add(m, DO_HEAL, true, "Rest until healed");
+        if (unit_is_soldier(u->type) && !u->squad && tech_known(g, u->owner, SQUAD_TECH)) menu_add(m, DO_JOIN, unit_can_join(g, unit), "Form a squad");
         add_upgrades(m, g, unit);
     }
     menu_add(m, DO_GOTO, u->moves, "Go to...");

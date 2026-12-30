@@ -327,6 +327,7 @@ static void obey(Player *p, Game *g, int action)
     case DO_WAKE: unit_order(g, unit, ORDER_NONE); p->screen = SCREEN_MAP; return;
     case DO_GOTO: p->screen = SCREEN_GOTO; return;
     case DO_UPGRADE: case DO_UPGRADE_ALSO: unit_upgrade_to(g, unit, unit_upgrade_type(u->type, action - DO_UPGRADE)); break;
+    case DO_JOIN: if (unit_join(g, unit)) tell(p, "Three %s march as one.", UNITS[u->type].name); break;
     case DO_DISBAND: open_screen(p, SCREEN_DISBAND); return;
     case DO_TRIP: case DO_ATTACK: case DO_CARGO: break;
     }
@@ -1131,7 +1132,7 @@ void player_info(const Player *p, const Game *g, char *out, int size)
     if (unit >= 0 && (p->selected >= 0 || !t->density || intruder)) {
         const Unit *u = &g->units[unit];
         Rank rank = unit_rank(u);
-        if (u->owner != g->now) snprintf(out, size, "%s: %s  Health %d%s%s", player_name(g, u->owner), UNITS[u->type].name, HEALTH - u->damage, rank ? "  " : "", rank ? rank_name(rank) : "");
+        if (u->owner != g->now) snprintf(out, size, "%s: %s%s  Health %d%s%s", player_name(g, u->owner), UNITS[u->type].name, squad_word(u), HEALTH - u->damage, rank ? "  " : "", rank ? rank_name(rank) : "");
         else if (u->type == U_WORKER && p->selected >= 0) {
             char gives[MENU_WIDTH + 2];
             const Tile *here = &g->tiles[u->at.y][u->at.x];
@@ -1143,8 +1144,8 @@ void player_info(const Player *p, const Game *g, char *out, int size)
         }
         else if (unit_is_civilian(u->type)) snprintf(out, size, "%s  Moves %d%s", UNITS[u->type].name, u->moves, DOING[u->order]);
         else if (unit_capacity(u->type)) snprintf(out, size, "%s  Health %d  Moves %d  %d aboard%s", UNITS[u->type].name, HEALTH - u->damage, u->moves, unit_cargo_count(g, unit), DOING[u->order]);
-        else if (rank && u->order == ORDER_NONE) snprintf(out, size, "%s  Health %d  Moves %d  %s", UNITS[u->type].name, HEALTH - u->damage, u->moves, rank_name(rank));
-        else snprintf(out, size, "%s  Health %d  Moves %d%s", UNITS[u->type].name, HEALTH - u->damage, u->moves, DOING[u->order]);
+        else if (rank && u->order == ORDER_NONE) snprintf(out, size, "%s%s  Health %d  Moves %d  %s", UNITS[u->type].name, squad_word(u), HEALTH - u->damage, u->moves, rank_name(rank));
+        else snprintf(out, size, "%s%s  Health %d  Moves %d%s", UNITS[u->type].name, squad_word(u), HEALTH - u->damage, u->moves, DOING[u->order]);
     } else if ((t->seen >> g->now & 1) && t->density) {
         const City *c = &g->cities[t->city];
         if (c->owner != g->now) snprintf(out, size, "%s  (%s)", city_name(g, t->city), player_name(g, c->owner));

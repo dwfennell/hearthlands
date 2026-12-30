@@ -88,9 +88,9 @@ void help_page(HelpPage *p, const Game *g, int topic)
         say(p, "%d wins: veteran. %d: elite.", VETERAN_WINS, ELITE_WINS);
         say(p, "Cities: beat the soldier, then the townsfolk.");
         say(p, "Hills, forests and forts protect. Digging in adds %d%%.", FORTIFY_PERCENT);
-        say(p, "Enemies burn your houses!");
-        say(p, "Raiders: clear their camps.");
-        say(p, "Gifts make friends, and friends never attack. See Rivals.");
+        say(p, "%s: %d form a squad.", TECHNOLOGIES[SQUAD_TECH].name, SQUAD);
+        say(p, "Enemies burn your houses! Raiders: clear their camps.");
+        say(p, "Gifts win friends. Friends never attack. See Rivals.");
         break;
     case HELP_SEA:
         say(p, "Learn Sailing. Cities by the sea can then make galleys.");

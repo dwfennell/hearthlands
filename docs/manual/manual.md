@@ -259,11 +259,13 @@ Everyone has {HEALTH} health. The two sides trade blows until one is gone. A hur
 
 **To heal**, stay still: {HEAL_CITY} health a turn in your city or a fort, {HEAL_FIELD} anywhere else.
 
-# Sieges and raiders
+# Squads, sieges and raiders
+
+**Three soldiers of a kind side by side can form a squad** once you know Feudalism, from the orders of one. It fights {SQUAD_PERCENT}% better and costs as much as three, but fills one tile or place in a boat.
 
 **To take a city**, beat the soldier at its center, then the townsfolk, who fight better the more their people know. Catapults, cannon and artillery wear them down, but someone has to walk in. The city loses its walls, a quarter of its people and perhaps some buildings.
 
-**Soldiers on enemy houses burn them down.** They bring home {PLUNDER_GOLD} gold for each. Meet your enemies outside the town.
+**Soldiers on enemy houses burn them down.** They bring home {PLUNDER_GOLD} gold for each. Meet them outside the town.
 
 ![War at the gates](war.png)
 

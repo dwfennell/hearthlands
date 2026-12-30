@@ -139,7 +139,7 @@ static void look_for_gathering(Game *g)
         const Tile *t = &g->tiles[u->at.y][u->at.x];
         if (t->density && g->cities[t->city].owner == u->owner) continue;
         for (int c = 0; c < g->city_count; c++)
-            if (mine(g, c) && far(g->cities[c].center, u->at) <= WARY_REACH) from[c][u->owner] += UNITS[u->type].attack * (HEALTH - u->damage / 2) / HEALTH;
+            if (mine(g, c) && far(g->cities[c].center, u->at) <= WARY_REACH) from[c][u->owner] += UNITS[u->type].attack * unit_men(u) * (HEALTH - u->damage / 2) / HEALTH;
     }
     int worst = 0;
     for (int c = 0; c < g->city_count; c++) {
@@ -166,7 +166,7 @@ static void look(const Game *g)
         const Unit *u = &g->units[i];
         if (!u->active || !at_war(g, ai.player, u->owner) || unit_is_civilian(u->type) || !sees(g, u->at) || unit_aboard(g, i) || wild_guard(g, u)) continue;
         // A galley may be full of soldiers.
-        int power = unit_capacity(u->type) ? 10 : UNITS[u->type].attack;
+        int power = unit_capacity(u->type) ? 10 : UNITS[u->type].attack * (u->squad ? 2 : 1);
         ai.sea_foes |= unit_is_boat(u->type);
         int reach = unit_full_moves(g, u->type, u->owner) + 1, attack = power * (HEALTH - u->damage / 2) / HEALTH;
         for (int y = u->at.y - reach; y <= u->at.y + reach; y++)
@@ -546,7 +546,7 @@ static void talk(Game *g)
     }
     if (wars) { join_the_race(g); return; }
     int target = -1, most = 0, army = 0;
-    for (int i = 0; i < g->unit_count; i++) if (is_army(g, i)) army += UNITS[g->units[i].type].attack;
+    for (int i = 0; i < g->unit_count; i++) if (is_army(g, i)) army += UNITS[g->units[i].type].attack * unit_men(&g->units[i]);
     for (int o = 0; o < g->player_count; o++) {
         if (!g->players[o].alive || !war_allowed(g, me, o)) continue;
         int wish = wish_for_war(g, o);
@@ -606,7 +606,7 @@ static int government_worth(const Game *g, int player, int government)
     int trade = 0, made = 0, soldiers = 0, cities = 0;
     for (int i = 0; i < g->city_count; i++)
         if (g->cities[i].owner == player) { cities++; trade += g->cities[i].trade; made += g->cities[i].production; }
-    for (int i = 0; i < g->unit_count; i++) soldiers += g->units[i].active && g->units[i].owner == player && !unit_is_civilian(g->units[i].type);
+    for (int i = 0; i < g->unit_count; i++) if (g->units[i].active && g->units[i].owner == player && !unit_is_civilian(g->units[i].type)) soldiers += unit_men(&g->units[i]);
     int unpaid = soldiers - t->free_units * cities, fight = FIGHT_WORTH + (p->stance >= STANCE_PREPARE ? WAR_WORTH : 0) + nature_of(g, player)->war / 4;
     return t->percent[EFFECT_PRODUCTION] * made * MAKE_WORTH / 10 + (t->percent[EFFECT_GOLD] + t->percent[EFFECT_SCIENCE] * LEARN_WORTH / 10 * (nature_of(g, player)->science + 4) / 10) * trade / 2 +
            t->percent[EFFECT_FIGHT] * soldiers * fight - (unpaid > 0 ? unpaid * 100 : 0);
@@ -659,7 +659,7 @@ static void plan(Game *g)
     int most = 0, base = 0;
     static int force[256];
     memset(force, 0, sizeof force);
-    for (int i = 0; i < g->unit_count; i++) if (is_army(g, i)) force[region_at(g->units[i].at)] += UNITS[g->units[i].type].attack;
+    for (int i = 0; i < g->unit_count; i++) if (is_army(g, i)) force[region_at(g->units[i].at)] += UNITS[g->units[i].type].attack * unit_men(&g->units[i]);
     for (int j = 0; j < g->city_count; j++) {
         int r = region_at(g->cities[j].center);
         Point dock;
@@ -695,7 +695,7 @@ static void set_sail(Game *g)
         if (!u->active || u->owner != ai.player) continue;
         if (unit_capacity(u->type)) { boats++; room += unit_capacity(u->type) - unit_cargo_count(g, i); }
         if (!unit_is_soldier(u->type)) continue;
-        int strength = UNITS[u->type].attack * (HEALTH - u->damage / 2) / HEALTH;
+        int strength = UNITS[u->type].attack * unit_men(u) * (HEALTH - u->damage / 2) / HEALTH;
         if (unit_aboard(g, i)) aboard += strength;
         else if (region_at(u->at) == there) landed += strength;
     }
@@ -720,7 +720,7 @@ static void set_out(Game *g)
     int gathered = 0, total = 0;
     for (int i = 0; i < g->unit_count; i++) {
         if (!is_army(g, i)) continue;
-        int strength = UNITS[g->units[i].type].attack * (HEALTH - g->units[i].damage / 2) / HEALTH;
+        int strength = UNITS[g->units[i].type].attack * unit_men(&g->units[i]) * (HEALTH - g->units[i].damage / 2) / HEALTH;
         total += strength;
         if (far(g->units[i].at, p->rally) <= NEAR) gathered += strength;
     }
@@ -735,7 +735,7 @@ static void set_out(Game *g)
     Point t = g->cities[p->target_city].center;
     int front = 0;
     for (int i = 0; i < g->unit_count; i++)
-        if (is_army(g, i) && far(g->units[i].at, t) <= FRONT_REACH) front += UNITS[g->units[i].type].attack * (HEALTH - g->units[i].damage / 2) / HEALTH;
+        if (is_army(g, i) && far(g->units[i].at, t) <= FRONT_REACH) front += UNITS[g->units[i].type].attack * unit_men(&g->units[i]) * (HEALTH - g->units[i].damage / 2) / HEALTH;
     ai.charge = p->marching && front * 100 >= need * FRONT_ENOUGH;
 }
 
@@ -774,7 +774,7 @@ static void assign_guards(const Game *g)
                 const Unit *u = &g->units[n];
                 if (!is_army(g, n) || UNITS[u->type].range > 1) continue;
                 int distance = far(u->at, c);
-                int score = UNITS[u->type].defense * 2 - UNITS[u->type].attack - distance * 4 + (distance == 0 ? 8 : 0);
+                int score = (UNITS[u->type].defense * 2 + (u->squad ? 6 : 0)) - UNITS[u->type].attack - distance * 4 + (distance == 0 ? 8 : 0);
                 if (distance > 14 || score <= best_score || region_at(u->at) != region_at(c)) continue;
                 best = n;
                 best_score = score;
@@ -817,7 +817,7 @@ static int count_making(const Game *g, int player, int item)
 static int soldier_count(const Game *g, int player)
 {
     int n = 0;
-    for (int i = 0; i < g->unit_count; i++) n += g->units[i].active && g->units[i].owner == player && unit_is_soldier(g->units[i].type);
+    for (int i = 0; i < g->unit_count; i++) if (g->units[i].active && g->units[i].owner == player && unit_is_soldier(g->units[i].type)) n += unit_men(&g->units[i]);
     return n;
 }
 
@@ -994,7 +994,7 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
         int shooters = 0, one_in = habit(g, c->owner, BUILDS) ? SIEGE_BUILDS : habit(g, c->owner, RAIDS) ? SIEGE_RAIDS : SIEGE_ONE_IN;
         for (int i = 0; i < g->unit_count; i++) {
             const Unit *u = &g->units[i];
-            shooters += u->active && u->owner == c->owner && unit_is_soldier(u->type) && UNITS[u->type].range > 1;
+            if (u->active && u->owner == c->owner && unit_is_soldier(u->type) && UNITS[u->type].range > 1) shooters += unit_men(u);
         }
         bool siege = shooters * one_in < count;
         int push = p->stance == STANCE_ATTACK ? 74 + n->war : p->stance == STANCE_PREPARE ? 66 + n->war * 2 :
@@ -1837,7 +1837,7 @@ static bool find_attack(const Game *g, int unit, Point *out)
                 int nerve = 45 + nature_of(g, ai.player)->war * 2;
                 // Together they wear a city down, even if the first of them fall.
                 if (ai.charge && in_city && t->city == g->players[ai.player].target_city) nerve += CHARGE_NERVE;
-                score = odds * prize - (100 - odds) * UNITS[u->type].cost * 100 / (nerve + 60);
+                score = odds * prize - (100 - odds) * UNITS[u->type].cost * unit_men(u) * 100 / (nerve + 60);
             }
             if (score > best) { best = score; *out = at; }
         }
@@ -1860,6 +1860,37 @@ static bool safe_to_leave(const Game *g, int unit, Point enemy)
     return foe >= 0 && danger <= UNITS[g->units[foe].type].attack * (HEALTH - g->units[foe].damage / 2) / HEALTH;
 }
 
+// With two of its kind beside it. A guard may take in others, but never leaves its post for them.
+static bool join_up(Game *g, int unit)
+{
+    int mates[SQUAD_MATES];
+    if (!unit_can_join(g, unit)) return false;
+    unit_mates(g, unit, mates);
+    for (int i = 0; i < SQUAD_MATES; i++) if (!is_army(g, mates[i])) return false;
+    return unit_join(g, unit);
+}
+
+#define MATES_REACH 8               // tiles an idle soldier walks to form a squad
+
+// Idle soldiers of a kind gather around the first of them. True while this one is still on its way.
+static bool find_mates(Game *g, int unit)
+{
+    static PathField field;
+    const Unit *u = &g->units[unit];
+    if (u->squad || !tech_known(g, u->owner, SQUAD_TECH)) return false;
+    int first = NO_UNIT, count = 0;
+    for (int i = 0; i < g->unit_count; i++) {
+        const Unit *o = &g->units[i];
+        if (!o->active || o->type != u->type || o->owner != u->owner || o->squad || far(o->at, u->at) > MATES_REACH) continue;
+        if (!is_army(g, i) || region_at(o->at) != region_at(u->at)) continue;
+        if (first == NO_UNIT) first = i;
+        count++;
+    }
+    if (count < SQUAD || first == unit || far(g->units[first].at, u->at) <= 1) return false;
+    path_for(g, unit, &g->units[first].at, 1, 40, field);
+    return walk(g, unit, field);
+}
+
 // Returns true while the unit may still do something this turn.
 static bool fight(Game *g, int unit)
 {
@@ -1869,6 +1900,7 @@ static bool fight(Game *g, int unit)
     if (find_attack(g, unit, &at) && safe_to_leave(g, unit, at)) { combat_attack(g, unit, at); return false; }
     if (holds_city(g, unit)) { unit_order(g, unit, ORDER_FORTIFY); return false; }
 
+    if (join_up(g, unit)) return false;
     int cost = unit_upgrade_cost(g, unit);
     if (cost && p->gold >= cost) { unit_upgrade(g, unit); return false; }
 
@@ -1908,6 +1940,7 @@ static bool fight(Game *g, int unit)
     if (ai.wary >= 0 && ai.route[u->at.y][u->at.x] > 2 * PATH_MOVE) return walk(g, unit, ai.route);       // to where strangers gather
     if (u->damage < 3 && (go_find(g, unit, false, 6) || go_find(g, unit, true, 8))) return true;
     if (!in_fort && man_fort(g, unit)) return true;
+    if (find_mates(g, unit)) return true;
     if (!home) return go_home(g, unit);
     unit_order(g, unit, ORDER_FORTIFY);
     return false;

@@ -44,7 +44,7 @@ static int health_percent(int damage) { return 100 - HURT_PERCENT * damage; }
 int combat_attack_strength(const Game *g, int unit, Point at)
 {
     const Unit *u = &g->units[unit];
-    int bonus = 100 + unit_rank_percent(u) + player_bonus(g, u->owner, BONUS_ATTACK) +
+    int bonus = 100 + unit_rank_percent(u) + (u->squad ? SQUAD_PERCENT : 0) + player_bonus(g, u->owner, BONUS_ATTACK) +
                 government_percent(g, u->owner, EFFECT_FIGHT) +
                 (wonder_holder(g, W_ARCH) == u->owner ? ARCH_PERCENT : 0);
     if (is_siege(u->type) && (city_center_at(g, at) >= 0 || g->tiles[at.y][at.x].fort)) bonus += SIEGE_PERCENT;
@@ -80,7 +80,7 @@ int combat_defense_strength(const Game *g, int attacker_type, Point at)
         damage = u->damage;
         if (t->density && g->cities[t->city].owner == u->owner) bonus += HOUSES_PERCENT;
         if (u->order == ORDER_FORTIFY && !unit_is_boat(u->type)) bonus += FORTIFY_PERCENT;
-        bonus += unit_rank_percent(u) + player_bonus(g, u->owner, BONUS_DEFENSE) + government_percent(g, u->owner, EFFECT_FIGHT);
+        bonus += unit_rank_percent(u) + (u->squad ? SQUAD_PERCENT : 0) + player_bonus(g, u->owner, BONUS_DEFENSE) + government_percent(g, u->owner, EFFECT_FIGHT);
         if ((u->type == U_SPEARMAN || u->type == U_PIKEMAN) && is_rider(attacker_type)) bonus += SPEAR_PERCENT;
     } else if (center >= 0) {
         base = militia(g, &g->cities[center]);
@@ -106,9 +106,9 @@ static int round_chance(int attack, int defense)
     return a + d ? (int)(a * 1000 / (a + d)) : 500;
 }
 
-static int shot_damage(int attack, int defense)       // tenths of a point, on average
+static int shot_damage(const Unit *u, int attack, int defense)       // tenths of a point, on average
 {
-    int d = attack * SHOT_MAX * 10 / (attack + defense);
+    int d = attack * SHOT_MAX * 10 / (attack + defense) * (u->squad ? SQUAD_SHOTS : 1);
     return d < 10 ? 10 : d;
 }
 
@@ -116,7 +116,7 @@ int combat_odds(const Game *g, int unit, Point at)
 {
     int attack = combat_attack_strength(g, unit, at);
     int defense = combat_defense_strength(g, g->units[unit].type, at);
-    if (UNITS[g->units[unit].type].range > 1) return shot_damage(attack, defense);
+    if (UNITS[g->units[unit].type].range > 1) return shot_damage(&g->units[unit], attack, defense);
     int win = rounds_to_beat(defender_damage(g, at)), lose = rounds_to_beat(g->units[unit].damage);
     int p = round_chance(attack, defense);
     int chance[HEALTH + 1][HEALTH + 1];             // [rounds to win][rounds to lose], in 1/1000
@@ -183,7 +183,7 @@ FightResult combat_attack(Game *g, int unit, Point at)
     if (soldier >= 0) g->units[soldier].acted = 1;
 
     if (UNITS[u->type].range > 1) {
-        int damage = (shot_damage(attack, defense) + (int)(rng_next(&g->rng) % 20)) / 10;
+        int damage = (shot_damage(u, attack, defense) + (int)(rng_next(&g->rng) % 20)) / 10;
         // A city is never taken from afar; someone has to walk in.
         int most = soldier >= 0 ? HEALTH : HEALTH - 1;
         *hurt = *hurt + damage > most ? most : *hurt + damage;

@@ -12,6 +12,7 @@
 #define WILD MAX_PLAYERS             // whom raiders belong to, see wild.h
 #define SEATS (MAX_PLAYERS + 1)
 #define MAX_CITIES 48
+#define SQUAD_MATES 2                // how many join a unit to make a squad
 #define MAX_UNITS 480               // upkeep keeps armies well below this
 #define MAX_CHANGES 128
 #define MAX_EVENTS 48
@@ -111,6 +112,7 @@ typedef struct {
     uint8_t wins : 4;                   // fights won; veteran: trained in a barracks, which counts as VETERAN_WINS of them
     Point goal;                         // for ORDER_GOTO and ORDER_ROUTE; for a caravan, the center of the city it goes to
     uint8_t home;                       // 1 + the city a caravan comes from, or 0
+    uint8_t squad;                      // three that joined and fight as one, see unit_join
 } Unit;
 
 typedef enum { RANK_RECRUIT, RANK_VETERAN, RANK_ELITE, RANKS } Rank;

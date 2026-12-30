@@ -193,7 +193,7 @@ static void warriors_can_become_swordsmen(void)
     g.units[a].at.x = 30;
     CHECK(unit_upgrade_state(&g, a, U_SWORDSMAN) == UPGRADE_AWAY);
     g.units[a].at.x = 20;
-    int price = unit_upgrade_price(U_WARRIOR, U_SWORDSMAN);
+    int price = unit_upgrade_price(&(Unit){.type = U_WARRIOR}, U_SWORDSMAN);
     CHECK(unit_upgrade_to(&g, a, U_SWORDSMAN) && g.units[a].type == U_SWORDSMAN && g.players[0].gold == 500 - price && unit_wins(&g.units[a]) == 3);
     CHECK(!g.units[a].moves);                   // but it takes the rest of the turn
 }
@@ -225,6 +225,69 @@ static void artillery_breaks_cities(void)
     CHECK(combat_odds(&g, gun, at) > combat_odds(&g, cannon, at));
 }
 
+static void three_of_a_kind_form_a_squad(void)
+{
+    world();
+    settle_at(1, 40, 40);
+    int a = put(U_SWORDSMAN, 0, 20, 20), b = put(U_SWORDSMAN, 0, 21, 20), c = put(U_SWORDSMAN, 0, 23, 20);
+    g.units[a].wins = 2; g.units[b].wins = 4; g.units[b].damage = 6;
+    CHECK(!unit_can_join(&g, a));                       // nobody knows how yet
+    g.players[0].techs |= 1u << SQUAD_TECH;
+    CHECK(!unit_can_join(&g, a));                       // the third is too far away
+    g.units[c].at.x = 19;
+    g.units[c].type = U_SPEARMAN;
+    CHECK(!unit_can_join(&g, a));                       // or of another kind
+    g.units[c].type = U_SWORDSMAN;
+    g.units[c].owner = 1;
+    CHECK(!unit_can_join(&g, a));                       // or somebody else's
+    g.units[c].owner = 0;
+    g.units[c].moves = 0;
+    CHECK(!unit_can_join(&g, a));                       // or tired
+    g.units[c].moves = 1;
+    int before = combat_attack_strength(&g, a, (Point){22, 20}), strength = player_strength(&g, 0);
+    CHECK(unit_join(&g, a) && g.units[a].active && !g.units[b].active && !g.units[c].active);
+    CHECK(g.units[a].squad && unit_men(&g.units[a]) == 3 && unit_wins(&g.units[a]) == 2 && g.units[a].damage == 2 && !g.units[a].moves);
+    CHECK(player_strength(&g, 0) >= strength - 2);      // as much of an army as before
+    g.units[a].damage = 0;
+    CHECK(combat_attack_strength(&g, a, (Point){22, 20}) > before && !unit_can_join(&g, a));
+}
+
+static int upkeep_of_three(bool joined)
+{
+    world();
+    settle_at(1, 40, 40);
+    g.players[0].techs |= 1u << SQUAD_TECH;
+    int a = put(U_SWORDSMAN, 0, 20, 20);
+    put(U_SWORDSMAN, 0, 21, 20); put(U_SWORDSMAN, 0, 19, 20);
+    if (joined) CHECK(unit_join(&g, a));
+    player_count_income(&g, 0);
+    return g.players[0].gold_rate;
+}
+
+static void a_squad_costs_as_much_as_three(void) { CHECK(upkeep_of_three(true) == upkeep_of_three(false)); }
+
+// Against three soldiers one after another, attacking or defending: about even, or nobody would think about it.
+static void a_squad_is_worth_about_three(void)
+{
+    int won = 0;
+    for (int n = 0; n < 2000; n++) {
+        bool defends = n & 1;
+        world();
+        settle_at(1, 40, 40);
+        g.rng = 77 + n * 7919;
+        int squad = put(U_SWORDSMAN, defends, 20, 20);
+        g.units[squad].squad = 1;
+        for (int i = 0; i < 3 && g.units[squad].active; i++) {
+            Point at = g.units[squad].at;
+            int one = put(U_SWORDSMAN, !defends, at.x + 1, at.y);
+            g.units[squad].moves = 2;
+            combat_attack(&g, defends ? one : squad, defends ? at : g.units[one].at);
+        }
+        won += g.units[squad].active;
+    }
+    CHECK_MSG(won > 700 && won < 1300, "won %d of 2000", won);
+}
+
 int main(void)
 {
     RUN(winning_makes_veterans); RUN(defenders_and_archers_learn_too); RUN(a_barracks_is_a_head_start); RUN(warriors_can_become_swordsmen);
@@ -232,5 +295,6 @@ int main(void)
     RUN(no_fighting_at_peace); RUN(archers_shoot_from_two_away_unhurt); RUN(a_city_falls_when_its_center_does);
     RUN(shooting_never_takes_a_city); RUN(enemies_burn_outer_houses); RUN(workers_change_sides); RUN(losing_the_last_city_ends_a_player);
     RUN(townsfolk_have_the_arms_their_people_know); RUN(artillery_breaks_cities);
+    RUN(three_of_a_kind_form_a_squad); RUN(a_squad_costs_as_much_as_three); RUN(a_squad_is_worth_about_three);
     return FINISH();
 }
