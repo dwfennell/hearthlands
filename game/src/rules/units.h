@@ -18,6 +18,7 @@ int  unit_at(const Game *g, Point at);                      // a unit there, sol
 // units_index_end they are kept in lists by place, so whoever moves a unit must use unit_place.
 void units_index(const Game *g);
 void units_index_end(void);
+bool units_indexed(const Game *g);
 void unit_place(Game *g, int unit, Point to);
 int  unit_soldier_at(const Game *g, Point at);
 int  unit_civilian_at(const Game *g, Point at);

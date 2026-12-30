@@ -12,6 +12,8 @@ static const Point SIDES[4] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 static uint16_t cost[MAP_MAX][MAP_MAX];       // from the goal of the last search
 static uint8_t back[MAP_MAX][MAP_MAX];        // the side that leads back to it
 static bool wanted[MAP_MAX][MAP_MAX];
+static Point wanted_list[MAP_MAX * MAP_MAX];      // the same as a list
+static int wanted_count;
 
 static int at_least(int v) { return v < 0 ? 0 : v; }
 static int at_most(int v) { return v >= map_size ? map_size - 1 : v; }
@@ -30,27 +32,32 @@ static bool carries(const Tile *t) { return t->road || t->river || t->density; }
 // a player, by any land where that player could lay a road.
 static void find_groups(const Game *g, int player, uint8_t group[MAX_CITIES])
 {
-    static Point list[MAP_MAX * MAP_MAX];
-    static bool seen[MAP_MAX][MAP_MAX];
-    memset(seen, 0, sizeof seen);
+    enum { WIDE = MAP_MAX + 2, CLOSED = 0, OPEN, HOUSES, LISTED = 0x80 };      // closed all around; HOUSES + the city
+    static const int8_t AROUND[8] = {-WIDE, -1, 1, WIDE, -WIDE - 1, -WIDE + 1, WIDE - 1, WIDE + 1};
+    static uint8_t left[WIDE * WIDE];               // tiles that nobody has come to yet
+    static uint16_t list[MAP_MAX * MAP_MAX];
+    int ways = player == NOBODY ? 8 : 4;
+    memset(left, CLOSED, sizeof left);
     memset(group, NO_GROUP, MAX_CITIES);
+    for (int y = 0; y < map_size; y++)
+        for (int x = 0; x < map_size; x++) {
+            const Tile *t = &g->tiles[y][x];
+            if (player == NOBODY ? carries(t) : path_open(g, player, x, y)) left[(y + 1) * WIDE + x + 1] = t->density ? HOUSES + t->city : OPEN;
+        }
     for (int city = 0; city < g->city_count; city++) {
         Point c = g->cities[city].center;
-        if (seen[c.y][c.x] || (player != NOBODY && g->cities[city].owner != player)) continue;
-        int n = 0;
-        list[n++] = c;
-        seen[c.y][c.x] = true;
+        int n = 0, from = (c.y + 1) * WIDE + c.x + 1;
+        if (!left[from] || (player != NOBODY && g->cities[city].owner != player)) continue;
+        list[n++] = from;
+        left[from] |= LISTED;
         for (int i = 0; i < n; i++) {
-            const Tile *here = &g->tiles[list[i].y][list[i].x];
-            if (here->density && group[here->city] == NO_GROUP) group[here->city] = city;
-            for (int v = -1; v <= 1; v++)
-                for (int u = -1; u <= 1; u++) {
-                    int x = list[i].x + u, y = list[i].y + v;
-                    if (x < 0 || y < 0 || x >= map_size || y >= map_size || seen[y][x]) continue;
-                    if (player == NOBODY ? !carries(&g->tiles[y][x]) : (u && v) || !path_open(g, player, x, y)) continue;
-                    seen[y][x] = true;
-                    list[n++] = (Point){x, y};
-                }
+            int here = left[list[i]] & ~LISTED;
+            left[list[i]] = CLOSED;
+            if (here >= HOUSES && group[here - HOUSES] == NO_GROUP) group[here - HOUSES] = city;
+            for (int d = 0; d < ways; d++) {
+                int next = list[i] + AROUND[d];
+                if (left[next] && !(left[next] & LISTED)) { left[next] |= LISTED; list[n++] = next; }
+            }
         }
     }
 }
@@ -131,6 +138,7 @@ bool road_step(const Game *g, int player, Point from, Point to, Point *next)
     return true;
 }
 
+const Point *roads_wanted(int *count) { *count = wanted_count; return wanted_list; }
 bool road_wanted(int x, int y) { return wanted[y][x]; }
 
 void roads_plan(const Game *g, int player)
@@ -138,6 +146,7 @@ void roads_plan(const Game *g, int player)
     uint8_t roads[MAX_CITIES], land[MAX_CITIES];
     int from = -1, to = -1, best = 0;
     memset(wanted, 0, sizeof wanted);
+    wanted_count = 0;
     find_groups(g, NOBODY, roads);
     bool apart = false;
     for (int i = 0, first = -1; i < g->city_count; i++) {
@@ -160,6 +169,9 @@ void roads_plan(const Game *g, int player)
     Point at = g->cities[from].center, goal = g->cities[to].center;
     search(g, player, goal, at);
     if (cost[at.y][at.x] == FAR_AWAY) return;
-    for (; at.x != goal.x || at.y != goal.y; at = toward_goal(at))
-        wanted[at.y][at.x] = !carries(&g->tiles[at.y][at.x]);
+    for (; at.x != goal.x || at.y != goal.y; at = toward_goal(at)) {
+        if (carries(&g->tiles[at.y][at.x])) continue;
+        wanted[at.y][at.x] = true;
+        wanted_list[wanted_count++] = at;
+    }
 }

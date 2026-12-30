@@ -192,11 +192,11 @@ static void rivals_trade_and_help(void)
             game_end_turn(&g);
             for (int i = 0; i < g.event_count; i++)
                 if (g.events[i].kind == EVENT_CARAVAN) { if (g.events[i].foe == NOBODY) gold++; else helped++; }
-        }
-        for (int i = 0; i < g.unit_count; i++) {
-            if (!g.units[i].active || g.units[i].type != U_CARAVAN) continue;
-            all++;
-            idle += g.units[i].order == ORDER_NONE;             // just made, or home from danger
+            for (int i = 0; i < g.unit_count; i++) {
+                if (!g.units[i].active || g.units[i].type != U_CARAVAN) continue;
+                all++;
+                idle += g.units[i].order == ORDER_NONE;         // just made, or home from danger
+            }
         }
     }
     CHECK_MSG(gold >= 20 && helped >= 10 && idle * 3 <= all, "%d trades, %d helped, %d of %d idle", gold, helped, idle, all);

@@ -11,6 +11,7 @@
 #include "combat.h"
 #include "government.h"
 #include "great.h"
+#include "known.h"
 #include "map.h"
 #include "path.h"
 #include "players.h"
@@ -22,6 +23,8 @@
 
 #define SITE_ROWS 6                 // rows of city sites weighed in one step
 #define SITE_MIN 26                 // a site worth a settler
+#define SITE_REACH 40               // moves that settlers would walk
+#define SITE_LOOK 5                 // and how many further they look each time
 #define SITE_SPACING 7              // rivals leave their cities room to spread
 #define TIGHT_SPACING 5             // what settlers make do with when nothing roomier is left
 #define TIGHT_MIN 16                // and how good such a place must be
@@ -1064,11 +1067,32 @@ int ai_pick_tech(const Game *g, int player)
 
 // --- Units ---
 
+#define FINDS 256                   // most villages, camps or forts to keep in mind
+
 static bool walk(Game *g, int unit, PathField field)
 {
     Point step;
     Unit *u = &g->units[unit];
     return path_next(g, unit, field, &step) && unit_move(g, unit, step.x - u->at.x, step.y - u->at.y);
+}
+
+// Where workers and settlers are going this turn, so that only their first step has to be planned.
+static struct { int unit; PathField field; } trail = {.unit = -1};
+
+static bool set_out_for(Game *g, int unit, const Point *goals, int count, int limit)
+{
+    trail.unit = unit;
+    path_for(g, unit, goals, count, limit, trail.field);
+    if (walk(g, unit, trail.field)) return true;
+    trail.unit = -1;
+    return false;
+}
+
+static bool go_on(Game *g, int unit)
+{
+    if (trail.unit == unit && walk(g, unit, trail.field)) return true;
+    trail.unit = -1;
+    return false;
 }
 
 // Someone stands in the way: a step to the side, if the way goes on from there.
@@ -1089,9 +1113,24 @@ static void walk_around(Game *g, int unit, PathField field)
     if (best) unit_move(g, unit, bx, by);
 }
 
+// Soldiers of whoever this player is at war with, listed once a turn. They may fall or come into
+// sight under way, but there will be no more of them.
+static int16_t foes[MAX_UNITS];
+static int foe_count;
+
+static void list_foes(const Game *g, int player)
+{
+    foe_count = 0;
+    for (int i = 0; i < g->unit_count; i++) {
+        const Unit *u = &g->units[i];
+        if (u->active && at_war(g, player, u->owner) && unit_is_soldier(u->type)) foes[foe_count++] = i;
+    }
+}
+
 static bool enemy_near(const Game *g, int player, Point at, int range)
 {
-    for (int i = 0; i < g->unit_count; i++) {
+    for (int f = 0; f < foe_count; f++) {
+        int i = foes[f];
         const Unit *u = &g->units[i];
         if (u->active && far(u->at, at) <= range && at_war(g, player, u->owner) && unit_is_soldier(u->type) &&
             (g->tiles[u->at.y][u->at.x].visible >> player & 1) && !unit_aboard(g, i) && !wild_guard(g, u)) return true;
@@ -1181,16 +1220,16 @@ static bool fort_wanted(Point at)
 // Goes to the nearest fort that nobody holds.
 static bool go_find(Game *g, int unit, bool camps, int range);
 
+// Every fort, listed once a turn. Whose it is has to be asked again.
+static Point stands[FINDS];
+static int stand_count;
+
 static bool man_fort(Game *g, int unit)
 {
     static PathField field;
     Point goals[MAX_CITIES], from = g->units[unit].at;
     int count = 0;
-    for (int y = from.y - 8; y <= from.y + 8; y++)
-        for (int x = from.x - 8; x <= from.x + 8; x++) {
-            Point at = {x, y};
-            if (map_inside(x, y) && count < MAX_CITIES && own_fort(g, at) && unit_soldier_at(g, at) < 0) goals[count++] = at;
-        }
+    for (int i = 0; i < stand_count; i++) if (count < MAX_CITIES && far(from, stands[i]) <= 8 && own_fort(g, stands[i]) && unit_soldier_at(g, stands[i]) < 0) goals[count++] = stands[i];
     if (!count) return false;
     path_for(g, unit, goals, count, 24, field);
     return walk(g, unit, field);
@@ -1228,14 +1267,14 @@ static Point idle_land[MAP_MAX * MAP_MAX];
 static int idle_count;
 static unsigned idle_as_of;         // workers_times when it was
 
-static void list_idle_land(const Game *g)
+static void list_idle_land(const Game *g, int player)
 {
     idle_count = 0;
     idle_as_of = workers_times();
     for (int y = 0; y < map_size; y++)
         for (int x = 0; x < map_size; x++) {
             const Tile *t = &g->tiles[y][x];
-            if (t->worked && !(t->improved || t->fort)) idle_land[idle_count++] = (Point){x, y};
+            if (t->worked && !(t->improved || t->fort) && g->cities[t->city].owner == player) idle_land[idle_count++] = (Point){x, y};
         }
 }
 
@@ -1253,12 +1292,22 @@ static int work_worth(const Game *g, int player, Point at, int away)
 
 static int most_worth(const Game *g, Point at, int away) { return WORK_GAIN[g->tiles[at.y][at.x].terrain] + WORK_EXTRA - away * WORK_FAR / PATH_MOVE; }
 
+static int8_t gains[MAP_MAX * MAP_MAX];     // what each is worth without the walk, once best_within has had to know
+#define GAIN_UNKNOWN -128
+
+static int worth_at(const Game *g, int player, const Point *open, int i, int away)
+{
+    if (gains[i] == GAIN_UNKNOWN) gains[i] = work_worth(g, player, open[i], 0);
+    return gains[i] - away * WORK_FAR / PATH_MOVE;
+}
+
 // The tile that gains the most for the walk, among those no further than `reach`. It looks a
 // little further at a time, and stops when nothing out there could be worth more.
 static bool best_within(const Game *g, int unit, const Point *open, int count, int reach, int least, Point *out)
 {
     const Unit *u = &g->units[unit];
     int best = least - 1, winner = count, seen = -1;
+    memset(gains, GAIN_UNKNOWN, count);
     path_begin(g, u->owner, false, &u->at, 1, reach);
     for (int look = WORK_LOOK; ; look += WORK_LOOK) {
         int edge = look < reach ? look * PATH_MOVE : PATH_FAR - 1;
@@ -1270,11 +1319,11 @@ static bool best_within(const Game *g, int unit, const Point *open, int count, i
             if (away > edge) {
                 int least_away = far(u->at, open[i]);           // a step costs half a move or more
                 if (least_away <= edge) least_away = edge + 1;
-                more |= least_away <= reach * PATH_MOVE && most_worth(g, open[i], least_away) >= best;
+                if (!more && least_away <= reach * PATH_MOVE && most_worth(g, open[i], least_away) >= best) more = worth_at(g, u->owner, open, i, least_away) >= best;
                 continue;
             }
             if (most_worth(g, open[i], away) < best) continue;
-            int score = work_worth(g, u->owner, open[i], away);
+            int score = worth_at(g, u->owner, open, i, away);
             // What takes long to find out is only asked about a tile that would win.
             if (score < best || score < least || (score == best && i > winner) || unit_civilian_at(g, open[i]) >= 0 || enemy_near(g, u->owner, open[i], 2)) continue;
             best = score;
@@ -1316,7 +1365,7 @@ static bool best_work(const Game *g, int unit, Point *out)
     const Unit *u = &g->units[unit];
     int count = 0;
     bool near = false;
-    if (idle_as_of != workers_times()) list_idle_land(g);       // a city was founded or taken
+    if (idle_as_of != workers_times()) list_idle_land(g, u->owner);       // a city was founded or taken
     if (claims.turn != g->turn || claims.player != u->owner || claims.seed != g->seed) {
         claims.turn = g->turn;
         claims.player = u->owner;
@@ -1337,7 +1386,6 @@ static bool best_work(const Game *g, int unit, Point *out)
 // worked tile that needs it.
 static bool work(Game *g, int unit)
 {
-    static PathField field;
     static Point goals[MAP_MAX * MAP_MAX];
     Unit *u = &g->units[unit];
     if (u->order == ORDER_IMPROVE || u->order == ORDER_POST || u->order == ORDER_ROAD || u->order == ORDER_FORT || !u->moves) return false;
@@ -1354,25 +1402,21 @@ static bool work(Game *g, int unit)
         unit_order(g, unit, ORDER_FORT);
         return false;
     }
+    if (go_on(g, unit)) return true;
     enum { ROADS, LAND, FORTS };
     for (int job = ROADS; job <= FORTS; job++) {            // joining cities comes first
         if (job == LAND) {
             Point best;
             if (!best_work(g, unit, &best)) continue;
             claim(unit, best);
-            path_for(g, unit, &best, 1, 40, field);
-            if (walk(g, unit, field)) return true;
+            if (set_out_for(g, unit, &best, 1, 40)) return true;
             continue;
         }
-        int count = 0;
-        for (int y = 0; y < map_size; y++)
-            for (int x = 0; x < map_size; x++) {
-                Point at = {x, y};
-                if ((job == ROADS ? road_wanted(x, y) : fort_wanted(at)) && unit_civilian_at(g, at) < 0 && !enemy_near(g, u->owner, at, 2)) goals[count++] = at;
-            }
+        int count = 0, places = ai.fort_count;
+        const Point *place = job == ROADS ? roads_wanted(&places) : ai.forts;
+        for (int i = 0; i < places; i++) if (unit_civilian_at(g, place[i]) < 0 && !enemy_near(g, u->owner, place[i], 2)) goals[count++] = place[i];
         if (!count) continue;
-        path_for(g, unit, goals, count, 40, field);
-        if (walk(g, unit, field)) return true;
+        if (set_out_for(g, unit, goals, count, 40)) return true;
     }
     return help_out(g, unit);
 }
@@ -1381,8 +1425,10 @@ void ai_worker(Game *g, int unit)
 {
     roads_plan(g, g->units[unit].owner);
     ai.fort_count = 0;                              // people choose their own places for those
-    list_idle_land(g);
+    list_idle_land(g, g->units[unit].owner);
+    list_foes(g, g->units[unit].owner);
     units_index(g);
+    trail.unit = -1;
     for (int i = 0; i < UNIT_STEPS && work(g, unit); i++) {}
     units_index_end();
 }
@@ -1521,22 +1567,67 @@ static bool unload(Game *g, int boat, bool settling)
     return unit_cargo_count(g, boat) > 0;
 }
 
-static bool explore_sea(Game *g, int unit)
+// Explorers split up: each leaves alone what another is closer to.
+static Point fellows[MAX_UNITS];        // others who could go and look
+static bool goes_first[MAX_UNITS];      // when as near as this one
+
+static int find_fellows(const Game *g, int unit)
+{
+    int count = 0;
+    for (int i = 0; i < g->unit_count; i++) {
+        const Unit *u = &g->units[i];
+        if (i == unit || !u->active || u->owner != ai.player || unit_is_civilian(u->type) || unit_is_boat(u->type) || unit_aboard(g, i) || ai.post[i] != NO_CITY) continue;
+        fellows[count] = u->at;
+        goes_first[count++] = i < unit;
+    }
+    return count;
+}
+
+static bool someone_closer(Point from, Point at, int count)
+{
+    int d = far(from, at);
+    for (int i = 0; i < count; i++) {
+        int other = far(fellows[i], at);
+        if (other < d || (other == d && goes_first[i])) return true;
+    }
+    return false;
+}
+
+#define SCOUT_LOOK 4                 // moves further to look each time
+#define SCOUT_ALSO (2 * PATH_MOVE)   // places this much further may still be nearer by the way back
+
+// To the nearest of these places, or with `split` of those that no fellow is closer to. There are
+// often hundreds, so it looks from the explorer outward first, to leave out all that are far away.
+static bool go_look(Game *g, int unit, Point *goals, int count, int reach, bool split)
 {
     static PathField field;
-    static Point goals[MAP_MAX * MAP_MAX];
-    int count = 0, player = g->units[unit].owner;
-    for (int y = 1; y < map_size - 1; y++)
-        for (int x = 1; x < map_size - 1; x++) {
-            if (!g->tiles[y][x].sea || !knows(g, player, (Point){x, y})) continue;
-            bool edge = false;
-            for (int v = -2; v <= 2; v += 2) for (int u = -2; u <= 2; u += 2)
-                edge |= map_inside(x + u, y + v) && !knows(g, player, (Point){x + u, y + v});
-            if (edge) goals[count++] = (Point){x, y};
-        }
+    const Unit *u = &g->units[unit];
+    int others = split ? find_fellows(g, unit) : 0, nearest = PATH_FAR, seen = -1;
     if (!count) return false;
-    path_for(g, unit, goals, count, 120, field);
+    path_begin(g, u->owner, unit_is_boat(u->type), &u->at, 1, reach);
+    for (int look = SCOUT_LOOK; seen < reach * PATH_MOVE; look += SCOUT_LOOK) {
+        int edge = look < reach ? look * PATH_MOVE : PATH_FAR - 1;
+        path_reach(look);
+        for (int i = 0; i < count; i++) {
+            int away = path_away(goals[i]);
+            if (away > seen && away <= edge && away < nearest && !someone_closer(u->at, goals[i], others)) nearest = away;
+        }
+        seen = edge;
+        if (nearest + SCOUT_ALSO <= edge) break;
+    }
+    int kept = 0;
+    for (int i = 0; i < count; i++) if (path_away(goals[i]) <= nearest + SCOUT_ALSO && !someone_closer(u->at, goals[i], others)) goals[kept++] = goals[i];
+    path_for(g, unit, goals, kept ? kept : count, reach, field);           // nothing of its own: help the others
     return walk(g, unit, field);
+}
+
+static bool explore_sea(Game *g, int unit)
+{
+    static Point goals[MAP_MAX * MAP_MAX];
+    int count = 0, edges;
+    const Point *edge = known_edge(g, g->units[unit].owner, &edges);
+    for (int i = 0; i < edges; i++) if (g->tiles[edge[i].y][edge[i].x].sea) goals[count++] = edge[i];
+    return go_look(g, unit, goals, count, 120, false);
 }
 
 // Fetch, carry, put ashore; with nobody to carry, look around.
@@ -1610,73 +1701,85 @@ static bool give_up(Game *g, int unit)
     return go_home(g, unit) && u->moves;
 }
 
-static bool settle(Game *g, int unit)
+// The best site for the walk, looking a little further at a time until nothing out there could be better.
+static bool best_site(const Game *g, Point from, Point *out)
 {
-    static PathField field;
-    const Unit *u = &g->units[unit];
-    if (wants_ride(g, unit) && ai.boats) return ride(g, unit);
-    path_field(g, ai.player, &u->at, 1, 40, field);
-    int best_score = -1000;
-    Point best = u->at;
+    static struct { Point at; int16_t score; bool tight; } open[MAP_MAX * MAP_MAX];
+    int count = 0, most = -1000, best = -1000, winner = 0, seen = -1;
     for (int y = 0; y < map_size; y++)
         for (int x = 0; x < map_size; x++) {
             bool tight = ai.site[y][x] < 0;
             int worth = tight ? ai.tight[y][x] : ai.site[y][x];
-            if (worth < (tight ? TIGHT_MIN : 0) || field[y][x] == PATH_FAR || ai.danger[y][x]) continue;
-            int score = worth * 2 - field[y][x] * 3 / PATH_MOVE - (tight || worth < SITE_MIN ? 40 : 0);
-            if (score <= best_score || near_city(g, (Point){x, y}, tight ? TIGHT_SPACING : SITE_SPACING)) continue;
-            best_score = score;
-            best = (Point){x, y};
+            if (worth < (tight ? TIGHT_MIN : 0) || ai.danger[y][x]) continue;
+            int score = worth * 2 - (tight || worth < SITE_MIN ? 40 : 0);       // for one right here
+            if (score > most) most = score;
+            open[count].at = (Point){x, y};
+            open[count].score = score;
+            open[count++].tight = tight;
         }
-    if (best_score == -1000) return give_up(g, unit);
-    if (best.x == u->at.x && best.y == u->at.y) { unit_found(g, unit); return false; }
-    path_for(g, unit, &best, 1, 60, field);
-    bool moved = walk(g, unit, field);
+    path_begin(g, ai.player, false, &from, 1, SITE_REACH);
+    for (int look = SITE_LOOK; count && seen < SITE_REACH * PATH_MOVE && most - (seen + 1) * 3 / PATH_MOVE >= best; look += SITE_LOOK) {
+        int edge = look < SITE_REACH ? look * PATH_MOVE : PATH_FAR - 1;
+        path_reach(look);
+        for (int i = 0; i < count; i++) {
+            int away = path_away(open[i].at), score = open[i].score - away * 3 / PATH_MOVE;
+            if (away <= seen || away > edge || score < best || (score == best && i > winner)) continue;
+            if (near_city(g, open[i].at, open[i].tight ? TIGHT_SPACING : SITE_SPACING)) continue;
+            best = score;
+            winner = i;
+        }
+        seen = edge;
+    }
+    if (best > -1000) *out = open[winner].at;
+    return best > -1000;
+}
+
+static bool settle(Game *g, int unit)
+{
+    static Point best;
+    const Unit *u = &g->units[unit];
+    bool moved = go_on(g, unit);
+    if (!moved) {
+        if (wants_ride(g, unit) && ai.boats) return ride(g, unit);
+        if (!best_site(g, u->at, &best)) return give_up(g, unit);
+        if (best.x == u->at.x && best.y == u->at.y) { unit_found(g, unit); return false; }
+        moved = set_out_for(g, unit, &best, 1, 60);
+    }
     bool there = u->at.x == best.x && u->at.y == best.y;
     if (there) { unit_found(g, unit); return false; }
     if ((!moved || !u->moves) && ai.taken_count < MAX_CITIES) ai.taken[ai.taken_count++] = best;
     return moved && u->moves;
 }
 
-// Explorers split up: each leaves alone what another is closer to.
-static Point fellows[MAX_UNITS];        // others who could go and look
-static bool goes_first[MAX_UNITS];      // when as near as this one
+// Every village and camp there is, listed once a turn. New ones never come, but old ones go.
+static Point finds[FINDS];
+static int find_count;
 
-static int find_fellows(const Game *g, int unit)
+static void list_finds(const Game *g)
 {
-    int count = 0;
-    for (int i = 0; i < g->unit_count; i++) {
-        const Unit *u = &g->units[i];
-        if (i == unit || !u->active || u->owner != ai.player || unit_is_civilian(u->type) || unit_is_boat(u->type) || unit_aboard(g, i) || ai.post[i] != NO_CITY) continue;
-        fellows[count] = u->at;
-        goes_first[count++] = i < unit;
-    }
-    return count;
-}
-
-static bool someone_closer(Point from, Point at, int count)
-{
-    int d = far(from, at);
-    for (int i = 0; i < count; i++) {
-        int other = far(fellows[i], at);
-        if (other < d || (other == d && goes_first[i])) return true;
-    }
-    return false;
+    find_count = stand_count = 0;
+    for (int y = 0; y < map_size; y++)
+        for (int x = 0; x < map_size; x++)
+            {
+                const Tile *t = &g->tiles[y][x];
+                if ((t->hut || t->camp) && find_count < FINDS) finds[find_count++] = (Point){x, y};
+                if (t->fort && stand_count < FINDS) stands[stand_count++] = (Point){x, y};
+            }
 }
 
 // Toward the nearest village or, for soldiers, a camp they could take.
 static bool go_find(Game *g, int unit, bool camps, int range)
 {
     static PathField field;
-    Point goals[64], from = g->units[unit].at;
+    Point goals[FINDS], from = g->units[unit].at;
     int count = 0;
-    for (int y = from.y - range; y <= from.y + range; y++)
-        for (int x = from.x - range; x <= from.x + range; x++) {
-            Point at = {x, y};
-            if (!map_inside(x, y) || count == 64 || !knows(g, ai.player, at) || !(camps ? g->tiles[y][x].camp : g->tiles[y][x].hut)) continue;
-            int guard = unit_soldier_at(g, at);
-            if (!camps || guard < 0 || UNITS[g->units[unit].type].attack > UNITS[g->units[guard].type].defense) goals[count++] = at;
-        }
+    for (int i = 0; i < find_count; i++) {
+        Point at = finds[i];
+        const Tile *t = &g->tiles[at.y][at.x];
+        if (far(from, at) > range || !(camps ? t->camp : t->hut) || !knows(g, ai.player, at)) continue;
+        int guard = camps ? unit_soldier_at(g, at) : -1;
+        if (guard < 0 || UNITS[g->units[unit].type].attack > UNITS[g->units[guard].type].defense) goals[count++] = at;
+    }
     if (!count) return false;
     path_for(g, unit, goals, count, range * 2, field);
     return walk(g, unit, field);
@@ -1684,33 +1787,21 @@ static bool go_find(Game *g, int unit, bool camps, int range)
 
 static bool explore(Game *g, int unit)
 {
-    static PathField field;
     static Point goals[MAP_MAX * MAP_MAX];
     if (!unit_is_boat(g->units[unit].type) && go_find(g, unit, false, 8)) return true;
     int count = 0;
-    for (int y = 1; y < map_size - 1; y++)
-        for (int x = 1; x < map_size - 1; x++) {
-            Point at = {x, y};
-            if (!knows(g, ai.player, at) || !path_open(g, ai.player, x, y)) continue;
-            bool edge = false;
-            for (int v = -2; v <= 2; v += 2) for (int u = -2; u <= 2; u += 2)
-                edge |= map_inside(x + u, y + v) && !knows(g, ai.player, (Point){x + u, y + v});
-            if (edge) goals[count++] = at;
-        }
-    int own = 0, others = find_fellows(g, unit);
-    for (int i = 0; i < count; i++) {
-        if (someone_closer(g->units[unit].at, goals[i], others)) continue;
-        Point t = goals[own]; goals[own++] = goals[i]; goals[i] = t;
-    }
-    if (own) count = own;                           // nothing of its own: help the others
-    if (!count) return false;
-    path_for(g, unit, goals, count, 80, field);
-    return walk(g, unit, field);
+    int edges;
+    const Point *edge = known_edge(g, ai.player, &edges);
+    for (int i = 0; i < edges; i++) if (path_open(g, ai.player, edge[i].x, edge[i].y)) goals[count++] = edge[i];
+    return go_look(g, unit, goals, count, 80, true);
 }
 
 void ai_scout(Game *g, int unit)
 {
     ai.player = g->units[unit].owner;
+    list_finds(g);
+    list_foes(g, ai.player);
+    known_forget();
     memset(ai.post, NO_CITY, sizeof ai.post);
     for (int i = 0; i < UNIT_STEPS && g->units[unit].moves; i++)
         if (!(unit_is_boat(g->units[unit].type) ? explore_sea(g, unit) : explore(g, unit))) break;
@@ -1914,10 +2005,11 @@ static bool one_step(Game *g)
         run_city(g, ai.index++);
         return true;
     case AI_ROADS: roads_plan(g, ai.player); next_phase(); return true;
-    case AI_FORTS: plan_forts(g); list_idle_land(g); next_phase(); return true;
+    case AI_FORTS: plan_forts(g); list_idle_land(g, ai.player); list_finds(g); list_foes(g, ai.player); known_forget(); next_phase(); return true;
     case AI_UNITS:
         while (ai.index < g->unit_count && !in_round(g, ai.index)) ai.index++;
         if (ai.index >= g->unit_count) { if (!next_round(g)) next_phase(); return true; }
+        if (!ai.steps) trail.unit = -1;
         if (!run_unit(g, ai.index) || ++ai.steps >= UNIT_STEPS) { ai.index++; ai.steps = 0; }
         return true;
     case AI_DONE: break;

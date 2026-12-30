@@ -262,7 +262,11 @@ bool turn_step(Game *g, TurnWork *w)
     case TURN_WORKERS:
         if (!w->unit) { units_refresh(g); w->unit = 1; return true; }
         if (!w->ready) { workers_prepare(g); w->ready = true; return true; }
-        if (w->index < g->city_count) workers_city(g, w->index);
+        if (w->index < g->city_count) {
+            units_index(g);
+            workers_city(g, w->index);
+            units_index_end();
+        }
         next_index(w, g->city_count);
         if (w->phase != TURN_WORKERS) w->ready = false;
         return true;

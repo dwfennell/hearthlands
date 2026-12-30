@@ -87,11 +87,13 @@ int caravan_trips(const Game *g, int unit, Trip *out, int room)
     const Unit *u = &g->units[unit];
     int count = 0, turn = UNITS[U_CARAVAN].moves * PATH_MOVE;
     if (!is_caravan(u) || unit_aboard(g, unit)) return 0;
-    path_field(g, u->owner, &u->at, 1, TRIP_LIMIT, field);
+    bool looked = false;                            // the way is only worth asking for if somewhere wants the caravan
     for (int i = 0; i < g->city_count; i++) {
         Point c = g->cities[i].center;
         int gold = caravan_gold(g, unit, i), help = caravan_help(g, unit, i);
         if ((!gold && !help) || !(g->tiles[c.y][c.x].seen >> u->owner & 1)) continue;
+        if (!looked) path_field(g, u->owner, &u->at, 1, TRIP_LIMIT, field);
+        looked = true;
         int way = way_to(g, i, field);
         if (way == PATH_FAR) continue;
         Trip t = {.city = i, .turns = (way + turn - 1) / turn};

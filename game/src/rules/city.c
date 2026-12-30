@@ -617,6 +617,8 @@ bool city_buy(Game *g, int city)
 static bool place_unit(const Game *g, const City *c, bool civilian, Point *out)
 {
     int best = 1000;
+    bool listed = units_indexed(g);
+    if (!listed) units_index(g);
     EACH_NEAR(c, 1, x, y) {
         Point at = {x, y};
         const Tile *t = &g->tiles[y][x];
@@ -627,6 +629,7 @@ static bool place_unit(const Game *g, const City *c, bool civilian, Point *out)
         int dx = x - c->center.x, dy = y - c->center.y, d = dx * dx + dy * dy + (t->density ? 0 : 20);
         if (d < best) { best = d; *out = at; }
     }
+    if (!listed) units_index_end();
     return best < 1000;
 }
 

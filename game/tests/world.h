@@ -8,6 +8,7 @@
 #include "../src/rules/city.h"
 #include "../src/rules/combat.h"
 #include "../src/rules/game.h"
+#include "../src/rules/known.h"
 #include "../src/rules/map.h"
 #include "../src/rules/path.h"
 #include "../src/rules/players.h"

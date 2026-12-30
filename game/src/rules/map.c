@@ -397,10 +397,32 @@ void map_mark_sea(Game *g)
 
 void map_regions(const Game *g, bool walkable, uint8_t out[MAP_MAX][MAP_MAX])
 {
+    enum { WIDE = MAP_MAX + 2 };                    // closed all around
+    static const int8_t AROUND[8] = {-WIDE, -1, 1, WIDE, -WIDE - 1, -WIDE + 1, WIDE - 1, WIDE + 1};
+    static bool open[WIDE * WIDE];                  // far smaller than the tiles, and asked eight times for each
+    static uint16_t list[MAP_MAX * MAP_MAX];
     int count = 0;
-    bool (*allows)(const Game *, int, int) = walkable ? map_buildable : is_land;
+    memset(open, 0, sizeof open);
     memset(out, 0, MAP_MAX * MAP_MAX);
-    EACH_TILE(x, y) if (!out[y][x] && allows(g, x, y) && count < 255) spread(g, out, (Point){x, y}, ++count, allows, walkable);
+    EACH_TILE(x, y) open[(y + 1) * WIDE + x + 1] = walkable ? map_buildable(g, x, y) : is_land(g, x, y);
+    EACH_TILE(x, y) {
+        int from = (y + 1) * WIDE + x + 1, n = 0;
+        if (!open[from]) continue;
+        if (count == 255) return;
+        count++;
+        open[from] = false;
+        list[n++] = from;
+        for (int i = 0; i < n; i++) {
+            int at = list[i];
+            out[at / WIDE - 1][at % WIDE - 1] = count;
+            for (int d = 0; d < (walkable ? 8 : 4); d++) {
+                int next = at + AROUND[d];
+                if (!open[next]) continue;
+                open[next] = false;
+                list[n++] = next;
+            }
+        }
+    }
 }
 
 static bool good_suits(int good, int terrain)

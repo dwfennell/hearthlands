@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "city.h"
+#include "known.h"
 #include "map.h"
 #include "path.h"
 #include "players.h"
@@ -76,6 +77,7 @@ void units_index(const Game *g)
 }
 
 void units_index_end(void) { crowd_of = NULL; }
+bool units_indexed(const Game *g) { return crowd_of == g; }
 
 void unit_place(Game *g, int unit, Point to)
 {
@@ -167,6 +169,7 @@ void unit_reveal(Game *g, int player, Point around, int range)
     for (int y = around.y - range; y <= around.y + range; y++)
         for (int x = around.x - range; x <= around.x + range; x++)
             if (map_inside(x, y)) {
+                if (!(g->tiles[y][x].seen >> player & 1)) known_reveal(player, x, y);
                 g->tiles[y][x].seen |= 1 << player;
                 g->tiles[y][x].visible |= 1 << player;
             }
@@ -179,7 +182,10 @@ void unit_look(Game *g, int unit)
     const Unit *u = &g->units[unit];
     int range = sight(u->type);
     unit_reveal(g, u->owner, u->at, range);
-    if (g->player_count < 2) return;
+    if (u->owner >= MAX_PLAYERS) return;
+    bool strangers = false;
+    for (int i = 0; i < g->player_count; i++) strangers |= i != u->owner && g->players[u->owner].relation[i] == UNMET;
+    if (!strangers) return;
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *o = &g->units[i];
         if (o->active && o->owner != u->owner && abs(o->at.x - u->at.x) <= range && abs(o->at.y - u->at.y) <= range)

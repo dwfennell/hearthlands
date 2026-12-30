@@ -386,6 +386,56 @@ static void rivals_bring_engines_and_spend_their_gold(void)
     CHECK_MSG(gold < players * 900, "%d gold each", gold / players);
 }
 
+static bool on_the_edge(int player, int x, int y)
+{
+    if (!(g.tiles[y][x].seen >> player & 1)) return false;
+    for (int v = -2; v <= 2; v += 2) for (int u = -2; u <= 2; u += 2)
+        if (map_inside(x + u, y + v) && !(g.tiles[y + v][x + u].seen >> player & 1)) return true;
+    return false;
+}
+
+// Explorers go by a list that is only brought up to date where something was revealed.
+static void the_edge_of_the_known_world(void)
+{
+    static bool listed[MAP_SIZE][MAP_SIZE];
+    game_setup_world(&g, 3, 4, 1, 0);
+    known_forget();
+    for (int i = 0; i < 60; i++) {
+        int player = i / 20, count;                     // three of them, one after the other
+        const Point *list = known_edge(&g, player, &count);
+        memset(listed, 0, sizeof listed);
+        for (int n = 0; n < count; n++) {
+            CHECK(!listed[list[n].y][list[n].x]);
+            listed[list[n].y][list[n].x] = true;
+        }
+        for (int y = 1; y < MAP_SIZE - 1; y++) for (int x = 1; x < MAP_SIZE - 1; x++) CHECK_MSG(listed[y][x] == on_the_edge(player, x, y), "step %d at %d,%d", i, x, y);
+        for (int n = 0; n <= i % 3; n++) unit_reveal(&g, player, (Point){(i * 7 + n * 5) % MAP_SIZE, (i * 11 + n) % MAP_SIZE}, 1 + i % 3);
+    }
+}
+
+// Workers go by the list of tiles for the next road, and it has to say the same as the map of them.
+static void the_road_list_is_the_road(void)
+{
+    int found = 0;
+    for (int seed = 1; seed <= 4; seed++) {
+        game_setup_world(&g, seed, 4, 1, 0);
+        g.players[0].human = false;
+        while (g.turn < 60 && !g.win_kind) {
+            game_end_turn(&g);
+            for (int p = 0; p < 4; p++) {
+                roads_plan(&g, p);
+                int count, marked = 0;
+                const Point *list = roads_wanted(&count);
+                for (int i = 0; i < count; i++) CHECK(road_wanted(list[i].x, list[i].y));
+                for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) marked += road_wanted(x, y);
+                CHECK_MSG(marked == count, "%d marked, %d listed", marked, count);
+                found += count;
+            }
+        }
+    }
+    CHECK(found > 50);
+}
+
 int main(void)
 {
     RUN(an_army_does_not_get_stuck_behind_itself);
@@ -399,6 +449,6 @@ int main(void)
     RUN(only_a_few_go_looking_for_an_enemy);
     RUN(people_get_a_grace_period);
     RUN(rivals_play_sound_games); RUN(island_games_are_sound_too); RUN(rivals_defend_and_take_open_cities); RUN(automatic_workers_keep_going);
-    RUN(workers_do_not_all_go_to_the_same_place); RUN(settlers_do_not_share_a_site); RUN(rivals_choose_what_to_build); RUN(guards_stay_when_more_enemies_are_near); RUN(same_seed_same_game);
+    RUN(workers_do_not_all_go_to_the_same_place); RUN(settlers_do_not_share_a_site); RUN(rivals_choose_what_to_build); RUN(guards_stay_when_more_enemies_are_near); RUN(same_seed_same_game); RUN(the_road_list_is_the_road); RUN(the_edge_of_the_known_world);
     return FINISH();
 }
