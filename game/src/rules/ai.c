@@ -39,8 +39,9 @@
 // Three numbers that say how much a people cares for war, room and learning, and one
 // habit that everybody can come to know it by. Tuned over many games to be about even.
 Nature NATURE[PEOPLES] = {
-    [ASHFOLK] = {8, 7, 9, RAIDS}, [TIDEWARDENS] = {3, 6, 4, TRADES}, [OAKHOLDERS] = {4, 6, 10, LEARNS},
-    [STONEKIN] = {4, 7, 9, BUILDS}, [SUNFIELDERS] = {5, 10, 5, SPREADS}, [FROSTMERE] = {5, 8, 8, HOLDS},
+    [ASHFOLK] = {8, 7, 9, RAIDS}, [TIDEWARDENS] = {3, 6, 5, TRADES}, [OAKHOLDERS] = {4, 8, 5, LEARNS},
+    [STONEKIN] = {4, 7, 9, BUILDS}, [SUNFIELDERS] = {5, 9, 8, SPREADS}, [FROSTMERE] = {5, 8, 8, HOLDS},
+    [REEDFOLK] = {3, 6, 8, GROWS}, [DUSKMARCH] = {6, 8, 7, WAITS},
 };
 static const Nature *nature_of(const Game *g, int player) { return &NATURE[g->players[player].nature % PEOPLES]; }
 static bool habit(const Game *g, int player, Habit h) { return nature_of(g, player)->habit == h; }
@@ -50,10 +51,15 @@ static bool habit(const Game *g, int player, Habit h) { return nature_of(g, play
 #define RAID_NEED 60
 #define RIDERS 14
 #define TRADE_PEACE 30
-#define LEARN_PEACE 10
 #define SPREAD_WISH 15
 #define HOLD_PEACE 10
 #define GRUDGE 50
+#define GROW_PEACE 10
+#define GROW_WORTH 15               // more for all that makes room for people
+#define WAIT_PEACE 20
+#define PREY_AT 150                 // percent of the other's strength
+#define PREY_WISH 35
+#define WAIT_ARMY 10                // how much more it wants soldiers in peace
 #define TALL_ENOUGH 9
 #define SETTLERS 4                  // under way at once, at the least
 #define OVERRUN 4                   // times a city's defense near it, and the army stays home
@@ -389,9 +395,10 @@ static int wish_for_war(const Game *g, int other)
     int temper = 0;
     if (habit(g, me, RAIDS)) temper = g->turn < RAID_UNTIL && !by_sea ? RAID_WISH : 0;                 // strike before anyone is ready
     if (habit(g, me, TRADES)) temper = -TRADE_PEACE;
-    if (habit(g, me, LEARNS)) temper = -LEARN_PEACE;
     if (habit(g, me, SPREADS)) temper = ai.sites ? 0 : SPREAD_WISH;                          // no more room of its own
     if (habit(g, me, HOLDS)) temper = -HOLD_PEACE;
+    if (habit(g, me, GROWS)) temper = -GROW_PEACE;
+    if (habit(g, me, WAITS)) temper = ratio >= PREY_AT ? PREY_WISH : -WAIT_PEACE;                  // the ratio picks the weakest
     return (feeling < COOL_BELOW ? restless(g, me) : 0) - feeling * FEELING_WISH + temper + fierce + riches(g, me) * RICH_WAR / 100 + (ai.sites ? 0 : 20) + (ratio - 100) / 3 - gap + g->turn / 5 + menace(g, other) + alarm + greed;
 }
 
@@ -560,6 +567,7 @@ static void talk(Game *g)
     int ready = player_strength(g, me) * 100 / (player_strength(g, target) + 10);
     int enough = g->world == WORLD_ISLANDS || (g->world == WORLD_CONTINENTS && !within_walking(g, target)) ? SEA_READY : 110;
     if (habit(g, me, RAIDS)) enough -= 25;
+    if (habit(g, me, WAITS)) enough = PREY_AT;
     if (g->players[target].human && p->patience) enough += STRONG_ENOUGH;
     if (race_to_stop(g, target)) enough = STOP_READY;
     if (most >= ASK_WISH && ready >= ASK_READY && ask_for_gold(g, target)) return;
@@ -616,7 +624,7 @@ static int government_worth(const Game *g, int player, int government)
 // The way each people likes to live, when little speaks against it.
 static const uint8_t FAVORITE[PEOPLES] = {
     [ASHFOLK] = GOV_MONARCHY, [TIDEWARDENS] = GOV_REPUBLIC, [OAKHOLDERS] = GOV_REPUBLIC,
-    [STONEKIN] = GOV_COUNCIL, [SUNFIELDERS] = GOV_COUNCIL, [FROSTMERE] = GOV_MONARCHY};
+    [STONEKIN] = GOV_COUNCIL, [SUNFIELDERS] = GOV_COUNCIL, [FROSTMERE] = GOV_MONARCHY, [REEDFOLK] = GOV_REPUBLIC, [DUSKMARCH] = GOV_MONARCHY};
 #define FAVOR 10                    // percent of all it makes and earns
 
 // Changes only for something clearly better, as it costs some turns of work.
@@ -677,8 +685,7 @@ static void plan(Game *g)
         }
     }
     if (!war && ai.wary >= 0) p->rally = g->cities[ai.wary].center;
-    int reserve = habit(g, ai.player, LEARNS) ? 40 : 200;
-    p->focus = p->gold > reserve ? FOCUS_SCIENCE :             // plenty saved: learn with it
+    p->focus = p->gold > 200 ? FOCUS_SCIENCE :             // plenty saved: learn with it
                p->gold < 25 || p->gold_rate < 0 ? FOCUS_GOLD :
                nature_of(g, ai.player)->science >= 6 && p->gold > 60 ? FOCUS_SCIENCE : FOCUS_BALANCED;
     if (p->researching == NO_TECH) p->researching = ai_pick_tech(g, ai.player);
@@ -872,6 +879,10 @@ static int plain_worth(const Game *g, int city, int b)
     case B_WORKSHOP: case B_FACTORY: return 20 + c->production * 3;
     case B_AQUEDUCT: return c->population >= DRY_POPULATION - 4 ? 88 : 5;
     case B_FLAK: return planes_feared(g, c->owner) ? 50 + c->population : 8;
+    case B_POWER: return 24 + c->production * 3;
+    case B_HOSPITAL: return c->food > 0 && room > 0 ? 34 + c->population : 12;
+    case B_EXCHANGE: return 14 + c->trade * 2;
+    case B_LAB: return 20 + c->trade * 2 + n->science * 2;
     case B_EXHIBITION:
         for (int i = 0; i < g->city_count; i++)
             if (g->cities[i].owner == c->owner && i != city &&
@@ -885,9 +896,10 @@ static int plain_worth(const Game *g, int city, int b)
 static int building_worth(const Game *g, int city, int b)
 {
     int owner = g->cities[city].owner, worth = plain_worth(g, city, b);
-    if (habit(g, owner, TRADES) && (b == B_MARKET || b == B_BANK)) worth += 25;
-    if (habit(g, owner, LEARNS) && (b == B_LIBRARY || b == B_UNIVERSITY)) worth += 8;
-    if (habit(g, owner, BUILDS) && (b == B_WORKSHOP || b == B_FACTORY || b == B_WALLS || b == B_MONUMENT || b == B_TEMPLE)) worth += 15;
+    if (habit(g, owner, TRADES) && (b == B_MARKET || b == B_BANK || b == B_EXCHANGE)) worth += 25;
+    if (habit(g, owner, LEARNS) && (b == B_LIBRARY || b == B_UNIVERSITY || b == B_LAB)) worth += 8;
+    if (habit(g, owner, GROWS) && (b == B_GRANARY || b == B_TEMPLE || b == B_MONUMENT || b == B_AQUEDUCT || b == B_HOSPITAL)) worth += GROW_WORTH;
+    if (habit(g, owner, BUILDS) && (b == B_WORKSHOP || b == B_FACTORY || b == B_POWER || b == B_WALLS || b == B_MONUMENT || b == B_TEMPLE)) worth += 15;
     if (habit(g, owner, HOLDS) && b == B_WALLS) worth += HOLD_WALLS;
     return worth;
 }
@@ -1002,7 +1014,7 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
             OFFER(ITEM_UNIT(U_BATTLESHIP), 88);
         }
         bool room = ai.sites || (ai.far_sites && galleys);
-        if (habit(g, c->owner, BUILDS) && cities >= (map_size > MAP_SIZE ? FEW_CITIES_LARGE : FEW_CITIES)) room = false;
+        if ((habit(g, c->owner, BUILDS) || habit(g, c->owner, GROWS)) && cities >= (map_size > MAP_SIZE ? FEW_CITIES_LARGE : FEW_CITIES)) room = false;
         if (room && settlers < SETTLERS + (ai.sites && g->world != WORLD_ISLANDS ? cities / 3 : 0) && c->population >= SETTLER_CITY_MIN - 1 && !danger)
             OFFER(ITEM_UNIT(U_SETTLER), 78 + n->expand * 2 + (cities < 3 ? 15 : 0));
         if (g->turn < 40 && !count_making(g, c->owner, ITEM_UNIT(U_SCOUT))) OFFER(ITEM_UNIT(U_SCOUT), 45);
@@ -1021,6 +1033,7 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
                    p->stance == STANCE_DEFEND ? 84 : 34 + n->war * 3;
         push -= army * (p->stance == STANCE_ATTACK || p->stance == STANCE_PREPARE ? 3 : 10);
         push += riches(g, c->owner);
+        if (habit(g, c->owner, WAITS) && p->stance <= STANCE_PREPARE) push += WAIT_ARMY;
         if (ai.outarmed) push += KEEP_UP;
         if (!can_afford(g, c->owner)) push -= 60;
         int soldier = best_soldier(g, city, p->stance != STANCE_DEFEND, siege);
@@ -1066,7 +1079,7 @@ int ai_pick_tech(const Game *g, int player)
         [K_METALLURGY] = {8, 1, 3}, [K_TACTICS] = {8, 0, 0}, [K_INDUSTRY] = {0, 6, 12},
         [K_SAILING] = {1, 1, 0}, [K_NAVIGATION] = {1, 0, 0}, [K_ENGINEERING] = {1, 8, 2}, [K_AGRICULTURE] = {0, 8, 1},
         [K_PRINTING] = {0, 2, 7}, [K_STEAM] = {2, 5, 5}, [K_RIFLING] = {10, 0, 0}, [K_COMBUSTION] = {11, 1, 0}, [K_ELECTRICITY] = {1, 9, 3},
-        [K_FLIGHT] = {11, 0, 0}, [K_RADIO] = {4, 3, 3}};
+        [K_FLIGHT] = {11, 0, 0}, [K_RADIO] = {4, 3, 3}, [K_MEDICINE] = {2, 8, 2}, [K_ECONOMICS] = {0, 7, 4}, [K_COMPUTERS] = {0, 2, 12}};
     static const uint8_t AT_SEA[TECHS][3] = {[K_SAILING] = {7, 12, 5}, [K_NAVIGATION] = {6, 0, 0}};      // more, where there is a sea to cross
     const Player_State *p = &g->players[player];
     const Nature *nature = nature_of(g, player);
@@ -1075,10 +1088,10 @@ int ai_pick_tech(const Game *g, int player)
     // Each is worth what it brings together with all it needs first.
     for (int t = 0; t < TECHS; t++) {
         if (tech_known(g, player, t)) continue;
-        uint32_t needs = 1u << t;
+        uint64_t needs = 1ull << t;
         for (int again = 0; again < TECHS; again++)
             for (int n = 0; n < TECHS; n++)
-                for (int k = 0; k < 2 && needs >> n & 1; k++) if (!tech_known(g, player, TECHNOLOGIES[n].needs[k])) needs |= 1u << TECHNOLOGIES[n].needs[k];
+                for (int k = 0; k < 2 && needs >> n & 1; k++) if (!tech_known(g, player, TECHNOLOGIES[n].needs[k])) needs |= 1ull << TECHNOLOGIES[n].needs[k];
         int total = 0, cost = 0, first = NO_TECH, first_score = -1;
         for (int n = 0; n < TECHS; n++) {
             if (!(needs >> n & 1)) continue;

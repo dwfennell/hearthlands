@@ -16,13 +16,15 @@ SummerCart64.
 
 - **Cities that spread by themselves.** Houses leave rivers and farms free, wrap
   around hills and grow denser as people move in.
-- **29 kinds of unit, 14 buildings, 30 technologies.** Workers add farms, mines,
+- **29 kinds of unit, 18 buildings, 33 technologies.** Workers add farms, mines,
   lumber camps, fisheries or trading posts, and lay roads. Everyone goes twice as far
   along roads and rivers, and cities joined by either trade with each other. With Steam they
   lay railroads, which carry their owner four times as far.
 - **Squads.** Three soldiers of a kind can join and fight as one, which keeps late armies off the map.
 - **Planes and modern ships.** Fighters and bombers fly from cities and carriers, strike and come home.
   Fighters, flak guns and warships shoot back. Destroyers, transports and battleships take over the sea.
+- **Cities for the modern age.** Power plants run on coal or oil, hospitals help cities grow and heal
+  soldiers, and stock exchanges and research labs crown what banks and universities began.
 - **Forts and castles** to hold a pass or a border, built by workers.
 - **Wheat, horses and iron** worth settling for: more food, or cheaper soldiers. Later ideas
   show saltpeter, coal and oil that were in the land all along.
@@ -37,11 +39,12 @@ SummerCart64.
 - **Villages with gifts, and raider camps** that send trouble until someone clears them.
 - **A technology tree** that shows what each idea gives you and where it leads, with a prize
   for the first people to learn some of them.
-- **Rivals worth playing against.** Six peoples with different temperaments scout,
+- **Rivals worth playing against.** Eight peoples with different temperaments scout,
   settle, gather armies, lay siege, make peace and land troops from the sea. Each likes some
   peoples more than others: win them over with gifts, make an ally, pay off a threat or call
   its bluff. Stonekin bring
-  many siege engines, while Ashfolk ride in early.
+  many siege engines, Ashfolk ride in early, and the Duskmarch wait until they are strong, then
+  come for the weakest.
 - **One land, two continents or islands, usual or large.** Galleys carry four units and galleons six; war galleys,
   frigates and ironclads hunt them. Every map number makes a different world.
 - **Up to four players on one console.** Take turns with one controller or one each,
@@ -50,7 +53,7 @@ SummerCart64.
 - **Up or out.** Pick where each city grows: over new land, or taller on what it has.
   A marker shows where the next houses go, and you can move it. People work the land around
   them, or make things in town when there is none left. Covered farms move further out.
-- **Six peoples, each good at something**, from harder attacks to faster learning.
+- **Eight peoples, each good at something**, from harder attacks to faster learning.
 - **Three save slots**, saved after every turn. Z on the title screen deletes a saved game.
 
 There are four ways to win:
@@ -67,7 +70,7 @@ There are four ways to win:
 | ![Four red towns, with their sizes and what they make](docs/demo/shots/rise.png) | ![Red and teal soldiers fight around Mossley](docs/demo/shots/war.png) |
 | ![An island full of fields and houses, with surf along its shore](docs/demo/shots/sea.png) | ![The city screen, with units and buildings to make](docs/demo/shots/city.png) |
 | ![A great person in a long robe stands in Winterwell, under a yellow arrow](docs/demo/shots/great.png) | ![A stone fort guards the fields between red and blue towns](docs/demo/shots/fort.png) |
-| ![The title screen, with gold letters and a cartridge sticker](docs/demo/shots/title.png) | ![The setup screen, with the leader of the Tidewardens, what they are good at, and some of their units](docs/demo/shots/setup.png) |
+| ![The title screen, with gold letters and a cartridge sticker](docs/demo/shots/title.png) | ![The setup screen, with the leader of the Duskmarch, what they are good at, and some of their units](docs/demo/shots/setup.png) |
 | ![The orders of a unit of warriors: a portrait, strength, health, experience, and what they can become](docs/demo/shots/soldier.png) | ![The orders of a caravan, and the cities it can trade with](docs/demo/shots/caravan.png) |
 
 ## Play it

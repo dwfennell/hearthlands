@@ -22,7 +22,7 @@ int city_held(const Game *g, int city, int after)
 void city_card(const Game *g, int city, CityCard *out)
 {
     const City *c = &g->cities[city];
-    int town = city_crafts(g, city), turns = city_turns_to_grow(c), buy = city_buy_cost(g, city), need = city_store_size(c->population);
+    int town = city_crafts(g, city), turns = city_turns_to_grow(g, c), buy = city_buy_cost(g, city), need = city_store_size(g, c);
     Point spot = city_spot(c);
     bool room = city_can_build_at(g, city, spot);
     CityLimit limit = city_limit(g, c);

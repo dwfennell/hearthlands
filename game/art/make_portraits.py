@@ -205,6 +205,43 @@ def frostmere():
     return p
 
 
+def reedfolk():
+    """A river elder: warm brown skin, dark hair going gray and pinned up with reeds, a wrap the green of water plants."""
+    p = Picture("SEA", "LEAF_DK")
+    for x, lean, tall in ((4, 1, 9), (9, -1, 15), (40, 1, 13), (45, -1, 7)):               # bulrushes behind
+        p.draw.line([(x * BIG, 48 * BIG), ((x + lean) * BIG, tall * BIG)], fill=C["LEAF"], width=5)
+        p.draw.ellipse([(x + lean - 1.7) * BIG, (tall - 1) * BIG, (x + lean + 1.7) * BIG, (tall + 9) * BIG], fill=C["DARK_HAIR"])
+    shoulders(p, "LEAF", "LEAF_DK", 18)
+    p.line("GOLD_HAIR", 1.7, (23, 9), (12, 0)); p.line("GOLD_HAIR_DK", 1.7, (25, 9), (36, 1))   # the reeds that hold the hair
+    p.oval("DARK_HAIR_DK", 16, 0, 32, 13); p.oval("DARK_HAIR", 16, 0, 28, 11)
+    p.poly("DARK_HAIR_DK", (13, 28), (13, 15), (18, 8), (30, 8), (35, 15), (35, 28)); p.poly("DARK_HAIR", (13, 28), (13, 15), (18, 8), (26, 8), (26, 28))
+    face(p, "BROWN", wide=8.5, top=12, brow="GRAY_HAIR_DK", stern=0)
+    p.box("BROWN", 21, 30, 27, 32); p.line("LIP", 1.3, (20.4, 29.8), (22, 31.3), (26, 31.3), (27.6, 29.8))
+    p.poly("DARK_HAIR", (15, 23), (15, 13), (24, 10), (22, 14), (18, 17)); p.poly("DARK_HAIR_DK", (33, 23), (33, 13), (24, 10), (27, 14), (30, 17))
+    p.line("GRAY_HAIR", 1.5, (23, 10.6), (18.4, 14), (15.8, 20)); p.line("GRAY_HAIR", 1.3, (22, 2), (20, 8))
+    p.oval("ICE", 12.6, 27, 15.6, 31); p.oval("ICE", 32.6, 27, 35.6, 31)
+    p.poly("SEA_DK", (13, 38), (24, 46), (35, 38), (39, 42), (25, 48), (20, 48), (9, 42)); p.line("ICE", 1.2, (12, 40), (24, 47.4), (36, 40))
+    return p
+
+
+def duskmarch():
+    """A marshal at nightfall: a high dark collar edged with silver, black hair swept back, a moustache, a crescent moon at the throat."""
+    p = Picture("NIGHT", "ROOF0_DK")
+    for x, y in ((5, 5), (42, 7), (10, 14), (38, 17)): p.draw.rectangle([x * BIG, y * BIG, x * BIG + 3, y * BIG + 3], fill=C["SNOW"])
+    p.poly("INK", (1, 48), (3, 38), (10, 34), (9, 22), (17, 34), (31, 34), (39, 22), (38, 34), (45, 38), (47, 48))
+    p.poly("NIGHT_LT", (3, 48), (5, 39), (12, 35), (11, 26), (18, 36), (24, 40), (24, 48))
+    p.line("STEEL", 1.4, (9.6, 23), (17, 35), (24, 40)); p.line("STEEL_DK", 1.4, (38.4, 23), (31, 35), (24, 40))
+    p.poly("INK", (14, 25), (13, 13), (18, 6), (30, 5), (35, 12), (34, 25))
+    face(p, "PALE", wide=8, top=11, brow="INK")
+    p.poly("INK", (15.6, 21), (15, 12), (20, 6), (30, 6), (33, 12), (32.4, 21), (31, 14), (24, 11.4), (17.4, 14)); p.line("NIGHT_LT", 1.3, (17, 12), (21, 8), (28, 7.4))
+    p.poly("INK", (24, 28.4), (28.6, 29.2), (31, 27.6), (29.4, 31), (24, 30.4), (18.6, 31), (17, 27.6), (19.4, 29.2))
+    for x in (7, 39):                                                                       # epaulets
+        p.poly("GOLD_HAIR_DK", (x - 5, 41), (x + 6, 38), (x + 7, 42), (x - 5, 45))
+        p.poly("GOLD_HAIR", (x - 5, 41), (x + 6, 38), (x + 6, 39.6), (x - 5, 42.6))
+    p.poly("ROOF0_DK", (17, 36), (31, 36), (28, 48), (20, 48)); p.oval("SNOW", 20, 38, 28.4, 46.4); p.oval("ROOF0_DK", 22.8, 37, 29.6, 44)
+    return p
+
+
 def anyone():
     """Somebody still in the shadows."""
     p = Picture("FOG", "FOG_LT")
@@ -426,7 +463,7 @@ def artillery():
 def ship(make): return lambda: make(Picture)
 
 
-LEADERS = [ashfolk, tidewardens, oakholders, stonekin, sunfielders, frostmere, anyone]
+LEADERS = [ashfolk, tidewardens, oakholders, stonekin, sunfielders, frostmere, reedfolk, duskmarch, anyone]
 UNITS = [settler, worker, scout, warrior, archer, spearman, horseman, swordsman, catapult, pikeman, knight, musketeer,
          ship(ships.cannon), cavalry, ship(ships.galley), ship(ships.war_galley), ship(ships.frigate),
          great, ship(ships.galleon), ship(ships.ironclad), caravan, rifleman, tank, artillery] + [ship(make) for make in modern_pictures.UNITS]

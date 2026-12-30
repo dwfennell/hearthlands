@@ -32,7 +32,8 @@ static void add_loss(Menu *m, int line, const char *verb, int slot, const SlotIn
 
 const Leader LEADERS[PEOPLES] = {
     [ASHFOLK] = {"Warchief", "Brenna"}, [TIDEWARDENS] = {"Captain", "Oru"}, [OAKHOLDERS] = {"Elder", "Elmsworth"},
-    [STONEKIN] = {"Master", "Durn"}, [SUNFIELDERS] = {"Queen", "Maris"}, [FROSTMERE] = {"Lady", "Ysolde"}};
+    [STONEKIN] = {"Master", "Durn"}, [SUNFIELDERS] = {"Queen", "Maris"}, [FROSTMERE] = {"Lady", "Ysolde"},
+    [REEDFOLK] = {"Mother", "Selu"}, [DUSKMARCH] = {"Marshal", "Corvin"}};
 
 int title_seat(const Title *t, int row)
 {

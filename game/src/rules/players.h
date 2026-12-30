@@ -8,6 +8,8 @@ int  players_dominion(const Game *g);                       // percent of the la
 bool at_war(const Game *g, int a, int b);
 void event_add(Game *g, Event e);
 bool tech_known(const Game *g, int player, int tech);       // true for NO_TECH
+void tech_learn(Game *g, int player, int tech);
+int  tech_count(const Game *g, int player);
 bool tech_available(const Game *g, int player, int tech);
 int  tech_cost(const Game *g, int tech);
 int  tech_progress(const Game *g, int player);              // percent of what is being studied

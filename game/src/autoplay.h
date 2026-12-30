@@ -117,7 +117,8 @@ static const AutoStep AUTO_STEPS[] = {
     {1.2f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true}, {0.5f, "crowd", .find = SIGHT_CROWD}, {0.5f, "orders", .a = true}, {0.6f, "too-close", .shot = true}, {0.5f, "back", .b = true},
     {0.4f, "air", .find = SIGHT_AIR}, {1, "air-aim", .shot = true}, {1, "strike", .a = true}, {0.35f, "air-strike", .shot = true}, {2, "still"},
     {0.4f, "fleet", .find = SIGHT_FLEET}, {1, "air-fleet", .shot = true}, {0.5f, "orders", .a = true}, {0.6f, "air-orders", .shot = true}, {0.5f, "back", .b = true}, {0.4f, "back", .b = true},
-    {0.5f, "menu", .l = true}, {0.5f, "tree", .a = true}, {0.8f, "air-tree", .shot = true}, {0.5f, "done"},
+    {0.5f, "menu", .l = true}, {0.5f, "tree", .a = true}, {0.8f, "air-tree", .shot = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true},
+    {0.5f, "menu", .l = true}, {0.4f, "still"}, RIGHT, {0.5f, "city", .a = true}, {0.5f, "still"}, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, {0.6f, "city-modern", .shot = true}, {0.5f, "done"},
 #else
     REST(1, SIGHT_VILLAGE, "early"), LOOK(SIGHT_VILLAGE, "village"), PLAY,
     REST(5, SIGHT_CAMP, "camps"), LOOK(SIGHT_CAMP, "camp"), PLAY,
@@ -148,14 +149,15 @@ static const AutoStep AUTO_STEPS[] = {
     PICTURE(14, "setup-start"), TAP(16, "down", .dir = {0, 1}), TAP(16.3f, "down", .dir = {0, 1}), TAP(16.6f, "down", .dir = {0, 1}),
     PICTURE(17, "setup-0"), TAP(19, "next", .a = true), PICTURE(19.3f, "setup-1"), TAP(21, "next", .a = true), PICTURE(21.3f, "setup-2"),
     TAP(23, "next", .a = true), PICTURE(23.3f, "setup-3"), TAP(25, "next", .a = true), PICTURE(25.3f, "setup-4"), TAP(27, "next", .a = true), PICTURE(27.3f, "setup-5"),
-    TAP(29, "down", .dir = {0, 1}), PICTURE(29.4f, "setup-rival"), {31, "begin", .start = true},
-    TAP(33, "point", .dir = {1, 1}), PICTURE(33.5f, "aim"), TAP(35.5f, "point", .dir = {1, 0}), PICTURE(36, "aim-side"), TAP(38, "point", .dir = {0, -1}), PICTURE(38.5f, "aim-up"), TAP(39.2f, "closer", .pad = {0, -1}), PICTURE(39.6f, "aim-close"),
-    {40, "undo", .b = true}, {40.3f, "undo", .b = true}, {40.6f, "undo", .b = true}, {41, "orders", .a = true}, PICTURE(41.6f, "orders-settler"), {43.6f, "back", .b = true},
-    {44, "next", .r = true}, {44.4f, "next", .r = true}, {45, "orders", .a = true}, PICTURE(45.6f, "orders-warrior"),
-    TAP(47.6f, "down", .dir = {0, 1}), TAP(47.9f, "down", .dir = {0, 1}), PICTURE(48.3f, "orders-upgrade"), {50.3f, "back", .b = true},
-    {50.7f, "next", .r = true}, {51.1f, "next", .r = true}, PICTURE(51.6f, "next-turn"), {53.6f, "end", .r = true}, PICTURE(56, "turn-2"),
-    {58, "robot", .robot = 1, .mash = true}, {82, "rest", .robot = -1}, {85, "close", .b = true}, {85.4f, "close", .b = true}, {85.8f, "close", .b = true},
-    PICTURE(86.5f, "later-close"), TAP(87.4f, "back", .pad = {0, 1}), PICTURE(87.8f, "later"), {88.5f, "next", .r = true}, {89, "close", .b = true}, {89.4f, "next", .r = true}, {90, "orders", .a = true}, PICTURE(90.6f, "orders-later"), {92.6f, "done"},
+    TAP(29, "next", .a = true), PICTURE(29.3f, "setup-6"), TAP(31, "next", .a = true), PICTURE(31.3f, "setup-7"),
+    TAP(33, "down", .dir = {0, 1}), PICTURE(33.4f, "setup-rival"), {35, "begin", .start = true},
+    TAP(37, "point", .dir = {1, 1}), PICTURE(37.5f, "aim"), TAP(39.5f, "point", .dir = {1, 0}), PICTURE(40, "aim-side"), TAP(42, "point", .dir = {0, -1}), PICTURE(42.5f, "aim-up"), TAP(43.2f, "closer", .pad = {0, -1}), PICTURE(43.6f, "aim-close"),
+    {44, "undo", .b = true}, {44.3f, "undo", .b = true}, {44.6f, "undo", .b = true}, {45, "orders", .a = true}, PICTURE(45.6f, "orders-settler"), {47.6f, "back", .b = true},
+    {48, "next", .r = true}, {48.4f, "next", .r = true}, {49, "orders", .a = true}, PICTURE(49.6f, "orders-warrior"),
+    TAP(51.6f, "down", .dir = {0, 1}), TAP(51.9f, "down", .dir = {0, 1}), PICTURE(52.3f, "orders-upgrade"), {54.3f, "back", .b = true},
+    {54.7f, "next", .r = true}, {55.1f, "next", .r = true}, PICTURE(55.6f, "next-turn"), {57.6f, "end", .r = true}, PICTURE(60, "turn-2"),
+    {62, "robot", .robot = 1, .mash = true}, {86, "rest", .robot = -1}, {89, "close", .b = true}, {89.4f, "close", .b = true}, {89.8f, "close", .b = true},
+    PICTURE(90.5f, "later-close"), TAP(91.4f, "back", .pad = {0, 1}), PICTURE(91.8f, "later"), {92.5f, "next", .r = true}, {93, "close", .b = true}, {93.4f, "next", .r = true}, {94, "orders", .a = true}, PICTURE(94.6f, "orders-later"), {96.6f, "done"},
 };
 #elif defined(AUTO_TOUR)
 // "make AUTOPLAY=1 TOUR=1" shows the land, a worker's orders and the tree.
@@ -387,7 +389,7 @@ static void autoplay_look(Game *g, Player *p)
                     if (far == 4 && !foe.x && !g->tiles[y][x].sea && !g->tiles[y][x].density && unit_add(g, U_RIFLEMAN, 1, at) >= 0) foe = at;
                 }
         g->players[0].relation[1] = g->players[1].relation[0] = WAR;
-        g->players[0].techs = ~0u, g->players[0].researching = K_FLIGHT;
+        g->players[0].techs = g->players[0].late_techs = ~0u, g->players[0].researching = K_FLIGHT;
         unit_add(g, U_FIGHTER, 0, base);
         p->selected = unit_add(g, U_BOMBER, 0, base);
         g->units[p->selected].moves = 1;

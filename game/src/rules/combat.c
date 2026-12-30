@@ -140,9 +140,9 @@ static void city_capture(Game *g, int city, int by)
     c->item = ITEM_NONE;
     c->build_store = 0;
     c->automatic = !g->players[by].human;
-    c->buildings &= ~(1 << B_WALLS);
+    city_lose(c, B_WALLS);
     for (int b = 0; b < BUILDING_TYPES; b++)
-        if ((int)(rng_next(&g->rng) % 100) >= CAPTURE_KEEPS) c->buildings &= ~(1 << b);
+        if ((int)(rng_next(&g->rng) % 100) >= CAPTURE_KEEPS) city_lose(c, b);
     for (int lost = c->population / 4; lost > 0; lost--) city_shrink(g, city, true);
     // Anyone left in the streets has to go.
     for (int i = 0; i < g->unit_count; i++) {

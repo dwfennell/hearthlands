@@ -190,11 +190,11 @@ static void a_city_offers_everything_once(void)
 {
     world();
     int c = settle_at(0, 20, 20), seen[ITEM_COUNT] = {0}, last = 0;
-    g.players[0].techs = ~0u;
+    g.players[0].techs = g.players[0].late_techs = ~0u;
     Menu m;
     menu_city(&m, &g, c);
     for (int i = 0; i < m.count; i++) seen[m.lines[i].value]++, last = m.lines[i].value;
-    for (int item = 1; item < ITEM_COUNT; item++) CHECK_MSG(seen[item] == city_can_make(&g, c, item), "item %d: %d", item, seen[item]);
+    for (int item = 1; item < ITEM_COUNT; item++) CHECK_MSG(seen[item] == (city_can_make(&g, c, item) || city_lacks(&g, c, item)), "item %d: %d", item, seen[item]);
     CHECK(last == ITEM_WEALTH);
 }
 

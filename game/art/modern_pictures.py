@@ -140,5 +140,53 @@ def radio(P):
     return p
 
 
+def medicine(P):
+    """A brown bottle with a heart on its label, a spoon, and two pills."""
+    p = P("ICE", "SEA_DK")
+    p.box("INK", 4, 43, 44, 46)
+    p.box("SNOW", 14, 3, 27, 10); p.box("STONE", 22, 3, 27, 10)
+    p.poly("DARK_HAIR", (15, 10), (26, 10), (26, 15), (33, 21), (33, 44), (8, 44), (8, 21), (15, 15)); p.poly("ROOF0_DK", (15, 10), (21, 10), (21, 15), (25, 21), (25, 44), (8, 44), (8, 21), (15, 15))
+    p.line("PALE", 1.6, (11, 22), (11, 27))
+    p.box("SNOW", 8, 25, 33, 39); p.box("STONE", 28, 25, 33, 39)
+    p.poly("BANNER", (13.6, 30.4), (20, 37.4), (26.4, 30.4), (25, 27.4), (22, 27.2), (20, 29.4), (18, 27.2), (15, 27.4))
+    p.line("STEEL_DK", 2, (41, 16), (38, 38)); p.oval("STEEL_DK", 37, 5, 46, 19); p.oval("STEEL", 37.6, 5.6, 43.6, 17)
+    for x in (35, 40): p.oval("BANNER", x, 39, x + 5, 44); p.oval("SNOW", x + 2.4, 39, x + 5, 44)
+    return p
+
+
+def economics(P):
+    """Prices on the rise over a floor of gold coins."""
+    p = P("NIGHT", "NIGHT_LT")
+    for x in range(8, 48, 10): p.ground("NIGHT_LT", x, 0, x + 1, 38)
+    for y in range(6, 38, 8): p.ground("NIGHT_LT", 0, y, 48, y + 1)
+    p.line("LEAF", 3.4, (3, 32), (12, 23), (19, 28), (29, 14), (40, 6)); p.poly("LEAF", (44, 2), (43, 13), (34, 6))
+    for x, tall in ((3, 2), (15, 4), (27, 6), (38, 8)):
+        for i in range(tall):
+            y = 44 - i * 3
+            p.oval("GOLD_HAIR_DK", x - 2, y - 2, x + 9, y + 3); p.oval("MARK", x - 2, y - 2.6, x + 8, y + 1)
+    return p
+
+
+def computers(P):
+    """A terminal of the first kind, green words on its glass, and a tape cabinet behind."""
+    p = P("WALL_DK", "ROCK_DK")
+    p.box("STEEL_DK", 27, 2, 46, 44); p.box("STEEL", 27, 2, 43, 44)
+    for y in (4, 16): p.box("INK", 29, y, 42, y + 10); ring(p, y)
+    p.box("BANNER", 37, 28, 39, 30); p.box("MARK", 40, 28, 42, 30)
+    p.poly("GRAY_HAIR_DK", (3, 12), (32, 12), (35, 16), (35, 37), (3, 37)); p.box("SNOW", 3, 12, 31, 37)
+    p.box("INK", 6, 15, 28, 33); p.box("LEAF_DK", 7, 16, 27, 32)
+    for y, a, b in ((18, 8.6, 18), (21, 8.6, 23), (24, 8.6, 14), (24, 16, 25), (27, 8.6, 20)): p.box("FIELD", a, y, b, y + 1.5)
+    p.box("MARK", 8.6, 29.4, 11, 31.4)
+    p.poly("GRAY_HAIR_DK", (4, 37), (32, 37), (38, 46), (0, 46)); p.poly("SNOW", (4, 37), (30, 37), (33, 43), (1, 43))
+    for y, a in ((38.4, 5.4), (41, 4)):
+        for i in range(8): p.box("STEEL_DK", a + i * 3.4, y, a + i * 3.4 + 2.2, y + 1.5)
+    return p
+
+
+def ring(p, y):
+    """One reel of tape."""
+    p.oval("STONE", 31, y + .6, 40, y + 9.4); p.oval("STEEL_DK", 34, y + 3.4, 37, y + 6.4)
+
+
 UNITS = [fighter, bomber, transport, destroyer, battleship, carrier]
-TECHS = [flight, radio]
+TECHS = [flight, radio, medicine, economics, computers]

@@ -4,7 +4,7 @@
 
 #include "menu.h"
 
-#define TREE_COLUMNS 10
+#define TREE_COLUMNS 11
 #define TREE_ROWS 6
 #define TREE_LINES 6
 #define TREE_WIDE 90                // pixels from one column to the next
@@ -13,7 +13,7 @@
 #define TREE_WORDS 36               // letters in a line, beside the picture
 #define TREE_ROOM 7                 // lines of that length there is room for
 
-typedef struct { uint8_t column, row, lane; } TreePlace;
+typedef struct { uint8_t column, row, lane; bool early; } TreePlace;
 typedef struct { int x0, y0, turn, x1, y1; } TreePath;          // along at y0, up or down at turn, along at y1
 typedef struct { char lines[TREE_LINES][MENU_WIDTH + 2]; } TreeText;
 

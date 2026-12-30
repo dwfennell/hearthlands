@@ -40,10 +40,22 @@ void event_add(Game *g, Event e)
 
 // --- Learning ---
 
+#define FIRST_TECHS 32
+_Static_assert(TECHS <= FIRST_TECHS * 2, "a technology with no place in the save");
+
 bool tech_known(const Game *g, int player, int tech)
 {
-    return tech >= TECHS || (g->players[player].techs >> tech & 1);
+    const Player_State *p = &g->players[player];
+    return tech >= TECHS || ((tech < FIRST_TECHS ? p->techs >> tech : p->late_techs >> (tech - FIRST_TECHS)) & 1);
 }
+
+void tech_learn(Game *g, int player, int tech)
+{
+    if (tech < FIRST_TECHS) g->players[player].techs |= 1u << tech;
+    else g->players[player].late_techs |= 1u << (tech - FIRST_TECHS);
+}
+
+int tech_count(const Game *g, int player) { return __builtin_popcount(g->players[player].techs) + __builtin_popcount(g->players[player].late_techs); }
 
 bool tech_available(const Game *g, int player, int tech)
 {
@@ -100,7 +112,7 @@ static void learn(Game *g, int player)
     p->science -= tech_cost(g, p->researching);
     int tech = p->researching;
     Prize prize = tech_prize(g, tech);
-    p->techs |= 1u << tech;
+    tech_learn(g, player, tech);
     event_add(g, (Event){.kind = EVENT_TECH, .who = player, .other = NOBODY, .what = tech});
     p->researching = NO_TECH;
     if (!prize.kind) return;
@@ -264,7 +276,7 @@ static int upkeep(const Game *g, int player)
         if (g->cities[i].owner != player) continue;
         cities++;
         for (int b = 0; b < BUILDING_TYPES; b++)
-            if (g->cities[i].buildings >> b & 1) total += BUILDINGS[b].upkeep;
+            if (city_has(&g->cities[i], b)) total += BUILDINGS[b].upkeep;
     }
     for (int i = 0; i < g->unit_count; i++)
         if (g->units[i].active && g->units[i].owner == player && !unit_is_civilian(g->units[i].type)) soldiers += unit_men(&g->units[i]);
@@ -282,7 +294,7 @@ static void sell_one(Game *g, int player)
             if (city < 0 || BUILDINGS[b].cost < BUILDINGS[sold].cost) { city = i; sold = b; }
         }
     if (city < 0) return;
-    g->cities[city].buildings &= ~(1 << sold);
+    city_lose(&g->cities[city], sold);
     event_add(g, (Event){.kind = EVENT_BROKE, .who = player, .other = NOBODY, .what = sold, .extra = 1, .foe = city, .at = g->cities[city].center});
 }
 
@@ -309,9 +321,10 @@ void player_count_income(Game *g, int player)
         const City *c = &g->cities[i];
         if (c->owner != player) continue;
         int kept = c->trade * SHARE[p->focus], learned = c->trade * (100 - SHARE[p->focus]);
-        gold += kept * (100 + (city_has(c, B_MARKET) ? MARKET_PERCENT : 0) + (city_has(c, B_BANK) ? BANK_PERCENT : 0)) / 100;
+        gold += kept * (100 + (city_has(c, B_MARKET) ? MARKET_PERCENT : 0) + (city_has(c, B_BANK) ? BANK_PERCENT : 0) +
+                        (city_has(c, B_EXCHANGE) ? EXCHANGE_PERCENT : 0)) / 100;
         science += learned * (100 + (city_has(c, B_LIBRARY) ? LIBRARY_PERCENT : 0) +
-                              (city_has(c, B_UNIVERSITY) ? UNIVERSITY_PERCENT : 0)) / 100;
+                              (city_has(c, B_UNIVERSITY) ? UNIVERSITY_PERCENT : 0) + (city_has(c, B_LAB) ? LAB_PERCENT : 0)) / 100;
     }
     int percent = income_percent(g, player);
     gold = gold * (100 + (wonder_holder(g, W_BAZAAR) == player ? BAZAAR_PERCENT : 0) + government_percent(g, player, EFFECT_GOLD)) / 100;
@@ -404,7 +417,7 @@ void players_count_land(Game *g)
         }
     for (int i = 0; i < g->city_count; i++) people[g->cities[i].owner] += g->cities[i].population;
     for (int i = 0; i < g->player_count; i++)
-        g->players[i].score = people[i] * 2 + g->players[i].land + __builtin_popcount(g->players[i].techs) * TECH_SCORE;
+        g->players[i].score = people[i] * 2 + g->players[i].land + tech_count(g, i) * TECH_SCORE;
 }
 
 void players_check_alive(Game *g)

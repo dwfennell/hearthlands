@@ -51,6 +51,17 @@ static void builders_and_settlers_get_more_done(void)
     CHECK(WITH(SUNFIELDERS, city_item_cost(&g, c, ITEM_UNIT(U_WARRIOR))) == UNITS[U_WARRIOR].cost);
 }
 
+static void the_new_ones_grow_or_arm_for_less(void)
+{
+    world();
+    int c = settle_at(0, 20, 20), need = city_store_size(&g, &g.cities[c]);
+    CHECK(WITH(REEDFOLK, city_store_size(&g, &g.cities[c])) == need * (100 - PEOPLE[REEDFOLK].amount) / 100);
+    CHECK(WITH(DUSKMARCH, city_store_size(&g, &g.cities[c])) == need);
+    int less = 100 - PEOPLE[DUSKMARCH].amount;
+    CHECK(WITH(DUSKMARCH, city_item_cost(&g, c, ITEM_UNIT(U_SPEARMAN))) == UNITS[U_SPEARMAN].cost * less / 100 && less < 100);
+    CHECK(WITH(DUSKMARCH, city_item_cost(&g, c, ITEM_UNIT(U_SETTLER))) == UNITS[U_SETTLER].cost && WITH(DUSKMARCH, city_item_cost(&g, c, ITEM_UNIT(U_GALLEY))) == UNITS[U_GALLEY].cost);
+}
+
 static void each_people_is_good_at_something(void)
 {
     int kinds = 0;
@@ -100,7 +111,7 @@ static void cities_are_named_after_their_people(void)
 int main(void)
 {
     RUN(each_people_is_good_at_something); RUN(merchants_and_scholars_earn_more); RUN(fighters_hit_or_hold_harder);
-    RUN(builders_and_settlers_get_more_done); RUN(players_get_the_peoples_they_chose); RUN(the_map_stays_the_same);
+    RUN(builders_and_settlers_get_more_done); RUN(the_new_ones_grow_or_arm_for_less); RUN(players_get_the_peoples_they_chose); RUN(the_map_stays_the_same);
     RUN(cities_are_named_after_their_people);
     return FINISH();
 }

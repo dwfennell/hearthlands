@@ -26,9 +26,27 @@ static int16_t first_tile[MAX_CITIES], next_tile[MAP_MAX * MAP_MAX];
 static uint8_t touching[MAX_CITIES];
 static bool helped[MAX_CITIES];
 
-bool city_has(const City *c, BuildingType b) { return c->buildings >> b & 1; }
+#define FIRST_BUILDINGS 16
+_Static_assert(BUILDING_TYPES <= FIRST_BUILDINGS * 2, "a building with no place in the save");
+bool city_has(const City *c, BuildingType b) { return (c->late_buildings << FIRST_BUILDINGS | c->buildings) >> b & 1; }
 
-int city_store_size(int population) { return STORE_BASE + population * STORE_PERCENT / 100; }
+void city_add(City *c, BuildingType b)
+{
+    if (b < FIRST_BUILDINGS) c->buildings |= 1 << b;
+    else c->late_buildings |= 1 << (b - FIRST_BUILDINGS);
+}
+
+void city_lose(City *c, BuildingType b)
+{
+    if (b < FIRST_BUILDINGS) c->buildings &= ~(1 << b);
+    else c->late_buildings &= ~(1 << (b - FIRST_BUILDINGS));
+}
+
+int city_store_size(const Game *g, const City *c)
+{
+    int percent = 100 - (city_has(c, B_HOSPITAL) ? HOSPITAL_GROWTH : 0) - player_bonus(g, c->owner, BONUS_GROWTH);
+    return (STORE_BASE + c->population * STORE_PERCENT / 100) * percent / 100;
+}
 
 static bool in_city(const Game *g, int city, int x, int y)
 {
@@ -504,22 +522,22 @@ CityLimit city_limit(const Game *g, const City *c)
 void city_take_turn(Game *g, int city)
 {
     City *c = &g->cities[city];
-    int store = c->food_store + c->food, need = city_store_size(c->population);
+    int store = c->food_store + c->food, need = city_store_size(g, c);
     if (store < 0) {
         city_shrink(g, city, true);
         store = 0;
     } else if (store >= need) {
         bool grew = city_limit(g, c) == LIMIT_NONE && grow(g, city);
         store = grew ? store - need + (city_has(c, B_GRANARY) ? need * GRANARY_KEEPS / 100 : 0) : need;     // else stay full
-        int most = city_store_size(c->population);
+        int most = city_store_size(g, c);
         if (store > most) store = most;
     }
     c->food_store = store;
 }
 
-int city_turns_to_grow(const City *c)
+int city_turns_to_grow(const Game *g, const City *c)
 {
-    int missing = city_store_size(c->population) - c->food_store;
+    int missing = city_store_size(g, c) - c->food_store;
     if (c->food <= 0) return -1;
     return missing <= 0 ? 0 : (missing + c->food - 1) / c->food;
 }
@@ -531,6 +549,7 @@ int city_item_cost(const Game *g, int city, int item)
     if (ITEM_IS_UNIT(item)) {
         int cost = UNITS[item - 1].cost, good = unit_needs(item - 1);
         if (item == ITEM_UNIT(U_SETTLER) || item == ITEM_UNIT(U_WORKER)) return cost * (100 - player_bonus(g, g->cities[city].owner, BONUS_SETTLING)) / 100;
+        if (unit_is_soldier(item - 1)) cost = cost * (100 - player_bonus(g, g->cities[city].owner, BONUS_ARMY)) / 100;
         return good && player_holds(g, g->cities[city].owner, good) ? cost * (100 - GOODS_SAVE) / 100 : cost;
     }
     if (ITEM_IS_WONDER(item)) return WONDERS_OF_THE_WORLD[item - ITEM_WONDER(0)].cost;
@@ -565,6 +584,16 @@ bool city_dock(const Game *g, int city, bool must_be_free, Point *out)
     return best < 1000;
 }
 
+const char *city_lacks(const Game *g, int city, int item)
+{
+    const City *c = &g->cities[city];
+    if (item == c->item) return NULL;                       // what has begun can be finished
+    if (item == ITEM_BUILDING(B_LAB) && !city_has(c, B_UNIVERSITY)) return "a University";
+    if (item == ITEM_BUILDING(B_EXCHANGE) && !city_has(c, B_BANK)) return "a Bank";
+    if (item == ITEM_BUILDING(B_POWER) && !player_holds(g, c->owner, GOOD_COAL) && !player_holds(g, c->owner, GOOD_OIL)) return "coal or oil";
+    return NULL;
+}
+
 bool city_can_make(const Game *g, int city, int item)
 {
     const City *c = &g->cities[city];
@@ -579,13 +608,13 @@ bool city_can_make(const Game *g, int city, int item)
     if (item == ITEM_WEALTH) return true;
     if (ITEM_IS_WONDER(item)) return wonder_city(g, item - ITEM_WONDER(0)) < 0 && !wonder_in(g, city) && tech_known(g, c->owner, WONDERS_OF_THE_WORLD[item - ITEM_WONDER(0)].tech);
     if (!ITEM_IS_BUILDING(item)) return false;
-    return !city_has(c, BUILDING_OF(item)) && tech_known(g, c->owner, BUILDINGS[BUILDING_OF(item)].tech);
+    return !city_has(c, BUILDING_OF(item)) && tech_known(g, c->owner, BUILDINGS[BUILDING_OF(item)].tech) && !city_lacks(g, city, item);
 }
 
 int city_production(const Game *g, const City *c)
 {
     int percent = income_percent(g, c->owner) + (city_has(c, B_WORKSHOP) ? WORKSHOP_PERCENT : 0) + (city_has(c, B_FACTORY) ? FACTORY_PERCENT : 0) +
-                  (tech_known(g, c->owner, K_ELECTRICITY) ? ELECTRICITY_PERCENT : 0) + player_bonus(g, c->owner, BONUS_PRODUCTION) +
+                  (city_has(c, B_POWER) ? POWER_PERCENT : 0) + player_bonus(g, c->owner, BONUS_PRODUCTION) +
                   government_percent(g, c->owner, EFFECT_PRODUCTION) +
                   (wonder_holder(g, W_FOUNDRY) == c->owner ? FOUNDRY_PERCENT : 0) + (wonder_holder(g, W_DAM) == c->owner ? DAM_PERCENT : 0);
     int made = c->production * percent / 100;
@@ -701,7 +730,7 @@ void city_produce(Game *g, int city)
         g->units[unit].veteran = type > U_SCOUT && (city_has(c, B_BARRACKS) || wonder_holder(g, W_ACADEMY) == c->owner);
         if (type == U_SETTLER) for (int i = 0; i < SETTLER_PEOPLE; i++) city_shrink(g, city, false);
     } else if (ITEM_IS_WONDER(made)) wonder_place(g, made - ITEM_WONDER(0), city);
-    else c->buildings |= 1 << BUILDING_OF(made);
+    else city_add(c, BUILDING_OF(made));
     c->build_store -= cost;
     if (c->build_store > cost / 2) c->build_store = cost / 2;
     event_add(g, (Event){.kind = EVENT_BUILT, .who = c->owner, .other = city, .what = made, .at = c->center});

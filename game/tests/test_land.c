@@ -702,7 +702,7 @@ static void research_is_never_a_mystery(void)
     CHECK(tech_progress(&g, 0) >= 49 && tech_progress(&g, 0) <= 50);
     g.players[0].researching = NO_TECH;
     CHECK(research_words(&g, words, sizeof words) && strstr(words, "L:pick research") && tech_progress(&g, 0) == 0);
-    g.players[0].techs = (1u << TECHS) - 1;
+    for (int t = 0; t < TECHS; t++) tech_learn(&g, 0, t);
     CHECK(!research_words(&g, words, sizeof words));
 }
 
@@ -760,9 +760,9 @@ static void the_tree_is_drawn_soundly(void)
             if (need == NO_TECH) continue;
             TreePlace from = tree_place(need);
             CHECK_MSG(from.column < a.column, "%s before %s", TECHNOLOGIES[need].name, TECHNOLOGIES[t].name);
-            for (int o = 0; o < TECHS; o++) {           // the line runs along the row of what is needed
+            for (int o = 0; o < TECHS; o++) {           // the line runs along one of the two rows
                 TreePlace b = tree_place(o);
-                CHECK_MSG(b.row != from.row || b.column <= from.column || b.column >= a.column, "%s covers the line from %s to %s",
+                CHECK_MSG(b.row != (from.early ? a.row : from.row) || b.column <= from.column || b.column >= a.column, "%s covers the line from %s to %s",
                           TECHNOLOGIES[o].name, TECHNOLOGIES[need].name, TECHNOLOGIES[t].name);
             }
         }
@@ -810,18 +810,18 @@ static void the_lines_of_the_tree_can_be_told_apart(void)
                       TECHNOLOGIES[from[j]].name, TECHNOLOGIES[to[j]].name);
             crossed += crossings(a, b) + crossings(b, a);
         }
-    CHECK_MSG(crossed <= 7, "%d crossings", crossed);
+    CHECK_MSG(crossed <= 10, "%d crossings", crossed);
 }
 
 static void the_stick_reaches_every_technology(void)
 {
     static const Point STEPS[] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     for (int start = 0; start < TECHS; start++) {
-        uint32_t reached = 1u << start;
+        uint64_t reached = 1ull << start;
         for (int round = 0; round < TECHS; round++)
             for (int t = 0; t < TECHS; t++)
-                for (int s = 0; s < 4; s++) if (reached >> t & 1) reached |= 1u << tree_move(t, STEPS[s]);
-        CHECK(reached == (1u << TECHS) - 1);
+                for (int s = 0; s < 4; s++) if (reached >> t & 1) reached |= 1ull << tree_move(t, STEPS[s]);
+        CHECK(reached == (1ull << TECHS) - 1);
     }
 }
 

@@ -293,6 +293,11 @@ void menu_city(Menu *m, const Game *g, int city)
     enum { FIRST = ITEM_WEALTH, LATE = BUILDING_TYPES - BUILDINGS_ROOM, ALL = FIRST + LATE + WONDERS };
     for (int n = 1; n <= ALL; n++) {        // units, buildings, wonders, and gold comes last
         int item = n < FIRST ? n : n < FIRST + LATE ? ITEM_BUILDING(BUILDINGS_ROOM + n - FIRST) : n < ALL ? ITEM_WONDER(n - FIRST - LATE) : ITEM_WEALTH;
+        const char *lacks = city_lacks(g, city, item);
+        if (lacks && !city_has(c, BUILDING_OF(item)) && tech_known(g, c->owner, BUILDINGS[BUILDING_OF(item)].tech)) {
+            menu_add(m, item, false, " %-16s  --", item_name(item));
+            continue;
+        }
         if (!city_can_make(g, city, item)) continue;
         const char *mark = item == c->item ? ">" : " ";
         if (item == ITEM_WEALTH) menu_add(m, item, true, "%s%s", mark, item_name(item));
@@ -304,6 +309,7 @@ void menu_city(Menu *m, const Game *g, int city)
     if (!m->count) return;
     int chosen = m->lines[m->at].value;
     if (chosen == ITEM_UNIT(U_SETTLER) && !m->lines[m->at].on) SAY(m->note, "Needs a city of %d people.", SETTLER_CITY_MIN);
+    else if (city_lacks(g, city, chosen)) SAY(m->note, "It needs %s first.", city_lacks(g, city, chosen));
     else describe(m, chosen);
 }
 

@@ -56,7 +56,7 @@ static void rivals_play_sound_games(void)
             if (g.turn % 5 == 0) check_world(seed);
         }
         cities += g.city_count;
-        for (int p = 0; p < 4; p++) techs += __builtin_popcount(g.players[p].techs);
+        for (int p = 0; p < 4; p++) techs += tech_count(&g, p);
     }
     CHECK_MSG(cities >= 12 * 12 && fights > 100 && techs > 12 * 20, "%d cities, %d fights, %d techs", cities, fights, techs);
 }

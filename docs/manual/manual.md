@@ -3,8 +3,8 @@ The words of the Posterity manual. Edit this file, then run: python3 docs/manual
 
 # Heading          starts a new page
 {LAST_TURN}        a number from game/src/rules/rules.h (see tables.c for the names)
-{table soldiers}   a table made from the rules: soldiers, helpers, boats, planes, buildings, wonders,
-                   techs-early, techs-late, peoples, governments, land
+{table soldiers}   a table made from the rules: soldiers, helpers, boats, planes, buildings, buildings-modern,
+                   wonders, techs-early, techs-late, techs-modern, peoples, governments, land
 {sprites a b c}    a row of pictures from game/assets
 {contents}         the list of pages
 {screen}           the picture of the screen with numbers on it
@@ -82,7 +82,7 @@ A turn asks by itself: what to study, idle cities, units, then *Next turn?* L ha
 Choose **New game**. Left and right change a line, and START begins.
 
 - **Players** and **Rivals**: up to four in all.
-- **You lead**: the card shows their leader and what they are good at. See *Peoples and governments*.
+- **You lead**: the card shows their leader and what they are good at. See *Peoples*.
 - **Difficulty**: Gentle, Fair or Hard. Rivals earn less on Gentle and more on Hard. None will attack you before turn {GRACE0} on Gentle, {GRACE1} on Fair and {GRACE2} on Hard.
 - **World**: one land, two continents or islands, in the usual size or large.
 - **Map**: every number is a different world. Press A for a surprise.
@@ -190,6 +190,18 @@ Each city can have one of each. Some cost gold every turn.
 
 "Room" is for people. See *How cities grow*.
 
+# Modern buildings
+
+{table buildings-modern}
+
+- **A power plant** burns coal or oil. Your people need to hold one of them, but any of your cities can use it.
+- **A hospital** lets a city grow with {HOSPITAL_GROWTH}% less food, and heals every unit that stays still in it for a turn.
+- **A stock exchange** needs a bank in the same city, and **a research lab** a university. They add to what those bring.
+
+What a city cannot make yet is gray, and says what is missing.
+
+> These cost a lot. Start with the city that makes the most, and let the others follow.
+
 # Gold and learning
 
 Trade becomes gold and science. Press L and change *Trade* to choose how much becomes gold: *balanced* is {GOLD0}%, *gold* is {GOLD1}% and *science* is {GOLD2}%. The rest is science. The numbers change at once, so you can compare.
@@ -216,6 +228,10 @@ Choose anything you like, even far away. The game shows what to learn first. Som
 # Later technologies
 
 {table techs-late}
+
+# Modern technologies
+
+{table techs-modern}
 
 # Soldiers
 
@@ -269,7 +285,7 @@ Everyone has {HEALTH} health. The two sides trade blows until one is gone. A hur
 
 **Older soldiers** can become newer ones for gold, in one of your cities. They keep their experience.
 
-**To heal**, stay still: {HEAL_CITY} health a turn in your city or a fort, {HEAL_FIELD} anywhere else.
+**To heal**, stay still: {HEAL_CITY} health a turn in your city or a fort, {HEAL_FIELD} anywhere else. A hospital heals you fully in one turn.
 
 # Squads, sieges and raiders
 
@@ -287,11 +303,15 @@ Everyone has {HEALTH} health. The two sides trade blows until one is gone. A hur
 
 **A camp** sends raiders, from turn {QUIET0} on Gentle, {QUIET1} on Fair and {QUIET2} on Hard. Beat its guard and walk in: that ends the camp, and earns {CAMP_GOLD} gold.
 
-# Peoples and governments
+# Peoples
+
+Every people is good at one thing, and as rivals each has its own way of playing.
 
 {table peoples}
 
-## Governments
+Nobody has to play the way their people do. But a strength used early goes a long way.
+
+# Governments
 
 Everyone starts as a Chiefdom. Change on the **Rule** page of the menu, once you know how.
 

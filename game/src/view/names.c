@@ -26,9 +26,13 @@ const char *city_name(const Game *g, int city)
         {"Highstone", "Grimsby", "Quarrydale", "Tor Hild", "Slatewick", "Boulder Bay", "Cragmoor", "Deepdelve",
          "Granite Hall", "Pebbleton", "Hammerford", "Marblegate", "Rockwell", "Ledgemont", "Flintham", "Cairnford"},
         {"Frosthaven", "Winterwell", "Icewater", "Snowden", "Hoarfield", "Northwatch", "Whitepine", "Coldbrook",
-         "Sleetmoor", "Glimmerfjord", "Torvik", "Silverfrost", "Longnight", "Polestar", "Eisenwald", "Drifthall"}};
+         "Sleetmoor", "Glimmerfjord", "Torvik", "Silverfrost", "Longnight", "Polestar", "Eisenwald", "Drifthall"},
+        {"Reedmere", "Marshwick", "Heronsford", "Lilybank", "Willowmere", "Sedgeley", "Otterby", "Fenbridge",
+         "Cressing", "Rushwater", "Bulrush", "Eelport", "Puddleton", "Swanholm", "Ricefield", "Wetherfen"},
+        {"Duskhold", "Nightfall", "Gloamgate", "Ebonwatch", "Shadowfen", "Vesper", "Blackthorn", "Umberton",
+         "Lastlight", "Ravenmoor", "Eventide", "Sablecourt", "Moonrise", "Starkeep", "Twilight Hill", "Corvane"}};
     // Before peoples could be chosen, each player had the list of their number.
-    static const uint8_t LIST[] = {[ASHFOLK] = 1, [TIDEWARDENS] = 2, [OAKHOLDERS] = 3, [STONEKIN] = 4, [SUNFIELDERS] = 0, [FROSTMERE] = 5};
+    static const uint8_t LIST[] = {[ASHFOLK] = 1, [TIDEWARDENS] = 2, [OAKHOLDERS] = 3, [STONEKIN] = 4, [SUNFIELDERS] = 0, [FROSTMERE] = 5, [REEDFOLK] = 6, [DUSKMARCH] = 7};
     int name = g->cities[city].name, founder = name / 16 % MAX_PLAYERS, people = g->players[founder].people;
     return NAMES[people ? LIST[(people - 1) % PEOPLES] : founder][name % 16];
 }

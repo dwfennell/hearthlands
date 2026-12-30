@@ -60,6 +60,10 @@ def unit_kind(u):
     return "boats" if u["name"] in BOATS else "planes" if u["name"] in PLANES else "soldiers"
 
 
+MODERN = "Factory"                          # the first building on the second page of them
+TECH_PAGES = ("techs-early", "techs-late", "techs-modern")
+
+
 def table(name, r):
     if name in ("soldiers", "boats", "planes", "helpers"):
         units = sorted((u for u in r["units"] if unit_kind(u) == name), key=lambda u: u["cost"])
@@ -70,13 +74,14 @@ def table(name, r):
             return rows(["", "", "Attack", "Defense", "Flies", "Cost", "Needs"], [[icon(u), u["name"], u["attack"], u["defense"], f'{u["range"]} tiles', u["cost"], u["tech"]] for u in units], "units")
         return rows(["", "", "Attack", "Defense", "Moves", "Range", "Cost", "Needs"],
                     [[icon(u), u["name"], u["attack"] or "", u["defense"], u["moves"], u["range"] or "", u["cost"], u["tech"]] for u in units], "units")
-    if name in ("buildings", "wonders"):
-        upkeep = name == "buildings"
+    if name in ("buildings", "buildings-modern", "wonders"):
+        upkeep = name != "wonders"
+        first = next(i for i, b in enumerate(r["buildings"]) if b["name"] == MODERN)
+        list_ = r["wonders"] if not upkeep else r["buildings"][:first] if name == "buildings" else r["buildings"][first:]
         return rows(["", "Cost", "Needs"] + (["Gold"] if upkeep else []) + ["What it does"],
-                    [[b["name"], b["cost"], b["tech"]] + ([b["upkeep"] or ""] if upkeep else []) + [b["help"]] for b in r[name]])
-    if name in ("techs-early", "techs-late"):
+                    [[b["name"], b["cost"], b["tech"]] + ([b["upkeep"] or ""] if upkeep else []) + [b["help"]] for b in list_])
+    if name in TECH_PAGES:
         techs = sorted(r["techs"], key=lambda t: t["cost"])
-        half = 16
         new = {t["name"]: [] for t in techs}
         for list_ in ("units", "buildings", "wonders", "governments"):
             for thing in r[list_]:
@@ -86,13 +91,13 @@ def table(name, r):
         new["Engineering"].append(f'+{r["ENGINEERING_MORE"]} production from mines and lumber camps')
         new["Agriculture"].append(f'+{r["AGRICULTURE_MORE"]} food from farms and fisheries')
         new["Printing"].append(f'+{r["PRINTING_MORE"]} trade from trading posts')
-        new["Electricity"].append(f'+{r["ELECTRICITY_PERCENT"]}% production in all cities')
         new["Steam"].insert(0, "Railroads")
         new["Feudalism"].append("Squads")
         for good in ("Saltpeter", "Coal", "Oil"): new[r[good.upper() + "_TECH"]].append(f"shows {good.lower()}")
         for t in techs:
             if t["prize"]: new[t["name"]].append(f'<i>first: {t["prize"]}</i>')
-        part = techs[:half] if name == "techs-early" else techs[half:]
+        page, each = TECH_PAGES.index(name), -(-len(techs) // len(TECH_PAGES))
+        part = techs[page * each:(page + 1) * each]
         return rows(["", "Science", "First learn", "What it gives you"],
                     [[t["name"], t["cost"], ", ".join(n for n in t["needs"] if n), ", ".join(new[t["name"]])] for t in part])
     if name == "peoples":

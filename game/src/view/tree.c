@@ -12,19 +12,21 @@
 _Static_assert(SQUAD_TECH == CASTLE_TECH, "they share a line");
 #define SAY(where, ...) snprintf(where, sizeof where, __VA_ARGS__)
 
-// Each one stands to the right of what it needs, no box covers a line, and few lines cross. The last number is
-// the lane where the lines from it go up or down. A search found this order; a test checks any change to it.
+// Each one stands to the right of what it needs, no box covers a line, and few lines cross. The third number is
+// the lane where the lines from it go up or down: just before what they lead to, or with `true`, just after it.
+// A search found this order, with a place for Rocketry at the end; a test checks any change to it.
 static const TreePlace PLACES[TECHS] = {
-    [K_BRONZE] = {0, 0, 0}, [K_POTTERY] = {0, 2, 1}, [K_ARCHERY] = {0, 3, 0}, [K_MASONRY] = {0, 4, 2}, [K_RIDING] = {0, 5, 3},
-    [K_CURRENCY] = {1, 0, 1}, [K_IRON] = {1, 1, 0}, [K_SAILING] = {1, 2, 3}, [K_WRITING] = {1, 3, 1},
-    [K_GUILDS] = {2, 0, 3}, [K_NAVIGATION] = {2, 1, 3}, [K_PHILOSOPHY] = {2, 2, 1}, [K_MATHEMATICS] = {2, 3, 0}, [K_FEUDALISM] = {2, 4, 2},
-    [K_BANKING] = {3, 1, 0}, [K_LEARNING] = {3, 2, 2}, [K_AGRICULTURE] = {3, 3, 1}, [K_CHIVALRY] = {3, 5, 3},
-    [K_PRINTING] = {4, 2, 2}, [K_GUNPOWDER] = {4, 3, 2},
-    [K_ENGINEERING] = {5, 0, 3}, [K_METALLURGY] = {5, 2, 2}, [K_TACTICS] = {5, 3, 2},
-    [K_STEAM] = {6, 2, 1},
-    [K_INDUSTRY] = {7, 2, 2}, [K_RIFLING] = {7, 3, 0},
-    [K_ELECTRICITY] = {8, 2, 3}, [K_COMBUSTION] = {8, 3, 2},
-    [K_RADIO] = {9, 2, 0}, [K_FLIGHT] = {9, 3, 0}};
+    [K_BRONZE] = {0, 1, 0}, [K_POTTERY] = {0, 2, 2}, [K_ARCHERY] = {0, 3, 3}, [K_MASONRY] = {0, 4, 0}, [K_RIDING] = {0, 5, 2},
+    [K_SAILING] = {1, 0, 3}, [K_IRON] = {1, 1, 2}, [K_CURRENCY] = {1, 2, 1}, [K_WRITING] = {1, 3, 0},
+    [K_NAVIGATION] = {2, 0, 3}, [K_GUILDS] = {2, 1, 2}, [K_PHILOSOPHY] = {2, 2, 3, true}, [K_MATHEMATICS] = {2, 3, 2}, [K_FEUDALISM] = {2, 4, 2},
+    [K_LEARNING] = {3, 2, 3}, [K_CHIVALRY] = {3, 5, 1},
+    [K_PRINTING] = {4, 2, 1}, [K_GUNPOWDER] = {4, 3, 0}, [K_AGRICULTURE] = {4, 4, 1},
+    [K_ENGINEERING] = {5, 2, 0}, [K_METALLURGY] = {5, 3, 3}, [K_MEDICINE] = {5, 4, 3}, [K_TACTICS] = {5, 5, 3},
+    [K_BANKING] = {6, 1, 1}, [K_STEAM] = {6, 2, 3},
+    [K_INDUSTRY] = {7, 2, 3}, [K_RIFLING] = {7, 3, 2},
+    [K_ECONOMICS] = {8, 1, 3}, [K_ELECTRICITY] = {8, 2, 1}, [K_COMBUSTION] = {8, 3, 0},
+    [K_RADIO] = {9, 2, 2}, [K_FLIGHT] = {9, 3, 0},
+    [K_COMPUTERS] = {10, 2, 0}};
 
 TreePlace tree_place(int tech) { return PLACES[tech]; }
 
@@ -33,7 +35,7 @@ TreePath tree_path(int need, int tech)
     TreePlace from = PLACES[need], to = PLACES[tech];
     TreePath p = {from.column * TREE_WIDE + TREE_BOX, from.row * TREE_HIGH + 6, 0, to.column * TREE_WIDE, to.row * TREE_HIGH + 6};
     p.y1 += from.row < to.row ? -3 : from.row > to.row ? 3 : 0;     // lines from above and below come in apart
-    p.turn = p.y0 == p.y1 ? p.x1 : p.x1 - 17 + from.lane * 4;
+    p.turn = p.y0 == p.y1 ? p.x1 : from.early ? p.x0 + 3 + from.lane * 4 : p.x1 - 17 + from.lane * 4;
     return p;
 }
 
@@ -84,7 +86,7 @@ void tree_describe(TreeText *out, const Game *g, int tech)
 {
     static const struct { uint8_t tech; const char *what; const char *gives; uint8_t amount; } MORE[] = {
         {K_ENGINEERING, "Mines, lumber mills", "production", ENGINEERING_MORE}, {K_AGRICULTURE, "Farms, fisheries", "food", AGRICULTURE_MORE},
-        {K_PRINTING, "Trading posts", "trade", PRINTING_MORE}, {K_ELECTRICITY, "All cities", "% production", ELECTRICITY_PERCENT}};
+        {K_PRINTING, "Trading posts", "trade", PRINTING_MORE}};
     const TechInfo *t = &TECHNOLOGIES[tech];
     memset(out, 0, sizeof *out);
     int turns = tech_turns(g, g->now, tech), n = 1;
@@ -112,7 +114,7 @@ void tree_describe(TreeText *out, const Game *g, int tech)
     if (tech == FORT_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Forts: from workers, +%d%% defense", FORT_PERCENT);
     if (tech == CASTLE_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Castles: +%d%% defense. Squads of %d", CASTLE_PERCENT, SQUAD);      // one line, as there is no room for two
     for (unsigned i = 0; i < sizeof MORE / sizeof *MORE && n < TREE_LINES - 1; i++)
-        if (MORE[i].tech == tech) SAY(out->lines[n++], "%s: +%d%s%s", MORE[i].what, MORE[i].amount, MORE[i].gives[0] == '%' ? "" : " ", MORE[i].gives);
+        if (MORE[i].tech == tech) SAY(out->lines[n++], "%s: +%d %s", MORE[i].what, MORE[i].amount, MORE[i].gives);
     for (int good = GOOD_LATE; good < GOODS && n < TREE_LINES - 1; good++)
         if (good_tech(good) == tech) SAY(out->lines[n++], "Shows %s on the map", good_name(good));
     for (int i = 0; i < GOVERNMENTS && n < TREE_LINES - 1; i++)

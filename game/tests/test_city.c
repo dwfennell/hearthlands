@@ -170,7 +170,7 @@ static void ties_go_to_the_older_city(void)
 static void store_fills_then_grows(void)
 {
     land(T_GRASS);
-    int c = found(20, 20), need = city_store_size(1);
+    int c = found(20, 20), need = city_store_size(&g, &g.cities[c]);
     g.cities[c].food = need - 1;
     city_take_turn(&g, c);
     CHECK(g.cities[c].population == 1 && g.cities[c].food_store == need - 1);
@@ -291,22 +291,22 @@ static void boxed_in_city(void)
     int c = found(20, 20);
     grow(c, 40);
     CHECK(g.cities[c].tiles == 2 && g.cities[c].population == 6);
-    CHECK(g.cities[c].food_store <= city_store_size(6));
+    CHECK(g.cities[c].food_store <= city_store_size(&g, &g.cities[c]));
     check_sums();
 }
 
 static void says_when_it_will_grow(void)
 {
     City c = {.population = 5, .food = 2};
-    int need = city_store_size(5);
+    int need = city_store_size(&g, &c);
     c.food_store = need - 5;
-    CHECK(city_turns_to_grow(&c) == 3);
+    CHECK(city_turns_to_grow(&g, &c) == 3);
     c.food_store = need;
-    CHECK(city_turns_to_grow(&c) == 0);
+    CHECK(city_turns_to_grow(&g, &c) == 0);
     c = (City){.population = 5, .food = 0};
-    CHECK(city_turns_to_grow(&c) == -1);
+    CHECK(city_turns_to_grow(&g, &c) == -1);
     c.food = -2;
-    CHECK(city_turns_to_grow(&c) == -1);
+    CHECK(city_turns_to_grow(&g, &c) == -1);
 }
 
 static void touching_cities_trade(void)

@@ -35,7 +35,7 @@ typedef enum {
 
 typedef enum {
     B_GRANARY, B_TEMPLE, B_BARRACKS, B_WALLS, B_LIBRARY, B_MARKET, B_WORKSHOP, B_MONUMENT,
-    B_AQUEDUCT, B_UNIVERSITY, B_BANK, B_EXHIBITION, B_FACTORY, B_FLAK, BUILDING_TYPES
+    B_AQUEDUCT, B_UNIVERSITY, B_BANK, B_EXHIBITION, B_FACTORY, B_FLAK, B_POWER, B_HOSPITAL, B_EXCHANGE, B_LAB, BUILDING_TYPES
 } BuildingType;
 
 typedef enum {
@@ -43,7 +43,7 @@ typedef enum {
     K_PHILOSOPHY, K_MATHEMATICS, K_FEUDALISM, K_GUILDS, K_CHIVALRY, K_LEARNING, K_BANKING, K_GUNPOWDER,
     K_METALLURGY, K_TACTICS, K_INDUSTRY, K_SAILING, K_NAVIGATION,
     K_ENGINEERING, K_AGRICULTURE, K_PRINTING, K_STEAM, K_RIFLING, K_COMBUSTION, K_ELECTRICITY,
-    K_FLIGHT, K_RADIO, TECHS, NO_TECH = 0xFF
+    K_FLIGHT, K_RADIO, K_MEDICINE, K_ECONOMICS, K_COMPUTERS, TECHS, NO_TECH = 0xFF
 } Tech;
 
 // Only one city in the world can have each of these.
@@ -53,7 +53,7 @@ typedef enum {
     W_HALL, W_CHARTER, W_ARMORY, W_CANAL, W_DAM, W_BROADCAST, WONDERS
 } Wonder;
 #define WONDERS_ROOM 12             // the first ones; saves have those in one place and the later ones in another
-#define LATE_WONDERS 7              // room for them; it can grow, being the last thing in its record
+#define LATE_WONDERS 11             // room for them; it can grow, being the last thing in its record
 
 // What a city is making: nothing, a unit, a building, gold, or a wonder. Saves have these numbers,
 // so buildings past the first twelve come after everything else.
@@ -92,10 +92,11 @@ typedef struct {
     uint8_t spot_x, growths, spot_y, tiles;     // spot: where it builds next, see city_spot
     int16_t food, production, trade;    // per turn, after feeding citizens
     int16_t build_store;
-    uint16_t buildings;                 // one bit for each BuildingType
+    uint16_t buildings;                 // one bit for each of the first BuildingTypes; see city_has
     uint8_t owner, item, damage, links, name;
     uint8_t automatic : 1, bought : 1;
     uint8_t tall : 1, steered : 1;      // tall: builds up, not out, as its owner last picked; steered: its owner moved the marker
+    uint16_t late_buildings;            // the same for those past the first 16
 } City;
 
 _Static_assert(ITEM_UNIT(UNIT_TYPES) <= 32, "units and buildings would share numbers");
@@ -121,7 +122,7 @@ typedef struct {
 } Unit;
 
 typedef enum { RANK_RECRUIT, RANK_VETERAN, RANK_ELITE, RANKS } Rank;
-typedef enum { ASHFOLK, TIDEWARDENS, OAKHOLDERS, STONEKIN, SUNFIELDERS, FROSTMERE, PEOPLES, ANYONE = 0xFF } People;
+typedef enum { ASHFOLK, TIDEWARDENS, OAKHOLDERS, STONEKIN, SUNFIELDERS, FROSTMERE, REEDFOLK, DUSKMARCH, PEOPLES, ANYONE = 0xFF } People;
 typedef enum { GOV_CHIEFDOM, GOV_MONARCHY, GOV_REPUBLIC, GOV_COUNCIL, GOVERNMENTS } Government;
 typedef enum { UNMET, PEACE, WAR } Relation;
 typedef enum { FOCUS_BALANCED, FOCUS_GOLD, FOCUS_SCIENCE } Focus_Kind;
@@ -131,7 +132,7 @@ typedef struct {
     uint8_t alive, human, nature, focus;        // nature: which temperament a rival has
     int16_t gold, science;
     int16_t gold_rate, science_rate;            // what a turn brings
-    uint32_t techs;
+    uint32_t techs;                             // one bit for each of the first 32; see tech_known
     uint8_t researching;
     uint8_t relation[MAX_PLAYERS], since[MAX_PLAYERS];      // since: turns, stops at 255
     uint8_t patience;                           // turns before a refused rival asks for peace again
@@ -150,6 +151,7 @@ typedef struct {
     uint8_t wary;                               // a rival that has seen soldiers of these players gather near its cities, as bits. Upper half: its allies
     uint8_t hide_work;                          // a person who does not want to see on the map what each city makes
     uint8_t warmth[MAX_PLAYERS / 2];            // what others did for it or to it, four bits each; see ties.c
+    uint32_t late_techs;                        // those past the first 32
 } Player_State;
 
 typedef enum { CHANGE_BUILD, CHANGE_SHRINK, CHANGE_ROAD, CHANGE_FARM, CHANGE_RAIL } ChangeKind;

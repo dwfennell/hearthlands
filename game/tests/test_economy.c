@@ -145,11 +145,11 @@ static void every_technology_can_be_learned(void)
 {
     world();
     g.cities[settle_at(0, 20, 20)].trade = 200;
-    for (int turn = 0; turn < 2000 && __builtin_popcount(g.players[0].techs) < TECHS; turn++) {
+    for (int turn = 0; turn < 2000 && tech_count(&g, 0) < TECHS; turn++) {
         for (int t = 0; t < TECHS && g.players[0].researching == NO_TECH; t++) if (tech_available(&g, 0, t)) g.players[0].researching = t;
         player_take_turn(&g, 0);
     }
-    CHECK_MSG(__builtin_popcount(g.players[0].techs) == TECHS, "%x", g.players[0].techs);
+    CHECK_MSG(tech_count(&g, 0) == TECHS, "%d", tech_count(&g, 0));
 }
 
 static void playing_alone_still_has_an_end(void)

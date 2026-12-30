@@ -864,7 +864,8 @@ static void draw_setup(const Title *t)
     // Who stands in the picture of each people: what they are good at.
     static const uint8_t SCENE[PEOPLES + 1][2] = {
         [ASHFOLK] = {U_SWORDSMAN, U_HORSEMAN}, [TIDEWARDENS] = {U_CARAVAN, U_GALLEY}, [OAKHOLDERS] = {U_GREAT, U_SCOUT},
-        [STONEKIN] = {U_WORKER, U_CATAPULT}, [SUNFIELDERS] = {U_SETTLER, U_WORKER}, [FROSTMERE] = {U_PIKEMAN, U_ARCHER}, [PEOPLES] = {U_WARRIOR, U_SETTLER}};
+        [STONEKIN] = {U_WORKER, U_CATAPULT}, [SUNFIELDERS] = {U_SETTLER, U_WORKER}, [FROSTMERE] = {U_PIKEMAN, U_ARCHER},
+        [REEDFOLK] = {U_WORKER, U_SPEARMAN}, [DUSKMARCH] = {U_SPEARMAN, U_SWORDSMAN}, [PEOPLES] = {U_WARRIOR, U_SETTLER}};
     const Menu *m = &t->menu;
     int who = title_shown(t), seat = title_seat(t, m->at), color = seat < 0 ? 0 : seat, x = SETUP_LEFT + 20, y = SETUP_TOP + 21;
     bool known = who < PEOPLES;

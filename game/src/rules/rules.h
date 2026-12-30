@@ -125,7 +125,12 @@
 #define WEALTH_PERCENT 50            // of production, as gold
 #define WORKSHOP_PERCENT 50
 #define FACTORY_PERCENT 50
-#define ELECTRICITY_PERCENT 25       // production, in every city
+#ifndef POWER_PERCENT
+#define POWER_PERCENT 50
+#endif
+#ifndef HOSPITAL_GROWTH
+#define HOSPITAL_GROWTH 25          // percent less food to grow
+#endif
 #define GRANARY_KEEPS 50            // percent of the food store kept after growing
 #define IMPROVE_TURNS 3
 #define ROAD_TURNS 1
@@ -141,6 +146,12 @@
 #define UNIVERSITY_PERCENT 75
 #define MARKET_PERCENT 50
 #define BANK_PERCENT 50
+#ifndef LAB_PERCENT
+#define LAB_PERCENT 50
+#endif
+#ifndef EXCHANGE_PERCENT
+#define EXCHANGE_PERCENT 50
+#endif
 #ifndef UNIT_LIMIT
 #define UNIT_LIMIT 120              // for each player, whoever else is left
 #endif
@@ -148,16 +159,18 @@
 #define START_GOLD 30
 
 // What each people is good at, whoever plays them. The amount is a percentage.
-typedef enum { BONUS_NONE, BONUS_ATTACK, BONUS_GOLD, BONUS_SETTLING, BONUS_PRODUCTION, BONUS_SCIENCE, BONUS_DEFENSE } Bonus;
+typedef enum { BONUS_NONE, BONUS_ATTACK, BONUS_GOLD, BONUS_SETTLING, BONUS_PRODUCTION, BONUS_SCIENCE, BONUS_DEFENSE, BONUS_GROWTH, BONUS_ARMY } Bonus;
 typedef struct { const char *name; uint8_t bonus, amount; const char *good_at, *way; } PeopleInfo;       // way: how they play as rivals; see Habit
 extern const PeopleInfo PEOPLE[PEOPLES];
 #define PEOPLE_TABLE { \
     [ASHFOLK]     = {"Ashfolk", BONUS_ATTACK, 15, "Soldiers attack harder", "Raids early, and burns houses"}, \
-    [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 22, "Cities earn more gold", "Would rather trade than fight"}, \
-    [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 20, "Cities learn faster", "Races to learn everything"}, \
+    [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 15, "Cities earn more gold", "Would rather trade than fight"}, \
+    [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 40, "Cities learn faster", "Races to learn everything"}, \
     [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 6, "Cities make things faster", "A few tall cities, and wonders"}, \
-    [SUNFIELDERS] = {"Sunfielders", BONUS_SETTLING, 16, "Settlers and workers cost less", "Settles every open place"}, \
-    [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 40, "Soldiers defend harder", "Slow to anger, slow to forgive"} }
+    [SUNFIELDERS] = {"Sunfielders", BONUS_SETTLING, 10, "Settlers and workers cost less", "Settles every open place"}, \
+    [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 35, "Soldiers defend harder", "Slow to anger, slow to forgive"}, \
+    [REEDFOLK]    = {"Reedfolk", BONUS_GROWTH, 15, "Cities need less food to grow", "A few big cities, all well fed"}, \
+    [DUSKMARCH]   = {"Duskmarch", BONUS_ARMY, 20, "Soldiers cost less to make", "Waits, then takes from the weak"} }
 
 // Governments, in percent.
 #ifndef MONARCHY_FIGHT
@@ -364,6 +377,18 @@ typedef struct {
 #define FIELD_GUNS 8                // riflemen and tanks
 
 typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; } BuildingInfo;
+#ifndef POWER_COST
+#define POWER_COST 400
+#endif
+#ifndef HOSPITAL_COST
+#define HOSPITAL_COST 260
+#endif
+#ifndef EXCHANGE_COST
+#define EXCHANGE_COST 450
+#endif
+#ifndef LAB_COST
+#define LAB_COST 500
+#endif
 #define BUILDING_TABLE { \
     [B_GRANARY]    = {40, K_POTTERY, 1, "Granary", "Keeps half the food"}, \
     [B_TEMPLE]     = {30, K_PHILOSOPHY, 1, "Temple", "+3 trade, room for 6"}, \
@@ -378,7 +403,11 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
     [B_BANK]       = {300, K_BANKING, 0, "Bank", "+50% gold"}, \
     [B_EXHIBITION] = {EXHIBITION_COST, EXHIBITION_TECH, 0, "Great Exhibition", "Wins the game"}, \
     [B_FACTORY]    = {240, K_INDUSTRY, 2, "Factory", "+50% production"}, \
-    [B_FLAK]       = {120, K_RADIO, 1, "Flak Guns", "Shoot at planes nearby"} }
+    [B_FLAK]       = {120, K_RADIO, 1, "Flak Guns", "Shoot at planes nearby"}, \
+    [B_POWER]      = {POWER_COST, K_ELECTRICITY, 2, "Power Plant", "+50% output (coal, oil)"}, \
+    [B_HOSPITAL]   = {HOSPITAL_COST, K_MEDICINE, 1, "Hospital", "Less food to grow, heals units in it"}, \
+    [B_EXCHANGE]   = {EXCHANGE_COST, K_ECONOMICS, 0, "Stock Exchange", "+50% gold, after a Bank"}, \
+    [B_LAB]        = {LAB_COST, K_COMPUTERS, 2, "Research Lab", "+50% science, after a University"} }
 
 // One of each in the world. They work for whoever holds the city: most in all their cities, two only where they stand.
 #define GREAT_WALL_PERCENT 50       // at the center of each city, on top of its own walls
@@ -463,7 +492,10 @@ typedef struct { uint16_t cost; uint8_t needs[2]; const char *name; } TechInfo;
     [K_COMBUSTION]  = {640, {K_INDUSTRY, K_RIFLING}, "Combustion"}, \
     [K_ELECTRICITY] = {640, {K_INDUSTRY, NO_TECH}, "Electricity"}, \
     [K_FLIGHT]      = {700, {K_COMBUSTION, NO_TECH}, "Flight"}, \
-    [K_RADIO]       = {680, {K_ELECTRICITY, NO_TECH}, "Radio"} }
+    [K_RADIO]       = {680, {K_ELECTRICITY, NO_TECH}, "Radio"}, \
+    [K_MEDICINE]    = {400, {K_PRINTING, K_AGRICULTURE}, "Medicine"}, \
+    [K_ECONOMICS]   = {620, {K_INDUSTRY, K_NAVIGATION}, "Economics"}, \
+    [K_COMPUTERS]   = {760, {K_RADIO, NO_TECH}, "Computers"} }
 
 // For the first of all to learn some of them: a unit, gold, or science toward the next.
 typedef enum { PRIZE_NONE, PRIZE_UNIT, PRIZE_GOLD, PRIZE_SCIENCE } PrizeKind;

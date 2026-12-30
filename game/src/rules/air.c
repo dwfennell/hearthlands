@@ -1,6 +1,7 @@
 #include "air.h"
 
 #include <stdlib.h>
+#include "city.h"
 #include "map.h"
 #include "players.h"
 #include "rules.h"
@@ -82,7 +83,7 @@ int air_guns(const Game *g, int player, Point at, int *shooter)
     if (under >= 0 && g->units[under].owner == player) best = skyward(g->units[under].type), *shooter = best ? under : -1;
     for (int i = 0; i < g->city_count; i++) {
         const City *c = &g->cities[i];
-        if (c->owner == player && c->buildings >> B_FLAK & 1 && best < FLAK_GUNS && apart(c->center, at) <= FLAK_REACH) best = FLAK_GUNS, *shooter = -1;
+        if (c->owner == player && city_has(c, B_FLAK) && best < FLAK_GUNS && apart(c->center, at) <= FLAK_REACH) best = FLAK_GUNS, *shooter = -1;
     }
     // Fighters rise from nearby, whether or not they flew in their own turn.
     for (int i = 0; i < g->unit_count; i++) {

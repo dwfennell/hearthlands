@@ -57,7 +57,7 @@ int main(void)
     printf(",\n\"DOM_LAND\": %d, \"DOM_LAND_LARGE\": %d, \"DOM_ISLANDS\": %d, \"DOM_ISLANDS_LARGE\": %d, \"DOM_CONTINENTS\": %d, \"DOM_CONTINENTS_LARGE\": %d", dominion[0][0], dominion[0][1], dominion[1][0], dominion[1][1], dominion[2][0], dominion[2][1]);
     for (int i = 0; i < 3; i++) printf(", \"QUIET%d\": %d, \"GRACE%d\": %d, \"GOLD%d\": %d", i, quiet[i], i, grace[i], i, gold[i]);
     printf(",\n\"SALTPETER_TECH\": \"%s\", \"COAL_TECH\": \"%s\", \"OIL_TECH\": \"%s\", \"EXHIBITION_TECH\": \"%s\"", tech(shown_by[GOOD_SALTPETER]), tech(shown_by[GOOD_COAL]), tech(shown_by[GOOD_OIL]), tech(EXHIBITION_TECH));
-    N(ENGINEERING_MORE); N(AGRICULTURE_MORE); N(PRINTING_MORE); N(ELECTRICITY_PERCENT);
+    N(ENGINEERING_MORE); N(AGRICULTURE_MORE); N(PRINTING_MORE); N(POWER_PERCENT); N(HOSPITAL_GROWTH);
     N(LAST_TURN); N(CITY_SPACING); N(FIELD_RANGE); N(CONTENT_BASE); N(CONTENT_TEMPLE); N(CONTENT_LANDMARK); N(CONTENT_LINK); N(LINKS_MAX);
     N(DRY_POPULATION); N(SETTLER_PEOPLE); N(SETTLER_CITY_MIN); N(BUY_GOLD); N(BUY_WONDER); N(BUY_FEE); N(WEALTH_PERCENT); N(IMPROVE_TURNS); N(POST_TRADE); N(POST_RIVER_TRADE);
     N(RAIL_TURNS); N(RAIL_BARE_TURNS); N(RAIL_TIMES); N(CANAL_MOVES);
