@@ -9,5 +9,6 @@ bool road_step(const Game *g, int player, Point from, Point to, Point *next);   
 void roads_plan(const Game *g, int player);                 // picks the next road this player's workers should lay
 const Point *roads_wanted(int *count);      // every tile of it
 bool road_wanted(int x, int y);                             // is this tile part of that plan, and still bare?
+bool roads_want_rail(void);                                 // is the plan a railroad? Those come once roads are done
 
 #endif

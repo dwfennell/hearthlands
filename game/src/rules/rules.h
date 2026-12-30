@@ -129,6 +129,10 @@
 #define GRANARY_KEEPS 50            // percent of the food store kept after growing
 #define IMPROVE_TURNS 3
 #define ROAD_TURNS 1
+#define RAIL_TECH K_STEAM
+#define RAIL_TURNS 2                // on a road
+#define RAIL_BARE_TURNS 3           // on bare land, or across a river
+#define RAIL_TIMES 4                // as far for one move
 #define FORT_TURNS 5                // for a castle too, on bare land or in place of a fort
 
 // Money and learning, in percent of trade kept as gold by Focus_Kind.
@@ -358,6 +362,8 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
 #define FOUNDRY_PERCENT 15
 #define ARCH_PERCENT 20
 #define ARMORY_UNITS 2
+#define CANAL_MOVES 2
+#define DAM_PERCENT 25
 #define WONDER_TABLE { \
     [W_WALL]       = {160, K_MASONRY, 0, "Great Wall", "+50% defense in all cities"}, \
     [W_LIGHTHOUSE] = {160, K_SAILING, 0, "Great Lighthouse", "+3 trade in seaside cities"}, \
@@ -373,7 +379,9 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
     [W_ARCH]       = {420, K_TACTICS, 0, "Triumphal Arch", "+20% attack for all soldiers"}, \
     [W_HALL]       = {260, K_GUILDS, 0, "Hall of Laws", "Change government at once"}, \
     [W_CHARTER]    = {340, K_BANKING, 0, "Great Charter", "No bad side to your government"}, \
-    [W_ARMORY]     = {200, K_IRON, 0, "Royal Armory", "2 more free soldiers per city"} }
+    [W_ARMORY]     = {200, K_IRON, 0, "Royal Armory", "2 more free soldiers per city"}, \
+    [W_CANAL]      = {420, K_STEAM, 0, "Grand Canal", "+2 moves for boats"}, \
+    [W_DAM]        = {480, K_ELECTRICITY, 0, "Great Dam", "+25% production in cities"} }
 
 // Great people: renown each turn is 1 for each temple, monument, library and university.
 #define WONDER_RENOWN 3

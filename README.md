@@ -18,14 +18,15 @@ SummerCart64.
   around hills and grow denser as people move in.
 - **23 kinds of unit, 13 buildings, 28 technologies.** Workers add farms, mines,
   lumber camps, fisheries or trading posts, and lay roads. Everyone goes twice as far
-  along roads and rivers, and cities joined by either trade with each other.
+  along roads and rivers, and cities joined by either trade with each other. With Steam they
+  lay railroads, which carry their owner four times as far.
 - **Forts and castles** to hold a pass or a border, built by workers.
 - **Wheat, horses and iron** worth settling for: more food, or cheaper soldiers. Later ideas
   show saltpeter, coal and oil that were in the land all along.
 - **Four governments.** Everyone starts as a Chiefdom. Monarchy fights harder, a Republic earns
   and learns more, and a Guild Council makes things faster. Each has a cost, and changing
   brings two turns of unrest.
-- **Fifteen wonders**, one of each in the world and one to a city. Thirteen help a whole people, two
+- **Seventeen wonders**, one of each in the world and one to a city. Fifteen help a whole people, two
   help only the city that built them, and three of them are about government. Gold can finish one. And **great people**, born where
   there is culture, who each do one great thing: study, build or trade.
 - **Caravans** that trade for gold, more the further they go and half as much again in other

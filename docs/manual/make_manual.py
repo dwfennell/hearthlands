@@ -83,6 +83,7 @@ def table(name, r):
         new["Agriculture"].append(f'+{r["AGRICULTURE_MORE"]} food from farms and fisheries')
         new["Printing"].append(f'+{r["PRINTING_MORE"]} trade from trading posts')
         new["Electricity"].append(f'+{r["ELECTRICITY_PERCENT"]}% production in all cities')
+        new["Steam"].insert(0, "Railroads")
         for good in ("Saltpeter", "Coal", "Oil"): new[r[good.upper() + "_TECH"]].append(f"shows {good.lower()}")
         for t in techs:
             if t["prize"]: new[t["name"]].append(f'<i>first: {t["prize"]}</i>')

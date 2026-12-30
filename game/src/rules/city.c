@@ -468,6 +468,7 @@ void city_shrink_at(Game *g, int city, Point at, bool ruins)
     t->ruins = ruins;
     t->city = NO_CITY;
     t->claimed = ruins ? g->turn : 0;
+    t->rail = 0;                                    // the road is still there
     c->tiles--;
 }
 
@@ -585,7 +586,7 @@ int city_production(const Game *g, const City *c)
     int percent = income_percent(g, c->owner) + (city_has(c, B_WORKSHOP) ? WORKSHOP_PERCENT : 0) + (city_has(c, B_FACTORY) ? FACTORY_PERCENT : 0) +
                   (tech_known(g, c->owner, K_ELECTRICITY) ? ELECTRICITY_PERCENT : 0) + player_bonus(g, c->owner, BONUS_PRODUCTION) +
                   government_percent(g, c->owner, EFFECT_PRODUCTION) +
-                  (wonder_holder(g, W_FOUNDRY) == c->owner ? FOUNDRY_PERCENT : 0);
+                  (wonder_holder(g, W_FOUNDRY) == c->owner ? FOUNDRY_PERCENT : 0) + (wonder_holder(g, W_DAM) == c->owner ? DAM_PERCENT : 0);
     int made = c->production * percent / 100;
     return made < 1 ? 1 : made;
 }

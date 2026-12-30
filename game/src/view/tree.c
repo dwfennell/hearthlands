@@ -104,6 +104,7 @@ void tree_describe(TreeText *out, const Game *g, int tech)
     }
     for (int i = 0; i < BUILDING_TYPES && n < TREE_LINES - 1; i++)
         if (BUILDINGS[i].tech == tech) SAY(out->lines[n++], "%s: %s", BUILDINGS[i].name, BUILDINGS[i].help);
+    if (tech == RAIL_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Railroads: go %d times as far", RAIL_TIMES);
     if (tech == FORT_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Forts: from workers, +%d%% defense", FORT_PERCENT);
     if (tech == CASTLE_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Castles: from workers, +%d%% defense", CASTLE_PERCENT);
     for (unsigned i = 0; i < sizeof MORE / sizeof *MORE && n < TREE_LINES - 1; i++)

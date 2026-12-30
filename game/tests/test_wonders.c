@@ -211,6 +211,23 @@ static void gold_can_finish_one(void)
     CHECK(g.cities[c].item == ITEM_BUILDING(B_EXHIBITION) && city_buy_cost(&g, c) == 0 && !city_buy(&g, c));
 }
 
+static void two_are_late(void)
+{
+    int a, b;
+    two_cities(&a, &b);
+    CHECK(unit_full_moves(&g, U_GALLEY, 0) == UNITS[U_GALLEY].moves);
+    finish(a, W_CANAL);
+    CHECK(unit_full_moves(&g, U_GALLEY, 0) == UNITS[U_GALLEY].moves + CANAL_MOVES && unit_full_moves(&g, U_WARRIOR, 0) == UNITS[U_WARRIOR].moves);
+    CHECK(unit_full_moves(&g, U_GALLEY, 1) == UNITS[U_GALLEY].moves);
+    g.cities[a].production = 100;
+    int before = city_production(&g, &g.cities[a]);
+    finish(b, W_DAM);
+    int holder = wonder_holder(&g, W_DAM);
+    CHECK(holder != NOBODY);
+    g.cities[b].owner = 0;
+    CHECK(city_production(&g, &g.cities[a]) == before + DAM_PERCENT);
+}
+
 static void the_words_fit(void)
 {
     for (int w = 0; w < WONDERS; w++) {
@@ -316,7 +333,7 @@ int main(void)
 {
     RUN(three_are_about_government);
     RUN(only_one_city_can_have_it); RUN(the_loser_gets_gold_for_the_work); RUN(it_needs_its_idea);
-    RUN(it_goes_with_the_city); RUN(each_does_what_it_says); RUN(two_help_only_their_own_city); RUN(the_late_ones_help_everywhere); RUN(one_in_each_city); RUN(gold_can_finish_one); RUN(the_words_fit);
+    RUN(it_goes_with_the_city); RUN(each_does_what_it_says); RUN(two_help_only_their_own_city); RUN(the_late_ones_help_everywhere); RUN(one_in_each_city); RUN(gold_can_finish_one); RUN(two_are_late); RUN(the_words_fit);
     RUN(it_stands_in_its_city); RUN(rivals_build_them); RUN(the_screens_tell);
     return FINISH();
 }

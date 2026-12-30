@@ -316,6 +316,7 @@ static void obey(Player *p, Game *g, int action)
     case DO_POST: unit_order(g, unit, ORDER_POST); break;
     case DO_FORT: unit_order(g, unit, ORDER_FORT); break;
     case DO_ROAD: unit_order(g, unit, ORDER_ROAD); break;
+    case DO_RAIL: unit_order(g, unit, ORDER_RAIL); break;
     case DO_AUTO: unit_order(g, unit, ORDER_AUTO); if (u->type == U_WORKER) ai_worker(g, unit); else ai_scout(g, unit); break;       // boats look around too
     case DO_HELP: case DO_FORTIFY: unit_order(g, unit, ORDER_FORTIFY); break;
     case DO_STUDY: great_use(g, unit, GREAT_STUDY); break;
@@ -337,7 +338,7 @@ static int passenger_for(const Game *g, int boat, Point to)
 {
     int tired = -1;
     for (int i = unit_cargo(g, boat, -1); i >= 0; i = unit_cargo(g, boat, i)) {
-        if (!unit_can_step(g, i, to) || unit_step_cost(g, i, to) > UNITS[g->units[i].type].moves) continue;
+        if (!unit_can_step(g, i, to) || unit_step_cost(g, i, to) > unit_full_moves(g, g->units[i].type, g->units[i].owner)) continue;
         if (g->units[i].moves >= unit_step_cost(g, i, to)) return i;
         tired = i;
     }
@@ -403,9 +404,9 @@ int player_way(const Player *p, const Game *g, Point places[PLAN_STEPS], int *to
     *today = 0;
     if (p->screen != SCREEN_MAP || !aiming(p)) return 0;
     const Unit *u = &g->units[p->selected];
-    int moves = u->moves, strode = u->strode;
+    Unit walker = *u;                               // who goes ahead, only on paper
+    int moves = u->moves;
     bool going = true, boat = unit_is_boat(u->type);
-    Point at = u->at;
     for (int i = 0; i < p->plan.count; i++) {
         Point to = places[i] = place_after(p, g, i + 1);
         const Tile *t = &g->tiles[to.y][to.x];
@@ -415,9 +416,9 @@ int player_way(const Player *p, const Game *g, Point places[PLAN_STEPS], int *to
         if (!going) continue;
         *today = i + 1;
         if (!boat && (t->sea || unit_aboard(g, p->selected))) moves = 0;            // on or off a boat
-        else if (!boat && known && path_fast(g, u->owner, at.x, at.y) && path_fast(g, u->owner, to.x, to.y) && (strode = !strode)) cost = 0;
+        else if (!boat && known) cost = unit_ride(g, &walker, to, cost);
         moves -= moves ? cost : 0;
-        at = to;
+        walker.at = to;
     }
     return p->plan.count;
 }
@@ -1081,7 +1082,7 @@ const char *player_hint(const Player *p, const Game *g)
     if (p->selected >= 0) {
         const Unit *u = &g->units[p->selected];
         bool can_found = unit_can_found(g, p->selected), settler = u->type == U_SETTLER;
-        if (!can_step(g, p->selected, UNITS[u->type].moves) && !unit_cargo_count(g, p->selected)) does = can_found ? "No way out  A:orders  " : "No way out  ";
+        if (!can_step(g, p->selected, unit_full_moves(g, u->type, u->owner)) && !unit_cargo_count(g, p->selected)) does = can_found ? "No way out  A:orders  " : "No way out  ";
         else if (can_land_someone(g, p->selected)) does = "Point at shore to land  ";
         else if (can_found) does = "A:orders, found city  ";
         else if (!u->moves) does = "";
@@ -1121,7 +1122,7 @@ void player_info(const Player *p, const Game *g, char *out, int size)
         else snprintf(out, size, "%s against %s: %d%% to win", t->name, name, odds);
         return;
     }
-    static const char *DOING[] = {"", "  holding", "  building", "  road", "  automatic", "  resting", "  on the way", "  road to a city", "  building", "  off to trade", "  off to a wonder", "  building"};
+    static const char *DOING[] = {"", "  holding", "  building", "  road", "  automatic", "  resting", "  on the way", "  road to a city", "  building", "  off to trade", "  off to a wonder", "  building", "  railroad"};
     Point at = p->focus.cursor;
     const Tile *t = &g->tiles[at.y][at.x];
     int unit = p->selected >= 0 && p->screen != SCREEN_GOTO ? p->selected : my_unit_at(g, at);

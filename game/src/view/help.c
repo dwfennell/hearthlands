@@ -72,7 +72,7 @@ void help_page(HelpPage *p, const Game *g, int topic)
         say(p, "People work land near their houses. The card says whose it is.");
         say(p, "Workers build farms and mines. A marker shows where.");
         say(p, "Or trading posts: %d trade, %d on a river.", POST_TRADE, POST_TRADE + POST_RIVER_TRADE);
-        say(p, "Everyone goes twice as far along roads and rivers.");
+        say(p, "Roads, rivers: go twice as far. Railroads: %d times.", RAIL_TIMES);
         say(p, "Each city joined by road or river brings %d trade, up to %d cities.", LINK_TRADE, LINKS_MAX);
         break;
     case HELP_UNITS:

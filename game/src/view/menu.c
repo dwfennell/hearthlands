@@ -87,6 +87,7 @@ static void worker_orders(Menu *m, const Game *g, int unit)
     }
     if (here->density && g->cities[here->city].owner == u->owner) menu_add(m, DO_HELP, true, "Help %s", city_name(g, here->city));
     if (!here->density && !here->road && !here->river && !unit_aboard(g, unit)) menu_add(m, DO_ROAD, unit_can_road(g, unit) && u->moves, "Build a road here");
+    if (unit_can_rail(g, unit)) menu_add(m, DO_RAIL, u->moves, "Build a railroad here");
 }
 
 // What is there can be changed. This comes late in the list, so that nobody does it by accident.
@@ -194,6 +195,7 @@ static void describe_order(Menu *m, const Game *g, int unit)
         else SAY(m->note, u->moves ? "Not on this land." : "No moves left this turn.");
         break;
     case DO_ROAD: SAY(m->note, "Everyone goes twice as far along roads."); break;
+    case DO_RAIL: SAY(m->note, "You go %d times as far along them. %d turns.", RAIL_TIMES, unit_rail_turns(here)); break;
     case DO_FORT: {
         int percent = tech_known(g, u->owner, CASTLE_TECH) ? CASTLE_PERCENT : FORT_PERCENT;
         if (here->improved) SAY(m->note, "+%d%% defense, %d turns, replaces the %s", percent, FORT_TURNS, built_name(here));

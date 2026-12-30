@@ -32,7 +32,8 @@ enum {
     SPR_RIVER = SPR_SHORE + PATH_PIECES,            // 16, by connected sides
     SPR_ROAD = SPR_RIVER + PATH_PIECES,             // 16, by connected sides
     SPR_FOG_EDGE = SPR_ROAD + PATH_PIECES,          // 16, by sides nobody has seen
-    SPR_ROAD_ACROSS = SPR_FOG_EDGE + PATH_PIECES, SPR_ROAD_DOWN,       // from corner to corner
+    SPR_RAIL = SPR_FOG_EDGE + PATH_PIECES,          // 16, by connected sides
+    SPR_ROAD_ACROSS = SPR_RAIL + PATH_PIECES, SPR_ROAD_DOWN, SPR_RAIL_ACROSS, SPR_RAIL_DOWN,       // from corner to corner
     SPR_CURSOR, SPR_CURSOR_HOLDING,
     SPR_MARK_WORKED, SPR_MARK_TO_DO, SPR_SHADE, SPR_PLUS = SPR_SHADE + 2, SPR_RISE,
     SPR_GROUND_END,
@@ -118,11 +119,11 @@ void map_view_init(void)
         "swordsman", "catapult", "pikeman", "knight", "musketeer", "cannon", "cavalry", "galley", "war_galley", "frigate", "great", "galleon", "ironclad", "caravan", "rifleman", "tank", "artillery"};
     static const struct { uint16_t sprite; const char *name; } ONE[] = {
         {SPR_COAST, "coast"}, {SPR_FOREST_FLOOR, "forest"}, {SPR_HILL_FLOOR, "hills"}, {SPR_MOUNTAIN_FLOOR, "mountain"},
-        {SPR_ROAD_ACROSS, "road_across"}, {SPR_ROAD_DOWN, "road_down"}, {SPR_CURSOR, "cursor"}, {SPR_CURSOR_HOLDING, "cursor_holding"}, {SPR_MARK_WORKED, "mark_worked"}, {SPR_MARK_TO_DO, "mark_to_do"}, {SPR_SHADE, "shade0"}, {SPR_SHADE + 1, "shade1"}, {SPR_PLUS, "plus"}, {SPR_RISE, "rise"},
+        {SPR_ROAD_ACROSS, "road_across"}, {SPR_ROAD_DOWN, "road_down"}, {SPR_RAIL_ACROSS, "rail_across"}, {SPR_RAIL_DOWN, "rail_down"}, {SPR_CURSOR, "cursor"}, {SPR_CURSOR_HOLDING, "cursor_holding"}, {SPR_MARK_WORKED, "mark_worked"}, {SPR_MARK_TO_DO, "mark_to_do"}, {SPR_SHADE, "shade0"}, {SPR_SHADE + 1, "shade1"}, {SPR_PLUS, "plus"}, {SPR_RISE, "rise"},
         {SPR_SCAFFOLD, "scaffold"}, {SPR_RUINS, "ruins"}, {SPR_FARM, "farm"}, {SPR_FISHERY, "fishery"}, {SPR_POST, "post"}, {SPR_FORT, "fort"}, {SPR_CASTLE, "castle"}, {SPR_CAMP, "camp"}, {SPR_VILLAGE, "village"}, {SPR_CLASH, "clash"}};
     static const struct { uint16_t sprite; uint8_t from, to; const char *name; } SET[] = {
         {SPR_OCEAN, 0, 4, "ocean"}, {SPR_GRASS, 0, 2, "grass"}, {SPR_PLAINS, 0, 2, "plains"}, {SPR_FIELD, 0, 2, "field"},
-        {SPR_SHORE, 1, 16, "shore"}, {SPR_RIVER, 0, 16, "river"}, {SPR_ROAD, 0, 16, "road"}, {SPR_FOG_EDGE, 1, 16, "fog_edge"},
+        {SPR_SHORE, 1, 16, "shore"}, {SPR_RIVER, 0, 16, "river"}, {SPR_ROAD, 0, 16, "road"}, {SPR_RAIL, 0, 16, "rail"}, {SPR_FOG_EDGE, 1, 16, "fog_edge"},
         {SPR_FOREST, 0, 4, "obj_forest"}, {SPR_HILLS, 0, 4, "obj_hills"}, {SPR_MOUNTAIN, 0, 3, "obj_mountain"},
         {SPR_MINE, 0, 2, "mine"}, {SPR_LUMBER, 0, 2, "lumber"}, {SPR_GOOD, 0, GOODS - 1, "good"}, {SPR_WONDER, 0, WONDERS, "wonder"}, {SPR_SMOKE, 0, 4, "smoke"}};
     for (unsigned i = 0; i < sizeof ONE / sizeof *ONE; i++) prepare(ONE[i].sprite, load(ONE[i].name), 0);
@@ -215,6 +216,12 @@ static bool road_over_corner(const Game *g, int x, int y, int down)
 {
     const Tile *a = tile_at(g, x, y), *b = tile_at(g, x + 1, y + down);
     return road_joins(a) && road_joins(b) && !(a->density && b->density) && (b->seen & eye) && !road_joins(tile_at(g, x + 1, y)) && !road_joins(tile_at(g, x, y + down));
+}
+
+static bool tracks_over_corner(const Game *g, int x, int y, int down)
+{
+    const Tile *a = tile_at(g, x, y), *b = tile_at(g, x + 1, y + down);
+    return (a->rail || a->density) && (b->rail || b->density);
 }
 
 // The land never changes shape, so where the water meets it is worked out once.
@@ -577,10 +584,10 @@ void map_view_draw(const MapPicture *p)
             add(ground_sprite(t, x, y, waves), sx, sy, dim);
             if (shores[y][x]) add(SPR_SHORE + shores[y][x], sx, sy, dim);
             if (t->river) add(SPR_RIVER + path_mask(g, x, y, river_joins), sx, sy, dim);
-            if (t->road && !t->density) add(SPR_ROAD + road_mask(g, x, y), sx, sy, dim);
+            if (t->road && !t->density) add((t->rail ? SPR_RAIL : SPR_ROAD) + road_mask(g, x, y), sx, sy, dim);
             if (road_joins(t)) {
-                if (road_over_corner(g, x, y, 1)) add(SPR_ROAD_DOWN, sx, sy + TILE_H / 2, dim);
-                if (road_over_corner(g, x, y, -1)) add(SPR_ROAD_ACROSS, sx + TILE_W / 2, sy, dim);
+                if (road_over_corner(g, x, y, 1)) add(tracks_over_corner(g, x, y, 1) ? SPR_RAIL_DOWN : SPR_ROAD_DOWN, sx, sy + TILE_H / 2, dim);
+                if (road_over_corner(g, x, y, -1)) add(tracks_over_corner(g, x, y, -1) ? SPR_RAIL_ACROSS : SPR_ROAD_ACROSS, sx + TILE_W / 2, sy, dim);
             }
             int hidden = (x == map_size - 1 || !(t[1].seen & eye)) | (x == 0 || !(t[-1].seen & eye)) << 1 |
                          (y == map_size - 1 || !(t[MAP_MAX].seen & eye)) << 2 | (y == 0 || !(t[-MAP_MAX].seen & eye)) << 3;

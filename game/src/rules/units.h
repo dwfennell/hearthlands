@@ -26,7 +26,9 @@ bool units_room(const Game *g, int player);      // below the limit for one play
 int  unit_add(Game *g, int type, int player, Point at);     // its index, or -1 if there are too many
 int  unit_move_cost(const Game *g, Point to);               // 1, 2, or 0 if nobody can enter
 int  unit_step_cost(const Game *g, int unit, Point to);     // the same for this unit: boats, boarding
-bool unit_on_road(const Game *g, int unit, Point to);       // a step along a road, a river or its own streets: half price
+// What a step on land takes, once roads (every other step is free), rivers, its own streets and
+// railroads (three of four are) are counted. Remembers the step in the unit, but does not move it.
+int  unit_ride(const Game *g, Unit *u, Point to, int cost);
 bool unit_can_step(const Game *g, int unit, Point to);      // ignoring how many moves are left
 bool unit_move(Game *g, int unit, int dx, int dy);          // one step in 8 directions
 bool unit_can_found(const Game *g, int unit);
@@ -39,6 +41,9 @@ bool unit_can_improve(const Game *g, int unit);
 bool unit_can_post(const Game *g, int unit);               // a trading post, also in place of what is there
 bool unit_can_fort(const Game *g, int unit);         // or make a castle of one
 bool unit_can_road(const Game *g, int unit);
+bool unit_can_rail(const Game *g, int unit);
+int  unit_rail_turns(const Tile *t);                         // to lay a railroad there
+int  unit_full_moves(const Game *g, int type, int player);   // at the start of a turn
 void unit_order(Game *g, int unit, Order order);
 void unit_go(Game *g, int unit, Point goal);                // now, and on later turns until it arrives
 void unit_route(Game *g, int unit);                         // ORDER_ROUTE: lay road on the way to the goal

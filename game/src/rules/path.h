@@ -23,6 +23,7 @@ bool path_continue(int tiles, PathField out);
 void path_reach(int moves);
 int  path_away(Point at);           // in half moves
 bool path_fast(const Game *g, int player, int x, int y);    // a road, a river, or its own streets
+bool path_rail(const Game *g, int player, int x, int y);    // a railroad that runs for this player
 bool path_open(const Game *g, int player, int x, int y);    // may its units stand there?
 // The free tile beside a unit that is nearest the goal; false if none is nearer.
 bool path_next(const Game *g, int unit, PathField field, Point *step);

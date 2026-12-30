@@ -210,8 +210,116 @@ static void rivals_build_roads(void)
     CHECK_MSG(linked * 2 > cities, "%d of %d cities joined", linked, cities);
 }
 
+static void rail(int x0, int x1, int y, int city) { for (int x = x0; x <= x1; x++) g.tiles[y][x].road = g.tiles[y][x].rail = 1, g.tiles[y][x].claimed = 1 + city; }
+
+static void railroads_go_four_times_as_far(void)
+{
+    world();
+    int city = settle_at(0, 5, 5), u = put(U_WARRIOR, 0, 10, 10);
+    rail(10, 40, 10, city);
+    CHECK(run_east(u) == 2 * RAIL_TIMES && !g.units[u].moves);
+    units_refresh(&g);
+    CHECK(run_east(u) == 2 * RAIL_TIMES);
+}
+
+static void every_other_track_is_only_a_road(void)
+{
+    world();
+    int city = settle_at(0, 5, 5), u = put(U_WARRIOR, 0, 10, 10);
+    road(10, 40, 10);
+    for (int x = 10; x <= 40; x += 2) rail(x, x, 10, city);
+    CHECK(run_east(u) == 4);
+}
+
+static void enemies_only_find_a_road(void)
+{
+    world();
+    int city = settle_at(0, 5, 5);
+    rail(10, 40, 10, city);
+    int u = put(U_WARRIOR, 1, 10, 10);
+    CHECK(run_east(u) == 4);
+    g.cities[city].owner = 1;                       // tracks change hands with their city
+    units_refresh(&g);
+    CHECK(run_east(u) == 2 * RAIL_TIMES);
+}
+
+static int lay(int w)
+{
+    int turns = 0;
+    unit_order(&g, w, ORDER_RAIL);
+    while (g.units[w].order == ORDER_RAIL && turns < 20) { units_refresh(&g); turns++; }
+    return turns;
+}
+
+static void tracks_take_steam_and_time(void)
+{
+    world();
+    int city = settle_at(0, 5, 5), w = put(U_WORKER, 0, 10, 10);
+    CHECK(!unit_can_rail(&g, w));
+    g.players[0].techs |= 1u << RAIL_TECH;
+    CHECK(unit_can_rail(&g, w));
+    int bare = lay(w);
+    const Tile *t = &g.tiles[10][10];
+    CHECK_MSG(bare == RAIL_BARE_TURNS && t->rail && t->road && t->claimed == 1 + city, "%d", bare);
+    CHECK(!unit_can_rail(&g, w) && !unit_can_road(&g, w));
+    unit_place(&g, w, (Point){12, 10});
+    road(12, 12, 10);
+    CHECK(lay(w) == RAIL_TURNS && g.tiles[10][12].rail);
+    unit_place(&g, w, (Point){14, 10});
+    river(14, 14, 10);
+    CHECK(lay(w) == RAIL_BARE_TURNS && g.tiles[10][14].rail && g.tiles[10][14].road);
+    unit_place(&g, w, (Point){16, 10});             // ruins do not take the tracks with them when they are gone
+    g.tiles[10][16].ruins = 1;
+    g.tiles[10][16].claimed = 1;
+    lay(w);
+    CHECK(g.tiles[10][16].rail && !g.tiles[10][16].ruins && path_rail(&g, 0, 16, 10));
+}
+
+static void a_plan_counts_the_same_steps(void)
+{
+    world();
+    int city = settle_at(0, 5, 5), u = put(U_WARRIOR, 0, 10, 10), steps = 0;
+    rail(10, 13, 10, city);
+    road(14, 40, 10);
+    Unit ahead = g.units[u];
+    for (int left = ahead.moves; left > 0; steps++) { Point to = {ahead.at.x + 1, 10}; left -= unit_ride(&g, &ahead, to, 1); ahead.at = to; }
+    CHECK_MSG(run_east(u) == steps, "%d", steps);
+}
+
+static void workers_lay_tracks_between_cities_last(void)
+{
+    world();
+    int a = settle_at(0, 20, 20), b = settle_at(0, 26, 20), turns = 0;
+    int w = put(U_WORKER, 0, 20, 20);
+    road(21, 25, 20);
+    roads_plan(&g, 0);
+    CHECK(!roads_want_rail() && !road_wanted(22, 20));
+    g.players[0].techs |= 1u << RAIL_TECH;
+    roads_plan(&g, 0);
+    CHECK(roads_want_rail() && road_wanted(22, 20));
+    unit_order(&g, w, ORDER_AUTO);
+    while (turns++ < 80) { roads_plan(&g, 0); if (!roads_want_rail()) break; game_end_turn(&g); }
+    int tracks = 0;
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) tracks += g.tiles[y][x].rail;
+    CHECK_MSG(turns < 80 && tracks >= 1 && tracks <= 5 && g.cities[a].links == 1 && g.cities[b].links == 1, "%d turns, %d tracks", turns, tracks);
+}
+
+static void rivals_build_railroads(void)
+{
+    int tracks = 0;
+    for (int map = 1; map <= 4; map++) {
+        game_setup(&g, map, 4, 1);
+        g.players[0].human = 0;
+        while (g.turn < 140 && !g.win_kind) game_end_turn(&g);
+        for (int y = 0; y < map_size; y++) for (int x = 0; x < map_size; x++) { tracks += g.tiles[y][x].rail; CHECK(!g.tiles[y][x].rail || g.tiles[y][x].road); }
+    }
+    CHECK_MSG(tracks > 20 && tracks < 1200, "%d", tracks);
+}
+
 int main(void)
 {
+    RUN(railroads_go_four_times_as_far); RUN(every_other_track_is_only_a_road); RUN(enemies_only_find_a_road); RUN(tracks_take_steam_and_time);
+    RUN(a_plan_counts_the_same_steps); RUN(workers_lay_tracks_between_cities_last); RUN(rivals_build_railroads);
     RUN(roads_double_the_way); RUN(one_road_tile_is_no_road); RUN(rivers_carry_like_roads); RUN(a_river_joins_cities); RUN(a_worker_lays_only_what_the_river_leaves); RUN(nobody_paves_a_river); RUN(streets_are_roads_for_their_owner); RUN(a_won_fight_still_ends_the_turn);
     RUN(the_way_uses_roads); RUN(cities_lay_no_roads); RUN(a_worker_joins_two_cities); RUN(no_road_to_an_island);
     RUN(a_road_across_enemies_is_given_up); RUN(automatic_workers_build_roads); RUN(rivals_build_roads);

@@ -47,10 +47,10 @@ typedef enum {
 typedef enum {
     W_WALL, W_LIGHTHOUSE, W_LIBRARY, W_GARDENS, W_ACADEMY, W_BAZAAR,
     W_COLOSSUS, W_CATHEDRAL, W_THEATER, W_HOSPITAL, W_FOUNDRY, W_ARCH,
-    W_HALL, W_CHARTER, W_ARMORY, WONDERS
+    W_HALL, W_CHARTER, W_ARMORY, W_CANAL, W_DAM, WONDERS
 } Wonder;
 #define WONDERS_ROOM 12             // the first ones; saves have those in one place and the later ones in another
-#define LATE_WONDERS 3
+#define LATE_WONDERS 7              // room for them; it can grow, being the last thing in its record
 
 // What a city is making: nothing, a unit, a building, gold, or a wonder. Saves have these numbers,
 // so buildings past the first twelve come after everything else.
@@ -73,11 +73,12 @@ typedef struct {
     uint8_t density : 2, castle : 1, work : 3, sea : 1, fort : 1;
     uint8_t seen : 4, visible : 4;      // one bit for each player
     uint8_t city;           // owner of a built or worked tile, or NO_CITY
-    uint16_t claimed;       // built: order it was built in; ruins: turn it fell; else 0
+    uint16_t claimed;       // built: order it was built in; ruins: turn it fell; rail: 1 + the city it was laid for; else 0
     uint8_t good : 2;       // what can be found here, a Good
     uint8_t hut : 1, camp : 1;          // a village with a gift; where raiders come from
     uint8_t post : 1;                   // improved: a trading post, not the farm or mine that the land is good for
     uint8_t late : 2;                   // 1 + a Good from GOOD_LATE on, or 0; see good_seen
+    uint8_t rail : 1;                   // always with `road`; see path_rail for whom it is quick
 } Tile;
 
 typedef struct {
@@ -95,7 +96,7 @@ typedef struct {
 
 typedef enum { ORDER_NONE, ORDER_FORTIFY, ORDER_IMPROVE, ORDER_ROAD, ORDER_AUTO, ORDER_SLEEP, ORDER_GOTO, ORDER_ROUTE, ORDER_FORT,
                ORDER_TRADE, ORDER_SUPPLY,          // a caravan on its way to trade, or to help with a wonder
-               ORDER_POST } Order;
+               ORDER_POST, ORDER_RAIL } Order;
 
 // A land unit on a sea tile is aboard the boat there.
 // All zeros after `active` is a healthy settler of the first player.
@@ -103,7 +104,8 @@ typedef struct {
     Point at;
     uint8_t moves;
     bool active;
-    uint8_t type, owner, damage, order;
+    uint8_t type, owner, damage;
+    uint8_t rode : 2, order : 6;        // rode: steps along a railroad since the last one that took a move
     uint8_t veteran : 1, acted : 1, automatic : 1;     // automatic: a worker or scout that runs itself
     uint8_t strode : 1;                 // the last step along a road or river was free, so the next one is not
     uint8_t wins : 4;                   // fights won; veteran: trained in a barracks, which counts as VETERAN_WINS of them
@@ -143,7 +145,7 @@ typedef struct {
     uint8_t warmth[MAX_PLAYERS / 2];            // what others did for it or to it, four bits each; see ties.c
 } Player_State;
 
-typedef enum { CHANGE_BUILD, CHANGE_SHRINK, CHANGE_ROAD, CHANGE_FARM } ChangeKind;
+typedef enum { CHANGE_BUILD, CHANGE_SHRINK, CHANGE_ROAD, CHANGE_FARM, CHANGE_RAIL } ChangeKind;
 typedef struct { ChangeKind kind; Point at; uint8_t city; } Change;
 
 typedef enum {

@@ -42,7 +42,7 @@ bool land_card(const Game *g, Point at, TileCard *out)
     int good = good_seen(g, g->now, t);
     snprintf(out->name, sizeof out->name, "%s%s%s%s", terrain_name(t), t->river ? ", river" : "", good ? ", " : "", good_name(good));
     const char *built = t->density ? "houses" : t->castle ? "castle" : t->fort ? "fort" : t->camp ? "raider camp" : t->hut ? "village" : t->improved ? built_name(t) : "";
-    snprintf(out->built, sizeof out->built, "%s%s%s", built, built[0] && t->road ? ", " : "", t->road ? "road" : "");
+    snprintf(out->built, sizeof out->built, "%s%s%s", built, built[0] && t->road ? ", " : "", t->rail ? "railroad" : t->road ? "road" : "");
     out->built[0] = toupper((unsigned char)out->built[0]);
     if (land_user(g, at) >= 0) snprintf(out->user, sizeof out->user, "Worked by %s", city_name(g, t->city));
     else {

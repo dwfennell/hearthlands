@@ -133,6 +133,39 @@ RIVER = [(0.06, "RIVER_LT"), (0.17, "RIVER"), (0.22, "SAND_DK")]
 ROAD = [(0.10, "ROAD"), (0.16, "ROAD_DK")]      # pale with dark edges, to show on grass, hills and plains alike
 
 
+def tracks(mask):
+    """Rails on wooden ties, from the center to each side in the mask."""
+    def shade(u, v, px, py):
+        best, along = math.hypot(u - 0.5, v - 0.5), 0
+        for bit, (eu, ev) in enumerate(SIDES):
+            if mask >> bit & 1:
+                du, dv = eu - 0.5, ev - 0.5
+                t = max(0, min(1, ((u - 0.5) * du + (v - 0.5) * dv) / 0.25))
+                off = math.hypot(u - 0.5 - t * du, v - 0.5 - t * dv)
+                if off < best:
+                    best, along = off, t
+        return rail_color(best, along * 0.5)
+    return shade
+
+
+def rail_color(off, along):
+    if off < 0.07:
+        return "WOOD_DK" if int(along * 16) % 2 == 0 else "STONE_DK"
+    return "STEEL" if off < 0.13 else "WOOD_DK" if off < 0.19 and int(along * 16) % 2 == 0 else None
+
+
+def rail_link(across):
+    """The same from one tile to the next one corner to corner."""
+    img = Image.new("RGBA", (32, 16), CLEAR)
+    for py in range(16):
+        for px in range(32):
+            off = abs(py + 0.5 - 8) * 2 / 28 if across else abs(px + 0.5 - 16) / 20
+            color = rail_color(off, (px if across else py * 2) / 32)
+            if color:
+                img.putpixel((px, py), PAL[color])
+    return img
+
+
 def link(across):
     """A road from the middle of one tile to the next one corner to corner: across the picture, or down it."""
     img = Image.new("RGBA", (32, 16), CLEAR)
@@ -1184,6 +1217,29 @@ def wonder(kind):
         for k, color in enumerate(("BANNER", "SNOW", "MARK", "SNOW", "BANNER")):
             u = 0.10 + k * 0.16
             o.poly(color, (u, 0.62, 6), (u + 0.16, 0.62, 6), (u + 0.16, 0.86, 3), (u, 0.86, 3))
+    elif kind == 15:                                # Grand Canal: a lock with a boat in it, between stone banks
+        o.walls(0.04, 0.04, 0.96, 0.18, 3, *STONE)
+        o.poly("STONE", (0.04, 0.04, 3), (0.96, 0.04, 3), (0.96, 0.18, 3), (0.04, 0.18, 3))
+        o.poly("RIVER", (0.04, 0.18, 1), (0.96, 0.18, 1), (0.96, 0.84, 1), (0.04, 0.84, 1))
+        o.poly("RIVER_LT", (0.10, 0.70, 1), (0.40, 0.70, 1), (0.40, 0.74, 1), (0.10, 0.74, 1))
+        x, y = o.at(0.32, 0.46, 2)
+        o.draw.polygon([(x - 4, y - 2), (x + 4, y - 2), (x + 2, y), (x - 2, y)], fill=PAL["WOOD_DK"])
+        o.draw.line([(x, y - 3), (x, y - 15)], fill=PAL["WOOD_DK"])
+        o.draw.polygon([(x + 1, y - 15), (x + 7, y - 5), (x + 1, y - 5)], fill=PAL["SNOW"])
+        o.walls(0.72, 0.18, 0.80, 0.84, 6, *WOOD)   # the gate
+        o.poly("THATCH", (0.72, 0.18, 6), (0.80, 0.18, 6), (0.80, 0.84, 6), (0.72, 0.84, 6))
+        o.walls(0.04, 0.84, 0.96, 0.98, 3, *STONE)
+        o.poly("SNOW", (0.04, 0.84, 3), (0.96, 0.84, 3), (0.96, 0.98, 3), (0.04, 0.98, 3))
+    elif kind == 16:                                # Great Dam: a high wall that holds back a lake, with water rushing out
+        o.poly("RIVER", (0.04, 0.04, 9), (0.96, 0.04, 9), (0.96, 0.42, 9), (0.04, 0.42, 9))
+        o.poly("RIVER_LT", (0.30, 0.16, 9), (0.60, 0.16, 9), (0.60, 0.20, 9), (0.30, 0.20, 9))
+        o.walls(0.04, 0.42, 0.96, 0.58, 13, *STONE)
+        o.poly("SNOW", (0.04, 0.42, 13), (0.96, 0.42, 13), (0.96, 0.58, 13), (0.04, 0.58, 13))
+        for u in (0.28, 0.50, 0.72):
+            x, y = o.at(u, 0.58, 0)
+            o.draw.line([(x, y), (x, y - 8)], fill=PAL["SNOW"])
+            o.draw.line([(x + 1, y), (x + 1, y - 7)], fill=PAL["RIVER_LT"])
+        o.poly("RIVER", (0.20, 0.62, 0), (0.80, 0.62, 0), (0.80, 0.92, 0), (0.20, 0.92, 0))
     elif kind == 6:                                 # Great Colossus: a bronze giant on a block, with a torch
         o.tower(0.22, 0.22, 0.78, 0.78, 5, STONE, "SNOW")
         x, y = o.at(0.5, 0.5, 6)
@@ -1363,10 +1419,12 @@ def main():
     for mask in range(16):
         sprites[f"river{mask}"] = ground(path(mask, RIVER))
         sprites[f"road{mask}"] = ground(path(mask, ROAD))
+        sprites[f"rail{mask}"] = ground(tracks(mask))
         if mask:
             sprites[f"shore{mask}"] = ground(edge(mask, SHORE, 0.10, 5))
             sprites[f"fog_edge{mask}"] = ground(edge(mask, FOG_EDGE, 0.12, 9))
     sprites["road_across"], sprites["road_down"] = link(True), link(False)
+    sprites["rail_across"], sprites["rail_down"] = rail_link(True), rail_link(False)
     for i in range(4):
         sprites[f"ocean{i}"] = ground(ocean(i))
         sprites[f"obj_forest{i}"], sprites[f"obj_hills{i}"] = forest(i), hills(i)
@@ -1376,7 +1434,7 @@ def main():
     for i in range(6): sprites[f"good{i}"] = good(i)
     for i in range(3):
         sprites[f"obj_mountain{i}"] = mountain(i)
-    for i in range(15):
+    for i in range(17):
         sprites[f"wonder{i}"] = wonder(i)
     for name, make in UNIT_SPRITES.items():
         sprites[name] = make(0)

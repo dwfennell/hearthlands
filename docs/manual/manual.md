@@ -132,12 +132,13 @@ Work the tile, or put a soldier in a fort on it, and it is yours.
 
 {sprites worker:Workers field0:Farm lumber0:Lumber mine0:Mine fishery:Fishery post:Post}
 
-- **Improve the land.** It takes {IMPROVE_TURNS} turns. Do it where people work: a marker shows the way.
-- **Or build a trading post.** {POST_TRADE} trade instead of food or production, and {POST_RIVER_TRADE} more on a river. Not at sea. You can change it later.
-- **Lay roads.** One tile takes {ROAD_TURNS} turn. Everyone goes twice as far along them, and each city earns {LINK_TRADE} trade for every city joined to it, up to {LINKS_MAX}. Rivers do the same by themselves.
-- **Build forts.** A fort takes {FORT_TURNS} turns and needs Masonry. With Feudalism it is a castle.
-- **Help in town.** One team in each city can add {HELP_PRODUCTION} production.
-- **Work by themselves.** Choose this and they find their own jobs.
+- **Improve the land.** {IMPROVE_TURNS} turns. A marker shows where people work.
+- **Or build a trading post.** {POST_TRADE} trade instead of food or production, {POST_RIVER_TRADE} more on a river. Not at sea.
+- **Lay roads.** {ROAD_TURNS} turn a tile. Everyone goes twice as far, and a city earns {LINK_TRADE} trade for each city joined to it, up to {LINKS_MAX}. Rivers count as roads.
+- **Lay railroads** with Steam. {RAIL_TURNS} turns on a road, {RAIL_BARE_TURNS} elsewhere. You go {RAIL_TIMES} times as far on unbroken track. Others find only a road, until they take its city.
+- **Build forts** with Masonry, castles with Feudalism. {FORT_TURNS} turns.
+- **Help in town**: {HELP_PRODUCTION} production, from one team in each city.
+- **Work by themselves**: they find their own jobs.
 
 ![The orders for workers](orders.png)
 

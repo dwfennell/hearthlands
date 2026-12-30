@@ -38,7 +38,7 @@
 #define AUTO_SIZE 0
 #endif
 
-typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_LATE_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_TIES, SIGHT_CROWD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME } Sight;
+typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_LATE_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_TIES, SIGHT_CROWD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME, SIGHT_RAIL } Sight;
 
 typedef struct {
     float at;               // seconds since power-on, or with SIGHTS since the last step
@@ -129,7 +129,7 @@ static const AutoStep AUTO_STEPS[] = {
     PAGES,
     {1.2f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true}, PLAY,
     REST(82, SIGHT_FORT, "castles"), LOOK(SIGHT_FORT, "fort"),
-    PLAY, REST(104, SIGHT_LATE_GOOD, "deep"), LOOK(SIGHT_LATE_GOOD, "late-good"),
+    PLAY, REST(104, SIGHT_LATE_GOOD, "deep"), LOOK(SIGHT_LATE_GOOD, "late-good"), PLAY, REST(116, SIGHT_RAIL, "steam"), LOOK(SIGHT_RAIL, "rail"),
 #ifdef AUTO_ISLANDS
     PLAY, REST(110, SIGHT_GALLEON, "fleet"), LOOK(SIGHT_GALLEON, "galleon"), PLAY, REST(130, SIGHT_IRONCLAD, "iron"), LOOK(SIGHT_IRONCLAD, "ironclad"),
 #endif
@@ -309,6 +309,12 @@ static bool auto_is(const Game *g, int what, Point at)
     case SIGHT_LATE_GOOD: return good_seen(g, 0, t) >= GOOD_LATE && !t->density && (t->seen & 1);
     case SIGHT_ROAD:                        // that leads over a corner
         return t->road && at.x + 1 < map_size && at.y + 1 < map_size && t[MAP_MAX + 1].road && !t[1].road && !t[MAP_MAX].road && !t[1].density && !t[MAP_MAX].density;
+    case SIGHT_RAIL: {                      // two in a row that nobody stands on
+        const Point on[] = {{at.x + 1, at.y}, {at.x, at.y + 1}, {at.x + 1, at.y + 1}};
+        if (!t->rail || t->density || t->improved || unit >= 0) return false;
+        for (int i = 0; i < 3; i++) if (map_inside(on[i].x, on[i].y) && g->tiles[on[i].y][on[i].x].rail && !g->tiles[on[i].y][on[i].x].density && unit_at(g, on[i]) < 0) return true;
+        return false;
+    }
     case SIGHT_POST: return t->post && t->city != NO_CITY && g->cities[t->city].owner == 0;
     case SIGHT_FORT: return (t->castle || t->fort) && (t->visible & 1) && unit < 0 && !t->density;
     case SIGHT_WONDER: for (int w = 0; w < WONDERS; w++) { Point spot; if (wonder_spot(g, w, &spot) && spot.x == at.x && spot.y == at.y) return true; } return false;

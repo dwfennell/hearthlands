@@ -138,7 +138,7 @@ int unit_add(Game *g, int type, int player, Point at)
     if (n == MAX_UNITS || !units_room(g, player)) return -1;
     bool more = n == g->unit_count;
     Point last = g->units[n].at;                    // an old unit's place, which its list knows it by
-    g->units[n] = (Unit){.at = last, .moves = UNITS[type].moves, .active = true, .type = type, .owner = player};
+    g->units[n] = (Unit){.at = last, .moves = unit_full_moves(g, type, player), .active = true, .type = type, .owner = player};
     if (more) { g->unit_count++; if (crowd_of == g) join_crowd(n, last); }
     unit_place(g, n, at);
     unit_look(g, n);
@@ -159,10 +159,23 @@ int unit_step_cost(const Game *g, int unit, Point to)
     return unit_is_boat(g->units[unit].type) ? 0 : unit_move_cost(g, to);
 }
 
-bool unit_on_road(const Game *g, int unit, Point to)
+int unit_full_moves(const Game *g, int type, int player)
 {
-    const Unit *u = &g->units[unit];
-    return path_fast(g, u->owner, u->at.x, u->at.y) && path_fast(g, u->owner, to.x, to.y);
+    return UNITS[type].moves + (unit_is_boat(type) && wonder_holder(g, W_CANAL) == player ? CANAL_MOVES : 0);
+}
+
+// Tracks must go on from tile to tile, but the owner's streets do not break them.
+static bool on_tracks(const Game *g, int player, Point from, Point to)
+{
+    bool a = path_rail(g, player, from.x, from.y), b = path_rail(g, player, to.x, to.y);
+    return (a && (b || g->tiles[to.y][to.x].density)) || (b && g->tiles[from.y][from.x].density);
+}
+
+int unit_ride(const Game *g, Unit *u, Point to, int cost)
+{
+    if (!path_fast(g, u->owner, u->at.x, u->at.y) || !path_fast(g, u->owner, to.x, to.y)) return cost;
+    if (on_tracks(g, u->owner, u->at, to)) return (u->rode = (u->rode + 1) % RAIL_TIMES) ? 0 : cost;
+    return (u->strode = !u->strode) ? 0 : cost;
 }
 
 void unit_reveal(Game *g, int player, Point around, int range)
@@ -268,11 +281,7 @@ bool unit_move(Game *g, int unit, int dx, int dy)
         next = unit_cargo(g, unit, i);
         unit_place(g, i, to);
     }
-    // Along a road or a river, every other step is free.
-    if (!afloat && !unit_is_boat(u->type) && unit_on_road(g, unit, to)) {
-        u->strode = !u->strode;
-        if (u->strode) cost = 0;
-    }
+    if (!afloat && !unit_is_boat(u->type)) cost = unit_ride(g, u, to, cost);
     unit_place(g, unit, to);
     u->moves = afloat ? 0 : u->moves - cost;
     u->acted = 1;
@@ -337,7 +346,7 @@ bool unit_keep_going(Game *g, int unit)
     while (u->moves && path_next(g, unit, field, &step))
         if (!unit_move(g, unit, step.x - u->at.x, step.y - u->at.y)) break;
     int left = field[u->at.y][u->at.x];
-    bool more = left > 0 && left != PATH_FAR && (left < start || u->moves < UNITS[u->type].moves);      // or wait for a fresh start
+    bool more = left > 0 && left != PATH_FAR && (left < start || u->moves < unit_full_moves(g, u->type, u->owner));      // or wait for a fresh start
     if (!more) u->order = ORDER_NONE;
     return more;
 }
@@ -381,18 +390,43 @@ bool unit_can_road(const Game *g, int unit)
     return can_dig(g, unit) && !t->road && !t->river;           // a river is as good as a road
 }
 
+// The nearest of a player's cities, which its new tracks belong to; or -1.
+static int nearest_city(const Game *g, int player, Point at)
+{
+    int best = -1, least = 0;
+    for (int i = 0; i < g->city_count; i++) {
+        int dx = g->cities[i].center.x - at.x, dy = g->cities[i].center.y - at.y, d = dx * dx + dy * dy;
+        if (g->cities[i].owner != player || (best >= 0 && d >= least)) continue;
+        best = i;
+        least = d;
+    }
+    return best;
+}
+
+int unit_rail_turns(const Tile *t) { return t->road ? RAIL_TURNS : RAIL_BARE_TURNS; }
+
+bool unit_can_rail(const Game *g, int unit)
+{
+    const Unit *u = &g->units[unit];
+    return can_dig(g, unit) && !g->tiles[u->at.y][u->at.x].rail && tech_known(g, u->owner, RAIL_TECH) && nearest_city(g, u->owner, u->at) >= 0;
+}
+
+// Work that keeps a team on its tile until it is done.
+static bool is_digging(int order) { return order == ORDER_IMPROVE || order == ORDER_POST || order == ORDER_ROAD || order == ORDER_RAIL || order == ORDER_FORT; }
+
 void unit_order(Game *g, int unit, Order order)
 {
     Unit *u = &g->units[unit];
     if (order == ORDER_IMPROVE && !unit_can_improve(g, unit)) return;
     if (order == ORDER_POST && !unit_can_post(g, unit)) return;
     if (order == ORDER_ROAD && !unit_can_road(g, unit)) return;
+    if (order == ORDER_RAIL && !unit_can_rail(g, unit)) return;
     if (order == ORDER_FORT && !unit_can_fort(g, unit)) return;
     if (order != u->order && order != ORDER_AUTO) g->tiles[u->at.y][u->at.x].work = 0;
     if (order == ORDER_AUTO) u->automatic = 1;
     if (order == ORDER_NONE) u->automatic = 0;
     u->order = order;
-    if (order == ORDER_IMPROVE || order == ORDER_POST || order == ORDER_ROAD || order == ORDER_FORT) u->moves = 0;
+    if (is_digging(order)) u->moves = 0;
 }
 
 // One stretch of a long road: on to the next bare tile, which is dug when the turn ends.
@@ -412,13 +446,19 @@ void unit_route(Game *g, int unit)
 static void dig(Game *g, Unit *u)
 {
     Tile *t = &g->tiles[u->at.y][u->at.x];
-    bool fort = u->order == ORDER_FORT, post = u->order == ORDER_POST, road = !fort && !post && u->order != ORDER_IMPROVE;
+    bool fort = u->order == ORDER_FORT, post = u->order == ORDER_POST, rail = u->order == ORDER_RAIL, road = u->order == ORDER_ROAD || u->order == ORDER_ROUTE;
+    int home = rail ? nearest_city(g, u->owner, u->at) : -1;
     Order after = u->order == ORDER_ROUTE ? ORDER_ROUTE : u->automatic ? ORDER_AUTO : ORDER_NONE;
-    if (t->density || (road && (t->road || t->river))) { u->order = after; return; }
-    if (++t->work < (road ? ROAD_TURNS : fort ? FORT_TURNS : IMPROVE_TURNS)) return;
+    if (t->density || (road && (t->road || t->river)) || (rail && (t->rail || home < 0))) { u->order = after; return; }
+    if (++t->work < (rail ? unit_rail_turns(t) : road ? ROAD_TURNS : fort ? FORT_TURNS : IMPROVE_TURNS)) return;
     if (road) {
         t->road = 1;
         change_add(g, CHANGE_ROAD, u->at, t->city == NO_CITY ? 0 : t->city);
+    } else if (rail) {                              // over ruins too
+        t->rail = t->road = 1;
+        t->ruins = 0;
+        t->claimed = 1 + home;
+        change_add(g, CHANGE_RAIL, u->at, t->city == NO_CITY ? 0 : t->city);
     } else if (fort) {                              // on what was a farm or a mine, if there was one
         t->fort = 1;
         t->improved = t->post = 0;
@@ -446,15 +486,15 @@ void units_refresh(Game *g)
     for (int i = 0; i < g->unit_count; i++) {
         Unit *u = &g->units[i];
         if (!u->active) continue;
-        if (u->order == ORDER_IMPROVE || u->order == ORDER_POST || u->order == ORDER_ROAD || u->order == ORDER_ROUTE || u->order == ORDER_FORT) dig(g, u);
+        if (is_digging(u->order) || u->order == ORDER_ROUTE) dig(g, u);
         if (!u->acted) {
             int heal = at_home(g, u) || g->tiles[u->at.y][u->at.x].fort ? HEAL_CITY : HEAL_FIELD;
             if (wonder_holder(g, W_HOSPITAL) == u->owner) heal *= HOSPITAL_TIMES;
             u->damage = u->damage > heal ? u->damage - heal : 0;
         }
         if (!u->damage && u->order == ORDER_SLEEP) u->order = ORDER_NONE;
-        u->acted = u->strode = 0;
-        u->moves = UNITS[u->type].moves;
+        u->acted = u->strode = u->rode = 0;
+        u->moves = unit_full_moves(g, u->type, u->owner);
     }
 }
 

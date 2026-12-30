@@ -23,8 +23,17 @@ bool path_fast(const Game *g, int player, int x, int y)
     return t->density ? g->cities[t->city].owner == player : t->road || t->river;
 }
 
+// It runs for whoever holds the city it was laid for, so tracks change hands with their city.
+bool path_rail(const Game *g, int player, int x, int y)
+{
+    const Tile *t = &g->tiles[y][x];
+    if (!t->rail) return false;
+    int city = t->density ? t->city : t->claimed - 1;
+    return city >= 0 && city < g->city_count && g->cities[city].owner == player;
+}
+
 // What it costs to enter each tile in half moves, or 0 where these units cannot go. There is a
-// closed border all around (past a smaller map everything is ocean that is not sea), so the search never has to ask where the map ends.
+// closed border all around (a railroad counts as a road here, so ways along one are never longer than they say; past a smaller map everything is ocean that is not sea), so the search never has to ask where the map ends.
 #define WIDE (MAP_MAX + 2)
 #define AT(x, y) (((y) + 1) * WIDE + (x) + 1)
 #define FAST 8                      // added to that on roads, rivers and streets
@@ -183,12 +192,13 @@ bool path_next(const Game *g, int unit, PathField field, Point *step)
 {
     const Unit *u = &g->units[unit];
     int best = field[u->at.y][u->at.x];
-    bool found = false;
+    bool found = false, rail = false;
     for (int v = -1; v <= 1; v++)
         for (int w = -1; w <= 1; w++) {
             Point to = {u->at.x + w, u->at.y + v};
-            if ((!w && !v) || !map_inside(to.x, to.y) || field[to.y][to.x] >= best || !unit_can_step(g, unit, to)) continue;
+            if ((!w && !v) || !map_inside(to.x, to.y) || field[to.y][to.x] > best || (field[to.y][to.x] == best && (!found || rail || !path_rail(g, u->owner, to.x, to.y))) || !unit_can_step(g, unit, to)) continue;
             best = field[to.y][to.x];
+            rail = path_rail(g, u->owner, to.x, to.y);        // of two ways as long, the one with tracks
             *step = to;
             found = true;
         }

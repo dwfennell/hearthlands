@@ -168,7 +168,7 @@ static void look(const Game *g)
         // A galley may be full of soldiers.
         int power = unit_capacity(u->type) ? 10 : UNITS[u->type].attack;
         ai.sea_foes |= unit_is_boat(u->type);
-        int reach = UNITS[u->type].moves + 1, attack = power * (HEALTH - u->damage / 2) / HEALTH;
+        int reach = unit_full_moves(g, u->type, u->owner) + 1, attack = power * (HEALTH - u->damage / 2) / HEALTH;
         for (int y = u->at.y - reach; y <= u->at.y + reach; y++)
             for (int x = u->at.x - reach; x <= u->at.x + reach; x++)
                 if (map_inside(x, y)) ai.danger[y][x] += attack;
@@ -905,6 +905,8 @@ static int wonder_worth(const Game *g, int city, int wonder)
     case W_HALL: return worth - 16;                         // they rarely change
     case W_CHARTER: return g->players[c->owner].government == GOV_CHIEFDOM ? 0 : worth;
     case W_ARMORY: return worth - 10 + n->war * 2 + (g->players[c->owner].government == GOV_REPUBLIC ? 8 : 0);
+    case W_CANAL: return g->world != WORLD_LAND ? worth : worth - 35;
+    case W_DAM: return worth + n->expand;
     case WONDERS: break;
     }
     return 0;
@@ -1391,10 +1393,10 @@ static bool work(Game *g, int unit)
 {
     static Point goals[MAP_MAX * MAP_MAX];
     Unit *u = &g->units[unit];
-    if (u->order == ORDER_IMPROVE || u->order == ORDER_POST || u->order == ORDER_ROAD || u->order == ORDER_FORT || !u->moves) return false;
+    if (u->order == ORDER_IMPROVE || u->order == ORDER_POST || u->order == ORDER_ROAD || u->order == ORDER_RAIL || u->order == ORDER_FORT || !u->moves) return false;
     if (enemy_near(g, u->owner, u->at, 3)) return go_home(g, unit);
-    if (road_wanted(u->at.x, u->at.y) && unit_can_road(g, unit)) {
-        unit_order(g, unit, ORDER_ROAD);
+    if (road_wanted(u->at.x, u->at.y) && (roads_want_rail() ? unit_can_rail(g, unit) : unit_can_road(g, unit))) {
+        unit_order(g, unit, roads_want_rail() ? ORDER_RAIL : ORDER_ROAD);
         return false;
     }
     if (wants_work(g, u->owner, u->at.x, u->at.y) && unit_can_improve(g, unit)) {
