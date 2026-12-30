@@ -38,7 +38,7 @@
 #define AUTO_SIZE 0
 #endif
 
-typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_TIES, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME } Sight;
+typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_TIES, SIGHT_CROWD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME } Sight;
 
 typedef struct {
     float at;               // seconds since power-on, or with SIGHTS since the last step
@@ -113,7 +113,8 @@ static const AutoStep AUTO_STEPS[] = {
     {2, "begin", .start = true},
     {1.5f, "robot", .robot = 1, .mash = true},
 #ifdef AUTO_MENUS                       // "MENUS=1" as well: only the menu
-    REST(70, 0, "menus"), {0.3f, "ties", .find = SIGHT_TIES}, {0.8f, "demand", .shot = true}, {0.4f, "refuse", .b = true}, {0.6f, "close", .b = true}, {0.4f, "close", .b = true}, {0.4f, "close", .b = true}, {0.5f, "menu", .l = true}, {0.6f, "game-menu", .shot = true}, {1, "still"}, PAGES, {0.5f, "done"},
+    REST(70, 0, "menus"), {0.3f, "ties", .find = SIGHT_TIES}, {0.8f, "demand", .shot = true}, {0.4f, "refuse", .b = true}, {0.6f, "close", .b = true}, {0.4f, "close", .b = true}, {0.4f, "close", .b = true}, {0.5f, "menu", .l = true}, {0.6f, "game-menu", .shot = true}, {1, "still"}, PAGES,
+    {1.2f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true}, {0.5f, "crowd", .find = SIGHT_CROWD}, {0.5f, "orders", .a = true}, {0.6f, "too-close", .shot = true}, {0.5f, "done"},
 #else
     REST(1, SIGHT_VILLAGE, "early"), LOOK(SIGHT_VILLAGE, "village"), PLAY,
     REST(5, SIGHT_CAMP, "camps"), LOOK(SIGHT_CAMP, "camp"), PLAY,
@@ -331,6 +332,22 @@ static void autoplay_look(Game *g, Player *p)
         ties_warm(g, 1, 0, -3), ties_warm(g, 2, 0, 15);
         ties_demand(g, 1, 0);
         p->selected = -1, p->plan = (Plan){0}, p->screen = SCREEN_MAP, auto_find = 0;
+        return;
+    }
+    if (auto_find == SIGHT_CROWD) {                  // our settlers, a little too close to someone else's city
+        p->selected = -1;
+        for (int y = 1; y < map_size - 1; y++)
+            for (int x = 1; x < map_size - 1; x++) {
+                Point at = {x, y};
+                if (p->selected >= 0 || !map_buildable(g, x, y) || unit_at(g, at) >= 0 || ties_crowds(g, 0, at) != 1 << 2) continue;
+                int unit = unit_add(g, U_SETTLER, 0, at);
+                if (unit < 0) continue;
+                if (!unit_can_found(g, unit)) { g->units[unit].active = false; continue; }
+                g->units[unit].moves = UNITS[U_SETTLER].moves;
+                p->selected = unit, p->plan = (Plan){0}, p->screen = SCREEN_MAP;
+                focus_set(&p->focus, at);
+            }
+        auto_find = 0;
         return;
     }
     Point home = p->focus.cursor, best = home;

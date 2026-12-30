@@ -235,6 +235,47 @@ static void gold_or_war(void)
     }
 }
 
+// The settlers say so first, and what they think of it wears off.
+static void settling_too_close_annoys(void)
+{
+    for (int away = CROWD_TILES - 1; away <= CROWD_TILES; away++) {
+        feels(1);
+        int unit = put(U_SETTLER, 0, 18, 20 + away);            // 1 lives at 18, 20
+        bool close = away < CROWD_TILES;
+        p.selected = unit;
+        press((Input){.a = true});
+        CHECK(p.screen == SCREEN_ORDERS && line_with("Found a city") == p.menu.at);
+        CHECK_MSG(!!strstr(p.menu.note, "Too close") == close, "%d away: %s", away, p.menu.note);
+        CHECK(unit_found(&g, unit) >= 0);
+        CHECK(ties_feeling(&g, 1, 0) == (close ? 1 - CROWD_GRUDGE : 1));
+        CHECK(!strcmp(ties_reason(&g, 1, 0), "You settled too close.") == close);
+    }
+    for (int hidden = 0; hidden < 2; hidden++) {                // nobody can keep away from a city they do not know, or from strangers
+        feels(1);
+        if (hidden) g.tiles[20][18].seen &= ~1;
+        else g.players[0].relation[1] = g.players[1].relation[0] = UNMET;
+        int before = ties_feeling(&g, 1, 0);
+        settle_at(0, 18, 25);
+        CHECK(ties_feeling(&g, 1, 0) == before);
+    }
+    feels(1);                                                   // who was there first has done nothing wrong
+    ties_warm(&g, 1, 0, -4);
+    settle_at(1, 10, 25);
+    CHECK(strcmp(ties_reason(&g, 1, 0), "You settled too close."));
+}
+
+// The longest name still fits in the bar.
+static void the_warning_fits(void)
+{
+    for (int people = 0; people < PEOPLES; people++) {
+        feels(1);
+        g.players[1].people = 1 + people;
+        p.selected = put(U_SETTLER, 0, 18, 24);
+        press((Input){.a = true});
+        CHECK_MSG(strstr(p.menu.note, "They will mind."), "%s", p.menu.note);
+    }
+}
+
 static void raiders_do_not_ask(void)
 {
     feels(-3);
@@ -390,7 +431,7 @@ int main(void)
     RUN(who_is_losing_takes_peace_for_nothing); RUN(a_friend_joins_a_war); RUN(friends_have_reasons_to_refuse); RUN(words_fit_in_the_talk); RUN(one_war_at_a_time);
     RUN(only_asks_what_makes_sense); RUN(asking_is_free); RUN(a_rival_has_a_card);
     RUN(rivals_drop_a_quarrel_to_stop_the_exhibition); RUN(a_long_peace_does_not_last);
-    RUN(gifts_win_friends); RUN(allies_stand_together); RUN(friends_never_attack); RUN(gold_or_war); RUN(raiders_do_not_ask);
+    RUN(gifts_win_friends); RUN(allies_stand_together); RUN(friends_never_attack); RUN(gold_or_war); RUN(raiders_do_not_ask); RUN(settling_too_close_annoys); RUN(the_warning_fits);
     RUN(a_rival_may_offer_an_alliance); RUN(feelings_differ_and_fade);
     return FINISH();
 }

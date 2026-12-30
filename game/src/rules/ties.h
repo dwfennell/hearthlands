@@ -24,6 +24,9 @@ bool ties_ally_allowed(const Game *g, int a, int b);            // at peace, and
 void ties_ally_make(Game *g, int a, int b);
 void ties_ally_end(Game *g, int by, int with);                  // a treaty follows
 
+int  ties_crowds(const Game *g, int founder, Point at);         // who would not like a new city there, as bits
+void ties_founded(Game *g, int founder, Point at);              // and now it stands
+
 // A rival that would like a war may ask a person for gold first.
 bool ties_demands(const Game *g, int rival, int person);
 void ties_demand(Game *g, int rival, int person);

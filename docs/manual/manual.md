@@ -318,7 +318,7 @@ You are at peace with everyone you meet. For {TRUCE_TURNS} turns after that, or 
 - **Ask to join a war.** They may, if they have none of their own and you are strong together.
 - **Declare war.** On anyone, once the treaty has run out.
 
-**Feelings** run from hostile to friendly, and differ in every game. Gifts and a shared enemy help. Attacks, refusals and an army near their cities hurt, and so does being close to winning. *Someone friendly never attacks you.*
+**Feelings** run from hostile to friendly, and differ in every game. Gifts and a shared enemy help. Attacks, refusals, an army near their cities, or a new city less than {CROWD_TILES} tiles from theirs all hurt, and so does being close to winning. *Someone friendly never attacks you.*
 
 **A demand for gold** often comes before a war. Pay for a new treaty, or refuse and risk it. They may not dare if you look strong. Ashfolk never ask.
 

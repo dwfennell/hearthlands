@@ -178,7 +178,13 @@ static void describe_order(Menu *m, const Game *g, int unit)
     if (value >= DO_TRIP) { if (value - DO_TRIP < m->trip_count) describe_trip(m, g, unit, &m->trips[value - DO_TRIP]); return; }
     switch ((UnitAction)value) {
     case DO_FOUND:
-        if (line->on) SAY(m->note, "A new city, right here.");
+        if (line->on) {
+            int who = ties_crowds(g, u->owner, u->at), one = 0;
+            while (who && !(who >> one & 1)) one++;
+            if (!who) SAY(m->note, "A new city, right here.");
+            else if (who & (who - 1)) SAY(m->note, "Too close for your neighbors. They will mind.");
+            else SAY(m->note, "Too close for the %s. They will mind.", player_name(g, one));
+        }
         else SAY(m->note, "Needs open land, %d tiles from other cities.", CITY_SPACING);
         break;
     case DO_IMPROVE: case DO_POST:

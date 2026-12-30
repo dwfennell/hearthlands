@@ -1,5 +1,6 @@
 #include "ties.h"
 
+#include <stdlib.h>
 #include "ai.h"
 #include "players.h"
 #include "rules.h"
@@ -43,6 +44,39 @@ static bool same_enemy(const Game *g, int a, int b)
     return false;
 }
 
+static int apart(Point a, Point b)
+{
+    int dx = abs(a.x - b.x), dy = abs(a.y - b.y);
+    return dx > dy ? dx : dy;
+}
+
+// Only cities the founder has seen count: nobody can keep away from what they do not know of.
+int ties_crowds(const Game *g, int founder, Point at)
+{
+    int who = 0;
+    for (int i = 0; i < g->city_count; i++) {
+        const City *c = &g->cities[i];
+        if (c->owner == founder || c->owner >= g->player_count || g->players[founder].relation[c->owner] == UNMET) continue;
+        if (g->tiles[c->center.y][c->center.x].seen >> founder & 1 && apart(c->center, at) < CROWD_TILES) who |= 1 << c->owner;
+    }
+    return who;
+}
+
+void ties_founded(Game *g, int founder, Point at)
+{
+    int who = ties_crowds(g, founder, at);
+    for (int o = 0; o < g->player_count; o++) if (who >> o & 1) ties_warm(g, o, founder, -CROWD_GRUDGE);
+}
+
+// Does a city that `about` founded stand too close to an older one of theirs?
+static bool crowded(const Game *g, int player, int about)
+{
+    for (int i = 0; i < g->city_count; i++)
+        for (int j = i + 1; j < g->city_count && g->cities[i].owner == player; j++)
+            if (g->cities[j].owner == about && g->cities[j].name / 16 == about && apart(g->cities[i].center, g->cities[j].center) < CROWD_TILES) return true;
+    return false;
+}
+
 static bool uneasy(const Game *g, int player, int about) { return g->players[player].wary >> about & 1 && !ties_allied(g, player, about); }
 
 static bool feared(const Game *g, int about)
@@ -74,7 +108,7 @@ const char *ties_reason(const Game *g, int player, int about)
     int deeds = warmth(g, player, about), taste = liking(g, player, about);
     if (uneasy(g, player, about)) return "Your army is too near.";
     if (feared(g, about)) return "They fear you will win.";
-    if (deeds < 0 && deeds <= taste) return "They have a grudge.";
+    if (deeds < 0 && deeds <= taste) return crowded(g, player, about) ? "You settled too close." : "They have a grudge.";
     if (ties_feeling(g, player, about) < COOL_BELOW) return "They distrust you.";
     if (same_enemy(g, player, about)) return "You share an enemy.";
     if (deeds > 0 && deeds >= taste) return "They are grateful.";

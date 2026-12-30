@@ -250,6 +250,8 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 #define DEMAND_GOLD 20              // and one more for each turn of the game, or whatever there is
 #define REFUSED_GRUDGE 2
 #define LEFT_GRUDGE 3               // for ending an alliance
+#define CROWD_TILES 7               // a new city closer than this to one of theirs is too close
+#define CROWD_GRUDGE 3
 #define WAR_GRUDGE 4                // for declaring war, on them or on their ally
 #define PEACE_SOONEST 8             // turns before a rival at war ends it for nothing
 #define TRUCE_TURNS 10              // no new war sooner than this after peace or meeting

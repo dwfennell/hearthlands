@@ -9,6 +9,7 @@
 #include "players.h"
 #include "roads.h"
 #include "rules.h"
+#include "ties.h"
 #include "wild.h"
 
 bool unit_is_civilian(int type) { return type == U_SETTLER || type == U_WORKER || type == U_GREAT || type == U_CARAVAN; }
@@ -300,6 +301,7 @@ int unit_found(Game *g, int unit)
     t->worked = t->ruins = t->improved = t->post = t->work = t->fort = t->castle = 0;
     t->claimed = ++g->claims;
     u->active = false;
+    ties_founded(g, u->owner, u->at);
     event_add(g, (Event){.kind = EVENT_FOUNDED, .who = u->owner, .other = NOBODY, .what = city, .at = u->at});
     city_assign_workers(g);
     return city;
