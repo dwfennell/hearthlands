@@ -19,7 +19,8 @@ typedef struct {
 
 typedef enum {
     SCREEN_MAP, SCREEN_ORDERS, SCREEN_CITY, SCREEN_RESEARCH, SCREEN_GAME, SCREEN_RIVALS, SCREEN_CITIES, SCREEN_HELP,
-    SCREEN_GOTO, SCREEN_LETTER, SCREEN_DISBAND, SCREEN_ENDING, SCREEN_WONDERS, SCREEN_GOVERNMENT
+    SCREEN_GOTO, SCREEN_LETTER, SCREEN_DISBAND, SCREEN_ENDING, SCREEN_WONDERS, SCREEN_GOVERNMENT,
+    SCREEN_TALK                 // with one rival, from the list of them
 } Screen;
 
 // Where the chosen unit would go: the stick points, and A does it.
@@ -48,6 +49,8 @@ typedef struct {
     bool ended;                 // the ending has been shown
     uint8_t screen;
     int city, offer;            // the city or the player that a screen is about; offer: -1 if none
+    int talk;                   // whom SCREEN_TALK is with
+    int speaker;                // whose picture a letter shows, or -1
     Menu menu;
     char letter[2][MENU_WIDTH + 2];     // a message that waits for an answer
     char learned[MENU_WIDTH + 2];
@@ -69,6 +72,7 @@ void player_hear(Player *p, const Game *g, int player);              // notes th
 void player_news(Player *p, const Game *g);                         // before a turn: hears, then tells what happened
 void player_tell(Player *p, const char *message);                   // adds a line to the news
 #define BOOK_TABS 6
+#define RIVALS_TAB 3                                                // counted from 1, as in Menu
 const char *book_tab(int tab);                                      // the names along the top of the menu
 const Menu *player_menu(const Player *p);                           // NULL if only the map is open
 

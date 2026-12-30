@@ -390,6 +390,7 @@ static void update_menu(Player *p, Game *g)
     case SCREEN_RESEARCH: menu_research(m, g, p->learned); break;
     case SCREEN_GAME: menu_game(m, g); break;
     case SCREEN_RIVALS: menu_rivals(m, g); break;
+    case SCREEN_TALK: menu_talk(m, g, p->talk); break;
     case SCREEN_CITIES: menu_cities(m, g); break;
     case SCREEN_WONDERS: menu_wonders(m, g); break;
     case SCREEN_GOVERNMENT: menu_government(m, g); break;
@@ -399,7 +400,7 @@ static void update_menu(Player *p, Game *g)
         menu_clear(m, p->letter[0]);
         SAY(m->info[0], "%s", p->letter[1]);
         SAY(m->foot, p->offer >= 0 ? "A:accept  B:refuse" : "A:go on");
-        if (p->offer >= 0) m->team = p->offer;
+        if (p->speaker >= 0) m->team = p->speaker;
         break;
     case SCREEN_DISBAND:
         menu_clear(m, "Disband them?");
@@ -416,24 +417,49 @@ static void write_letter(Player *p, int offer, const char *title, const char *te
 {
     SAY(p->letter[0], "%s", title);
     SAY(p->letter[1], "%s", text);
-    p->offer = offer;
+    p->offer = p->speaker = offer;
     open_screen(p, SCREEN_LETTER);
 }
 
-static void choose_rival(Player *p, Game *g, int other)
+static void talk_peace(Player *p, Game *g, int other)
 {
     char text[MENU_WIDTH + 2];
-    if (at_war(g, g->now, other)) {
-        bool person = g->players[other].human, yes = (g->players[other].offers >> g->now & 1) || (!person && ai_accepts_peace(g, other, g->now));
-        if (yes) peace_make(g, g->now, other);
-        else if (person) g->players[g->now].offers |= 1 << other;
-        SAY(text, yes ? "%s accept. The war is over." : person ? "%s will hear it on their turn." : "%s refuse. The war goes on.", player_name(g, other));
-        write_letter(p, -1, "Your offer of peace", text);
-    } else if (war_allowed(g, g->now, other)) {
+    bool person = g->players[other].human;
+    int price = g->players[other].offers >> g->now & 1 ? 0 : person ? PEACE_NEVER : ai_peace_price(g, other, g->now);
+    if (price != PEACE_NEVER) peace_buy(g, g->now, other, price);
+    else if (person) g->players[g->now].offers |= 1 << other;
+    SAY(text, !at_war(g, g->now, other) ? "The %s accept. The war is over." : person ? "The %s will hear it on their turn." : "The %s refuse. The war goes on.", player_name(g, other));
+    write_letter(p, -1, "Your offer of peace", text);
+    p->speaker = other;
+}
+
+static void talk_join(Player *p, Game *g, int other, int foe)
+{
+    static const char *SAYS[JOIN_ANSWERS] = {
+        [JOIN_YES] = "We will fight the %s with you.", [JOIN_STRANGERS] = "We have never met the %s.",
+        [JOIN_BUSY] = "We have a war of our own.", [JOIN_TREATY] = "We have a treaty with the %s.",
+        [JOIN_WARY] = "Take your army from our border first.", [JOIN_FAR] = "We cannot reach the %s.",
+        [JOIN_WEAK] = "The %s are too strong for us both.", [JOIN_NO] = "We have no quarrel with the %s."};
+    char title[MENU_WIDTH + 2], text[MENU_WIDTH + 2];
+    JoinAnswer answer = ai_joins_war(g, other, g->now, foe);
+    if (answer == JOIN_YES) war_declare(g, other, foe);
+    SAY(title, "The %s answer", player_name(g, other));
+    SAY(text, SAYS[answer], player_name(g, foe));
+    write_letter(p, -1, title, text);
+    p->speaker = other;
+}
+
+static void talk(Player *p, Game *g, int value)
+{
+    int other = p->talk;
+    if (value == TALK_PEACE) talk_peace(p, g, other);
+    else if (value == TALK_WAR && war_allowed(g, g->now, other)) {
+        char text[MENU_WIDTH + 2];
         war_declare(g, g->now, other);
         SAY(text, "You are now at war with the %s.", player_name(g, other));
         write_letter(p, -1, "War!", text);
-    }
+        p->speaker = other;
+    } else if (value >= TALK_JOIN) talk_join(p, g, other, value - TALK_JOIN);
 }
 
 static void choose(Player *p, Game *g)
@@ -452,7 +478,8 @@ static void choose(Player *p, Game *g)
         p->learned[0] = 0;
         p->screen = SCREEN_MAP;
         break;
-    case SCREEN_RIVALS: if (value >= 0) choose_rival(p, g, value); break;
+    case SCREEN_RIVALS: if (value >= 0) { p->talk = value; open_screen(p, SCREEN_TALK); } break;
+    case SCREEN_TALK: if (value >= 0) talk(p, g, value); break;
     case SCREEN_CITIES: if (value >= 0) open_city(p, g, value); break;
     case SCREEN_GAME:
         if (value == GAME_FOCUS) {
@@ -494,6 +521,11 @@ static void back(Player *p, Game *g)
     p->offer = -1;
     p->learned[0] = 0;
     if (p->screen == SCREEN_RESEARCH && p->from_book) open_screen(p, SCREEN_GAME);
+    else if (p->screen == SCREEN_TALK) {                // back to the same line of the list
+        open_screen(p, SCREEN_RIVALS);
+        menu_rivals(&p->menu, g);
+        for (int i = 0; i < p->menu.count; i++) if (p->menu.lines[i].value == p->talk) p->menu.at = i;
+    }
     else p->screen = SCREEN_MAP;
 }
 

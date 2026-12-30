@@ -89,8 +89,18 @@ static const AutoStep AUTO_STEPS[] = {
 #define LOOK(what, name) {0.3f, "look", .find = what}, {1.2f, name, .shot = true}, {1.5f, "looked"}
 #define RIGHT {0.2f, "right", .dir = {1, 0}}, {0.08f, "stop"}
 #define DOWN {0.2f, "down", .dir = {0, 1}}, {0.08f, "stop"}
+// With "MENUS=1", talks to the first two rivals on the way, and hears what they say.
+#ifdef AUTO_MENUS
+#define TO_RIVALS {0.5f, "menu", .l = true}, {0.4f, "still"}, RIGHT, {0.3f, "still"}, RIGHT, {0.4f, "still"}
+#define TALKS {0.3f, "talk", .a = true}, {0.8f, "talk-1", .shot = true}, {0.4f, "say", .a = true}, {0.8f, "answer-1", .shot = true}, {0.4f, "close", .b = true}, {0.4f, "close", .b = true}, {0.4f, "close", .b = true}, \
+    TO_RIVALS, DOWN, {0.6f, "rival-list-2", .shot = true}, {0.4f, "talk", .a = true}, {0.8f, "talk-2", .shot = true}, {0.4f, "say", .a = true}, {0.8f, "answer-2", .shot = true}, {0.4f, "close", .b = true}, {0.4f, "close", .b = true}, {0.4f, "close", .b = true}, \
+    TO_RIVALS, DOWN, DOWN, {0.4f, "talk", .a = true}, {0.8f, "talk-3", .shot = true}, {0.4f, "say", .a = true}, {0.8f, "answer-3", .shot = true}, {0.4f, "close", .b = true}, {0.4f, "close", .b = true}, {0.4f, "close", .b = true}, \
+    TO_RIVALS, DOWN, {0.4f, "talk", .a = true}, {0.8f, "talk-4", .shot = true}, {0.4f, "close", .b = true}, {0.4f, "still"},
+#else
+#define TALKS
+#endif
 // Through every page of the menu, from the first.
-#define PAGES RIGHT, {0.6f, "city-list", .shot = true}, {0.4f, "still"}, RIGHT, {0.6f, "rival-list", .shot = true}, {0.4f, "still"}, \
+#define PAGES RIGHT, {0.6f, "city-list", .shot = true}, {0.4f, "still"}, RIGHT, {0.6f, "rival-list", .shot = true}, {0.4f, "still"}, TALKS \
     RIGHT, {0.6f, "wonder-list", .shot = true}, {0.4f, "still"}, RIGHT, {0.6f, "rule", .shot = true}, {0.4f, "still"}, RIGHT, {0.6f, "help", .shot = true}, {0.4f, "still"}, \
     DOWN, {0.6f, "help-winning", .shot = true}, {0.4f, "still"}, DOWN, DOWN, DOWN, {0.6f, "help-land", .shot = true}, {0.4f, "still"}, \
     DOWN, DOWN, DOWN, DOWN, DOWN, {0.6f, "help-buttons", .shot = true}
@@ -101,7 +111,7 @@ static const AutoStep AUTO_STEPS[] = {
     {2, "begin", .start = true},
     {1.5f, "robot", .robot = 1, .mash = true},
 #ifdef AUTO_MENUS                       // "MENUS=1" as well: only the menu
-    REST(40, 0, "menus"), {0.5f, "menu", .l = true}, {0.6f, "game-menu", .shot = true}, {1, "still"}, PAGES, {0.5f, "done"},
+    REST(70, 0, "menus"), {0.5f, "menu", .l = true}, {0.6f, "game-menu", .shot = true}, {1, "still"}, PAGES, {0.5f, "done"},
 #else
     REST(1, SIGHT_VILLAGE, "early"), LOOK(SIGHT_VILLAGE, "village"), PLAY,
     REST(5, SIGHT_CAMP, "camps"), LOOK(SIGHT_CAMP, "camp"), PLAY,

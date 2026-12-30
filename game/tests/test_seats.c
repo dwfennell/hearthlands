@@ -137,6 +137,8 @@ static void peace_needs_the_other_person(void)
     player_update(now(), &g, (Input){0}, 0.02f);
     CHECK(now()->menu.count == 1 && menu_value(&now()->menu) == 1);
     player_update(now(), &g, (Input){.a = true}, 0.02f);
+    CHECK(now()->screen == SCREEN_TALK && strstr(now()->menu.lines[0].text, "Offer peace"));
+    player_update(now(), &g, (Input){.a = true}, 0.02f);
     CHECK(at_war(&g, 0, 1) && now()->screen == SCREEN_LETTER);
     player_update(now(), &g, (Input){.a = true}, 0.02f);
     seats_end_turn(&s, &g);
@@ -165,6 +167,7 @@ static void peace_can_be_refused(void)
     now()->screen = SCREEN_RIVALS;
     player_update(now(), &g, (Input){0}, 0.02f);
     CHECK(menu_value(&now()->menu) == 0);
+    player_update(now(), &g, (Input){.a = true}, 0.02f);
     player_update(now(), &g, (Input){.a = true}, 0.02f);
     CHECK(g.players[1].offers == 1);
 }

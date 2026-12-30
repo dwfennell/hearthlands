@@ -1,0 +1,229 @@
+// Gold for peace, and friends who join a war.
+#include "world.h"
+#include "../src/view/names.h"
+#include "../src/view/player.h"
+#include "../src/view/rival_card.h"
+
+static Player p;
+
+// Three players in a row on one meadow. You (0) are at war with 2; 1 is at peace with both.
+static void three(int mine, int friends, int foes)
+{
+    world();
+    g.player_count = 3;
+    g.turn = 60;
+    g.players[2] = g.players[1];
+    for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) if (i != j) { g.players[i].relation[j] = PEACE; g.players[i].since[j] = 30; }
+    g.players[0].relation[2] = g.players[2].relation[0] = WAR;
+    g.players[0].since[2] = g.players[2].since[0] = 10;
+    for (int i = 0; i < 3; i++) g.players[i].nature = STONEKIN;
+    for (int i = 0; i < 3; i++) settle_at(i, 10 + i * 8, 20);
+    for (int i = 0; i < mine; i++) put(U_SWORDSMAN, 0, 4 + i, 30);
+    for (int i = 0; i < friends; i++) put(U_SWORDSMAN, 1, 14 + i, 30);
+    for (int i = 0; i < foes; i++) put(U_SWORDSMAN, 2, 24 + i, 30);
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].seen = 7;
+    player_start(&p, &g);
+    p.screen = SCREEN_MAP;
+}
+
+static void press(Input in) { player_update(&p, &g, in, 1 / 60.0f); for (int i = 0; i < 10; i++) player_update(&p, &g, (Input){0}, 1 / 60.0f); }
+
+static void talk_to(int who)
+{
+    p.screen = SCREEN_RIVALS;
+    press((Input){0});
+    for (int i = 0; i < 4 && menu_value(&p.menu) != who; i++) press((Input){.dir = {0, 1}});
+    press((Input){.a = true});
+}
+
+static int line_with(const char *text)
+{
+    for (int i = 0; i < p.menu.count; i++) if (strstr(p.menu.lines[i].text, text)) return i;
+    return -1;
+}
+
+static void choose_line(const char *text)
+{
+    int at = line_with(text);
+    CHECK_MSG(at >= 0, "no line with %s", text);
+    for (int i = 0; i < MENU_LINES && p.menu.at != at; i++) press((Input){.dir = {0, 1}});
+    press((Input){.a = true});
+}
+
+// Who is winning wants more for peace, and who is losing wants nothing.
+static void peace_has_a_price(void)
+{
+    three(8, 0, 1);
+    CHECK(ai_accepts_peace(&g, 2, 0) && ai_peace_price(&g, 2, 0) == 0);
+    three(4, 0, 6);
+    int near = ai_peace_price(&g, 2, 0);
+    three(2, 0, 8);
+    int far = ai_peace_price(&g, 2, 0);
+    CHECK_MSG(near > 0 && far > near && near % 10 == 0 && far % 10 == 0, "%d and %d", near, far);
+}
+
+static void a_new_war_costs_more_to_end(void)
+{
+    three(4, 0, 6);
+    int old = ai_peace_price(&g, 2, 0);
+    g.players[0].since[2] = g.players[2].since[0] = 0;
+    CHECK(ai_peace_price(&g, 2, 0) > old);
+    three(8, 0, 1);
+    g.players[0].since[2] = g.players[2].since[0] = 0;
+    CHECK(ai_peace_price(&g, 2, 0) > 0);                    // even who is losing
+}
+
+// Nobody sells peace to someone about to win.
+static void the_leader_cannot_buy_peace(void)
+{
+    three(2, 0, 8);
+    g.cities[0].item = ITEM_BUILDING(B_EXHIBITION);
+    CHECK(ai_peace_price(&g, 2, 0) == PEACE_NEVER);
+    g.players[0].gold = 9999;
+    talk_to(2);
+    CHECK(line_with("peace") >= 0 && !p.menu.lines[line_with("peace")].on);
+}
+
+static void peace_can_be_bought(void)
+{
+    three(4, 0, 6);
+    int price = ai_peace_price(&g, 2, 0);
+    g.players[0].gold = price - 1;
+    talk_to(2);
+    CHECK(p.screen == SCREEN_TALK && line_with("peace") >= 0 && !p.menu.lines[line_with("peace")].on);
+    g.players[0].gold = price + 5;
+    int theirs = g.players[2].gold;
+    choose_line("peace");
+    CHECK(!at_war(&g, 0, 2) && g.players[0].gold == 5 && g.players[2].gold == theirs + price);
+    CHECK(!war_allowed(&g, 2, 0));                          // the usual truce
+    CHECK(p.screen == SCREEN_LETTER);
+}
+
+static void who_is_losing_takes_peace_for_nothing(void)
+{
+    three(8, 0, 1);
+    int gold = g.players[0].gold;
+    talk_to(2);
+    choose_line("peace");
+    CHECK(!at_war(&g, 0, 2) && g.players[0].gold == gold);
+}
+
+static void a_friend_joins_a_war(void)
+{
+    three(6, 6, 5);
+    CHECK(ai_joins_war(&g, 1, 0, 2) == JOIN_YES);
+    talk_to(1);
+    CHECK(line_with("Declare war") >= 0);
+    choose_line("join");
+    CHECK(at_war(&g, 1, 2) && !at_war(&g, 0, 1) && p.screen == SCREEN_LETTER);
+}
+
+static void friends_have_reasons_to_refuse(void)
+{
+    three(6, 6, 5);
+    g.players[1].wary = 1;
+    CHECK(ai_joins_war(&g, 1, 0, 2) == JOIN_WARY);
+    three(1, 1, 12);
+    CHECK(ai_joins_war(&g, 1, 0, 2) == JOIN_WEAK);
+    three(6, 6, 5);
+    g.players[1].since[2] = g.players[2].since[1] = 2;
+    CHECK(ai_joins_war(&g, 1, 0, 2) == JOIN_TREATY);
+    g.players[1].relation[2] = g.players[2].relation[1] = UNMET;
+    CHECK(ai_joins_war(&g, 1, 0, 2) == JOIN_STRANGERS);
+    three(6, 6, 5);
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].seen = 1;
+    CHECK(ai_joins_war(&g, 1, 0, 2) == JOIN_FAR);           // it does not know where they live
+    talk_to(1);
+    choose_line("join");
+    CHECK(!at_war(&g, 1, 2) && p.screen == SCREEN_LETTER && p.letter[1][0]);
+}
+
+// Every line of a talk fits in its frame, whoever it is about.
+static void words_fit_in_the_talk(void)
+{
+    for (int who = 0; who < PEOPLES; who++) {
+        three(6, 6, 5);
+        g.players[1].nature = g.players[2].nature = who;
+        for (int other = 1; other <= 2; other++) {
+            talk_to(other);
+            CHECK(p.menu.count > 0 && strlen(p.menu.note) <= TALK_WIDTH);
+            for (int i = 0; i < p.menu.count; i++) {
+                const char *text = p.menu.lines[i].text, *second = strchr(text, '\t');
+                int wide = second ? p.menu.column + (int)strlen(second + 1) : (int)strlen(text);
+                CHECK_MSG(wide <= TALK_WIDTH, "%d letters: %s", wide, text);
+            }
+        }
+    }
+}
+
+static void one_war_at_a_time(void)
+{
+    three(6, 6, 5);
+    g.player_count = 4;
+    g.players[3] = g.players[1];
+    g.players[3].human = 0;
+    g.players[1].relation[3] = g.players[3].relation[1] = WAR;
+    CHECK(ai_joins_war(&g, 1, 0, 2) == JOIN_BUSY);
+    for (int i = 0; i < 3; i++) g.players[3].relation[i] = g.players[i].relation[3] = i == 1 ? WAR : PEACE;
+    talk_to(1);
+    CHECK(rival_wars(&g, 1) == 1 && line_with("join") >= 0 && !p.menu.lines[line_with("join")].on);
+}
+
+// Only enemies of yours whom they do not fight already.
+static void only_asks_what_makes_sense(void)
+{
+    three(6, 6, 5);
+    g.players[0].relation[2] = g.players[2].relation[0] = PEACE;
+    talk_to(1);
+    CHECK(line_with("join") < 0 && line_with("Declare war") >= 0);
+    three(6, 6, 5);
+    g.players[1].relation[2] = g.players[2].relation[1] = WAR;
+    talk_to(1);
+    CHECK(line_with("join") < 0);
+    press((Input){.b = true});
+    CHECK(p.screen == SCREEN_RIVALS && menu_value(&p.menu) == 1);
+}
+
+// Asking changes nothing by itself, and does not disturb what rivals do.
+static void asking_is_free(void)
+{
+    static Game before;
+    three(1, 1, 12);
+    before = g;
+    ai_joins_war(&g, 1, 0, 2);
+    ai_peace_price(&g, 2, 0);
+    CHECK(!memcmp(&before, &g, sizeof g));
+}
+
+// What stands beside a leader's picture.
+static void a_rival_has_a_card(void)
+{
+    RivalCard c;
+    three(6, 1, 5);
+    rival_card(&g, 2, &c);
+    CHECK(c.kind == TIES_WAR && c.people == STONEKIN && strstr(c.wars, "you") && c.leader[0]);
+    rival_card(&g, 1, &c);
+    CHECK(c.kind == TIES_PEACE && strstr(c.army, "weaker") && strstr(c.wars, "peace"));
+    g.players[0].since[1] = 3;
+    rival_card(&g, 1, &c);
+    CHECK(c.kind == TIES_TREATY && strstr(c.ties, "7"));
+    g.players[0].relation[1] = g.players[1].relation[0] = UNMET;
+    rival_card(&g, 1, &c);
+    CHECK(c.kind == TIES_UNMET && c.people == ANYONE && !c.leader[0]);         // gives nothing away
+    // Names of the longest peoples still fit.
+    g.players[0].relation[1] = g.players[1].relation[0] = WAR;
+    g.player_count = 4;
+    g.players[3] = g.players[1];
+    for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) if (i != j) g.players[i].relation[j] = WAR;
+    g.players[1].nature = TIDEWARDENS; g.players[3].nature = SUNFIELDERS;
+    rival_card(&g, 2, &c);
+    CHECK_MSG(strstr(c.wars, "Sunfielders") && strstr(c.wars, "Tidewardens"), "%s", c.wars);
+}
+
+int main(void)
+{
+    RUN(peace_has_a_price); RUN(a_new_war_costs_more_to_end); RUN(the_leader_cannot_buy_peace); RUN(peace_can_be_bought);
+    RUN(who_is_losing_takes_peace_for_nothing); RUN(a_friend_joins_a_war); RUN(friends_have_reasons_to_refuse); RUN(words_fit_in_the_talk); RUN(one_war_at_a_time);
+    RUN(only_asks_what_makes_sense); RUN(asking_is_free); RUN(a_rival_has_a_card);
+    return FINISH();
+}

@@ -367,17 +367,57 @@ static int wish_for_war(const Game *g, int other)
 #define VAIN 30
 #define MARCH_LONG 14               // turns on the way before it looks for another target
 #define SEA_TIRED 75                 // percent, where 200 is as on land
-bool ai_accepts_peace(const Game *g, int player, int from)
+// How much more it would rather fight on than have peace; below 0 it wants peace.
+static int peace_lacks(const Game *g, int player, int from)
 {
     const Player_State *p = &g->players[player];
-    if (!at_war(g, player, from) || p->since[from] < 8) return false;
     int ratio = player_strength(g, player) * 100 / (player_strength(g, from) + 10);
     int vain = p->marching > MARCH_LONG && p->target_city != NO_CITY && g->cities[p->target_city].owner == from ? VAIN : 0;       // getting nowhere
     int tired = vain + p->since[from] * (g->world == WORLD_ISLANDS ? SEA_TIRED : 200) / 100, eager = nature_of(g, player)->war * 6;
     if (g->world == WORLD_ISLANDS) eager = (eager * SEA_TEMPER + 30 * (100 - SEA_TEMPER)) / 100;
     if (habit(g, player, TRADES)) tired += 40;
     if (habit(g, player, HOLDS)) eager += GRUDGE;
-    return tired + (100 - ratio) / 2 + 20 > eager + menace(g, from) + ambition(g, player, from);
+    return eager + menace(g, from) + ambition(g, player, from) - tired - (100 - ratio) / 2 - 20;
+}
+
+bool ai_accepts_peace(const Game *g, int player, int from)
+{
+    return at_war(g, player, from) && g->players[player].since[from] >= PEACE_SOONEST && peace_lacks(g, player, from) < 0;
+}
+
+#define PRICE_LEAST 30
+#define PRICE_FRESH 5               // how much more it lacks for each turn before PEACE_SOONEST
+#define PRICE_TURNS 40              // the price of the first turn doubles in this many
+#define PRICE_MOST 9990
+#define TOO_CLOSE 50                // to winning, for anyone to sell them peace
+int ai_peace_price(const Game *g, int player, int from)
+{
+    if (!at_war(g, player, from)) return PEACE_NEVER;
+    if (ai_accepts_peace(g, player, from)) return 0;
+    if (menace(g, from) >= TOO_CLOSE || race_to_stop(g, from)) return PEACE_NEVER;
+    int lacks = peace_lacks(g, player, from), fresh = PEACE_SOONEST - g->players[player].since[from];
+    if (lacks < 0) lacks = 0;
+    if (fresh > 0) lacks += fresh * PRICE_FRESH;
+    int price = (PRICE_LEAST + lacks * (PRICE_TURNS + g->turn) / PRICE_TURNS + 9) / 10 * 10;
+    return price > PRICE_MOST ? PRICE_MOST : price;
+}
+
+#define JOIN_WISH 10                // how much it must want the war itself; alone it takes 60
+#define JOIN_READY 110              // percent of the enemy's strength that both friends need together
+JoinAnswer ai_joins_war(const Game *g, int player, int from, int against)
+{
+    const Player_State *p = &g->players[player];
+    if (p->relation[against] == UNMET) return JOIN_STRANGERS;
+    for (int o = 0; o < g->player_count; o++) if (o != player && g->players[o].alive && at_war(g, player, o)) return JOIN_BUSY;
+    if (!war_allowed(g, player, against)) return JOIN_TREATY;
+    if (p->wary >> from & 1) return JOIN_WARY;
+    ai.player = player;
+    ai.sites = 1;                                           // as if it had room of its own
+    look_at_lands(g);
+    if (gap_between(g, player, against) >= map_size || (!within_walking(g, against) && !can_sail(g))) return JOIN_FAR;
+    int both = player_strength(g, player) + player_strength(g, from);
+    if (both * 100 < (player_strength(g, against) + 10) * JOIN_READY) return JOIN_WEAK;
+    return wish_for_war(g, against) >= JOIN_WISH ? JOIN_YES : JOIN_NO;
 }
 
 #define EASY 20                     // most that adds to the wish for war, or takes from it

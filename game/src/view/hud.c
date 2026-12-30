@@ -8,6 +8,7 @@
 #include "names.h"
 #include "small_letters.h"
 #include "tree.h"
+#include "rival_card.h"
 #include "unit_card.h"
 #include "../n64/portraits.h"
 #include "../n64/replay.h"
@@ -335,13 +336,108 @@ static void list_line(const Menu *m, int i, int x, int y)
     text(x + m->column * LETTER, y, !l->on || i == m->at ? style : STYLE_SOFT, second + 1);
 }
 
-// --- The book that L opens: always the same size, with its tabs along the top ---
+// --- Rivals ---
 
 #define BOOK_LEFT 14
 #define BOOK_RIGHT 306
 #define BOOK_TOP 30
 #define BOOK_PAGE 50                // where the tabs end
 #define BOOK_END 200
+
+static struct { int type, team, x, y; } faces[1];           // portraits go on top, after the shapes and words
+static int face_count;
+#define FACE_LEADER -1              // as a type: the leader of the people `team`
+
+static void leader(const RivalCard *c, int player, int x, int y)
+{
+    shape(FLAT, x - 3, y - 3, x + PORTRAIT_SIZE + 3, y + PORTRAIT_SIZE + 3, ALL_ROUND, 2, PAL_INK);
+    shape(FLAT, x - 2, y - 2, x + PORTRAIT_SIZE + 2, y + PORTRAIT_SIZE + 2, ALL_ROUND, 1, c->kind == TIES_UNMET ? PAL_STONE_DK : team(TEAM, player));
+    faces[face_count++] = (typeof(*faces)){FACE_LEADER, c->people, x, y};
+}
+
+// A little label for war or peace. Returns where it ends; y: the line the letters stand on.
+static int ties(const RivalCard *c, int x, int y)
+{
+    static const uint32_t PAL[] = {[TIES_UNMET] = PAL_STONE_DK, [TIES_GONE] = PAL_STONE_DK, [TIES_TREATY] = PAL_OCEAN, [TIES_PEACE] = PAL_FOREST, [TIES_WAR] = PAL_BANNER};
+    int right = x + small_width(c->ties) + 6;
+    shape(FLAT, x, y - 8, right, y + 3, ALL_ROUND, 2, PAL_INK);
+    shape(FLAT, x + 1, y - 7, right - 1, y + 2, ALL_ROUND, 1, PAL[c->kind]);
+    small(x + 3, y, STYLE_PLAIN, c->ties);
+    return right;
+}
+
+#define RIVAL_HIGH 24
+#define RIVAL_ROWS 3                // room for the picture, however few they are
+#define RIVAL_FACE 246              // where the picture stands on the page
+static void draw_rivals(const Menu *m, const Game *g, int y)
+{
+    int x = BOOK_LEFT + 10, end = RIVAL_FACE - 10, top = y + 3;
+    for (int i = 0; i < m->count; i++, y += RIVAL_HIGH) {
+        RivalCard c;
+        int player = m->lines[i].value, second = end - 58;
+        rival_card(g, player, &c);
+        if (i == m->at) {
+            shape(FLAT, BOOK_LEFT + 6, y, end, y + RIVAL_HIGH - 1, ALL_ROUND, 2, PAL_CHOSEN_LT);
+            shape(FLAT, BOOK_LEFT + 7, y + 1, end - 1, y + RIVAL_HIGH - 2, ALL_ROUND, 1, PAL_CHOSEN);
+            leader(&c, player, RIVAL_FACE, top);
+            int middle = RIVAL_FACE + PORTRAIT_SIZE / 2;
+            small(middle - small_width(c.title) / 2, top + PORTRAIT_SIZE + 12, STYLE_SOFT, c.title);
+            small(middle - small_width(c.leader) / 2, top + PORTRAIT_SIZE + 21, STYLE_GOLD, c.leader);
+        }
+        box(x, y + 4, x + 3, y + RIVAL_HIGH - 5, c.kind == TIES_UNMET ? PAL_STONE_DK : team(TEAM, player));
+        text(x + 7, y + 10, !m->lines[i].on ? STYLE_FAINT : i == m->at ? STYLE_GOLD : STYLE_PLAIN, c.name);
+        ties(&c, second, y + 10);
+        if (!c.land[0]) continue;
+        small(x + 7, y + 20, STYLE_SOFT, c.land);
+        small(second, y + 20, STYLE_SOFT, c.army + 6);
+    }
+}
+
+// What can be said to a rival, or what a rival says, with the leader looking on.
+#define TALK_LEFT 30
+#define TALK_RIGHT 290
+static void draw_talk(const Menu *m, const Game *g, int player, bool letter)
+{
+    RivalCard c;
+    rival_card(g, player, &c);
+    int rows = letter ? 0 : m->count, high = HEADING + PORTRAIT_SIZE + 14 + (rows ? rows * LINE + 8 : 0) + (m->note[0] ? LINE + 2 : 0) + 16;
+    int y = 114 - high / 2, x = TALK_LEFT + 14, right = x + PORTRAIT_SIZE + 12;
+    frame(TALK_LEFT, y, TALK_RIGHT, y + high + 4, ALL_ROUND, PAL_FOG_LT, PAL_FOG);
+    heading(TALK_LEFT, y, TALK_RIGHT, y + HEADING, player, m->title);
+    y += HEADING + 10;
+    leader(&c, player, x, y);
+    char name[MENU_WIDTH + 2];
+    snprintf(name, sizeof name, "%s %s", c.title, c.leader);
+    text(right, y + 7, STYLE_GOLD, name);
+    if (letter) {
+        const char *rest = m->info[0];
+        for (int row = 0; row < 3 && *rest; row++) {
+            char line[MENU_WIDTH + 2];
+            int n = wrap_words(rest, (TALK_RIGHT - 10 - right) / LETTER);
+            snprintf(line, sizeof line, "%.*s", n, rest);
+            text(right, y + 22 + row * LINE, STYLE_PLAIN, line);
+            rest += n + (rest[n] == ' ');
+        }
+    } else {
+        int after = ties(&c, right, y + 20);
+        small(after + 6, y + 20, STYLE_SOFT, c.army);
+        small(right, y + 33, STYLE_SOFT, c.land);
+        small(right, y + 44, STYLE_SOFT, c.wars);
+    }
+    y += PORTRAIT_SIZE + 6;
+    if (rows) {
+        box(TALK_LEFT + 10, y, TALK_RIGHT - 10, y + 1, PAL_STONE_DK);
+        y += 4;
+        if (m->count) chosen_line(TALK_LEFT + 7, y + m->at * LINE - 1, TALK_RIGHT - 7);
+        for (int i = 0; i < m->count; i++) list_line(m, i, TALK_LEFT + 11, y + i * LINE + 8);
+        y += rows * LINE + 2;
+    }
+    if (m->note[0]) text(TALK_LEFT + 11, (y += LINE + 2) - 2, STYLE_PLAIN, m->note);
+    text(TALK_LEFT + 11, y + 13, STYLE_FAINT, m->foot);
+}
+
+// --- The book that L opens: always the same size, with its tabs along the top ---
+
 #define TOPICS_WIDE 84
 
 static void draw_tabs(const Menu *m, int player)
@@ -388,12 +484,15 @@ static void draw_book(const Menu *m, const Game *g)
         box(x, y + 3, BOOK_RIGHT - 10, y + 4, PAL_STONE_DK);
         y += 8;
     }
-    if (m->count) chosen_line(BOOK_LEFT + 6, y + (m->at - m->top) * LINE - 1, right);
-    for (int i = m->top; i < m->count && i < m->top + MENU_ROWS; i++) list_line(m, i, x, y + (i - m->top) * LINE + 8);
+    bool rivals = m->tab == RIVALS_TAB;
+    int line = rivals ? RIVAL_HIGH : LINE;
+    if (rivals) draw_rivals(m, g, y);
+    else if (m->count) chosen_line(BOOK_LEFT + 6, y + (m->at - m->top) * LINE - 1, right);
+    for (int i = m->top; !rivals && i < m->count && i < m->top + MENU_ROWS; i++) list_line(m, i, x, y + (i - m->top) * LINE + 8);
     if (m->top > 0) text(right - 9, y + 8, STYLE_FAINT, "^");
     if (m->top + MENU_ROWS < m->count) text(right - 9, y + (MENU_ROWS - 1) * LINE + 8, STYLE_FAINT, "v");
     if (m->about[0][0]) {
-        int below = y + (m->count < MENU_ROWS ? m->count : MENU_ROWS) * LINE + 4;
+        int rows = rivals && m->count < RIVAL_ROWS ? RIVAL_ROWS : m->count < MENU_ROWS ? m->count : MENU_ROWS, below = y + rows * line + 4;
         box(x, below, BOOK_RIGHT - 10, below + 1, PAL_STONE_DK);
         text(x, below + 13, STYLE_GOLD, m->about[0]);
         text(x, below + 13 + LINE, STYLE_PLAIN, m->about[1]);
@@ -609,9 +708,6 @@ static void draw_city(const Menu *m, const Game *g, int city)
 #define ORDERS_RIGHT 314
 #define ORDERS_TOP 24
 
-static struct { int type, team, x, y; } faces[1];           // portraits go on top, after the shapes and words
-static int face_count;
-
 static void wrapped(int x, int y, int style, const char *words, int width, int rows)
 {
     char line[MENU_WIDTH + 2];
@@ -680,6 +776,8 @@ static void draw_screen(const Game *shown, const Player *p, const Game *now, Cam
         text(MARGIN, BOTTOM_WORDS, asks ? STYLE_GOLD : STYLE_PLAIN, words);
         if (!menu) text(MARGIN, BOTTOM_WORDS + 11, asks ? STYLE_PLAIN : STYLE_GOLD, player_hint(p, now));
     }
+    if (menu && p->screen == SCREEN_TALK) { draw_talk(menu, now, p->talk, false); return; }
+    if (menu && p->screen == SCREEN_LETTER && p->speaker >= 0) { draw_talk(menu, now, p->speaker, true); return; }
     if (menu && p->screen == SCREEN_RESEARCH) { draw_tree(menu, now); return; }
     if (menu) { draw_menu(menu); return; }
     int more = p->news_count - NEWS_SHOWN;
@@ -833,6 +931,9 @@ void hud_draw(const Game *shown, const Player *p, const Game *now, Camera cam, c
     face_count = 0, drawing.tech = -1;
     draw_screen(shown, p, now, cam, busy);
     show_items();
-    for (int i = 0; i < face_count; i++) portrait_unit(faces[i].type, faces[i].team, faces[i].x, faces[i].y);
+    for (int i = 0; i < face_count; i++) {
+        if (faces[i].type == FACE_LEADER) portrait_leader(faces[i].team, faces[i].x, faces[i].y);
+        else portrait_unit(faces[i].type, faces[i].team, faces[i].x, faces[i].y);
+    }
     if (drawing.tech >= 0) portrait_tech(drawing.tech, drawing.x, drawing.y);
 }

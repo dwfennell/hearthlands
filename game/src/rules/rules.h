@@ -240,6 +240,7 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 #endif
 #define GRACE_TURNS {50, 30, 15}    // by difficulty: no rival attacks a person sooner
 #define PATIENCE_TURNS 12           // after a person refuses peace
+#define PEACE_SOONEST 8             // turns before a rival at war ends it for nothing
 #define TRUCE_TURNS 10              // no new war sooner than this after peace or meeting
 
 // Winning.

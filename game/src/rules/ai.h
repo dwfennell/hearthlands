@@ -19,6 +19,12 @@ int  ai_pick_item(const Game *g, int city, bool soldiers);  // also runs the hum
 int  ai_pick_tech(const Game *g, int player);
 void ai_worker(Game *g, int unit);          // also runs the human's automatic workers
 void ai_scout(Game *g, int unit);           // and automatic scouts
-bool ai_accepts_peace(const Game *g, int player, int from);
+bool ai_accepts_peace(const Game *g, int player, int from);     // for nothing
+#define PEACE_NEVER -1
+int  ai_peace_price(const Game *g, int player, int from);       // gold, 0 for nothing, or PEACE_NEVER
+
+// What a rival says when a friend asks it to join a war.
+typedef enum { JOIN_YES, JOIN_STRANGERS, JOIN_BUSY, JOIN_TREATY, JOIN_WARY, JOIN_FAR, JOIN_WEAK, JOIN_NO, JOIN_ANSWERS } JoinAnswer;
+JoinAnswer ai_joins_war(const Game *g, int player, int from, int against);     // only between turns: it shares what ai_step remembers
 
 #endif

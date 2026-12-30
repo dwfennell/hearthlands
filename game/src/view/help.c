@@ -89,7 +89,7 @@ void help_page(HelpPage *p, const Game *g, int topic)
         say(p, "Hills, forests and forts protect. Digging in adds %d%%.", FORTIFY_PERCENT);
         say(p, "Enemies on your houses burn them down!");
         say(p, "Raiders: clear their camps.");
-        say(p, "War and peace: see Rivals.");
+        say(p, "War, peace and friends: talk to them in Rivals.");
         break;
     case HELP_SEA:
         say(p, "Learn Sailing. Cities by the sea can then make galleys.");

@@ -32,7 +32,8 @@ SummerCart64.
 - **Villages with gifts, and raider camps** that send trouble until someone clears them.
 - **A technology tree** that shows what each idea gives you and where it leads.
 - **Rivals worth playing against.** Six peoples with different temperaments scout,
-  settle, gather armies, lay siege, make peace and land troops from the sea. Stonekin bring
+  settle, gather armies, lay siege, make peace and land troops from the sea. Buy peace from
+  them with gold, or ask a friend to join your war. Stonekin bring
   many siege engines, while Ashfolk ride in early.
 - **One land, two continents or islands, usual or large.** Galleys carry four units and galleons six; war galleys,
   frigates and ironclads hunt them. Every map number makes a different world.

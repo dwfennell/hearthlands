@@ -143,6 +143,15 @@ void peace_make(Game *g, int a, int b)
     event_add(g, (Event){.kind = EVENT_PEACE, .who = a, .other = b});
 }
 
+void peace_buy(Game *g, int buyer, int seller, int gold)
+{
+    if (!at_war(g, buyer, seller) || gold < 0 || g->players[buyer].gold < gold) return;
+    int most = INT16_MAX - g->players[seller].gold;
+    g->players[buyer].gold -= gold;
+    g->players[seller].gold += gold < most ? gold : most;
+    peace_make(g, buyer, seller);
+}
+
 // --- Peoples ---
 
 int player_bonus(const Game *g, int player, int bonus)

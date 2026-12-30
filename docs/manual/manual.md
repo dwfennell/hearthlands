@@ -309,19 +309,15 @@ Learn Currency, make a caravan and choose a city.
 
 You are at peace with everyone you meet. For {TRUCE_TURNS} turns after meeting or making peace, nobody can declare war on the other.
 
-**Rivals** in the menu tells who is stronger and what they are like. There you can also declare war or offer peace.
+**Rivals** in the menu tells who is stronger, what they are like and whom they fight. Press A to talk to one of them:
+
+- **Make peace.** Those tired of the war agree for nothing. Others name a price in gold, which falls as the war goes on. Nobody sells peace to someone about to win.
+- **Ask to join a war.** A friend may fight your enemy too, if it has no war of its own and the two of you are strong enough. Keep your army away from its border.
+- **Declare war.** On anyone, once the treaty has run out.
 
 **Rivals watch their borders.** If they see an army near a city, even in peace, they call up guards and build walls. In a war they bring catapults.
 
-![Know your rivals](rivals.png)
-
-## Playing together
-
-Up to four people can play on one console, with rivals in the seats left over. Share one controller, or use one each.
-
-Everyone takes a turn in order. In between, the screen hides the map and shows the next leader, until that player presses A. You get all the news you missed.
-
-> Peace between two players needs a yes from both.
+![Asking a friend for help](talk.png)
 
 # Good advice
 
@@ -331,6 +327,14 @@ Everyone takes a turn in order. In between, the screen hides the map and shows t
 - **Hold a pass.** A fort on a hill with one good soldier in it can hold up an army.
 - **Keep some gold.** It buys walls on the day you need them.
 - **Look at the Rivals screen** every ten turns. Someone may be close to winning.
+
+## Playing together
+
+Up to four people can play on one console, with rivals in the seats left over. Share one controller, or use one each.
+
+You take turns. In between, the screen hides the map until the next player presses A. You get all the news you missed.
+
+> Peace between two players needs a yes from both.
 
 {sprites huts0 warrior galley houses0 knight castle ironclad}
 

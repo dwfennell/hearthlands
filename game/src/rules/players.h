@@ -18,6 +18,7 @@ int  player_capital(const Game *g, int player);         // the first city they f
 int  player_capitals(const Game *g, int player);        // how many capitals they hold
 void war_declare(Game *g, int a, int b);
 void peace_make(Game *g, int a, int b);
+void peace_buy(Game *g, int buyer, int seller, int gold);    // if the buyer has it
 int  income_percent(const Game *g, int player);             // less or more for rivals
 int  player_bonus(const Game *g, int player, int bonus);     // how much of a Bonus its people have, or 0
 int  wonder_city(const Game *g, int wonder);                // where it is, or -1

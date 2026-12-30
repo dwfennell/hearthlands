@@ -3,6 +3,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include "names.h"
+#include "../rules/ai.h"
 #include "../rules/city.h"
 #include "../rules/government.h"
 #include "../rules/great.h"
@@ -10,6 +11,7 @@
 #include "../rules/players.h"
 #include "help.h"
 #include "land.h"
+#include "rival_card.h"
 #include "tree.h"
 #include "../rules/rules.h"
 #include "../rules/units.h"
@@ -311,10 +313,47 @@ void menu_rivals(Menu *m, const Game *g)
             SAY(m->about[0], "%s.", PEOPLE[g->players[p].people - 1].way);
             if (g->players[p].wary >> g->now & 1) SAY(m->about[1], "They are wary of your army.");
         }
-        if (g->players[g->now].relation[p] == WAR) SAY(m->foot, "A:offer peace  B:close");
-        else if (war_allowed(g, g->now, p)) SAY(m->foot, "A:declare war  B:close");
-        else SAY(m->foot, "Treaty: %d turns  B:close", TRUCE_TURNS - g->players[g->now].since[p]);
+        SAY(m->foot, "A:talk  B:close");
     } else SAY(m->foot, "B:close");
+}
+
+static void add_peace(Menu *m, const Game *g, int other)
+{
+    const Player_State *me = &g->players[g->now];
+    if (g->players[other].offers >> g->now & 1) { menu_add(m, TALK_PEACE, true, "Make peace\tthey ask for it"); return; }
+    if (g->players[other].human) { menu_add(m, TALK_PEACE, true, "Offer peace\tthey decide on their turn"); return; }
+    int price = ai_peace_price(g, other, g->now);
+    if (price == PEACE_NEVER) {
+        menu_add(m, TALK_PEACE, false, "Make peace\tnot at any price");
+        SAY(m->note, "They fear that you are about to win.");
+    } else if (!price) menu_add(m, TALK_PEACE, true, "Make peace\tthey are willing");
+    else {
+        menu_add(m, TALK_PEACE, me->gold >= price, "Buy peace\t%d gold", price);
+        SAY(m->note, me->gold >= price ? "The price falls as a war goes on." : "You have %d gold.", me->gold);
+    }
+}
+
+void menu_talk(Menu *m, const Game *g, int other)
+{
+    const Player_State *me = &g->players[g->now];
+    char title[MENU_WIDTH + 2];
+    SAY(title, "The %s", player_name(g, other));
+    menu_clear(m, title);
+    m->team = other;
+    m->column = 13;             // TALK_WIDTH letters in a line
+    int busy = rival_wars(g, other);
+    if (at_war(g, g->now, other)) add_peace(m, g, other);
+    else {
+        int left = TRUCE_TURNS - me->since[other];
+        for (int foe = 0; foe < g->player_count && !g->players[other].human; foe++)
+            if (g->players[foe].alive && at_war(g, g->now, foe) && !at_war(g, other, foe))
+                menu_add(m, TALK_JOIN + foe, !busy, "Ask to join\twar on the %s", player_name(g, foe));
+        if (busy && m->count) SAY(m->note, "They join no war while they have their own.");
+        if (left > 0) menu_add(m, TALK_WAR, false, "Declare war\tin %d turn%s", left, left == 1 ? "" : "s");
+        else menu_add(m, TALK_WAR, true, "Declare war");
+    }
+    menu_move(m, 0);
+    SAY(m->foot, menu_value(m) >= 0 ? "A:choose  B:back" : "B:back");
 }
 
 void menu_wonders(Menu *m, const Game *g)
