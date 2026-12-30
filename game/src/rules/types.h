@@ -147,7 +147,8 @@ typedef enum {
     EVENT_GOVERNMENT,               // a new one begins: what = a Government
     EVENT_WARY,                     // who = a rival, other = the person whose soldiers are near its cities
     EVENT_RANK,                     // a person's unit got better at fighting: what = its type, extra = its Rank
-    EVENT_CARAVAN                   // it arrived: what = the city, extra = gold, or production with foe = the wonder's item (else NOBODY)
+    EVENT_CARAVAN,                  // it arrived: what = the city, extra = gold, or production with foe = the wonder's item (else NOBODY)
+    EVENT_FEW                       // settlers are ready, but too few people live there: what = the city
 } EventKind;
 // Fights: who = attacker, other = defender, what = attacking unit type, extra = 1 if it won,
 // foe = defending unit type, or NOBODY for a militia.

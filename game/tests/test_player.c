@@ -7,6 +7,7 @@
 #include "../src/rules/units.h"
 #include "../src/view/player.h"
 #include "../src/view/unit_card.h"
+#include "../src/view/settings.h"
 #include "check.h"
 
 static Game g;
@@ -52,15 +53,65 @@ static void a_step_is_pointed_at_first(void)
     press((Input){.dir = {1, 1}});
     Aim aim = player_aim(&p, &g);
     CHECK(g.units[0].at.x == 20 && aim.kind == AIM_GO && aim.at.x == 21 && aim.at.y == 20 && hint_has("A:move  B:cancel"));
-    press((Input){.dir = {1, 0}});                          // it was meant to go right
-    aim = player_aim(&p, &g);
-    CHECK(aim.at.x == 21 && aim.at.y == 19);
     press((Input){.b = true});
     CHECK(player_aim(&p, &g).kind == AIM_NONE && p.selected == 0 && g.units[0].at.x == 20 && hint_has("A:orders"));
     walk(1, 1);
     CHECK(g.units[0].at.x == 21 && g.units[0].at.y == 20 && cursor_at(21, 20) && player_aim(&p, &g).kind == AIM_GO);
     press((Input){.a = true});
     CHECK(g.units[0].at.x == 22 && player_aim(&p, &g).kind == AIM_NONE);
+}
+
+// Each push adds a step, B takes the last away, and A goes as far as the moves allow.
+static void several_steps_make_a_plan(void)
+{
+    Point way[PLAN_STEPS];
+    int today;
+    meadow();
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].seen = g.tiles[y][x].visible = 1;
+    for (int i = 0; i < 3; i++) press((Input){.dir = {1, 1}});
+    press((Input){.dir = {1, 0}});
+    CHECK(player_way(&p, &g, way, &today) == 4 && today == 2 && way[2].x == 23 && way[3].x == 24 && way[3].y == 19 && g.units[0].at.x == 20);
+    CHECK(player_aim(&p, &g).kind == AIM_GO && player_aim(&p, &g).at.x == 24 && hint_has("A:go  B:undo"));
+    press((Input){.b = true});
+    CHECK(player_way(&p, &g, way, &today) == 3 && p.selected == 0);
+    press((Input){.dir = {-1, -1}});                        // back the way it came
+    CHECK(player_way(&p, &g, way, &today) == 2);
+    press((Input){.dir = {-1, -1}});
+    press((Input){.dir = {-1, -1}});                        // and the first step too, which leaves none
+    CHECK(player_way(&p, &g, way, &today) == 0 && p.selected == 0);
+    for (int i = 0; i < 3; i++) press((Input){.dir = {1, 1}});
+    press((Input){.a = true});
+    CHECK(g.units[0].at.x == 22 && !g.units[0].moves);
+    // The rest waits for the next turn, for settlers too.
+    units_refresh(&g);
+    p.selected = -1;
+    player_news(&p, &g);
+    wait_a_moment();
+    CHECK(p.selected == 0 && player_way(&p, &g, way, &today) == 1 && way[0].x == 23);
+    press((Input){.a = true});
+    CHECK(g.units[0].at.x == 23);
+}
+
+static void a_rolling_thumb_makes_one_step(void)
+{
+    Point way[PLAN_STEPS];
+    int today;
+    meadow();
+    hold_stick((Point){1, 0}, 60);
+    hold_stick((Point){1, 1}, 20);
+    press((Input){0});
+    CHECK(player_way(&p, &g, way, &today) == 1 && way[0].x == 21 && way[0].y == 20);
+}
+
+static void a_full_plan_takes_no_more(void)
+{
+    Point way[PLAN_STEPS];
+    int today;
+    meadow();
+    for (int i = 0; i < PLAN_STEPS + 3; i++) press((Input){.dir = {1, 1}});
+    CHECK(player_way(&p, &g, way, &today) == PLAN_STEPS && way[PLAN_STEPS - 1].x == 20 + PLAN_STEPS);
+    for (int i = 0; i < PLAN_STEPS; i++) press((Input){.b = true});
+    CHECK(p.selected == 0 && player_aim(&p, &g).kind == AIM_NONE && cursor_at(20, 20));
 }
 
 static void a_direction_with_a_counts_at_once(void)
@@ -203,6 +254,19 @@ static void start_ends_the_turn_once(void)
     ends += player_update(&p, &g, (Input){.start = true}, 1 / 60.0f);
     for (int i = 0; i < 30; i++) ends += player_update(&p, &g, (Input){0}, 1 / 60.0f);
     CHECK(ends == 1);
+}
+
+static void standoff(void);
+
+// Pushing away from an enemy takes the attack back.
+static void backing_off_is_not_a_step(void)
+{
+    standoff();
+    p.selected = 0;
+    press((Input){.dir = {1, 1}});
+    CHECK(player_aim(&p, &g).kind == AIM_ATTACK);
+    press((Input){.dir = {-1, -1}});
+    CHECK(player_aim(&p, &g).kind == AIM_NONE && p.selected == 0);
 }
 
 static void too_few_moves_says_so(void)
@@ -349,6 +413,95 @@ static void a_walk_never_ends_in_a_fight(void)
     CHECK(g.units[0].at.x == 20 && player_aim(&p, &g).kind == AIM_NONE);
     press((Input){.a = true});
     CHECK(p.screen == SCREEN_ORDERS && !g.event_count);
+}
+
+// A plan may lead to an enemy, but the fight takes another press of A.
+static void a_plan_stops_beside_an_enemy(void)
+{
+    standoff();
+    g.units[0].at.x = 18;
+    g.units[0].moves = 6;
+    units_see(&g);
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].seen |= 1, g.tiles[y][x].visible |= 1;
+    for (int i = 0; i < 3; i++) press((Input){.dir = {1, 1}});
+    CHECK(player_aim(&p, &g).kind == AIM_ATTACK && hint_has("A:walk up to them"));
+    press((Input){.a = true});
+    CHECK(g.units[0].at.x == 20 && !g.event_count && player_aim(&p, &g).kind == AIM_ATTACK && hint_has("A:attack"));
+    press((Input){.a = true});
+    CHECK(g.event_count && g.events[0].kind == EVENT_FIGHT);
+}
+
+static void a_city_says_what_it_made(void)
+{
+    standoff();
+    g.units[1].active = false;
+    g.units[0] = (Unit){{20, 20}, 2, true};
+    CHECK(unit_found(&g, 0) == 0);
+    g.land = MAP_SIZE * MAP_SIZE;
+    CHECK(unit_found(&g, unit_add(&g, U_SETTLER, 1, (Point){40, 40})) == 1);            // or the game would be over
+    g.cities[0].item = ITEM_UNIT(U_WARRIOR);
+    g.cities[0].build_store = 500;
+    player_start(&p, &g);
+    game_end_turn(&g);
+    player_news(&p, &g);
+    wait_a_moment();
+    CHECK_MSG(p.screen == SCREEN_CITY && player_made(&p, &g) == ITEM_UNIT(U_WARRIOR), "screen %d made %d", p.screen, player_made(&p, &g));
+    press((Input){.a = true});
+    CHECK(player_made(&p, &g) == ITEM_NONE && p.made[0] == ITEM_NONE);
+}
+
+// Settlers need people. Until there are enough, the city says what it waits for, once.
+static void settlers_that_wait_say_so(void)
+{
+    standoff();
+    g.units[1].active = false;
+    g.units[0] = (Unit){{20, 20}, 2, true};
+    unit_found(&g, 0);
+    g.cities[0].item = ITEM_UNIT(U_SETTLER);
+    g.cities[0].build_store = city_item_cost(&g, 0, ITEM_UNIT(U_SETTLER)) - 1;
+    int told = 0;
+    for (int turn = 0; turn < 2 && g.cities[0].population < SETTLER_CITY_MIN; turn++) {
+        game_end_turn(&g);
+        for (int i = 0; i < g.event_count; i++) told += g.events[i].kind == EVENT_FEW;
+    }
+    CHECK_MSG(told == 1 && g.cities[0].item == ITEM_UNIT(U_SETTLER), "told %d", told);
+}
+
+// A press of A meant for a unit does not choose for a city that has just opened.
+static void a_stray_press_does_not_choose(void)
+{
+    standoff();
+    g.units[1].active = false;
+    g.units[0] = (Unit){{20, 20}, 2, true};
+    unit_found(&g, 0);
+    player_start(&p, &g);
+    for (int i = 0; i < 60 && p.screen != SCREEN_CITY; i++) player_update(&p, &g, (Input){0}, 1 / 60.0f);
+    player_update(&p, &g, (Input){.a = true}, 1 / 60.0f);
+    CHECK(p.screen == SCREEN_CITY && g.cities[0].item == ITEM_NONE);
+    wait_a_moment();
+    press((Input){.a = true});
+    CHECK(g.cities[0].item != ITEM_NONE);
+    // Looking around only puts it off.
+    g.cities[0].item = ITEM_NONE;
+    p.screen = SCREEN_MAP;
+    player_news(&p, &g);
+    player_update(&p, &g, (Input){.pan = {1, 0}}, 1 / 60.0f);
+    wait_a_moment();
+    wait_a_moment();
+    CHECK(p.screen == SCREEN_CITY);
+}
+
+// With nobody selected, Z brings the cursor to the middle of the picture.
+static void z_brings_the_cursor(void)
+{
+    meadow();
+    press((Input){.b = true});
+    hold_stick((Point){0, 0}, 1);
+    for (int i = 0; i < 60; i++) player_update(&p, &g, (Input){.pan = {0, 1}}, 1 / 60.0f);
+    CHECK(p.selected == -1 && cursor_at(20, 20));
+    int x = (int)(p.focus.cam.x + 0.5f), y = (int)(p.focus.cam.y + 0.5f);
+    press((Input){.z = true});
+    CHECK_MSG(cursor_at(x, y) && x > 25 && p.selected == -1, "%d,%d", p.focus.cursor.x, p.focus.cursor.y);
 }
 
 static void start_does_nothing_in_a_menu(void)
@@ -808,6 +961,13 @@ static void the_menu_turns_it_off(void)
     CHECK(p.menu.lines[p.menu.at].value == GAME_WORK && strstr(p.menu.lines[p.menu.at].text, "Shown"));
     press((Input){.a = true});
     CHECK(g.players[0].hide_work == 1 && strstr(p.menu.lines[p.menu.at].text, "Hidden"));
+    press((Input){.dir = {0, 1}});
+    press((Input){.a = true});
+    CHECK(settings.no_music == 1 && !settings.no_sounds && strstr(p.menu.lines[p.menu.at].text, "Off") && p.screen == SCREEN_GAME);
+    press((Input){.dir = {0, 1}});
+    press((Input){.a = true});
+    CHECK(settings.no_sounds == 1);
+    settings = (Settings){0};
 }
 
 // The panel is narrow, and the bar below has one line for the chosen order.
@@ -883,9 +1043,9 @@ int main(void)
     RUN(a_seized_unit_is_let_go); RUN(refusing_peace_lasts_a_while); RUN(disbanding_asks_first);
     RUN(shots_and_meetings_are_told); RUN(the_defeated_still_see_the_ending); RUN(small_cities_cannot_pick_settlers);
     RUN(asks_before_attacking); RUN(start_does_nothing_in_a_menu); RUN(city_screen_sets_and_buys);
-    RUN(warns_of_the_exhibition_once); RUN(peace_offers_wait_for_an_answer); RUN(long_walks_carry_on); RUN(mashing_is_safe);
+    RUN(warns_of_the_exhibition_once); RUN(peace_offers_wait_for_an_answer); RUN(long_walks_carry_on); RUN(several_steps_make_a_plan); RUN(a_rolling_thumb_makes_one_step); RUN(a_full_plan_takes_no_more); RUN(a_plan_stops_beside_an_enemy); RUN(a_city_says_what_it_made); RUN(settlers_that_wait_say_so); RUN(a_stray_press_does_not_choose); RUN(z_brings_the_cursor); RUN(mashing_is_safe);
     RUN(news_comes_two_lines_at_a_time); RUN(starts_ready_to_go); RUN(a_step_is_pointed_at_first); RUN(a_direction_with_a_counts_at_once); RUN(letting_go_of_a_diagonal_keeps_it); RUN(soldiers_keep_their_direction); RUN(a_walk_never_ends_in_a_fight); RUN(blocked_settler_keeps_the_cursor);
     RUN(b_lets_go_and_a_picks_up); RUN(a_founds_a_city); RUN(too_close_says_so); RUN(r_goes_to_the_next_settler);
-    RUN(r_asks_to_end_the_turn); RUN(the_question_must_be_seen); RUN(the_question_says_who_is_left); RUN(start_ends_the_turn_once); RUN(boxed_in_says_so); RUN(too_few_moves_says_so); RUN(no_affordable_step_means_end_turn);
+    RUN(r_asks_to_end_the_turn); RUN(the_question_must_be_seen); RUN(the_question_says_who_is_left); RUN(start_ends_the_turn_once); RUN(boxed_in_says_so); RUN(too_few_moves_says_so); RUN(backing_off_is_not_a_step); RUN(no_affordable_step_means_end_turn);
     return FINISH();
 }

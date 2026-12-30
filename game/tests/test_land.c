@@ -571,18 +571,19 @@ static void a_worker_on_worked_land_can_build(void)
     CHECK(hint_has("Nobody works here"));
 }
 
-static void a_worker_offers_a_road_to_the_next_town(void)
+// The jobs at hand come first, and what gives the worker away comes near the end.
+static void a_workers_orders_begin_with_the_land(void)
 {
-    int w = town(), b = settle_at(0, 26, 20), at = -1;
+    int w = town(), automatic = -1, wait = -1;
+    settle_at(0, 26, 20);
     p.selected = w;
     press((Input){.a = true});
-    for (int i = 0; i < p.menu.count; i++) if (p.menu.lines[i].value == DO_ROUTE) at = i;
-    CHECK(at >= 0 && strstr(p.menu.lines[at].text, city_name(&g, b)));
-    p.menu.at = at;
-    press((Input){.a = true});
-    CHECK(g.units[w].order == ORDER_ROUTE && p.selected < 0);
-    for (int i = 0; i < 10; i++) game_end_turn(&g);
-    CHECK(g.cities[b].links == 1);
+    for (int i = 0; i < p.menu.count; i++) {
+        if (p.menu.lines[i].value == DO_AUTO) automatic = i;
+        if (p.menu.lines[i].value == DO_SKIP) wait = i;
+        CHECK(!strstr(p.menu.lines[i].text, "Road to"));
+    }
+    CHECK(automatic == p.menu.count - 2 && automatic == wait + 1 && p.menu.lines[p.menu.at].value != DO_AUTO);
 }
 
 static void the_card_names_the_city_that_works_it(void)
@@ -871,7 +872,7 @@ int main(void)
     RUN(the_city_screen_says_what_comes_next); RUN(the_city_screen_fits); RUN(long_words_wrap); RUN(the_camera_makes_room_for_the_list); RUN(a_farm_is_all_that_worked_land_wants); RUN(joined_cities_trade); RUN(the_card_says_which_land_is_in_reach);
     RUN(workers_in_town_help); RUN(the_menu_offers_to_help); RUN(idle_workers_go_and_help);
     RUN(nobody_is_sent_to_farm_the_middle); RUN(a_worker_among_houses_is_told_why);
-    RUN(a_worker_on_worked_land_can_build); RUN(a_worker_offers_a_road_to_the_next_town); RUN(the_card_describes_the_land); RUN(the_card_names_the_city_that_works_it);
+    RUN(a_worker_on_worked_land_can_build); RUN(a_workers_orders_begin_with_the_land); RUN(the_card_describes_the_land); RUN(the_card_names_the_city_that_works_it);
     RUN(the_card_shows_only_over_the_map); RUN(the_line_below_adds_to_the_card); RUN(research_is_never_a_mystery);
     RUN(a_new_split_shows_at_once); RUN(a_city_opens_in_its_place);
     RUN(the_tree_is_drawn_soundly); RUN(the_lines_of_the_tree_can_be_told_apart); RUN(the_stick_reaches_every_technology); RUN(technologies_say_what_they_do);

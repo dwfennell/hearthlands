@@ -19,7 +19,6 @@ typedef struct {
     uint8_t team;                   // whose color the panel has
     uint8_t tab;                    // 1 + its place in the book that L opens, or 0 for a panel of its own
     uint8_t column;                 // letters before the second part of a line, which comes after a tab
-    uint8_t road_to;                // for workers' orders: 1 + the city to join, or 0
     Trip trips[MENU_TRIPS];         // for a caravan's
     uint8_t trip_count;
 } Menu;
@@ -31,12 +30,12 @@ int  menu_value(const Menu *m);                     // of the chosen line, or -1
 
 typedef enum {
     DO_FOUND, DO_IMPROVE, DO_ROAD, DO_AUTO, DO_FORTIFY, DO_SKIP, DO_HEAL, DO_GOTO, DO_UPGRADE, DO_UPGRADE_ALSO, DO_DISBAND, DO_FORT,
-    DO_WAKE, DO_ROUTE, DO_HELP, DO_STUDY, DO_BUILD, DO_TRADE, DO_TRIP,        // and up: a caravan's trips
+    DO_WAKE, DO_HELP, DO_STUDY, DO_BUILD, DO_TRADE, DO_TRIP,        // and up: a caravan's trips
     DO_ATTACK = 32,        // and up: 32 + the place around the unit, 5x5
     DO_CARGO = 100                  // and up: 100 + the unit aboard
 } UnitAction;
 typedef enum { TALK_PEACE, TALK_WAR, TALK_JOIN } TalkAction;          // TALK_JOIN and up: + whom to fight
-typedef enum { GAME_RESEARCH, GAME_FOCUS, GAME_GOVERNMENT, GAME_NEXT, GAME_WORK, GAME_TITLE } GameAction;
+typedef enum { GAME_RESEARCH, GAME_FOCUS, GAME_GOVERNMENT, GAME_NEXT, GAME_WORK, GAME_MUSIC, GAME_SOUNDS, GAME_TITLE } GameAction;
 
 void menu_orders(Menu *m, const Game *g, int unit);
 void menu_city(Menu *m, const Game *g, int city);

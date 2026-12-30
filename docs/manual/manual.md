@@ -42,11 +42,11 @@ If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each pe
 
 | Button | What it does |
 |---|---|
-| **Stick, D‑pad** | Moves the cursor. With a unit selected, points where it would go |
-| **A** | Goes where you point, or attacks. Otherwise selects, shows orders, or opens a city |
-| **B** | Cancels, lets go, or goes back. Hold it to hurry your rivals |
-| **R** | Next idle city, then next unit that needs orders. After the last it asks *Next turn?* Press again to end the turn |
-| **Z** | Soldiers hold and dig in. Others wait this turn |
+| **Stick, D‑pad** | Moves the cursor. With a unit, each push adds a step |
+| **A** | Goes the way you pointed, or attacks. Otherwise selects, shows orders, or opens a city |
+| **B** | Takes back the last step, lets go, or goes back. Hold it to hurry your rivals |
+| **R** | Next idle city, then next unit that needs orders, then *Next turn?* Press again to end the turn |
+| **Z** | Soldiers dig in, others wait. Nobody selected: brings the cursor |
 | **C buttons** | Look around the map |
 | **L** | Opens the menu: your realm, cities, rivals, wonders and help |
 | **START** | Ends the turn at once, at any time |
@@ -60,9 +60,9 @@ If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each pe
 | **Z** | Lets the city choose for itself, or stops that |
 | **C buttons** | Pick where the city grows |
 
-> Not sure what to do? Press R. It finds whoever is waiting for you.
+> Not sure what to do? Press R.
 
-A turn asks you by itself: what to study, then each idle city, then each unit, and then *Next turn?* To use R instead, press L and change *Next to act*. *City work* there hides what each city makes from the map.
+A turn asks you by itself: what to study, then each idle city, then each unit, and then *Next turn?* L has settings for this, for the map and for the sound.
 
 # The screen
 
@@ -173,6 +173,7 @@ A city makes one thing at a time. Open it, choose, and it tells you how many tur
 - **In a hurry?** Buy it: {BUY_FEE} gold, and {BUY_GOLD} more for each production still missing. For wonders it is {BUY_WONDER}.
 - **Nothing to make?** Choose *Wealth*. Half of what the city makes becomes gold.
 - **No land left to work?** People make things in town instead: {CRAFT_PRODUCTION} production and {CRAFT_TRADE} trade each.
+- **Making settlers?** They wait until {SETTLER_CITY_MIN} people live there.
 - **Too many cities?** Press Z, and a city chooses for itself.
 
 ![A city and what it can make](city.png)
@@ -232,7 +233,7 @@ Walk onto a galley or galleon to board it. To land, point the boat at the shore 
 
 # Fighting
 
-Point at an enemy, and the bar below shows your chance to win. Press A to attack, or B to think again.
+Point at an enemy, and the bar below shows your chance to win. Press A to attack, or B to think again. Whoever comes from further away stops beside the enemy first.
 
 Everyone has {HEALTH} health. The two sides trade blows until one is gone. A hurt soldier is weaker: {HURT_PERCENT}% for each point lost. An attack ends that unit's turn.
 

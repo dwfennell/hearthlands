@@ -10,6 +10,7 @@
 #include "view/map_view.h"
 #include "view/playback.h"
 #include "view/seats.h"
+#include "view/settings.h"
 #include "view/title.h"
 
 #ifdef AUTOPLAY
@@ -233,12 +234,12 @@ static AimLook aim_look(Aim aim)
     return aim.kind == AIM_NONE ? LOOK_NONE : aim.kind == AIM_ATTACK ? LOOK_ATTACK : aim.kind >= AIM_FAR ? LOOK_CANNOT : LOOK_GO;
 }
 
-static void input_sounds(const Player *p, Input in, Point cursor_before, Point aim_before, int row_before)
+static void input_sounds(const Player *p, Input in, Point cursor_before, const Plan *plan_before, int row_before)
 {
     Point now = p->focus.cursor;
     if (in.a || in.l || in.r) sound_play(SOUND_SELECT);
     else if (in.b) sound_play(SOUND_BACK);
-    else if (now.x != cursor_before.x || now.y != cursor_before.y || p->aim.x != aim_before.x || p->aim.y != aim_before.y || p->menu.at != row_before) sound_play(SOUND_STEP);
+    else if (now.x != cursor_before.x || now.y != cursor_before.y || memcmp(&p->plan, plan_before, sizeof p->plan) || p->menu.at != row_before) sound_play(SOUND_STEP);
 }
 
 // Looks at the last thing that happened to the player.
@@ -282,9 +283,16 @@ static void play(void)
         autoplay_part(-1);
         bool shared = game_people(&game) > 1, show = false;
         if (stage == PLAYING) {
-            Point cursor = player->focus.cursor, aim = player->aim;
+            Point cursor = player->focus.cursor;
+            Plan plan = player->plan;
+            Settings liked = settings;
             int row = player->menu.at;
-            if (player_update(player, &game, in, dt)) {
+            bool ends = player_update(player, &game, in, dt);
+            if (memcmp(&liked, &settings, sizeof liked)) {
+                sound_set(!settings.no_music, !settings.no_sounds);
+                settings_keep(slots.memory);
+            }
+            if (ends) {
                 sound_play(SOUND_TURN);
                 if (seats_end_turn(&seats, &game)) {
                     turn_start(&game, &work);
@@ -293,7 +301,7 @@ static void play(void)
                     stage = PASSING;
                     save();
                 }
-            } else input_sounds(player, in, cursor, aim, row);
+            } else input_sounds(player, in, cursor, &plan, row);
             if (player->quit) break;
         } else if (stage == RIVALS_MOVE) {
             if (!shared) look_at_trouble(&player->focus, dt);
@@ -343,8 +351,10 @@ static void play(void)
         if (hidden) hud_draw_pass(&game, stage == RIVALS_MOVE, own_controller(game.now ? game.now : 1));
         else {
             Aim aim = stage == PLAYING ? player_aim(player, &game) : (Aim){0};
-            map_view_draw(&(MapPicture){.game = shown, .aim = aim.at, .aim_look = aim_look(aim), .motion = &motion, .anims = &anims, .cam = cam,
-                                        .cursor = player->focus.cursor, .selected = stage == PLAYING ? player->selected : -1,
+            Point way[PLAN_STEPS];
+            int today = 0, steps = stage == PLAYING ? player_way(player, &game, way, &today) : 0;
+            map_view_draw(&(MapPicture){.game = shown, .aim = aim.at, .aim_look = aim_look(aim), .way = way, .way_count = steps, .way_today = today, .motion = &motion, .anims = &anims, .cam = cam,
+                                        .cursor = steps ? game.units[player->selected].at : player->focus.cursor, .selected = stage == PLAYING ? player->selected : -1,
                                         .hide_cursor = stage != PLAYING || player->screen == SCREEN_CITY,
                                         .planning = stage == PLAYING && player->screen == SCREEN_CITY ? player->city + 1 : 0, .land = stage == PLAYING ? player_land(player, &game) : (LandView){0}});
             autoplay_part(PART_MAP);
@@ -366,7 +376,9 @@ int main(void)
     hud_init();
     map_view_init();
     slots_open(&slots, save_memory(), &before);
+    settings_load(slots.memory);
     sound_init();
+    sound_set(!settings.no_music, !settings.no_sounds);
 #ifdef AUTO_BENCH
     bench();
 #endif

@@ -26,7 +26,14 @@ typedef enum {
 // Where the chosen unit would go: the stick points, and A does it.
 typedef enum { AIM_NONE, AIM_GO, AIM_BOARD, AIM_LAND, AIM_ATTACK, AIM_FAR, AIM_PEACE, AIM_NO } AimKind;     // from AIM_FAR on it cannot
 typedef struct { uint8_t kind; Point at; } Aim;
-typedef struct { Point at; Point way; } Walk;               // which way a unit last went, and where that brought it
+
+#define PLAN_STEPS 8
+typedef struct {
+    Point step[PLAN_STEPS];     // each from the one before, on the map
+    uint8_t count;
+    bool again;                 // only the last direction once more: another push of the stick replaces it
+} Plan;
+typedef struct { Point at; Plan plan; } Walk;               // the way a unit still has to go, and where it stood then
 
 typedef struct {
     Focus focus;
@@ -37,9 +44,11 @@ typedef struct {
     int selected;               // unit, or -1
     bool from_book;             // the tree was opened from the menu, and goes back there
     float moving_on;            // seconds until the next city or unit comes, or 0
-    Point aim;                  // the step on the map that A would take, or 0, 0
-    Walk walks[MAX_UNITS];      // so that soldiers and scouts keep their direction to the next turn
+    Plan plan;                  // the way that A would go
+    bool pushed;                // the stick has made its step, and has not been let go since
+    Walk walks[MAX_UNITS];      // so that units keep their way to the next turn
     float asked;                // seconds since "Next turn?" came up, or 0
+    float unasked;              // seconds until a city that opened by itself takes A
     bool quit;                  // back to the title
     uint8_t alarmed;            // rivals known to be building the Great Exhibition, as bits
     bool fallen;                // the loss of the last city has been told
@@ -48,6 +57,7 @@ typedef struct {
     int heard_count;
     bool ended;                 // the ending has been shown
     uint8_t screen;
+    uint8_t made[MAX_CITIES];   // what each city has finished since its last orders, or ITEM_NONE
     int city, offer;            // the city or the player that a screen is about; offer: -1 if none
     int talk;                   // whom SCREEN_TALK is with
     int speaker;                // whose picture a letter shows, or -1
@@ -61,7 +71,8 @@ typedef struct {
 
 void player_start(Player *p, const Game *g);                        // first unit selected
 bool player_update(Player *p, Game *g, Input in, float dt);         // true: end the turn
-Aim player_aim(const Player *p, const Game *g);                      // what the stick points at
+Aim player_aim(const Player *p, const Game *g);                      // what the stick points at: the end of the plan
+int player_way(const Player *p, const Game *g, Point places[PLAN_STEPS], int *today);     // how many places the plan leads to, and how many of them this turn
 bool player_asks(const Player *p);                                  // is "Next turn?" up
 const char *player_hint(const Player *p, const Game *g);            // what the buttons do now
 void player_info(const Player *p, const Game *g, char *out, int size);     // what is under the cursor
@@ -74,6 +85,7 @@ void player_tell(Player *p, const char *message);                   // adds a li
 #define BOOK_TABS 6
 #define RIVALS_TAB 3                                                // counted from 1, as in Menu
 const char *book_tab(int tab);                                      // the names along the top of the menu
+int player_made(const Player *p, const Game *g);                    // what the city on the screen has just finished, or ITEM_NONE
 const Menu *player_menu(const Player *p);                           // NULL if only the map is open
 
 #endif

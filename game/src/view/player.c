@@ -1,10 +1,12 @@
 #include <stdlib.h>
+#include <math.h>
 #include <string.h>
 #include "player.h"
 
 #include <stdarg.h>
 #include <stdio.h>
 #include "names.h"
+#include "settings.h"
 #include "../rules/government.h"
 #include "../rules/great.h"
 #include "../rules/wild.h"
@@ -12,6 +14,7 @@
 #include "../rules/city.h"
 #include "../rules/combat.h"
 #include "../rules/map.h"
+#include "../rules/path.h"
 #include "../rules/players.h"
 #include "../rules/roads.h"
 #include "tree.h"
@@ -22,12 +25,15 @@
 #define SAY(where, ...) snprintf(where, sizeof where, __VA_ARGS__)
 
 #define MOVE_ON_WAIT 0.4f           // to see what the last unit did
+#define LOOK_WAIT 1.0f              // and to look around the map before that
+#define UNASKED_WAIT 0.3f           // so that A, meant for a unit, does not choose what a city makes
 #define ASK_WAIT 0.25f              // so that nobody ends the turn before seeing the question
 #define RANK_NEWS "%s: %s now! +%d%% in fights"
 #define ASIDE_TIME 0.2f
 #define ASIDE_X 3.25f               // in tiles: 76 pixels to the left and 14 up
 #define ASIDE_Y -1.5f
 
+static Aim first_aim(const Player *p, const Game *g);
 static void tell(Player *p, const char *format, ...) __attribute__((format(printf, 2, 3)));
 static void tell(Player *p, const char *format, ...)
 {
@@ -42,16 +48,17 @@ static void tell(Player *p, const char *format, ...)
 void player_tell(Player *p, const char *message) { tell(p, "%s", message); }
 
 static bool same(Point a, Point b) { return a.x == b.x && a.y == b.y; }
-static bool aiming(const Player *p) { return p->selected >= 0 && (p->aim.x || p->aim.y); }
-static void let_go(Player *p) { p->selected = -1; p->aim = (Point){0}; }
+static bool aiming(const Player *p) { return p->selected >= 0 && p->plan.count; }
+static void let_go(Player *p) { p->selected = -1; p->plan = (Plan){0}; }
 
-// Soldiers and scouts go on the way they went, if nothing has changed that.
+// Whoever had a way to go still has it. Soldiers and scouts also go on in the direction they
+// went, if nothing has changed that.
 static void take_unit(Player *p, const Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
     p->selected = unit;
-    p->aim = unit_is_civilian(u->type) || !same(p->walks[unit].at, u->at) ? (Point){0} : p->walks[unit].way;
-    if (player_aim(p, g).kind != AIM_GO) p->aim = (Point){0};
+    p->plan = same(p->walks[unit].at, u->at) ? p->walks[unit].plan : (Plan){0};
+    if ((p->plan.again && unit_is_civilian(u->type)) || first_aim(p, g).kind != AIM_GO) p->plan = (Plan){0};
 }
 
 static void select_unit(Player *p, const Game *g, int unit)
@@ -154,6 +161,7 @@ static int my_unit_at(const Game *g, Point at)
 static void open_city(Player *p, const Game *g, int city)
 {
     p->city = city;
+    p->unasked = 0;
     let_go(p);
     p->passed_cities |= 1ull << city;
     focus_set(&p->focus, g->cities[city].center);       // at once: sliding there under a new screen only flickers
@@ -196,17 +204,20 @@ static void go_around(Player *p, const Game *g)
 // --- The next city or unit by itself, unless the player turned that off ---
 
 // Waits until the stick is let go, or the next unit would walk off with it. Whoever
-// does something else first is left alone. True: the stick is still held from before.
+// does something else first is left alone, but a city without orders only waits until they
+// have looked around. True: the stick is still held from before.
 static bool wait_to_move_on(Player *p, const Game *g, Input in, float dt)
 {
     if (p->moving_on <= 0) return false;
     bool held = in.dir.x || in.dir.y, fresh = p->moving_on == MOVE_ON_WAIT;
-    if (in.a || in.b || in.r || in.l || in.z || in.start || in.pan.x || in.pan.y || (held && !fresh)) { p->moving_on = 0; return false; }
+    bool looks = in.pan.x || in.pan.y || in.b;
+    if (in.a || in.r || in.l || in.z || in.start || (held && !fresh) || (looks && (p->selected >= 0 || next_city(p, g) < 0))) { p->moving_on = 0; return false; }
+    if (looks) { p->moving_on = LOOK_WAIT; return false; }
     if (held) return true;
     if ((p->moving_on -= dt) > 0) return false;
     p->moving_on = 0;
     int city = next_city(p, g), unit = next_unit(p, g);
-    if (city >= 0) { open_city(p, g, city); move_on(p, g); }            // and on again when its screen closes
+    if (city >= 0) { open_city(p, g, city); move_on(p, g); p->unasked = UNASKED_WAIT; }            // and on again when its screen closes
     else if (p->selected >= 0 && g->units[p->selected].moves) {}
     else if (unit >= 0) select_unit(p, g, unit);
     else ask_to_end(p);
@@ -256,7 +267,7 @@ static void attack(Player *p, Game *g, Point at)
         if (e->kind == EVENT_SEIZED) tell(p, "You seize a %s.", UNITS[e->what].name);
         if (e->kind == EVENT_DESTROYED) tell(p, "The %s are no more.", player_name(g, e->who));
     }
-    p->aim = (Point){0};
+    p->plan = (Plan){0};
     if (!g->units[unit].active || g->units[unit].owner != g->now) let_go(p);
     else focus_move(&p->focus, g->units[unit].at);
     if (p->selected < 0 || !g->units[unit].moves) move_on(p, g);
@@ -287,11 +298,6 @@ static void obey(Player *p, Game *g, int action)
     case DO_IMPROVE: unit_order(g, unit, ORDER_IMPROVE); break;
     case DO_FORT: unit_order(g, unit, ORDER_FORT); break;
     case DO_ROAD: unit_order(g, unit, ORDER_ROAD); break;
-    case DO_ROUTE:
-        u->goal = g->cities[p->menu.road_to - 1].center;
-        unit_order(g, unit, ORDER_ROUTE);
-        unit_route(g, unit);
-        break;
     case DO_AUTO: unit_order(g, unit, ORDER_AUTO); if (u->type == U_WORKER) ai_worker(g, unit); else ai_scout(g, unit); break;       // boats look around too
     case DO_HELP: case DO_FORTIFY: unit_order(g, unit, ORDER_FORTIFY); break;
     case DO_STUDY: great_use(g, unit, GREAT_STUDY); break;
@@ -331,49 +337,152 @@ static void land_passenger(Player *p, Game *g, Point step)
     else tell(p, "They can land next turn.");
 }
 
+// What a step onto a tile would be. Only the first of a plan starts beside the unit; for the
+// others `near` is false, and what the player cannot see there is not given away.
+static Aim aim_at(const Game *g, int unit, Point to, bool near)
+{
+    const Unit *u = &g->units[unit];
+    if (!map_inside(to.x, to.y)) return (Aim){AIM_NO, u->at};
+    const Tile *t = &g->tiles[to.y][to.x];
+    bool boat = unit_is_boat(u->type), seen = t->visible >> g->now & 1;
+    if (near && combat_can_attack(g, unit, to)) return (Aim){AIM_ATTACK, to};
+    if (!near && !(t->seen >> g->now & 1)) return (Aim){AIM_GO, to};
+    int other = near || seen ? unit_at(g, to) : -1, owner = t->density ? g->cities[t->city].owner : other >= 0 ? g->units[other].owner : g->now;
+    if (owner != g->now && !at_war(g, g->now, owner)) return (Aim){AIM_PEACE, to};
+    if (!near && owner != g->now && !unit_is_civilian(u->type) && t->sea == boat &&
+        (unit_soldier_at(g, to) >= 0 || (t->density && same(g->cities[t->city].center, to)))) return (Aim){AIM_ATTACK, to};
+    if (boat && !t->sea) return (Aim){passenger_for(g, unit, to) >= 0 ? AIM_LAND : AIM_NO, to};
+    if (!near && !seen) return (Aim){unit_step_cost(g, unit, to) && t->sea == boat && owner == g->now ? AIM_GO : AIM_NO, to};
+    if (!unit_can_step(g, unit, to)) return (Aim){AIM_NO, to};
+    if (near && unit_step_cost(g, unit, to) > u->moves) return (Aim){AIM_FAR, to};
+    return (Aim){t->sea && !boat ? AIM_BOARD : AIM_GO, to};
+}
+
+static Point place_after(const Player *p, const Game *g, int steps)
+{
+    Point at = g->units[p->selected].at;
+    for (int i = 0; i < steps; i++) at.x += p->plan.step[i].x, at.y += p->plan.step[i].y;
+    return at;
+}
+
+static Aim first_aim(const Player *p, const Game *g)
+{
+    return aiming(p) ? aim_at(g, p->selected, place_after(p, g, 1), true) : (Aim){0};
+}
+
 Aim player_aim(const Player *p, const Game *g)
 {
     if (p->screen != SCREEN_MAP || !aiming(p)) return (Aim){0};
-    const Unit *u = &g->units[p->selected];
-    Point to = {u->at.x + p->aim.x, u->at.y + p->aim.y};
-    if (!map_inside(to.x, to.y)) return (Aim){AIM_NO, u->at};
-    if (combat_can_attack(g, p->selected, to)) return (Aim){AIM_ATTACK, to};
-    const Tile *t = &g->tiles[to.y][to.x];
-    int other = unit_at(g, to), owner = t->density ? g->cities[t->city].owner : other >= 0 ? g->units[other].owner : g->now;
-    if (owner != g->now && !at_war(g, g->now, owner)) return (Aim){AIM_PEACE, to};
-    if (unit_is_boat(u->type) && !t->sea) return (Aim){passenger_for(g, p->selected, to) >= 0 ? AIM_LAND : AIM_NO, to};
-    if (!unit_can_step(g, p->selected, to)) return (Aim){AIM_NO, to};
-    if (unit_step_cost(g, p->selected, to) > u->moves) return (Aim){AIM_FAR, to};
-    return (Aim){t->sea && !unit_is_boat(u->type) ? AIM_BOARD : AIM_GO, to};
+    Aim first = first_aim(p, g);
+    if (p->plan.count == 1) return first;
+    Aim last = aim_at(g, p->selected, place_after(p, g, p->plan.count), false);
+    if (first.kind >= AIM_FAR) last.kind = first.kind;          // it cannot even begin
+    return last;
 }
 
-// Does what the stick points at. The direction stays for the next step, but never
-// leads into a fight: that takes another push of the stick.
+int player_way(const Player *p, const Game *g, Point places[PLAN_STEPS], int *today)
+{
+    *today = 0;
+    if (p->screen != SCREEN_MAP || !aiming(p)) return 0;
+    const Unit *u = &g->units[p->selected];
+    int moves = u->moves, strode = u->strode;
+    bool going = true, boat = unit_is_boat(u->type);
+    Point at = u->at;
+    for (int i = 0; i < p->plan.count; i++) {
+        Point to = places[i] = place_after(p, g, i + 1);
+        const Tile *t = &g->tiles[to.y][to.x];
+        bool known = t->seen >> g->now & 1;
+        int cost = known ? unit_step_cost(g, p->selected, to) : 1;
+        going &= moves && cost <= moves;
+        if (!going) continue;
+        *today = i + 1;
+        if (!boat && (t->sea || unit_aboard(g, p->selected))) moves = 0;            // on or off a boat
+        else if (!boat && known && path_fast(g, u->owner, at.x, at.y) && path_fast(g, u->owner, to.x, to.y) && (strode = !strode)) cost = 0;
+        moves -= moves ? cost : 0;
+        at = to;
+    }
+    return p->plan.count;
+}
+
+// The camera goes along with a long plan, so that its end stays in view.
+#define PLAN_NEAR 3
+static void look_along(Player *p, const Game *g)
+{
+    int steps = p->plan.count > PLAN_NEAR ? p->plan.count - PLAN_NEAR : 0;
+    focus_move(&p->focus, place_after(p, g, steps));
+}
+
+static void undo_step(Player *p, const Game *g)
+{
+    if (p->plan.again || p->plan.count == 1) p->plan = (Plan){0};
+    else p->plan.count--;
+    p->walks[p->selected].plan = p->plan;
+    look_along(p, g);
+}
+
+// Each push of the stick adds a step. While it is held, a thumb that rolls to another
+// direction only corrects that step, and one step back the way it came takes the last away.
+static void add_step(Player *p, const Game *g, Point step)
+{
+    Plan *plan = &p->plan;
+    Point *last = &plan->step[plan->count ? plan->count - 1 : 0];
+    if (p->pushed && plan->count && same(*last, step)) return;
+    if (!p->pushed && !plan->again && plan->count && player_aim(p, g).kind < AIM_FAR && last->x == -step.x && last->y == -step.y) { undo_step(p, g); p->pushed = true; return; }
+    if (plan->again) *plan = (Plan){0};
+    else if (plan->count && (p->pushed || player_aim(p, g).kind != AIM_GO)) plan->count--;       // nothing leads on from there
+    p->pushed = true;
+    if (plan->count == PLAN_STEPS || !map_inside(place_after(p, g, plan->count).x + step.x, place_after(p, g, plan->count).y + step.y)) return;
+    plan->step[plan->count++] = step;
+    look_along(p, g);
+}
+
+static bool enemy_beside(const Game *g, Point at)
+{
+    for (int y = at.y - 1; y <= at.y + 1; y++)
+        for (int x = at.x - 1; x <= at.x + 1; x++) {
+            int unit = map_inside(x, y) ? unit_soldier_at(g, (Point){x, y}) : -1;
+            if (unit >= 0 && at_war(g, g->now, g->units[unit].owner)) return true;
+        }
+    return false;
+}
+
+// Goes as far as the plan and the moves allow. What is left stays for the next press or the
+// next turn, and it never leads into a fight by itself: that takes A beside the enemy. After
+// a single step the direction stays, to go on with.
 static void go_there(Player *p, Game *g)
 {
-    int unit = p->selected;
+    int unit = p->selected, events = g->event_count, steps = p->plan.count;
     Unit *u = &g->units[unit];
-    Aim aim = player_aim(p, g);
-    Point way = p->aim;
-    if (aim.kind >= AIM_FAR) return;                            // the bar says why
+    Aim aim = first_aim(p, g);
+    if (player_aim(p, g).kind >= AIM_FAR) return;               // the bar says why
     if (aim.kind == AIM_ATTACK) { attack(p, g, aim.at); return; }
     if (aim.kind == AIM_LAND) {
-        land_passenger(p, g, way);
-        p->aim = (Point){0};
+        land_passenger(p, g, p->plan.step[0]);
+        p->plan = (Plan){0};
         return;
     }
-    unit_move(g, unit, way.x, way.y);
-    p->walks[unit] = (Walk){u->at, way};
-    focus_move(&p->focus, u->at);
-    if (aim.kind == AIM_BOARD && unit_aboard(g, unit)) {
-        int boat = unit_soldier_at(g, aim.at);
-        p->news_count = 0;
-        tell(p, "%s aboard, %d of %d.", UNITS[u->type].name, unit_cargo_count(g, boat), unit_capacity(g->units[boat].type));
-        let_go(p);
-        move_on(p, g);
-        return;
+    Point way = p->plan.step[0];
+    while (aim.kind == AIM_GO || aim.kind == AIM_BOARD) {
+        bool alone = !enemy_beside(g, u->at);
+        way = p->plan.step[0];
+        if (!unit_move(g, unit, way.x, way.y)) break;
+        memmove(p->plan.step, p->plan.step + 1, --p->plan.count * sizeof way);
+        if (aim.kind == AIM_BOARD && unit_aboard(g, unit)) {
+            int boat = unit_soldier_at(g, aim.at);
+            p->news_count = 0;
+            tell(p, "%s aboard, %d of %d.", UNITS[u->type].name, unit_cargo_count(g, boat), unit_capacity(g->units[boat].type));
+            focus_move(&p->focus, u->at);
+            let_go(p);
+            move_on(p, g);
+            return;
+        }
+        if (!p->plan.count || g->event_count != events || (alone && enemy_beside(g, u->at))) break;      // something to think about
+        aim = first_aim(p, g);
     }
-    if (player_aim(p, g).kind != AIM_GO) p->aim = (Point){0};
+    if (steps == 1) p->plan = (Plan){.step = {way}, .count = 1, .again = true};
+    p->walks[unit] = (Walk){u->at, p->plan};
+    if (p->plan.again && first_aim(p, g).kind != AIM_GO) p->plan = (Plan){0};
+    look_along(p, g);
     if (!u->moves) move_on(p, g);
 }
 
@@ -470,6 +579,7 @@ static void choose(Player *p, Game *g)
     case SCREEN_CITY:
         if (value < 0) break;
         city_set_item(g, p->city, value);
+        p->made[p->city] = ITEM_NONE;
         p->screen = SCREEN_MAP;
         break;
     case SCREEN_RESEARCH:
@@ -487,6 +597,8 @@ static void choose(Player *p, Game *g)
             player_count_income(g, g->now);         // so every screen shows it at once
         }
         if (value == GAME_NEXT) g->players[g->now].by_hand = !g->players[g->now].by_hand;
+        if (value == GAME_MUSIC) settings.no_music = !settings.no_music;
+        if (value == GAME_SOUNDS) settings.no_sounds = !settings.no_sounds;
         if (value == GAME_WORK) g->players[g->now].hide_work = !g->players[g->now].hide_work;
         if (value == GAME_RESEARCH) open_research(p, g);
         if (value == GAME_GOVERNMENT) open_screen(p, SCREEN_GOVERNMENT);
@@ -581,8 +693,9 @@ static bool update_screen(Player *p, Game *g, Input in, float dt)
         Point hop = stepper_update(&p->marker, in.pan, dt);
         if (hop.x || hop.y) hop_marker(g, p->city, hop);
         if (in.r) city_buy(g, p->city);
-        if (in.z) { c->automatic = !c->automatic; if (c->automatic && c->item == ITEM_NONE) city_set_item(g, p->city, ai_pick_item(g, p->city, false)); }
+        if (in.z) { c->automatic = !c->automatic; if (c->automatic && c->item == ITEM_NONE) city_set_item(g, p->city, ai_pick_item(g, p->city, false)), p->made[p->city] = ITEM_NONE; }
     }
+    if (p->screen == SCREEN_CITY && p->unasked > 0) { p->unasked -= dt; in.a = false; }
     if (in.a) choose(p, g);
     else if (in.b || in.l) back(p, g);
     else if (in.start && p->screen == SCREEN_ENDING) p->quit = true;
@@ -609,8 +722,6 @@ static void press_a(Player *p, Game *g)
 {
     if (p->selected >= 0) {
         open_screen(p, SCREEN_ORDERS);
-        const Unit *u = &g->units[p->selected];
-        p->menu.road_to = u->type == U_WORKER && !unit_aboard(g, p->selected) ? road_partner(g, g->now, u->at) + 1 : 0;
         p->menu.trip_count = caravan_trips(g, p->selected, p->menu.trips, MENU_TRIPS);
         menu_orders(&p->menu, g, p->selected);
         while (p->menu.at < p->menu.count - 1 && !p->menu.lines[p->menu.at].on) p->menu.at++;     // the first that can be done
@@ -668,10 +779,11 @@ bool player_update(Player *p, Game *g, Input in, float dt)
     step = screen_to_map(at_once ? in.dir : step);
     bool ends = in.start || (in.r && p->asked > ASK_WAIT);
     if ((step.x || step.y) && !held_over) {
-        if (p->selected >= 0) p->aim = step;
+        if (p->selected >= 0) add_step(p, g, step);
         else focus_move(&p->focus, (Point){p->focus.cursor.x + step.x, p->focus.cursor.y + step.y});
         p->asked = 0;
     }
+    if (!in.dir.x && !in.dir.y) p->pushed = false;
     if (p->asked > 0) {
         p->asked += dt;
         if (in.b) {                             // round again, to whoever was passed over
@@ -680,7 +792,7 @@ bool player_update(Player *p, Game *g, Input in, float dt)
         }
         if (in.a || in.b || in.l || in.start || ends) p->asked = 0;
     } else if (in.b) {
-        if (aiming(p)) { p->aim = (Point){0}; p->walks[p->selected].way = (Point){0}; }
+        if (aiming(p)) undo_step(p, g);
         else let_go(p);
     }
     // One thing at a time, or a button could undo what another just opened.
@@ -689,6 +801,7 @@ bool player_update(Player *p, Game *g, Input in, float dt)
     else if (in.a) press_a(p, g);
     else if (in.l) open_screen(p, SCREEN_GAME);
     else if (in.z && p->selected >= 0) obey(p, g, unit_is_civilian(g->units[p->selected].type) ? DO_SKIP : DO_FORTIFY);
+    else if (in.z) focus_move(&p->focus, (Point){lroundf(p->focus.cam.x), lroundf(p->focus.cam.y)});       // the cursor comes to where they look
     else if (in.r && p->asked <= 0) go_around(p, g);
     update_menu(p, g);
     return ends;
@@ -710,10 +823,15 @@ static bool concerns(const Event *e, int player)
            (e->kind == EVENT_BUILT && ITEM_IS_WONDER(e->what));
 }
 
+int player_made(const Player *p, const Game *g) { return g->cities[p->city].item == ITEM_NONE ? p->made[p->city] : ITEM_NONE; }
+
 void player_hear(Player *p, const Game *g, int player)
 {
     for (int i = 0; i < g->event_count; i++) {
-        if (!concerns(&g->events[i], player)) continue;
+        const Event *e = &g->events[i];
+        if (e->kind == EVENT_CAPTURE) p->made[e->what] = ITEM_NONE;
+        if (!concerns(e, player)) continue;
+        if (e->kind == EVENT_BUILT && e->who == player) p->made[e->other] = e->what;
         if (p->heard_count == MAX_EVENTS) memmove(p->heard, p->heard + 1, sizeof p->heard - sizeof p->heard[0]), p->heard_count--;
         p->heard[p->heard_count++] = g->events[i];
     }
@@ -761,6 +879,7 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_BROKE && mine && !e->extra) tell(p, "No gold: %s disbanded.", UNITS[e->what].name);
                 if (e->kind == EVENT_BROKE && mine && e->extra) tell(p, "No gold: %s sold in %s.", BUILDINGS[e->what].name, city_name(g, e->foe));
                 if (e->kind == EVENT_FULL && mine) tell(p, "%s waits: too many units.", city_name(g, e->what));
+                if (e->kind == EVENT_FEW && mine) tell(p, "%s: Settlers wait for %d people.", city_name(g, e->what), SETTLER_CITY_MIN);
                 if (e->kind == EVENT_COVERED && mine) tell(p, "%s built over a %s.", city_name(g, e->what), improve_name(&(Tile){.terrain = e->foe}));
                 if (e->kind == EVENT_GREAT && mine) tell(p, "A great person is born in %s!", city_name(g, e->what));
                 if (e->kind == EVENT_BEATEN && mine) tell(p, "Too late: %s gets %d gold.", city_name(g, e->foe), e->extra);
@@ -833,6 +952,14 @@ const char *player_hint(const Player *p, const Game *g)
     static char hint[MENU_WIDTH + 2];
     if (p->screen == SCREEN_GOTO) return "A:go here  B:back";
     if (p->asked > 0) return units_waiting(g) || idle_cities(g) ? "R:end the turn  B:go round again" : "R:end the turn  B:not yet";
+    if (p->plan.count > 1) switch ((AimKind)player_aim(p, g).kind) {          // B takes back one step at a time
+    case AIM_NONE: break;
+    case AIM_FAR: return "Too few moves for that  B:undo";
+    case AIM_PEACE: return "At peace  B:undo";
+    case AIM_NO: return "They can't go there  B:undo";
+    case AIM_ATTACK: return "A:walk up to them  B:undo";
+    default: return "A:go  B:undo";
+    }
     switch ((AimKind)player_aim(p, g).kind) {
     case AIM_NONE: break;
     case AIM_GO: return "A:move  B:cancel";

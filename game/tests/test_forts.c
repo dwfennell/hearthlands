@@ -120,7 +120,7 @@ static void the_orders_offer_it(void)
     learn(0, K_MASONRY);
     menu_orders(&m, &g, w);
     int at = line_of(&m, DO_FORT);
-    CHECK(at > line_of(&m, DO_AUTO) && m.lines[at].on && strstr(m.lines[at].text, "Build a fort"));       // never the first choice
+    CHECK(at > line_of(&m, DO_IMPROVE) && m.lines[at].on && strstr(m.lines[at].text, "Build a fort"));       // never the first choice
     here()->fort = 1;
     menu_orders(&m, &g, w);
     CHECK(line_of(&m, DO_FORT) < 0 && line_of(&m, DO_IMPROVE) < 0);

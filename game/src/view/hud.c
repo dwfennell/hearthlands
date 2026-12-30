@@ -650,7 +650,7 @@ static void draw_top(const Game *g)
 #define LIST_X 168
 #define LAND_END 177                // the land and the list above, numbers below
 
-static void draw_city(const Menu *m, const Game *g, int city)
+static void draw_city(const Menu *m, const Game *g, int city, int made)
 {
     const Player_State *p = &g->players[g->now];
     char words[CITY_LINE + 2];
@@ -686,6 +686,11 @@ static void draw_city(const Menu *m, const Game *g, int city)
         rest += n + (rest[n] == ' ');
     }
 
+    if (made != ITEM_NONE) {                                    // why it is asking for new orders
+        snprintf(words, sizeof words, "%s ready", item_name(made));
+        shape(FLAT, 0, TOP_END, LIST_X - 2, TOP_END + 14, 0, 0, PAL_INK);
+        text(MARGIN, TOP_END + 10, STYLE_GOLD, words);
+    }
     shape(FLAT, 0, LAND_END - 14, LIST_X - 2, LAND_END, 0, 0, PAL_INK);
     text(MARGIN, LAND_END - 4, STYLE_GOLD, "C:pick where to grow");
     bottom_bar(LAND_END - 1, 320, 0);
@@ -753,7 +758,7 @@ static void draw_orders(const Menu *m, const Game *g, int unit)
 static void draw_screen(const Game *shown, const Player *p, const Game *now, Camera cam, const char *busy)
 {
     char words[64];
-    if (!busy && p->screen == SCREEN_CITY && player_menu(p)) { draw_city(player_menu(p), now, p->city); return; }
+    if (!busy && p->screen == SCREEN_CITY && player_menu(p)) { draw_city(player_menu(p), now, p->city, player_made(p, now)); return; }
     hud_draw_cities(shown, cam);
     draw_top(shown);
     const Menu *menu = busy ? NULL : player_menu(p);

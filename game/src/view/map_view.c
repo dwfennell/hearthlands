@@ -20,8 +20,8 @@
 #define PATH_PIECES 16
 #define MAX_ROWS 40                                 // on screen
 #define MAX_CELLS (MAX_ROWS * 13)
-// The most there can be: ground, shore or river, road, fog, mark, good and object on every tile, and every unit.
-#define MAX_DRAWS (MAX_CELLS * 7 + MAX_UNITS + 48)
+// The most there can be: ground, shore or river, road and its way over a corner, fog, mark, good and object on every tile, and every unit.
+#define MAX_DRAWS (MAX_CELLS * 8 + MAX_UNITS + 48)
 #define VARIANTS 4
 
 enum {
@@ -32,7 +32,8 @@ enum {
     SPR_RIVER = SPR_SHORE + PATH_PIECES,            // 16, by connected sides
     SPR_ROAD = SPR_RIVER + PATH_PIECES,             // 16, by connected sides
     SPR_FOG_EDGE = SPR_ROAD + PATH_PIECES,          // 16, by sides nobody has seen
-    SPR_CURSOR = SPR_FOG_EDGE + PATH_PIECES, SPR_CURSOR_HOLDING,
+    SPR_ROAD_ACROSS = SPR_FOG_EDGE + PATH_PIECES, SPR_ROAD_DOWN,       // from corner to corner
+    SPR_CURSOR, SPR_CURSOR_HOLDING,
     SPR_MARK_WORKED, SPR_MARK_TO_DO, SPR_SHADE, SPR_PLUS = SPR_SHADE + 2, SPR_RISE,
     SPR_GROUND_END,
     SPR_SCAFFOLD = SPR_GROUND_END, SPR_RUINS, SPR_FARM, SPR_FISHERY, SPR_FORT, SPR_CASTLE,
@@ -117,7 +118,7 @@ void map_view_init(void)
         "swordsman", "catapult", "pikeman", "knight", "musketeer", "cannon", "cavalry", "galley", "war_galley", "frigate", "great", "galleon", "ironclad", "caravan"};
     static const struct { uint16_t sprite; const char *name; } ONE[] = {
         {SPR_COAST, "coast"}, {SPR_FOREST_FLOOR, "forest"}, {SPR_HILL_FLOOR, "hills"}, {SPR_MOUNTAIN_FLOOR, "mountain"},
-        {SPR_CURSOR, "cursor"}, {SPR_CURSOR_HOLDING, "cursor_holding"}, {SPR_MARK_WORKED, "mark_worked"}, {SPR_MARK_TO_DO, "mark_to_do"}, {SPR_SHADE, "shade0"}, {SPR_SHADE + 1, "shade1"}, {SPR_PLUS, "plus"}, {SPR_RISE, "rise"},
+        {SPR_ROAD_ACROSS, "road_across"}, {SPR_ROAD_DOWN, "road_down"}, {SPR_CURSOR, "cursor"}, {SPR_CURSOR_HOLDING, "cursor_holding"}, {SPR_MARK_WORKED, "mark_worked"}, {SPR_MARK_TO_DO, "mark_to_do"}, {SPR_SHADE, "shade0"}, {SPR_SHADE + 1, "shade1"}, {SPR_PLUS, "plus"}, {SPR_RISE, "rise"},
         {SPR_SCAFFOLD, "scaffold"}, {SPR_RUINS, "ruins"}, {SPR_FARM, "farm"}, {SPR_FISHERY, "fishery"}, {SPR_FORT, "fort"}, {SPR_CASTLE, "castle"}, {SPR_CAMP, "camp"}, {SPR_VILLAGE, "village"}, {SPR_CLASH, "clash"}};
     static const struct { uint16_t sprite; uint8_t from, to; const char *name; } SET[] = {
         {SPR_OCEAN, 0, 4, "ocean"}, {SPR_GRASS, 0, 2, "grass"}, {SPR_PLAINS, 0, 2, "plains"}, {SPR_FIELD, 0, 2, "field"},
@@ -206,6 +207,14 @@ static int road_mask(const Game *g, int x, int y)
     if (mask & (mask - 1)) return mask;
     int water = path_mask(g, x, y, is_river) & ~mask, across = (mask & 5) << 1 | (mask & 10) >> 1;
     return mask | (water & across ? across : water & -water);
+}
+
+// Roads also join where tiles only meet at a corner. That shows unless they already do so
+// over a tile beside both.
+static bool road_over_corner(const Game *g, int x, int y, int down)
+{
+    const Tile *a = tile_at(g, x, y), *b = tile_at(g, x + 1, y + down);
+    return road_joins(a) && road_joins(b) && !(a->density && b->density) && (b->seen & eye) && !road_joins(tile_at(g, x + 1, y)) && !road_joins(tile_at(g, x, y + down));
 }
 
 // The land never changes shape, so where the water meets it is worked out once.
@@ -365,19 +374,23 @@ static void draw_dot(int x, int y, int r, uint32_t color)
     rdpq_fill_rectangle(x - r + 1, y - r, x + r - 1, y + r);
 }
 
-// The step that A would take: dots from the unit to a pointer over the place.
+// The way that A would go: dots from the unit from place to place, gray where it only gets next
+// turn, and a pointer over the last.
 static void draw_aim(const MapPicture *p, int bob)
 {
     static const uint32_t COLORS[] = {[LOOK_GO] = PAL_MARK, [LOOK_ATTACK] = PAL_BANNER, [LOOK_CANNOT] = PAL_STONE};
     uint32_t color = COLORS[p->aim_look];
     Point from = p->game->units[p->selected].at;
-    int x0, y0, x1, y1;
+    int x0, y0, x1 = 0, y1 = 0;
     map_view_place(p->cam, from.x, from.y, &x0, &y0);
-    map_view_place(p->cam, p->aim.x, p->aim.y, &x1, &y1);
-    for (int i = 0; i < 3; i++) {
-        int x = x0 + 16 + (x1 - x0) * (4 + i * 2) / 10, y = y0 + 8 + (y1 - y0) * (4 + i * 2) / 10;
-        draw_dot(x, y, 3, PAL_INK);
-        draw_dot(x, y, 2, color);
+    for (int n = 0; n < p->way_count; n++, x0 = x1, y0 = y1) {
+        map_view_place(p->cam, p->way[n].x, p->way[n].y, &x1, &y1);
+        uint32_t dots = n == p->way_count - 1 && p->aim_look != LOOK_GO ? color : n < p->way_today ? PAL_MARK : PAL_STONE;
+        for (int i = n ? -1 : 0; i < 3; i++) {
+            int x = x0 + 16 + (x1 - x0) * (4 + i * 2) / 10, y = y0 + 8 + (y1 - y0) * (4 + i * 2) / 10;
+            draw_dot(x, y, 3, PAL_INK);
+            draw_dot(x, y, 2, dots);
+        }
     }
     bool tall = tile_at(p->game, p->aim.x, p->aim.y)->density || unit_at(p->game, p->aim) >= 0;
     draw_pointer(x1, y1 + bob + (tall ? 0 : 14), color);
@@ -537,6 +550,10 @@ void map_view_draw(const MapPicture *p)
             if (shores[y][x]) add(SPR_SHORE + shores[y][x], sx, sy, dim);
             if (t->river) add(SPR_RIVER + path_mask(g, x, y, river_joins), sx, sy, dim);
             if (t->road && !t->density) add(SPR_ROAD + road_mask(g, x, y), sx, sy, dim);
+            if (road_joins(t)) {
+                if (road_over_corner(g, x, y, 1)) add(SPR_ROAD_DOWN, sx, sy + TILE_H / 2, dim);
+                if (road_over_corner(g, x, y, -1)) add(SPR_ROAD_ACROSS, sx + TILE_W / 2, sy, dim);
+            }
             int hidden = (x == map_size - 1 || !(t[1].seen & eye)) | (x == 0 || !(t[-1].seen & eye)) << 1 |
                          (y == map_size - 1 || !(t[MAP_MAX].seen & eye)) << 2 | (y == 0 || !(t[-MAP_MAX].seen & eye)) << 3;
             if (hidden) add(SPR_FOG_EDGE + hidden, sx, sy, false);

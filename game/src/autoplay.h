@@ -37,7 +37,7 @@
 #define AUTO_SIZE 0
 #endif
 
-typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME } Sight;
+typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_ROAD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME } Sight;
 
 typedef struct {
     float at;               // seconds since power-on, or with SIGHTS since the last step
@@ -104,7 +104,8 @@ static const AutoStep AUTO_STEPS[] = {
     RIGHT, {0.6f, "wonder-list", .shot = true}, {0.4f, "still"}, RIGHT, {0.6f, "rule", .shot = true}, {0.4f, "still"}, RIGHT, {0.6f, "help", .shot = true}, {0.4f, "still"}, \
     DOWN, {0.6f, "help-winning", .shot = true}, {0.4f, "still"}, DOWN, DOWN, DOWN, {0.6f, "help-land", .shot = true}, {0.4f, "still"}, \
     DOWN, DOWN, DOWN, DOWN, DOWN, {0.6f, "help-buttons", .shot = true}
-#define PLAY {0.3f, "play", .robot = 1, .mash = true}
+// A city may have asked for orders by now, and START does nothing in there.
+#define PLAY {0.3f, "close", .b = true}, {0.2f, "play", .robot = 1, .mash = true}
 static const AutoStep AUTO_STEPS[] = {
     {12, "title", .shot = true},
     {3, "setup", .shot = true},
@@ -115,7 +116,7 @@ static const AutoStep AUTO_STEPS[] = {
 #else
     REST(1, SIGHT_VILLAGE, "early"), LOOK(SIGHT_VILLAGE, "village"), PLAY,
     REST(5, SIGHT_CAMP, "camps"), LOOK(SIGHT_CAMP, "camp"), PLAY,
-    REST(40, SIGHT_RAIDER, "raids"), LOOK(SIGHT_RAIDER, "raider"), LOOK(SIGHT_GOOD, "good"), PLAY,
+    REST(40, SIGHT_RAIDER, "raids"), LOOK(SIGHT_ROAD, "road"), LOOK(SIGHT_RAIDER, "raider"), LOOK(SIGHT_GOOD, "good"), PLAY,
     REST(45, SIGHT_GREAT, "born"), LOOK(SIGHT_GREAT, "great"), {0.3f, "orders", .a = true}, {0.6f, "great-orders", .shot = true}, {1, "back", .b = true}, PLAY,
     REST(66, SIGHT_CARAVAN, "trade"), LOOK(SIGHT_CARAVAN, "caravan"), {0.3f, "orders", .a = true}, {0.6f, "caravan-orders", .shot = true}, {1, "back", .b = true}, PLAY,
     REST(80, SIGHT_WONDER, "late"), LOOK(SIGHT_WONDER, "wonder"), LOOK(SIGHT_LAWS, "laws"),
@@ -141,7 +142,7 @@ static const AutoStep AUTO_STEPS[] = {
     TAP(23, "next", .a = true), PICTURE(23.3f, "setup-3"), TAP(25, "next", .a = true), PICTURE(25.3f, "setup-4"), TAP(27, "next", .a = true), PICTURE(27.3f, "setup-5"),
     TAP(29, "down", .dir = {0, 1}), PICTURE(29.4f, "setup-rival"), {31, "begin", .start = true},
     TAP(33, "point", .dir = {1, 1}), PICTURE(33.5f, "aim"), TAP(35.5f, "point", .dir = {1, 0}), PICTURE(36, "aim-side"), TAP(38, "point", .dir = {0, -1}), PICTURE(38.5f, "aim-up"),
-    {40.5f, "cancel", .b = true}, {41, "orders", .a = true}, PICTURE(41.6f, "orders-settler"), {43.6f, "back", .b = true},
+    {40, "undo", .b = true}, {40.3f, "undo", .b = true}, {40.6f, "undo", .b = true}, {41, "orders", .a = true}, PICTURE(41.6f, "orders-settler"), {43.6f, "back", .b = true},
     {44, "next", .r = true}, {44.4f, "next", .r = true}, {45, "orders", .a = true}, PICTURE(45.6f, "orders-warrior"),
     TAP(47.6f, "down", .dir = {0, 1}), TAP(47.9f, "down", .dir = {0, 1}), PICTURE(48.3f, "orders-upgrade"), {50.3f, "back", .b = true},
     {50.7f, "next", .r = true}, {51.1f, "next", .r = true}, PICTURE(51.6f, "next-turn"), {53.6f, "end", .r = true}, PICTURE(56, "turn-2"),
@@ -294,6 +295,8 @@ static bool auto_is(const Game *g, int what, Point at)
     case SIGHT_CAMP: return t->camp;
     case SIGHT_RAIDER: return unit >= 0 && (t->visible & 1) && g->units[unit].owner == WILD && !t->camp;
     case SIGHT_GOOD: return t->good && t->worked && !t->density;
+    case SIGHT_ROAD:                        // that leads over a corner
+        return t->road && at.x + 1 < map_size && at.y + 1 < map_size && t[MAP_MAX + 1].road && !t[1].road && !t[MAP_MAX].road && !t[1].density && !t[MAP_MAX].density;
     case SIGHT_FORT: return (t->castle || t->fort) && (t->visible & 1) && unit < 0 && !t->density;
     case SIGHT_WONDER: for (int w = 0; w < WONDERS; w++) { Point spot; if (wonder_spot(g, w, &spot) && spot.x == at.x && spot.y == at.y) return true; } return false;
     case SIGHT_LAWS: for (int w = W_HALL; w < WONDERS; w++) { Point spot; if (wonder_spot(g, w, &spot) && spot.x == at.x && spot.y == at.y) return true; } return false;
@@ -326,7 +329,7 @@ static void autoplay_look(Game *g, Player *p)
             if (d < nearest && auto_is(g, auto_find, (Point){x, y})) nearest = d, best = (Point){x, y};
         }
     debugf("sight %d: %s at %d,%d\n", auto_find, nearest == 9999 ? "none" : "found", best.x, best.y);
-    p->selected = -1, p->asked = 0, p->aim = (Point){0};
+    p->selected = -1, p->asked = 0, p->plan = (Plan){0}, p->screen = SCREEN_MAP, p->moving_on = 0;
     if (nearest < 9999) focus_set(&p->focus, best);
     for (int i = 0; (auto_find == SIGHT_GREAT || auto_find == SIGHT_CARAVAN) && i < g->unit_count; i++) {
         Unit *u = &g->units[i];

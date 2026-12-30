@@ -91,6 +91,37 @@ static void workers_do_not_all_go_to_the_same_place(void)
     CHECK((g.units[a].at.y - 23) * (g.units[b].at.y - 23) < 0);         // one up, one down
 }
 
+// Settlers who set out together head for different places.
+static void settlers_do_not_share_a_site(void)
+{
+    world();
+    settle_at(1, 20, 20);
+    settle_at(0, 44, 44);
+    g.players[0].relation[1] = g.players[1].relation[0] = PEACE;
+    for (int y = 0; y < MAP_SIZE; y++) g.tiles[y][10].river = g.tiles[y][31].river = 1;         // good places to live
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].seen = 3;
+    int a = put(U_SETTLER, 1, 21, 20), b = put(U_SETTLER, 1, 21, 21), before = g.city_count;
+    for (int i = 0; i < 4; i++) game_end_turn(&g);
+    int dx = abs(g.units[a].at.x - g.units[b].at.x), dy = abs(g.units[a].at.y - g.units[b].at.y);
+    CHECK_MSG((dx > dy ? dx : dy) >= 3, "%d apart", dx > dy ? dx : dy);
+    for (int i = 0; i < 10; i++) game_end_turn(&g);
+    CHECK_MSG(g.city_count >= before + 2, "%d cities", g.city_count);
+}
+
+// The last soldier in a city does not run out at one enemy while another waits to walk in.
+static void guards_stay_when_more_enemies_are_near(void)
+{
+    world();
+    int c = settle_at(1, 20, 20), guard = put(U_SWORDSMAN, 1, 20, 20);
+    settle_at(0, 34, 20);
+    put(U_WARRIOR, 0, 21, 20); put(U_WARRIOR, 0, 21, 21); put(U_WARRIOR, 0, 19, 19);
+    g.players[0].relation[1] = g.players[1].relation[0] = WAR;
+    units_see(&g);
+    ai_start(&g, 1);
+    while (ai_step(&g)) {}
+    CHECK(g.units[guard].at.x == 20 && g.units[guard].at.y == 20 && g.cities[c].owner == 1);
+}
+
 static void automatic_workers_keep_going(void)
 {
     world();
@@ -353,6 +384,6 @@ int main(void)
     RUN(only_a_few_go_looking_for_an_enemy);
     RUN(people_get_a_grace_period);
     RUN(rivals_play_sound_games); RUN(island_games_are_sound_too); RUN(rivals_defend_and_take_open_cities); RUN(automatic_workers_keep_going);
-    RUN(workers_do_not_all_go_to_the_same_place); RUN(same_seed_same_game);
+    RUN(workers_do_not_all_go_to_the_same_place); RUN(settlers_do_not_share_a_site); RUN(guards_stay_when_more_enemies_are_near); RUN(same_seed_same_game);
     return FINISH();
 }

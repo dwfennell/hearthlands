@@ -59,11 +59,9 @@ static void a_river_joins_cities(void)
     river(11, 14, 21);
     roads_update(&g);
     CHECK(g.cities[a].links == 0);                  // it ends too early
-    CHECK(road_partner(&g, 0, (Point){10, 20}) == b);
     river(15, 21, 21);
     roads_update(&g);
     CHECK(g.cities[a].links == 1 && g.cities[b].links == 1 && g.cities[other].links == 0);
-    CHECK(road_partner(&g, 0, (Point){10, 20}) < 0);        // no road is needed
 }
 
 // The first half of the way is a river, so only the rest needs a road.
@@ -157,13 +155,11 @@ static void a_worker_joins_two_cities(void)
 {
     world();
     int a = settle_at(0, 20, 20), b = settle_at(0, 26, 20), w = put(U_WORKER, 0, 20, 20), turns = 0;
-    CHECK(road_partner(&g, 0, (Point){20, 20}) == b && road_partner(&g, 0, (Point){27, 20}) == a);
     g.units[w].goal = g.cities[b].center;
     unit_order(&g, w, ORDER_ROUTE);
     unit_route(&g, w);
     while (g.units[w].order == ORDER_ROUTE && turns++ < 20) game_end_turn(&g);
     CHECK_MSG(turns <= 8 && g.cities[a].links == 1 && g.cities[b].links == 1, "%d turns, %d links", turns, g.cities[a].links);
-    CHECK(road_partner(&g, 0, (Point){20, 20}) < 0);
 }
 
 static void no_road_to_an_island(void)
@@ -172,11 +168,10 @@ static void no_road_to_an_island(void)
     for (int y = 0; y < MAP_SIZE; y++) g.tiles[y][22] = (Tile){.terrain = T_OCEAN, .sea = 1, .city = NO_CITY};
     settle_at(0, 20, 20);
     settle_at(0, 24, 20);
-    CHECK(road_partner(&g, 0, (Point){20, 20}) < 0);
     int w = put(U_WORKER, 0, 20, 20);
     unit_order(&g, w, ORDER_AUTO);
     for (int i = 0; i < 10; i++) game_end_turn(&g);
-    CHECK(road_partner(&g, 0, (Point){20, 20}) < 0 && !g.cities[0].links);
+    CHECK(!g.cities[0].links);
 }
 
 static void a_road_across_enemies_is_given_up(void)

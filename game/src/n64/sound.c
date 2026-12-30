@@ -9,6 +9,7 @@
 #define EFFECT_VOLUME 0.7f
 
 static wav64_t *effects[SOUNDS], *music;
+static bool playing, quiet;
 
 void sound_init(void)
 {
@@ -23,6 +24,15 @@ void sound_init(void)
     wav64_init_compression(2);                      // what the music is packed with
     music = wav64_load("rom:/music.wav64", NULL);
     wav64_set_loop(music, true);
+}
+
+// Without music it stops altogether, as it takes time to unpack.
+void sound_set(bool with_music, bool sounds)
+{
+    quiet = !sounds;
+    if (with_music == playing) return;
+    playing = with_music;
+    if (!playing) { mixer_ch_stop(MUSIC_CHANNEL); return; }
     wav64_play(music, MUSIC_CHANNEL);
     mixer_ch_set_vol(MUSIC_CHANNEL, MUSIC_VOLUME, MUSIC_VOLUME);
 }
@@ -30,6 +40,7 @@ void sound_init(void)
 void sound_play(Sound s)
 {
     static int turn;
+    if (quiet) return;
     int channel = 1 + turn++ % EFFECT_CHANNELS;
     wav64_play(effects[s], channel);
     mixer_ch_set_vol(channel, EFFECT_VOLUME, EFFECT_VOLUME);

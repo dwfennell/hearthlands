@@ -3,6 +3,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include "names.h"
+#include "settings.h"
 #include "../rules/ai.h"
 #include "../rules/city.h"
 #include "../rules/government.h"
@@ -82,7 +83,6 @@ static void worker_orders(Menu *m, const Game *g, int unit)
     if (!here->density && !here->improved && !here->fort && !unit_aboard(g, unit))
         menu_add(m, DO_IMPROVE, unit_can_improve(g, unit) && u->moves, "Build a %s", improve_name(here));
     if (here->density && g->cities[here->city].owner == u->owner) menu_add(m, DO_HELP, true, "Help %s", city_name(g, here->city));
-    if (m->road_to) menu_add(m, DO_ROUTE, u->moves, "Road to %s", city_name(g, m->road_to - 1));
     if (!here->density && !here->road && !here->river && !unit_aboard(g, unit)) menu_add(m, DO_ROAD, unit_can_road(g, unit) && u->moves, "Build a road here");
 }
 
@@ -173,7 +173,6 @@ static void describe_order(Menu *m, const Game *g, int unit)
         if (line->on) SAY(m->note, "+%s. Takes %d turns.", gives, IMPROVE_TURNS);
         else SAY(m->note, u->moves ? "Not on this land." : "No moves left this turn.");
         break;
-    case DO_ROUTE: SAY(m->note, "Joined cities: +%d trade each, and more people.", LINK_TRADE); break;
     case DO_ROAD: SAY(m->note, "Everyone goes twice as far along roads."); break;
     case DO_FORT: {
         int percent = tech_known(g, u->owner, CASTLE_TECH) ? CASTLE_PERCENT : FORT_PERCENT;
@@ -216,7 +215,7 @@ void menu_orders(Menu *m, const Game *g, int unit)
     if (u->type == U_CARAVAN) caravan_orders(m, g, unit);
     if (!m->info[0][0] && u->type == U_SETTLER) SAY(m->info[0], "Rivers and the sea make good homes.");
     if (!m->info[0][0] && u->type == U_WORKER) SAY(m->info[0], "Farms, mines and roads.");
-    if ((u->type == U_WORKER || u->type == U_SCOUT || boat) && !unit_aboard(g, unit)) menu_add(m, DO_AUTO, true, u->type == U_WORKER ? "Work by themselves" : "Explore by itself");
+    if ((u->type == U_SCOUT || boat) && !unit_aboard(g, unit)) menu_add(m, DO_AUTO, true, "Explore by itself");
     if (u->type == U_WORKER && unit_can_fort(g, unit))              // below, so that nobody loses a farm by pressing A
         menu_add(m, DO_FORT, u->moves, "Build a %s", tech_known(g, u->owner, CASTLE_TECH) ? "castle" : "fort");
     if (!unit_is_civilian(u->type)) {
@@ -227,6 +226,7 @@ void menu_orders(Menu *m, const Game *g, int unit)
     menu_add(m, DO_GOTO, u->moves, "Go to...");
     if (unit_is_civilian(u->type)) menu_add(m, DO_FORTIFY, true, "Hold until called");
     menu_add(m, DO_SKIP, true, "Wait this turn");
+    if (u->type == U_WORKER && !unit_aboard(g, unit)) menu_add(m, DO_AUTO, true, "Work by themselves");
     menu_add(m, DO_DISBAND, true, "Disband");
     describe_order(m, g, unit);
     SAY(m->foot, "A:do it  B:back");
@@ -429,6 +429,8 @@ void menu_game(Menu *m, const Game *g)
     else menu_add(m, GAME_GOVERNMENT, true, "Government\t%s", GOVERNMENT[government_of(g, g->now)].name);
     menu_add(m, GAME_NEXT, true, "Next to act\t%s", p->by_hand ? "When you press R" : "Comes by itself");
     menu_add(m, GAME_WORK, true, "City work\t%s", p->hide_work ? "Hidden" : "Shown on the map");
+    menu_add(m, GAME_MUSIC, true, "Music\t%s", settings.no_music ? "Off" : "On");
+    menu_add(m, GAME_SOUNDS, true, "Other sounds\t%s", settings.no_sounds ? "Off" : "On");
     menu_add(m, GAME_TITLE, true, "Save and leave");
     menu_move(m, 0);
     switch (m->lines[m->at].value) {
@@ -437,9 +439,10 @@ void menu_game(Menu *m, const Game *g)
     case GAME_GOVERNMENT: SAY(m->note, "%s. %s.", GOVERNMENT[government_of(g, g->now)].good, GOVERNMENT[government_of(g, g->now)].bad); break;
     case GAME_NEXT: SAY(m->note, "The next idle city, or unit without orders."); break;
     case GAME_WORK: SAY(m->note, "What your cities make, and the turns left."); break;
+    case GAME_MUSIC: case GAME_SOUNDS: SAY(m->note, "Stays that way in every game."); break;
     case GAME_TITLE: SAY(m->note, "Back to the title. You can go on later."); break;
     }
-    SAY(m->foot, "%s", m->lines[m->at].value == GAME_FOCUS || m->lines[m->at].value == GAME_NEXT || m->lines[m->at].value == GAME_WORK ? "A:change  B:close" : m->lines[m->at].value == GAME_TITLE ? "A:leave  B:close" : "A:open  B:close");
+    SAY(m->foot, "%s", m->lines[m->at].value == GAME_FOCUS || (m->lines[m->at].value >= GAME_NEXT && m->lines[m->at].value <= GAME_SOUNDS) ? "A:change  B:close" : m->lines[m->at].value == GAME_TITLE ? "A:leave  B:close" : "A:open  B:close");
 }
 
 void menu_help(Menu *m)

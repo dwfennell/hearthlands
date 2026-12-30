@@ -50,7 +50,8 @@ static bool habit(const Game *g, int player, Habit h) { return nature_of(g, play
 #define HOLD_PEACE 10
 #define GRUDGE 50
 #define TALL_ENOUGH 9
-#define SETTLERS 2
+#define SETTLERS 4                  // under way at once, at the least
+#define OVERRUN 4                   // times a city's defense near it, and the army stays home
 #define HOLD_WALLS 20
 #define FEW_CITIES 6                // enough for the builders, and more on a large map
 #define FEW_CITIES_LARGE 10
@@ -569,7 +570,7 @@ static void plan(Game *g)
     if (war) p->stance = target != NO_CITY ? STANCE_ATTACK : STANCE_DEFEND;
     if (ai.threatened >= 0) {
         Point c = g->cities[ai.threatened].center;
-        if (ai.danger[c.y][c.x] > center_defense(g, ai.threatened) * 2 && !p->marching) p->stance = STANCE_DEFEND;
+        if (ai.danger[c.y][c.x] > center_defense(g, ai.threatened) * OVERRUN && !p->marching) p->stance = STANCE_DEFEND;
     }
     // By sea, the army leaves from wherever most of it is.
     int most = 0, base = 0;
@@ -866,7 +867,8 @@ static int caravan_worth(const Game *g, int city)
 #define LEAST_WORTH 12              // below this, a city saves up instead
 #define TEAMS 7                     // of workers, for each six cities
 #define TEAMS_MOST 12
-#define IDLE_GOLD 300               // with this much and nothing left to build, a city makes soldiers
+#define SPARE_GOLD 15               // kept when it buys something
+#define IDLE_GOLD 100               // with this much and nothing left to build, a city makes soldiers
 #define IDLE_ARMY 70                // until there are so many
 int ai_pick_item(const Game *g, int city, bool soldiers)
 {
@@ -934,7 +936,7 @@ static void run_city(Game *g, int city)
     if (danger && !ai.guards[city] && !ITEM_IS_UNIT(c->item)) c->item = ITEM_NONE;
     if (c->item == ITEM_WEALTH) c->item = ITEM_NONE;        // think again each turn
     if (c->item == ITEM_NONE || !city_can_make(g, city, c->item)) c->item = ai_pick_item(g, city, true);
-    int cost = city_buy_cost(g, city), spare = danger || (ai.worry[city] && habit(g, c->owner, TRADES)) ? 0 : 40;
+    int cost = city_buy_cost(g, city), spare = danger || (ai.worry[city] && habit(g, c->owner, TRADES)) ? 0 : SPARE_GOLD;
     bool wanted = danger ? ITEM_IS_UNIT(c->item) : true;
     if (c->item == ITEM_UNIT(U_CARAVAN)) wanted = false;    // that would cost more than it brings
     if (cost && wanted && p->gold - cost >= spare && city_turns_to_make(g, city, c->item) > 1) city_buy(g, city);
@@ -1456,7 +1458,7 @@ static bool run_galley(Game *g, int unit)
     if (!count) {
         u->order = ORDER_NONE;
         int cost = unit_upgrade_cost(g, unit);
-        if (cost && p->gold >= cost + 30) { unit_upgrade(g, unit); return false; }
+        if (cost && p->gold >= cost) { unit_upgrade(g, unit); return false; }
         if (ai.pickup[u->at.y][u->at.x] == 0) return false;
         if (walk(g, unit, ai.pickup)) return true;
         if (ai.pickup[u->at.y][u->at.x] != PATH_FAR) return false;
@@ -1540,7 +1542,7 @@ static bool settle(Game *g, int unit)
     bool moved = walk(g, unit, field);
     bool there = u->at.x == best.x && u->at.y == best.y;
     if (there) { unit_found(g, unit); return false; }
-    if (!moved && ai.taken_count < MAX_CITIES) ai.taken[ai.taken_count++] = best;
+    if ((!moved || !u->moves) && ai.taken_count < MAX_CITIES) ai.taken[ai.taken_count++] = best;
     return moved && u->moves;
 }
 
@@ -1654,16 +1656,33 @@ static bool find_attack(const Game *g, int unit, Point *out)
     return best > 0;
 }
 
+// The soldier in the middle of a city is what keeps it. It only goes out to fight when that
+// leaves nobody near who could walk in.
+static bool holds_city(const Game *g, int unit)
+{
+    Point at = g->units[unit].at;
+    const Tile *t = &g->tiles[at.y][at.x];
+    return t->density && mine(g, t->city) && !far(at, g->cities[t->city].center) && ai.danger[at.y][at.x] > 0;
+}
+
+static bool safe_to_leave(const Game *g, int unit, Point enemy)
+{
+    if (!holds_city(g, unit) || UNITS[g->units[unit].type].range > 1) return true;
+    int foe = unit_soldier_at(g, enemy), danger = ai.danger[g->units[unit].at.y][g->units[unit].at.x];
+    return foe >= 0 && danger <= UNITS[g->units[foe].type].attack * (HEALTH - g->units[foe].damage / 2) / HEALTH;
+}
+
 // Returns true while the unit may still do something this turn.
 static bool fight(Game *g, int unit)
 {
     Unit *u = &g->units[unit];
     Player_State *p = &g->players[ai.player];
     Point at;
-    if (find_attack(g, unit, &at)) { combat_attack(g, unit, at); return false; }
+    if (find_attack(g, unit, &at) && safe_to_leave(g, unit, at)) { combat_attack(g, unit, at); return false; }
+    if (holds_city(g, unit)) { unit_order(g, unit, ORDER_FORTIFY); return false; }
 
     int cost = unit_upgrade_cost(g, unit);
-    if (cost && p->gold >= cost + 30) { unit_upgrade(g, unit); return false; }
+    if (cost && p->gold >= cost) { unit_upgrade(g, unit); return false; }
 
     const Tile *t = &g->tiles[u->at.y][u->at.x];
     bool in_fort = own_fort(g, u->at), home = in_fort || (t->density && mine(g, t->city));

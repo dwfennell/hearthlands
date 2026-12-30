@@ -652,6 +652,7 @@ void city_produce(Game *g, int city)
         p->gold += (city_production(g, c) * WEALTH_PERCENT + 99) / 100;
         return;
     }
+    bool fresh = c->build_store < cost;                     // or it was ready before, and had to wait
     c->build_store += city_production(g, c);
     if (c->item == ITEM_NONE) {
         if (c->build_store > 20) c->build_store = 20;       // a little is kept for later
@@ -663,6 +664,7 @@ void city_produce(Game *g, int city)
         int type = made - 1;
         Point at;
         bool wait = type == U_SETTLER && c->population < SETTLER_CITY_MIN;
+        if (wait && fresh) event_add(g, (Event){.kind = EVENT_FEW, .who = c->owner, .other = NOBODY, .what = city, .at = c->center});
         if (wait || !(unit_is_boat(type) ? city_dock(g, city, true, &at) : place_unit(g, c, unit_is_civilian(type), &at))) { c->build_store = cost; return; }
         int unit = unit_add(g, type, c->owner, at);
         if (unit < 0) {

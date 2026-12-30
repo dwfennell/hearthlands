@@ -133,6 +133,18 @@ RIVER = [(0.06, "RIVER_LT"), (0.17, "RIVER"), (0.22, "SAND_DK")]
 ROAD = [(0.10, "ROAD"), (0.16, "ROAD_DK")]      # pale with dark edges, to show on grass, hills and plains alike
 
 
+def link(across):
+    """A road from the middle of one tile to the next one corner to corner: across the picture, or down it."""
+    img = Image.new("RGBA", (32, 16), CLEAR)
+    for py in range(16):
+        for px in range(32):
+            off = abs(py + 0.5 - 8) * 2 if across else abs(px + 0.5 - 16)          # a tile is half as high as it is wide
+            color = next((color for width, color in ROAD if off < width * (28 if across else 20)), None)
+            if color:
+                img.putpixel((px, py), PAL[color])
+    return img
+
+
 def cursor(color):
     """A bright diamond outline with a dark line inside, to show on any ground."""
     img = Image.new("RGBA", (32, 16), CLEAR)
@@ -1262,6 +1274,7 @@ def main():
         if mask:
             sprites[f"shore{mask}"] = ground(edge(mask, SHORE, 0.10, 5))
             sprites[f"fog_edge{mask}"] = ground(edge(mask, FOG_EDGE, 0.12, 9))
+    sprites["road_across"], sprites["road_down"] = link(True), link(False)
     for i in range(4):
         sprites[f"ocean{i}"] = ground(ocean(i))
         sprites[f"obj_forest{i}"], sprites[f"obj_hills{i}"] = forest(i), hills(i)

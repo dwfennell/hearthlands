@@ -75,7 +75,7 @@ void help_page(HelpPage *p, const Game *g, int topic)
         say(p, "Each city joined by road or river brings %d trade, up to %d cities.", LINK_TRADE, LINKS_MAX);
         break;
     case HELP_UNITS:
-        say(p, "Point with the stick, then A goes there. B takes it back.");
+        say(p, "Each push adds a step. A goes, B takes one back.");
         say(p, "With nowhere pointed at, A shows their orders.");
         say(p, "R: whoever still waits, then the next turn.");
         say(p, "Z: soldiers dig in, others wait.");

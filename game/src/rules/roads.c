@@ -82,23 +82,6 @@ static bool cities_near(const Game *g, int a, int b)
     return false;
 }
 
-int road_partner(const Game *g, int player, Point from)
-{
-    uint8_t roads[MAX_CITIES], land[MAX_CITIES];
-    int home = -1, best = -1;
-    for (int i = 0; i < g->city_count; i++)
-        if (g->cities[i].owner == player && (home < 0 || far(from, g->cities[i].center) < far(from, g->cities[home].center))) home = i;
-    if (home < 0) return -1;
-    find_groups(g, NOBODY, roads);
-    find_groups(g, player, land);
-    for (int i = 0; i < g->city_count; i++) {
-        if (g->cities[i].owner != player || roads[i] == roads[home] || land[i] != land[home]) continue;
-        if (best >= 0 && far(g->cities[i].center, g->cities[home].center) >= far(g->cities[best].center, g->cities[home].center)) continue;
-        if (cities_near(g, home, i)) best = i;
-    }
-    return best;
-}
-
 static int road_effort(const Tile *t)
 {
     if (carries(t)) return 1;
