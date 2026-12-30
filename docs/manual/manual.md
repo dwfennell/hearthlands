@@ -33,7 +33,7 @@ Hold enough of all the land: {DOM_LAND}% of one land and {DOM_CONTINENTS}% of co
 Hold every capital, your own included. A capital is the first city a people founded, and has a star by its name.
 
 ## The Great Exhibition
-Learn Industry, then build the Great Exhibition in one of your cities. It takes {EXHIBITION_COST} production, and neither gold nor a great person can hurry it. Expect visitors with cannons.
+Learn Industry, then build the Great Exhibition in one of your cities. It takes {EXHIBITION_COST} production, and neither gold nor a great person can hurry it. Rivals drop their other wars to stop whoever builds it, so guard that city well.
 
 ## Score
 If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each person, 1 for each tile of land and {TECH_SCORE} for each technology.

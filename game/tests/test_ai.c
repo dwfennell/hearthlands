@@ -323,7 +323,7 @@ static void peoples_have_their_own_ways(void)
         }
     }
     CHECK_MSG(wars[ASHFOLK] > wars[TIDEWARDENS] && wars[ASHFOLK] > wars[FROSTMERE], "wars: Ashfolk %d, Tidewardens %d, Frostmere %d", wars[ASHFOLK], wars[TIDEWARDENS], wars[FROSTMERE]);
-    CHECK_MSG(first[ASHFOLK] > first[TIDEWARDENS] * 2, "raids come early: %d, %d", first[ASHFOLK], first[TIDEWARDENS]);
+    CHECK_MSG(first[ASHFOLK] * 2 > first[TIDEWARDENS] * 3, "raids come early: %d, %d", first[ASHFOLK], first[TIDEWARDENS]);
 }
 
 // A rival has enough teams of workers for its land, and they do not stand about.

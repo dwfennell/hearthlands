@@ -51,7 +51,7 @@ void help_page(HelpPage *p, const Game *g, int topic)
     case HELP_WINNING:
         say(p, "Dominion: hold %d%% of the land.", players_dominion(g));
         say(p, "Conquest: hold every capital. They have a star (*).");
-        say(p, "Exhibition: learn Industry and build the Great Exhibition.");
+        say(p, "Exhibition: learn Industry and build it. All come to stop you.");
         say(p, "Score: the best on turn %d wins. People, land and ideas count.", LAST_TURN);
         say(p, "Rivals can win too. Watch them!");
         break;

@@ -300,6 +300,14 @@ static int race_to_stop(const Game *g, int other)
     return 0;
 }
 
+// Someone besides these two is building it, which matters more than their quarrel.
+static bool race_elsewhere(const Game *g, int player, int from)
+{
+    if (race_to_stop(g, from) || race_to_stop(g, player)) return false;
+    for (int o = 0; o < g->player_count; o++) if (o != player && o != from && race_to_stop(g, o)) return true;
+    return false;
+}
+
 // With a second capital in hand, a rival wants them all.
 #define AMBITION 40
 static int ambition(const Game *g, int player, int other)
@@ -338,6 +346,22 @@ static int riches(const Game *g, int player)
     return over < 0 ? 0 : over > 40 ? 40 : over;
 }
 
+#define BOLD 10                     // what every rival adds to its wish for war
+#define RESTLESS_FROM 15            // turns of peace with everyone, after which it wants war more each turn
+#define RESTLESS_MOST 30
+static int restless(const Game *g, int player)
+{
+    const Player_State *p = &g->players[player];
+    int calm = RESTLESS_FROM + RESTLESS_MOST;
+    bool met = false;
+    for (int o = 0; o < g->player_count; o++) {
+        if (o == player || !g->players[o].alive || p->relation[o] == UNMET) continue;
+        met = true;
+        if (p->since[o] < calm) calm = p->since[o];
+    }
+    return met && calm > RESTLESS_FROM ? calm - RESTLESS_FROM : 0;
+}
+
 #define SEA_TEMPER 60               // percent of a people's temper that shows in wars over the sea
 static bool is_army(const Game *g, int unit);
 static int wish_for_war(const Game *g, int other)
@@ -361,11 +385,12 @@ static int wish_for_war(const Game *g, int other)
     if (habit(g, me, LEARNS)) temper = -LEARN_PEACE;
     if (habit(g, me, SPREADS)) temper = ai.sites ? 0 : SPREAD_WISH;                          // no more room of its own
     if (habit(g, me, HOLDS)) temper = -HOLD_PEACE;
-    return temper + fierce + riches(g, me) * RICH_WAR / 100 + (ai.sites ? 0 : 20) + (ratio - 100) / 3 - gap + g->turn / 5 + menace(g, other) + race_to_stop(g, other) + greed;
+    return BOLD + restless(g, me) + temper + fierce + riches(g, me) * RICH_WAR / 100 + (ai.sites ? 0 : 20) + (ratio - 100) / 3 - gap + g->turn / 5 + menace(g, other) + race_to_stop(g, other) + greed;
 }
 
 // Wars over the sea take longer to get going.
 #define VAIN 30
+#define MAKE_UP 60                  // how much readier for peace while someone else builds the Great Exhibition
 #define MARCH_LONG 14               // turns on the way before it looks for another target
 #define SEA_TIRED 75                 // percent, where 200 is as on land
 // How much more it would rather fight on than have peace; below 0 it wants peace.
@@ -378,6 +403,7 @@ static int peace_lacks(const Game *g, int player, int from)
     if (g->world == WORLD_ISLANDS) eager = (eager * SEA_TEMPER + 30 * (100 - SEA_TEMPER)) / 100;
     if (habit(g, player, TRADES)) tired += 40;
     if (habit(g, player, HOLDS)) eager += GRUDGE;
+    if (race_elsewhere(g, player, from)) tired += MAKE_UP;
     return eager + menace(g, from) + ambition(g, player, from) - tired - (100 - ratio) / 2 - 20;
 }
 
@@ -449,6 +475,16 @@ static void compare_armies(const Game *g)
             ai.outarmed |= mine_now * 100 < player_strength(g, o) * KEEP_UP_FROM;
 }
 
+// The Great Exhibition has to be stopped, whatever other wars there are.
+#define STOP_READY 60               // percent of the builder's strength that is enough
+static void join_the_race(Game *g)
+{
+    int me = ai.player;
+    for (int o = 0; o < g->player_count; o++) if (o != me && g->players[o].alive && at_war(g, me, o) && race_to_stop(g, o)) return;
+    for (int o = 0; o < g->player_count; o++)
+        if (g->players[o].alive && war_allowed(g, me, o) && race_to_stop(g, o) && wish_for_war(g, o) >= 60) { war_declare(g, me, o); return; }
+}
+
 static void talk(Game *g)
 {
     int me = ai.player;
@@ -465,7 +501,7 @@ static void talk(Game *g)
             else if (ai_accepts_peace(g, o, me)) { peace_make(g, me, o); wars--; }
         }
     }
-    if (wars) return;
+    if (wars) { join_the_race(g); return; }
     int target = -1, most = 0, army = 0;
     for (int i = 0; i < g->unit_count; i++) if (is_army(g, i)) army += UNITS[g->units[i].type].attack;
     for (int o = 0; o < g->player_count; o++) {
@@ -480,6 +516,7 @@ static void talk(Game *g)
     int ready = player_strength(g, me) * 100 / (player_strength(g, target) + 10);
     int enough = g->world == WORLD_ISLANDS || (g->world == WORLD_CONTINENTS && !within_walking(g, target)) ? SEA_READY : 110;
     if (habit(g, me, RAIDS)) enough -= 25;
+    if (race_to_stop(g, target)) enough = STOP_READY;
     if (most >= 60 && ready >= enough && player_strength(g, me) >= (habit(g, me, RAIDS) ? 25 : 40)) war_declare(g, me, target);
 }
 
@@ -943,7 +980,8 @@ static void run_city(Game *g, int city)
 }
 
 #define TECH_PATIENCE 200
-#define LATE_TURN 65                // from here on it heads for the Great Exhibition
+#define LATE_TURN 65                // from here on it heads for the Great Exhibition,
+#define FIGHT_LONGER 30             // but those who live by taking land do so this much later
 int ai_pick_tech(const Game *g, int player)
 {
     // How much each helps in war, for growth and for learning.
@@ -975,7 +1013,7 @@ int ai_pick_tech(const Game *g, int player)
             if (tech_available(g, player, n) && score > first_score) first_score = score, first = n;
         }
         int score = total * 1000 / (cost + TECH_PATIENCE);
-        if (g->turn >= LATE_TURN && t == K_INDUSTRY) return first;
+        if (g->turn >= LATE_TURN + (habit(g, player, RAIDS) || habit(g, player, SPREADS) ? FIGHT_LONGER : 0) && t == K_INDUSTRY) return first;
         if (score > best_score) { best_score = score; best = first; }
     }
     return best;

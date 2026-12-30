@@ -242,7 +242,7 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 #ifndef TECH_SCORE
 #define TECH_SCORE 16               // points for each discovery; 2 a person, 1 a tile
 #endif
-#define GRACE_TURNS {50, 30, 15}    // by difficulty: no rival attacks a person sooner
+#define GRACE_TURNS {35, 22, 12}    // by difficulty: no rival attacks a person sooner
 #define PATIENCE_TURNS 12           // after a person refuses peace
 #define PEACE_SOONEST 8             // turns before a rival at war ends it for nothing
 #define TRUCE_TURNS 10              // no new war sooner than this after peace or meeting
@@ -255,7 +255,7 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 #define DOMINION_TABLE {[WORLD_LAND] = {45, 36}, [WORLD_ISLANDS] = {32, 25}, [WORLD_CONTINENTS] = {45, 36}}
 #endif
 #ifndef EXHIBITION_COST
-#define EXHIBITION_COST 3600
+#define EXHIBITION_COST 4400
 #endif
 
 #ifndef GALLEY_DEFENSE
@@ -320,7 +320,7 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
     [B_AQUEDUCT]   = {80, K_MATHEMATICS, 1, "Aqueduct", "Needed past 20 people"}, \
     [B_UNIVERSITY] = {300, K_LEARNING, 2, "University", "+75% science"}, \
     [B_BANK]       = {300, K_BANKING, 0, "Bank", "+50% gold"}, \
-    [B_EXHIBITION] = {EXHIBITION_COST, K_INDUSTRY, 0, "Great Exhibition", "Wins the game"} }
+    [B_EXHIBITION] = {EXHIBITION_COST, K_INDUSTRY, 0, "Great Exhibition", "Wins, unless you are stopped"} }
 
 // One of each in the world. They work for whoever holds the city: most in all their cities, two only where they stand.
 #define GREAT_WALL_PERCENT 50       // at the center of each city, on top of its own walls

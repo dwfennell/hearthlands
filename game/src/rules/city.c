@@ -586,7 +586,8 @@ int city_turns_to_make(const Game *g, int city, int item)
 {
     const City *c = &g->cities[city];
     int missing = city_item_cost(g, city, item) - c->build_store, made = city_production(g, c);
-    return government_unrest_turns(g, c->owner) + (missing <= 0 ? 1 : (missing + made - 1) / made);
+    int turns = government_unrest_turns(g, c->owner) + (missing <= 0 ? 1 : (missing + made - 1) / made);
+    return turns > 999 ? 999 : turns;                       // as good as never, and it fits on the screen
 }
 
 void city_set_item(Game *g, int city, int item)

@@ -118,6 +118,37 @@ static void a_friend_joins_a_war(void)
     CHECK(at_war(&g, 1, 2) && !at_war(&g, 0, 1) && p.screen == SCREEN_LETTER);
 }
 
+// Two rivals fight each other. If you start the Great Exhibition, that matters more.
+static void rivals_drop_a_quarrel_to_stop_the_exhibition(void)
+{
+    for (int building = 0; building < 2; building++) {
+        three(9, 8, 8);                                     // too strong to attack for no good reason
+        g.players[0].relation[2] = g.players[2].relation[0] = PEACE;
+        g.players[0].since[2] = g.players[2].since[0] = 30;
+        g.players[1].relation[2] = g.players[2].relation[1] = WAR;
+        g.players[1].since[2] = g.players[2].since[1] = 12;
+        g.players[0].techs |= 1u << K_INDUSTRY;
+        if (building) g.cities[0].item = ITEM_BUILDING(B_EXHIBITION);
+        for (int i = 0; i < 3; i++) game_end_turn(&g);
+        CHECK_MSG((at_war(&g, 1, 0) || at_war(&g, 2, 0)) == building, "building %d", building);
+    }
+}
+
+// A long peace makes them restless.
+static void a_long_peace_does_not_last(void)
+{
+    int wars[2] = {0};
+    for (int longer = 0; longer < 2; longer++)
+        for (int people = 0; people < PEOPLES * 8; people++) {
+            three(people / PEOPLES + 2, 6, people / PEOPLES + 2);
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) if (i != j) { g.players[i].relation[j] = PEACE; g.players[i].since[j] = longer ? 45 : 12; }
+            g.players[1].nature = people % PEOPLES;
+            game_end_turn(&g);
+            wars[longer] += at_war(&g, 1, 0) || at_war(&g, 1, 2);
+        }
+    CHECK_MSG(wars[1] > wars[0], "%d after a long peace, %d after a short one", wars[1], wars[0]);
+}
+
 static void friends_have_reasons_to_refuse(void)
 {
     three(6, 6, 5);
@@ -225,5 +256,6 @@ int main(void)
     RUN(peace_has_a_price); RUN(a_new_war_costs_more_to_end); RUN(the_leader_cannot_buy_peace); RUN(peace_can_be_bought);
     RUN(who_is_losing_takes_peace_for_nothing); RUN(a_friend_joins_a_war); RUN(friends_have_reasons_to_refuse); RUN(words_fit_in_the_talk); RUN(one_war_at_a_time);
     RUN(only_asks_what_makes_sense); RUN(asking_is_free); RUN(a_rival_has_a_card);
+    RUN(rivals_drop_a_quarrel_to_stop_the_exhibition); RUN(a_long_peace_does_not_last);
     return FINISH();
 }
