@@ -4,7 +4,7 @@
 
 #include "menu.h"
 
-#define TREE_COLUMNS 9
+#define TREE_COLUMNS 10
 #define TREE_ROWS 6
 #define TREE_LINES 6
 #define TREE_WIDE 90                // pixels from one column to the next

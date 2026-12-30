@@ -3,7 +3,7 @@ The words of the Posterity manual. Edit this file, then run: python3 docs/manual
 
 # Heading          starts a new page
 {LAST_TURN}        a number from game/src/rules/rules.h (see tables.c for the names)
-{table soldiers}   a table made from the rules: soldiers, helpers, boats, buildings, wonders,
+{table soldiers}   a table made from the rules: soldiers, helpers, boats, planes, buildings, wonders,
                    techs-early, techs-late, peoples, governments, land
 {sprites a b c}    a row of pictures from game/assets
 {contents}         the list of pages
@@ -16,7 +16,7 @@ The words of the Posterity manual. Edit this file, then run: python3 docs/manual
 
 It starts with a fire on a hill and two families of settlers. Everything after that is up to you.
 
-In Posterity you lead one people from their first huts to the age of steam and beyond. Your cities spread over the land by themselves. You choose where they stand, what they make, what your people learn, and whom they trust.
+In Posterity you lead one people from their first huts to the age of flight. Your cities spread over the land by themselves. You choose where they stand, what they make, what your people learn, and whom they trust.
 
 {contents}
 
@@ -33,7 +33,7 @@ Hold enough of all the land: {DOM_LAND}% of one land and {DOM_CONTINENTS}% of co
 Hold every capital, your own included. A capital is the first city a people founded, and has a star by its name.
 
 ## The Great Exhibition
-Learn Industry, then build the Great Exhibition in one of your cities. It takes {EXHIBITION_COST} production, and neither gold nor a great person can hurry it. All but your friends will come to stop you, so guard that city well.
+Learn {EXHIBITION_TECH}, then build the Great Exhibition in one of your cities. It takes {EXHIBITION_COST} production, and neither gold nor a great person can hurry it. All but your friends will come to stop you, so guard that city well.
 
 ## Score
 If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each person, 1 for each tile of land and {TECH_SCORE} for each technology.
@@ -58,12 +58,12 @@ If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each pe
 |---|---|
 | **A** | Makes the thing you chose |
 | **R** | Buys it with gold |
-| **Z** | Lets the city choose for itself, or stops that |
+| **Z**, **L** | Z lets the city choose for itself. L wakes units that hold there |
 | **C buttons** | Pick where the city grows |
 
 > Not sure what to do? Press R.
 
-A turn asks you by itself: what to study, then each idle city, then each unit, and then *Next turn?* L has settings for this, for the map and for the sound.
+A turn asks by itself: what to study, idle cities, units, then *Next turn?* L has settings for this, the map and the sound.
 
 # The screen
 
@@ -124,7 +124,7 @@ Put the cursor on a tile to see which city works it or could.
 - **Wheat** gives 2 more food.
 - **Horses** make all your riders {GOODS_SAVE}% cheaper.
 - **Iron** does the same for swordsmen, pikemen and catapults.
-- **Later ideas show more**, with the same saving: saltpeter ({SALTPETER_TECH}) for guns, coal ({COAL_TECH}) for factories and ironclads, oil ({OIL_TECH}) for tanks.
+- **Later ideas show more**, with the same saving: saltpeter ({SALTPETER_TECH}) for guns, coal ({COAL_TECH}) for factories and ironclads, oil ({OIL_TECH}) for tanks, planes and the newest ships.
 
 Work the tile, or put a soldier in a fort on it, and it is yours.
 
@@ -223,11 +223,23 @@ Choose anything you like, even far away. The game shows what to learn first. Som
 
 **Range 2** units shoot from two tiles away and are not hurt when they do.
 
-# Boats and helpers
+# Boats
 
 {table boats}
 
-Walk onto a galley or galleon to board it. To land, point the boat at the shore and press A. Boarding and landing take the rest of the turn. A galley has room for {GALLEY_ROOM} units and a galleon for {GALLEON_ROOM}. If it sinks, everyone aboard is lost. **Beside one of your cities**, boats can become newer ones for gold: galleys galleons, and war galleys frigates, then ironclads.
+Walk onto a galley or galleon to board it. To land, point the boat at the shore and press A. Boarding and landing take the rest of the turn. A galley has room for {GALLEY_ROOM} units, a galleon for {GALLEON_ROOM} and a transport for {TRANSPORT_ROOM}. If it sinks, everyone aboard is lost. **Beside one of your cities**, boats can become newer ones for gold: galleys become galleons, then transports. War galleys become frigates, ironclads and at last battleships.
+
+# Planes and helpers
+
+{table planes}
+
+Planes live in your cities, up to {CITY_PLANES} in each, and on carriers, up to {CARRIER_ROOM}. They fly once a turn. Point with the stick and press A:
+
+- **At an enemy** to strike and come home. A bomber can wear a city down, but only soldiers can take it.
+- **At another city or carrier of yours** to move there.
+- **Anywhere else** to look around.
+
+**They shoot back.** Fighters rise against planes within {FIGHTER_GUARDS} tiles of their base, even when they hold. Flak guns protect {FLAK_REACH} tiles around a city's center. Riflemen, tanks and modern warships shoot at planes that strike them. If a city falls or a carrier sinks, its planes are lost.
 
 {table helpers}
 

@@ -98,7 +98,7 @@ static void the_screens_tell(void)
     Menu m = {0};
     g.players[0].goods = 1 << GOOD_WHEAT | 1 << GOOD_IRON;
     menu_cities(&m, &g);
-    CHECK_MSG(!strcmp(m.info[0], "You have wheat, iron."), "%s", m.info[0]);
+    CHECK_MSG(!strcmp(m.info[0], "Have wheat, iron"), "%s", m.info[0]);
     player_start(&p, &g);
     p.selected = -1;
     p.focus.cursor = (Point){30, 24};

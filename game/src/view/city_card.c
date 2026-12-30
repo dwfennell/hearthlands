@@ -9,6 +9,16 @@
 
 #define SAY(out, ...) snprintf(out, sizeof (out), __VA_ARGS__)
 
+int city_held(const Game *g, int city, int after)
+{
+    for (int i = after + 1; i < g->unit_count; i++) {
+        const Unit *u = &g->units[i];
+        const Tile *t = &g->tiles[u->at.y][u->at.x];
+        if (u->active && u->owner == g->cities[city].owner && u->type != U_WORKER && (u->order == ORDER_FORTIFY || u->order == ORDER_SLEEP) && t->density && t->city == city) return i;
+    }
+    return -1;
+}
+
 void city_card(const Game *g, int city, CityCard *out)
 {
     const City *c = &g->cities[city];
@@ -31,8 +41,13 @@ void city_card(const Game *g, int city, CityCard *out)
         SAY(out->growth, "Next: %s in %d turn%s. %s", g->tiles[spot.y][spot.x].density ? "taller houses" : "new houses", turns ? turns : 1, turns > 1 ? "s" : "",
             c->tall ? "Building up" : "Spreading out");
     }
-    if (buy) SAY(out->buttons, "A:make  R:buy (%d gold)  Z:auto %s  B:back", buy, c->automatic ? "on" : "off");
-    else SAY(out->buttons, "A:make  Z:auto %s  B:back", c->automatic ? "on" : "off");
+    const char *mode = c->automatic ? "on" : "off";
+    if (city_held(g, city, -1) >= 0) {
+        if (buy) SAY(out->buttons, "A:make  R:buy (%d)  Z:auto %s  L:wake units", buy, mode);
+        else SAY(out->buttons, "A:make  Z:auto %s  L:wake units  B:back", mode);
+    }
+    else if (buy) SAY(out->buttons, "A:make  R:buy (%d gold)  Z:auto %s  B:back", buy, mode);
+    else SAY(out->buttons, "A:make  Z:auto %s  B:back", mode);
 }
 
 bool city_work(const Game *g, int city, char *out, int size)

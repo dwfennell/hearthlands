@@ -1035,6 +1035,142 @@ def tank(team):
     return o.img
 
 
+GRAY = ("STEEL", "STEEL_DK", "STONE_DK")
+
+
+def gun(o, x, y, team=None, size=3, barrels=1):
+    """A turret, with its guns toward the bow."""
+    for i in range(barrels):
+        o.draw.line([(x + 1, y + 1 - i * 2), (x + 3 + size, y + 3 - i * 2 + size // 3)], fill=PAL["INK"])
+    o.draw.ellipse([x - size, y - 1, x + size - 1, y + 2], fill=PAL["STEEL_DK"])
+    o.draw.ellipse([x - size, y - 2, x + size - 1, y + 1], fill=PAL["SNOW" if team is None else f"TEAM{team}"])
+
+
+def funnel(o, x, y, tall, team):
+    o.draw.rectangle([x, y - tall, x + 2, y], fill=PAL[f"TEAM{team}"])
+    o.draw.line([(x + 2, y - tall), (x + 2, y)], fill=PAL[f"TEAM{team}_DK"])
+    o.draw.line([(x, y - tall), (x + 2, y - tall)], fill=PAL["INK"])
+
+
+def block(o, x0, y0, x1, y1, tall, light="SNOW", dark="WALL_DK"):
+    """A house on deck: a slanted box whose near side runs with the ship."""
+    slope = (x1 - x0) // 2
+    o.draw.polygon([(x0, y0 - tall), (x1, y0 + slope - tall), (x1, y0 + slope), (x0, y0)], fill=PAL[dark])
+    o.draw.polygon([(x0, y0 - tall), (x0 + y1, y0 - tall - y1 // 2), (x1 + y1, y0 + slope - tall - y1 // 2), (x1, y0 + slope - tall)], fill=PAL[light])
+    o.draw.polygon([(x1, y0 + slope - tall), (x1 + y1, y0 + slope - tall - y1 // 2), (x1 + y1, y0 + slope - y1 // 2), (x1, y0 + slope)], fill=PAL["STONE"])
+
+
+def transport(team):
+    """High sides, white cabins in the middle, and a crane at each end."""
+    o = Obj()
+    hull(o, [(2, 13), (8, 11), (24, 18), (30, 21), (22, 23), (5, 17)],
+         [(2, 13), (5, 17), (21, 24), (30, 20), (27, 27), (20, 31), (6, 25), (3, 20)],
+         [(2, 13), (5, 17), (21, 24), (30, 20)], ("STEEL", "STEEL_DK", "THATCH_DK"))
+    o.draw.line([(5, 22), (20, 29), (27, 25)], fill=PAL[f"TEAM{team}"], width=2)
+    block(o, 10, 17, 17, 4, 5)
+    for x in (11, 13, 15):
+        o.draw.point([(x, 15 + (x - 10) // 2)], fill=PAL["INK"])
+    funnel(o, 14, 13, 7, team)
+    for x, y in ((6, 14), (24, 21)):
+        o.draw.line([(x, y), (x, y - 10)], fill=PAL["WOOD_DK"])
+        o.draw.line([(x, y - 3), (x + 4, y - 8)], fill=PAL["MARK"])
+        o.draw.line([(x, y - 3), (x - 3, y - 7)], fill=PAL["MARK"])
+    return outlined(o.img)
+
+
+def destroyer(team):
+    """Long and slim, with two funnels and a gun at each end."""
+    o = Obj()
+    hull(o, [(1, 14), (6, 13), (25, 21), (31, 24), (23, 24), (4, 17)],
+         [(1, 14), (4, 17), (22, 25), (31, 23), (27, 28), (21, 29), (5, 21), (2, 17)],
+         [(1, 14), (4, 17), (22, 25), (31, 23)], GRAY)
+    gun(o, 5, 14, size=2)
+    funnel(o, 9, 16, 7, team)
+    funnel(o, 13, 18, 7, team)
+    block(o, 17, 21, 20, 3, 7, "SNOW", "STEEL")
+    o.draw.line([(19, 13), (19, 6)], fill=PAL["INK"])
+    o.draw.line([(17, 8), (21, 8)], fill=PAL["INK"])
+    gun(o, 25, 21, size=2)
+    return outlined(o.img)
+
+
+def battleship(team):
+    """Broad, with a great turret before and behind the tower."""
+    o = Obj()
+    hull(o, [(0, 13), (7, 10), (25, 18), (31, 23), (22, 25), (4, 18)],
+         [(0, 13), (4, 18), (21, 26), (31, 22), (27, 29), (20, 31), (6, 25), (2, 19)],
+         [(0, 13), (4, 18), (21, 26), (31, 22)], GRAY)
+    o.draw.line([(5, 22), (20, 29), (27, 26)], fill=PAL[f"TEAM{team}_DK"])
+    gun(o, 5, 13, size=3, barrels=2)
+    funnel(o, 9, 15, 8, team)
+    funnel(o, 10, 15, 8, team)
+    block(o, 13, 18, 18, 4, 7, "SNOW", "STEEL")
+    block(o, 14, 11, 16, 3, 5, "SNOW", "STEEL")
+    o.draw.line([(17, 7), (17, 1)], fill=PAL["INK"])
+    o.draw.polygon([(18, 1), (22, 2), (18, 4)], fill=PAL[f"TEAM{team}"])
+    gun(o, 23, 20, size=4, barrels=2)
+    return outlined(o.img)
+
+
+def carrier(team):
+    """A flat deck from end to end, with the island on the far side and two planes."""
+    o = Obj()
+    o.draw.polygon([(3, 18), (19, 27), (28, 24), (25, 29), (19, 31), (6, 24)], fill=PAL["STEEL_DK"])
+    o.draw.line([(4, 25), (17, 31)], fill=PAL["OCEAN_LT"], width=2)
+    o.draw.polygon([(0, 15), (10, 9), (31, 20), (21, 26)], fill=PAL["STONE"])
+    o.draw.polygon([(0, 15), (21, 26), (31, 20), (31, 22), (21, 28), (0, 17)], fill=PAL["STEEL_DK"])
+    for i in range(4):
+        o.draw.line([(5 + i * 5, 14 + i * 5 // 2), (7 + i * 5, 15 + i * 5 // 2)], fill=PAL["SNOW"])
+    o.draw.polygon([(25, 23), (28, 21), (31, 20), (21, 26)], fill=PAL[f"TEAM{team}"])
+    block(o, 14, 13, 19, 3, 6, "SNOW", "STEEL")
+    o.draw.line([(17, 7), (17, 1)], fill=PAL["INK"])
+    o.draw.polygon([(18, 1), (22, 2), (18, 4)], fill=PAL[f"TEAM{team}"])
+    for x, y in ((6, 15), (12, 19)):                 # planes, waiting
+        o.draw.line([(x - 2, y - 1), (x + 2, y + 1)], fill=PAL[f"TEAM{team}"])
+        o.draw.line([(x - 1, y + 1), (x + 2, y - 1)], fill=PAL[f"TEAM{team}_DK"])
+    return outlined(o.img)
+
+
+def fighter(team):
+    """In the air, over its own shadow. Planes head for the lower right, like ships."""
+    o = Obj()
+    light, dark = PAL[f"TEAM{team}"], PAL[f"TEAM{team}_DK"]
+    o.draw.polygon([(12, 27), (16, 25), (24, 29), (20, 31)], fill=PAL["SHADOW"])
+    o.draw.polygon([(24, 6), (28, 7), (20, 15), (9, 21), (6, 20), (13, 12)], fill=PAL["STEEL"])      # wings
+    o.draw.line([(28, 7), (20, 15), (9, 21)], fill=PAL["STEEL_DK"])
+    o.draw.polygon([(5, 5), (8, 5), (24, 16), (25, 19), (21, 19), (5, 9)], fill=light)               # body
+    o.draw.line([(5, 9), (21, 19), (25, 19)], fill=dark)
+    o.draw.polygon([(3, 1), (6, 2), (9, 8), (5, 7)], fill=dark)                                       # tail
+    o.draw.line([(3, 11), (10, 5)], fill=PAL["STEEL"], width=2)
+    o.draw.polygon([(13, 10), (16, 10), (19, 13), (16, 14)], fill=PAL["INK"])                         # glass
+    o.draw.point([(15, 11), (16, 11)], fill=PAL["SNOW"])
+    for x, y in ((9, 18), (24, 8)):
+        o.draw.rectangle([x, y, x + 1, y + 1], fill=light)
+    o.draw.line([(24, 22), (28, 15)], fill=PAL["SNOW"])                                               # propeller
+    return outlined(o.img)
+
+
+def bomber(team):
+    """Bigger, with a long wing and four engines."""
+    o = Obj()
+    light, dark = PAL[f"TEAM{team}"], PAL[f"TEAM{team}_DK"]
+    o.draw.polygon([(10, 28), (15, 25), (25, 29), (20, 31)], fill=PAL["SHADOW"])
+    o.draw.polygon([(27, 3), (31, 4), (21, 15), (5, 25), (1, 23), (12, 12)], fill=PAL["SNOW"])
+    o.draw.line([(31, 4), (21, 15), (5, 25)], fill=PAL["STEEL_DK"])
+    o.draw.polygon([(3, 5), (7, 4), (24, 14), (27, 19), (22, 20), (4, 10)], fill=PAL["STEEL"])
+    o.draw.line([(4, 10), (22, 20), (27, 19)], fill=PAL["STEEL_DK"], width=2)
+    o.draw.polygon([(2, 0), (6, 1), (9, 8), (4, 8)], fill=light)
+    o.draw.line([(6, 1), (9, 8)], fill=dark)
+    o.draw.line([(1, 12), (11, 4)], fill=PAL["SNOW"], width=2)
+    o.draw.line([(9, 8), (13, 15)], fill=light, width=3)
+    o.draw.rectangle([22, 15, 24, 17], fill=PAL["INK"])
+    o.draw.point([(22, 15)], fill=PAL["SNOW"])
+    for x, y in ((7, 21), (12, 18), (24, 9), (28, 5)):
+        o.draw.line([(x, y), (x + 2, y + 1)], fill=PAL["INK"], width=2)
+        o.draw.point([(x + 3, y + 2)], fill=PAL["MARK"])
+    return outlined(o.img)
+
+
 UNIT_SPRITES = {
     "settler": settler, "worker": lambda t: squad("worker", t, PAIR + [(23, 26)]),
     "scout": scout, "warrior": lambda t: squad("warrior", t, FOOT),
@@ -1045,6 +1181,7 @@ UNIT_SPRITES = {
     "cannon": cannon, "cavalry": lambda t: squad("cavalry", t, PAIR),
     "great": great, "galley": galley, "war_galley": war_galley, "frigate": frigate, "galleon": galleon, "ironclad": ironclad,
     "caravan": caravan, "rifleman": lambda t: squad("rifleman", t, FOOT), "tank": tank, "artillery": artillery,
+    "fighter": fighter, "bomber": bomber, "transport": transport, "destroyer": destroyer, "battleship": battleship, "carrier": carrier,
 }
 
 
@@ -1348,6 +1485,23 @@ def wonder(kind):
             a, b = o.at(u, 0.96, 0)
             o.draw.line([(a, b), (a, b - 6)], fill=PAL["THATCH"])
             o.draw.point([(a, b - 8), (a, b - 7)], fill=PAL["SNOW"])
+    elif kind == 17:                                # World Broadcast: a mast far above the roofs, sending
+        o.tower(0.16, 0.16, 0.84, 0.84, 2, STONE, "STONE")
+        x, y = o.at(0.5, 0.5, 2)
+        o.draw.line([(x - 6, y + 1), (x, y - 21)], fill=PAL["BANNER"])
+        o.draw.line([(x + 6, y + 1), (x, y - 21)], fill=PAL["BANNER"])
+        o.draw.line([(x, y + 3), (x, y - 22)], fill=PAL["SNOW"])
+        for k, half in ((2, 5), (7, 4), (12, 2)):
+            o.draw.line([(x - half, y - k), (x + half, y - k)], fill=PAL["SNOW"])
+            o.draw.line([(x - half, y - k), (x + half - 1, y - k - 4)], fill=PAL["BANNER"])
+        for r in (4, 7):
+            o.draw.arc([x - r, y - 21 - r, x + r, y - 21 + r], 130, 230, fill=PAL["MARK"])
+            o.draw.arc([x - r, y - 21 - r, x + r, y - 21 + r], 310, 50, fill=PAL["MARK"])
+        o.draw.rectangle([x - 1, y - 23, x + 1, y - 21], fill=PAL["MARK"])
+        a, b = o.at(0.78, 0.78, 2)
+        o.draw.rectangle([a - 4, b - 5, a + 2, b], fill=PAL["WALL"])
+        o.draw.line([(a - 5, b - 6), (a + 3, b - 6)], fill=PAL["ROOF0"], width=2)
+        o.draw.point([(a - 2, b - 2), (a, b - 2)], fill=PAL["INK"])
     else:                                           # Triumphal Arch
         o.walls(0.14, 0.34, 0.86, 0.68, 16, *STONE)
         o.poly("SNOW", (0.10, 0.30, 17), (0.90, 0.30, 17), (0.90, 0.72, 17), (0.10, 0.72, 17))
@@ -1434,7 +1588,7 @@ def main():
     for i in range(6): sprites[f"good{i}"] = good(i)
     for i in range(3):
         sprites[f"obj_mountain{i}"] = mountain(i)
-    for i in range(17):
+    for i in range(18):
         sprites[f"wonder{i}"] = wonder(i)
     for name, make in UNIT_SPRITES.items():
         sprites[name] = make(0)

@@ -41,7 +41,7 @@ enum {
     SPR_FOREST, SPR_HILLS = SPR_FOREST + VARIANTS, SPR_MOUNTAIN = SPR_HILLS + VARIANTS,
     SPR_MINE = SPR_MOUNTAIN + 3, SPR_LUMBER = SPR_MINE + 2,
     SPR_GOOD = SPR_LUMBER + 2,                      // in front of what is built there
-    SPR_WONDER = SPR_GOOD + 3,
+    SPR_WONDER = SPR_GOOD + GOODS - 1,
     SPR_BUILDING = SPR_WONDER + WONDERS,            // 4 players x 3 densities x 4 variants
     SPR_CAMP = SPR_BUILDING + MAX_PLAYERS * 12, SPR_VILLAGE,
     SPR_UNIT,                                       // each type x 5: raiders have a color too, in front of buildings
@@ -84,6 +84,7 @@ static int palette_count;
 
 static void prepare(int spr, sprite_t *sprite, int team)
 {
+    assertf(!pixels[spr], "two pictures want place %d", spr);
     uint16_t *mine = colors_for(sprite_get_palette(sprite), team);       // a copy, because drawlist.c needs it aligned
     int n = 0;
     while (n < palette_count && memcmp(palettes[n].colors, mine, 16 * sizeof *mine)) n++;
@@ -116,7 +117,8 @@ void map_view_init(void)
 {
     static const char *DENSITY[] = {"huts", "houses", "dense"};
     static const char *UNIT[UNIT_TYPES] = {"settler", "worker", "scout", "warrior", "archer", "spearman", "horseman",
-        "swordsman", "catapult", "pikeman", "knight", "musketeer", "cannon", "cavalry", "galley", "war_galley", "frigate", "great", "galleon", "ironclad", "caravan", "rifleman", "tank", "artillery"};
+        "swordsman", "catapult", "pikeman", "knight", "musketeer", "cannon", "cavalry", "galley", "war_galley", "frigate", "great", "galleon", "ironclad", "caravan", "rifleman", "tank", "artillery",
+        "fighter", "bomber", "transport", "destroyer", "battleship", "carrier"};
     static const struct { uint16_t sprite; const char *name; } ONE[] = {
         {SPR_COAST, "coast"}, {SPR_FOREST_FLOOR, "forest"}, {SPR_HILL_FLOOR, "hills"}, {SPR_MOUNTAIN_FLOOR, "mountain"},
         {SPR_ROAD_ACROSS, "road_across"}, {SPR_ROAD_DOWN, "road_down"}, {SPR_RAIL_ACROSS, "rail_across"}, {SPR_RAIL_DOWN, "rail_down"}, {SPR_CURSOR, "cursor"}, {SPR_CURSOR_HOLDING, "cursor_holding"}, {SPR_MARK_WORKED, "mark_worked"}, {SPR_MARK_TO_DO, "mark_to_do"}, {SPR_SHADE, "shade0"}, {SPR_SHADE + 1, "shade1"}, {SPR_PLUS, "plus"}, {SPR_RISE, "rise"},
@@ -316,6 +318,7 @@ static int16_t in_row[MAX_ROWS];                    // 1 + the first of the unit
 static int standing_count;
 
 // The units in the picture. Two on one tile stand side by side.
+#define PLANE_THERE 0x80
 static void find_units(const MapPicture *p, int row0, int row1)
 {
     static uint8_t crowd[MAP_MAX][MAP_MAX];
@@ -324,16 +327,24 @@ static void find_units(const MapPicture *p, int row0, int row1)
     memset(in_row, 0, sizeof in_row);
     standing_count = 0;
     if (p->planning) return;                // they would hide the city's land
-    for (int i = 0; i < g->unit_count; i++) if (g->units[i].active && !unit_aboard(g, i)) crowd[g->units[i].at.y][g->units[i].at.x]++;
+    for (int i = 0; i < g->unit_count; i++) if (g->units[i].active && !unit_aboard(g, i) && !unit_is_plane(g->units[i].type)) crowd[g->units[i].at.y][g->units[i].at.x]++;
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
-        if (!u->active || unit_aboard(g, i) || (u->owner != g->now && !(g->tiles[u->at.y][u->at.x].visible & eye))) continue;
+        bool plane = unit_is_plane(u->type), chosen = i == p->selected;
+        if (!u->active || (unit_aboard(g, i) && !(plane && chosen)) || (u->owner != g->now && !(g->tiles[u->at.y][u->at.x].visible & eye))) continue;
         float across = p->motion->x[i] - p->motion->y[i] - p->cam.x + p->cam.y, down = p->motion->x[i] + p->motion->y[i];
         if (across < -12 || across > 12 || down < row0 - 1 || down > row1 + 1) continue;
         int x, y, row = (int)ceilf(down - 0.01f);
         place(p->cam, p->motion->x[i], p->motion->y[i], &x, &y);
         if (row < row0 || row > row1 || x < -TILE_W || x > 320) continue;
-        if (crowd[u->at.y][u->at.x] > 1) x += unit_is_civilian(u->type) ? -7 : 7;
+        uint8_t *here = &crowd[u->at.y][u->at.x];
+        if (plane) {                            // one stands for all that are there
+            bool other = p->selected >= 0 && !chosen && unit_is_plane(g->units[p->selected].type) && g->units[p->selected].at.x == u->at.x && g->units[p->selected].at.y == u->at.y;
+            if (*here & PLANE_THERE || other) continue;
+            *here |= PLANE_THERE;
+            x -= 9, y -= 5;
+        }
+        else if ((*here & ~PLANE_THERE) > 1) x += unit_is_civilian(u->type) ? -7 : 7;
         if (i == p->selected && fmodf(p->motion->time, 0.6f) < 0.3f) y--;       // ready to go
         standing[standing_count] = (Standing){x, y - (OBJECT_H - TILE_H), i, in_row[row - row0]};
         in_row[row - row0] = ++standing_count;
@@ -387,7 +398,7 @@ static void draw_health(const MapPicture *p)
         if (u->squad) draw_banner(standing[i].x, standing[i].y + 5, u->owner);
         Rank rank = unit_rank(u);
         if (rank && !unit_is_civilian(u->type)) draw_rank(standing[i].x + 3, standing[i].y + 27, rank);
-        int aboard = u->owner == p->game->now ? unit_cargo_count(p->game, standing[i].unit) : 0;
+        int aboard = u->owner == p->game->now && unit_is_boat(u->type) ? unit_cargo_count(p->game, standing[i].unit) : 0;
         for (int n = 0; n < aboard; n++) {          // a mark for each passenger
             int x = standing[i].x + 16 - aboard * 2 + n * 4, y = standing[i].y + 29;
             rdpq_set_fill_color(RGBA32(20, 18, 16, 255));
@@ -429,8 +440,10 @@ static void draw_aim(const MapPicture *p, int bob)
     for (int n = 0; n < p->way_count; n++, x0 = x1, y0 = y1) {
         place(p->cam, p->way[n].x, p->way[n].y, &x1, &y1);
         uint32_t dots = n == p->way_count - 1 && p->aim_look != LOOK_GO ? color : n < p->way_today ? PAL_MARK : PAL_STONE;
-        for (int i = n ? -1 : 0; i < 3; i++) {
-            int x = x0 + 16 + (x1 - x0) * (4 + i * 2) / 10, y = y0 + 8 + (y1 - y0) * (4 + i * 2) / 10;
+        int steps = abs(p->way[n].x - from.x) > abs(p->way[n].y - from.y) ? abs(p->way[n].x - from.x) : abs(p->way[n].y - from.y);
+        int parts = p->way_count == 1 && steps > 1 ? steps * 3 : 5;         // a plane goes all the way at once
+        for (int i = n ? 1 : 2; i < parts; i++) {
+            int x = x0 + 16 + (x1 - x0) * i / parts, y = y0 + 8 + (y1 - y0) * i / parts;
             draw_dot(x, y, 3, PAL_INK);
             draw_dot(x, y, 2, dots);
         }
@@ -672,9 +685,18 @@ void map_view_draw(const MapPicture *p)
         const Clash *c = &p->motion->clashes[i];
         int x, y;
         place(p->cam, c->at.x, c->at.y, &x, &y);
-        if (c->left > 0 && x > -TILE_W && x < 320 && y > -TILE_H && y < 256) add(SPR_CLASH, x, y - 18, false);
+        if (c->left > 0 && c->left <= CLASH_SECONDS && x > -TILE_W && x < 320 && y > -TILE_H && y < 256) add(SPR_CLASH, x, y - 18, false);
     }
     flush();
+    const Flight *f = &p->motion->flight;
+    if (f->left > 0) {                      // always toward the lower right, as it is painted
+        int x, y;
+        float over = 0.5f - f->left / FLIGHT_SECONDS;
+        place(p->cam, f->at.x, f->at.y, &x, &y);
+        x += over * 144, y += over * 72 - 26;
+        if (x > -TILE_W && x < 320 && y > -OBJECT_H && y < 240) add(SPR_UNIT + f->type * SEATS + f->owner, x, y, false);
+        flush();
+    }
     drawlist_end();
     draw_yields(p);
     draw_health(p);

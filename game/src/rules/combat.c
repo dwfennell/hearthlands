@@ -1,6 +1,7 @@
 #include "combat.h"
 
 #include <stdlib.h>
+#include "air.h"
 #include "city.h"
 #include "government.h"
 #include "map.h"
@@ -17,7 +18,7 @@ static int city_center_at(const Game *g, Point at)
 }
 
 static bool is_rider(int type) { return type == U_HORSEMAN || type == U_KNIGHT || type == U_CAVALRY; }
-static bool is_siege(int type) { return type == U_CATAPULT || type == U_CANNON || type == U_ARTILLERY; }
+static bool is_siege(int type) { return type == U_CATAPULT || type == U_CANNON || type == U_ARTILLERY || type == U_BOMBER; }
 
 // Who has to be beaten at a tile: a player, or NOBODY if it is not held.
 static int holder(const Game *g, Point at)
@@ -32,7 +33,7 @@ bool combat_can_attack(const Game *g, int unit, Point at)
     const Unit *u = &g->units[unit];
     if (!u->active || !u->moves || unit_is_civilian(u->type) || !map_inside(at.x, at.y)) return false;
     int dx = abs(at.x - u->at.x), dy = abs(at.y - u->at.y), distance = dx > dy ? dx : dy;
-    if (!distance || distance > UNITS[u->type].range || unit_aboard(g, unit)) return false;
+    if (!distance || distance > UNITS[u->type].range || (unit_aboard(g, unit) && !unit_is_plane(u->type))) return false;
     // Boats and soldiers only reach each other by shooting.
     if (UNITS[u->type].range < 2 && g->tiles[at.y][at.x].sea != unit_is_boat(u->type)) return false;
     int who = holder(g, at);
@@ -191,6 +192,7 @@ FightResult combat_attack(Game *g, int unit, Point at)
         if (soldier >= 0 && *hurt >= HEALTH) { unit_remove(g, soldier); e.extra = 1; }
         event_add(g, e);
         if (e.extra) unit_won(g, unit);
+        if (unit_is_plane(u->type)) air_shot_back(g, unit, other, at);
         return FIGHT_SHOT;
     }
 

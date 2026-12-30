@@ -29,26 +29,28 @@ typedef enum {
     U_SETTLER, U_WORKER, U_SCOUT, U_WARRIOR, U_ARCHER, U_SPEARMAN, U_HORSEMAN, U_SWORDSMAN,
     U_CATAPULT, U_PIKEMAN, U_KNIGHT, U_MUSKETEER, U_CANNON, U_CAVALRY,
     U_GALLEY, U_WAR_GALLEY, U_FRIGATE, U_GREAT, U_GALLEON, U_IRONCLAD, U_CARAVAN,
-    U_RIFLEMAN, U_TANK, U_ARTILLERY, UNIT_TYPES      // see unit_is_soldier and the like
+    U_RIFLEMAN, U_TANK, U_ARTILLERY,
+    U_FIGHTER, U_BOMBER, U_TRANSPORT, U_DESTROYER, U_BATTLESHIP, U_CARRIER, UNIT_TYPES      // see unit_is_soldier and the like
 } UnitType;
 
 typedef enum {
     B_GRANARY, B_TEMPLE, B_BARRACKS, B_WALLS, B_LIBRARY, B_MARKET, B_WORKSHOP, B_MONUMENT,
-    B_AQUEDUCT, B_UNIVERSITY, B_BANK, B_EXHIBITION, B_FACTORY, BUILDING_TYPES
+    B_AQUEDUCT, B_UNIVERSITY, B_BANK, B_EXHIBITION, B_FACTORY, B_FLAK, BUILDING_TYPES
 } BuildingType;
 
 typedef enum {
     K_POTTERY, K_BRONZE, K_ARCHERY, K_RIDING, K_MASONRY, K_WRITING, K_CURRENCY, K_IRON,
     K_PHILOSOPHY, K_MATHEMATICS, K_FEUDALISM, K_GUILDS, K_CHIVALRY, K_LEARNING, K_BANKING, K_GUNPOWDER,
     K_METALLURGY, K_TACTICS, K_INDUSTRY, K_SAILING, K_NAVIGATION,
-    K_ENGINEERING, K_AGRICULTURE, K_PRINTING, K_STEAM, K_RIFLING, K_COMBUSTION, K_ELECTRICITY, TECHS, NO_TECH = 0xFF
+    K_ENGINEERING, K_AGRICULTURE, K_PRINTING, K_STEAM, K_RIFLING, K_COMBUSTION, K_ELECTRICITY,
+    K_FLIGHT, K_RADIO, TECHS, NO_TECH = 0xFF
 } Tech;
 
 // Only one city in the world can have each of these.
 typedef enum {
     W_WALL, W_LIGHTHOUSE, W_LIBRARY, W_GARDENS, W_ACADEMY, W_BAZAAR,
     W_COLOSSUS, W_CATHEDRAL, W_THEATER, W_HOSPITAL, W_FOUNDRY, W_ARCH,
-    W_HALL, W_CHARTER, W_ARMORY, W_CANAL, W_DAM, WONDERS
+    W_HALL, W_CHARTER, W_ARMORY, W_CANAL, W_DAM, W_BROADCAST, WONDERS
 } Wonder;
 #define WONDERS_ROOM 12             // the first ones; saves have those in one place and the later ones in another
 #define LATE_WONDERS 7              // room for them; it can grow, being the last thing in its record
@@ -57,6 +59,7 @@ typedef enum {
 // so buildings past the first twelve come after everything else.
 #define BUILDINGS_ROOM 12
 #define ITEM_NONE 0
+// Units have the numbers 1 to 31, so there is room for one more kind.
 #define ITEM_UNIT(u) (1 + (u))
 #define ITEM_BUILDING(b) ((b) < BUILDINGS_ROOM ? 32 + (b) : 64 + (b) - BUILDINGS_ROOM)
 #define BUILDING_OF(i) ((i) < 64 ? (i) - 32 : (i) - 64 + BUILDINGS_ROOM)
@@ -94,6 +97,8 @@ typedef struct {
     uint8_t automatic : 1, bought : 1;
     uint8_t tall : 1, steered : 1;      // tall: builds up, not out, as its owner last picked; steered: its owner moved the marker
 } City;
+
+_Static_assert(ITEM_UNIT(UNIT_TYPES) <= 32, "units and buildings would share numbers");
 
 typedef enum { ORDER_NONE, ORDER_FORTIFY, ORDER_IMPROVE, ORDER_ROAD, ORDER_AUTO, ORDER_SLEEP, ORDER_GOTO, ORDER_ROUTE, ORDER_FORT,
                ORDER_TRADE, ORDER_SUPPLY,          // a caravan on its way to trade, or to help with a wonder
@@ -164,7 +169,8 @@ typedef enum {
     EVENT_CARAVAN,                  // it arrived: what = the city, extra = gold, or production with foe = the wonder's item (else NOBODY)
     EVENT_ALLIED, EVENT_ALLY_LEFT,  // who = the one who left
     EVENT_FIRST,                    // the first of all to learn something with a prize: what = the technology
-    EVENT_FEW                       // settlers are ready, but too few people live there: what = the city
+    EVENT_FEW,                      // settlers are ready, but too few people live there: what = the city
+    EVENT_SHOT_DOWN               // a plane is lost: who = whose guns, other = its owner, what = its type, foe = the unit that did it, or NOBODY
 } EventKind;
 // War: extra = 1 if it only stands by its ally.
 // Fights: who = attacker, other = defender, what = attacking unit type, extra = 1 if it won,

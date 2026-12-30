@@ -5,12 +5,14 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include "city_card.h"
 #include "names.h"
 #include "settings.h"
 #include "../rules/government.h"
 #include "../rules/great.h"
 #include "../rules/wild.h"
 #include "../rules/ai.h"
+#include "../rules/air.h"
 #include "../rules/city.h"
 #include "../rules/combat.h"
 #include "../rules/map.h"
@@ -50,6 +52,7 @@ void player_tell(Player *p, const char *message) { tell(p, "%s", message); }
 
 static bool same(Point a, Point b) { return a.x == b.x && a.y == b.y; }
 static bool aiming(const Player *p) { return p->selected >= 0 && p->plan.count; }
+static bool is_flying(const Player *p, const Game *g) { return p->selected >= 0 && unit_is_plane(g->units[p->selected].type); }
 static void let_go(Player *p) { p->selected = -1; p->plan = (Plan){0}; }
 
 // Whoever had a way to go still has it. Soldiers and scouts also go on in the direction they
@@ -156,6 +159,12 @@ static int my_unit_at(const Game *g, Point at)
     // Whoever still has something to do comes first.
     if (soldier >= 0 && other >= 0 && !g->units[soldier].moves) return other;
     if (other >= 0 && soldier >= 0 && g->units[soldier].order != ORDER_NONE && g->units[other].moves) return other;
+    int first = soldier >= 0 ? soldier : other;
+    if (first < 0 || !g->units[first].moves || g->units[first].order != ORDER_NONE)
+        for (int i = 0; i < g->unit_count; i++) {           // then the planes that wait there
+            const Unit *u = &g->units[i];
+            if (u->active && u->owner == g->now && unit_is_plane(u->type) && u->moves && u->order == ORDER_NONE && same(u->at, at)) return i;
+        }
     return soldier >= 0 ? soldier : other;
 }
 
@@ -267,8 +276,17 @@ static bool townsfolk_left(const Game *g, Point at)
     return c.x == at.x && c.y == at.y;
 }
 
+// Stays where a plane went, so that they see what it did there.
+static void linger(Player *p, const Game *g, Point at)
+{
+    focus_move(&p->focus, at);
+    move_on(p, g);
+    if (p->moving_on > 0) p->moving_on = LOOK_WAIT;
+}
+
 static void attack(Player *p, Game *g, Point at)
 {
+    bool plane = is_flying(p, g);
     int unit = p->selected, before = g->event_count;
     combat_attack(g, unit, at);
     p->screen = SCREEN_MAP;
@@ -279,12 +297,14 @@ static void attack(Player *p, Game *g, Point at)
         if (e->kind == EVENT_FIGHT) tell(p, e->extra ? "Your %s beat the %s!" : "Your %s fell to the %s.", UNITS[e->what].name, foe);
         if (e->foe != NOBODY && e->extra && townsfolk_left(g, at)) tell(p, "Now beat the townsfolk to take %s.", city_name(g, g->tiles[at.y][at.x].city));
         if (e->kind == EVENT_SHOT) tell(p, e->extra ? "Your %s destroy the %s!" : "Your %s hit the %s.", UNITS[e->what].name, foe);
+        if (e->kind == EVENT_SHOT_DOWN) tell(p, "They shoot your %s down!", UNITS[e->what].name);
         if (e->kind == EVENT_CAPTURE) tell(p, "%s is yours!", city_name(g, e->what));
         if (e->kind == EVENT_RANK) tell(p, RANK_NEWS, UNITS[e->what].name, rank_name(e->extra), e->extra == RANK_ELITE ? ELITE_PERCENT : VETERAN_PERCENT);
         if (e->kind == EVENT_SEIZED) tell(p, "You seize a %s.", UNITS[e->what].name);
         if (e->kind == EVENT_DESTROYED) tell(p, "The %s are no more.", player_name(g, e->who));
     }
     p->plan = (Plan){0};
+    if (plane) { let_go(p); linger(p, g, at); return; }
     if (!g->units[unit].active || g->units[unit].owner != g->now) let_go(p);
     else focus_move(&p->focus, g->units[unit].at);
     if (p->selected < 0 || !g->units[unit].moves) move_on(p, g);
@@ -386,8 +406,17 @@ static Point place_after(const Player *p, const Game *g, int steps)
     return at;
 }
 
+static Aim plane_aim(const Player *p, const Game *g)
+{
+    static const uint8_t KIND[] = {[AIR_NO] = AIM_NO, [AIR_STRIKE] = AIM_ATTACK, [AIR_LAND] = AIM_GO, [AIR_LOOK] = AIM_LOOK,
+        [AIR_FAR] = AIM_FAR, [AIR_FULL] = AIM_FULL, [AIR_PEACE] = AIM_PEACE, [AIR_TIRED] = AIM_FAR};
+    Point to = place_after(p, g, 1);
+    return (Aim){KIND[air_trip(g, p->selected, to)], to};
+}
+
 static Aim first_aim(const Player *p, const Game *g)
 {
+    if (is_flying(p, g)) return aiming(p) ? plane_aim(p, g) : (Aim){0};
     return aiming(p) ? aim_at(g, p->selected, place_after(p, g, 1), true) : (Aim){0};
 }
 
@@ -423,6 +452,11 @@ int player_way(const Player *p, const Game *g, Point places[PLAN_STEPS], int *to
     *today = 0;
     if (p->screen != SCREEN_MAP || !aiming(p)) return 0;
     const Unit *u = &g->units[p->selected];
+    if (is_flying(p, g)) {
+        places[0] = place_after(p, g, 1);
+        *today = u->moves > 0;
+        return 1;
+    }
     Unit walker = *u;                               // who goes ahead, only on paper
     int moves = u->moves;
     bool going = true, boat = unit_is_boat(u->type);
@@ -446,7 +480,7 @@ int player_way(const Player *p, const Game *g, Point places[PLAN_STEPS], int *to
 #define PLAN_NEAR 3
 static void look_along(Player *p, const Game *g)
 {
-    int steps = p->plan.count > PLAN_NEAR ? p->plan.count - PLAN_NEAR : 0;
+    int steps = is_flying(p, g) ? p->plan.count : p->plan.count > PLAN_NEAR ? p->plan.count - PLAN_NEAR : 0;
     focus_move(&p->focus, place_after(p, g, steps));
 }
 
@@ -458,10 +492,23 @@ static void undo_step(Player *p, const Game *g)
     look_along(p, g);
 }
 
+// A plane points at any place it can reach, and the stick moves that place around.
+static void point_plane(Player *p, const Game *g, Point step)
+{
+    Plan *plan = &p->plan;
+    Point far = plan->count ? plan->step[0] : (Point){0}, at = g->units[p->selected].at;
+    int reach = UNITS[g->units[p->selected].type].range;
+    far.x += step.x, far.y += step.y;
+    if (abs(far.x) > reach || abs(far.y) > reach || !map_inside(at.x + far.x, at.y + far.y)) return;
+    *plan = (Plan){.step = {far}, .count = far.x || far.y};
+    look_along(p, g);
+}
+
 // Each push of the stick adds a step. While it is held, a thumb that rolls to another
 // direction only corrects that step, and one step back the way it came takes the last away.
 static void add_step(Player *p, const Game *g, Point step)
 {
+    if (is_flying(p, g)) { point_plane(p, g, step); return; }
     Plan *plan = &p->plan;
     Point *last = &plan->step[plan->count ? plan->count - 1 : 0];
     if (p->pushed && plan->count && same(*last, step)) return;
@@ -472,6 +519,19 @@ static void add_step(Player *p, const Game *g, Point step)
     if (plan->count == PLAN_STEPS || !map_inside(place_after(p, g, plan->count).x + step.x, place_after(p, g, plan->count).y + step.y)) return;
     plan->step[plan->count++] = step;
     look_along(p, g);
+}
+
+static void fly_there(Player *p, Game *g, Aim aim)
+{
+    int unit = p->selected;
+    const char *name = UNITS[g->units[unit].type].name;
+    if (aim.kind == AIM_ATTACK) { attack(p, g, aim.at); return; }
+    air_fly(g, unit, aim.at);
+    p->news_count = 0;
+    if (aim.kind == AIM_GO) tell(p, "%s moved.", name);
+    else tell(p, "%s back from a look around.", name);
+    let_go(p);
+    linger(p, g, aim.at);
 }
 
 static bool enemy_beside(const Game *g, Point at)
@@ -493,6 +553,7 @@ static void go_there(Player *p, Game *g)
     Unit *u = &g->units[unit];
     Aim aim = first_aim(p, g);
     if (player_aim(p, g).kind >= AIM_FAR) return;               // the bar says why
+    if (is_flying(p, g)) { fly_there(p, g, aim); return; }
     if (aim.kind == AIM_ATTACK) { attack(p, g, aim.at); return; }
     if (aim.kind == AIM_LAND) {
         land_passenger(p, g, p->plan.step[0]);
@@ -762,6 +823,18 @@ static void hop_marker(Game *g, int city, Point way)
     if (best.x != from.x || best.y != from.y) city_steer(g, city, best);
 }
 
+// Calls everyone who holds in a city, and starts with the first of them.
+static void wake_city(Player *p, Game *g)
+{
+    int first = city_held(g, p->city, -1), rested = -1;
+    for (int i = first; i >= 0; i = city_held(g, p->city, i)) {
+        unit_order(g, i, ORDER_NONE);
+        if (rested < 0 && g->units[i].moves) rested = i;
+    }
+    p->screen = SCREEN_MAP;
+    select_unit(p, g, rested >= 0 ? rested : first);
+}
+
 static bool update_screen(Player *p, Game *g, Input in, float dt)
 {
     // Sideways turns to the next tab, or does nothing in a list; diagonals still count as up or down.
@@ -777,6 +850,7 @@ static bool update_screen(Player *p, Game *g, Input in, float dt)
         Point hop = stepper_update(&p->marker, in.pan, dt);
         if (hop.x || hop.y) hop_marker(g, p->city, hop);
         if (in.r) city_buy(g, p->city);
+        if (in.l && city_held(g, p->city, -1) >= 0) { wake_city(p, g); return false; }
         if (in.z) { c->automatic = !c->automatic; if (c->automatic && c->item == ITEM_NONE) city_set_item(g, p->city, ai_pick_item(g, p->city, false)), p->made[p->city] = ITEM_NONE; }
     }
     if (p->screen == SCREEN_CITY && p->unasked > 0) { p->unasked -= dt; in.a = false; }
@@ -999,7 +1073,9 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_MET && (mine || on_me)) tell(p, "You meet the %s.", player_name(g, mine ? e->other : e->who));
                 if (e->kind == EVENT_FIGHT && on_me) tell(p, e->extra ? "%s beat your %s." : "%s fail against your %s.", who, e->foe == NOBODY ? "townsfolk" : UNITS[e->foe].name);
                 if (e->kind == EVENT_SEIZED && on_me) tell(p, "The %s seize your %s.", who, UNITS[e->what].name);
-                if (e->kind == EVENT_SHOT && on_me && e->extra) tell(p, "%s shoot down your %s.", who, e->foe == NOBODY ? "townsfolk" : UNITS[e->foe].name);
+                if (e->kind == EVENT_SHOT && on_me && e->extra) tell(p, "%s destroy your %s.", who, e->foe == NOBODY ? "townsfolk" : UNITS[e->foe].name);
+                if (e->kind == EVENT_SHOT_DOWN && mine) tell(p, "You shoot down a %s!", UNITS[e->what].name);
+                if (e->kind == EVENT_SHOT_DOWN && on_me) tell(p, "%s shoot down your %s.", who, UNITS[e->what].name);
                 if (e->kind == EVENT_RANK && mine) tell(p, RANK_NEWS, UNITS[e->what].name, rank_name(e->extra), e->extra == RANK_ELITE ? ELITE_PERCENT : VETERAN_PERCENT);
                 if (e->kind == EVENT_BROKE && mine && !e->extra) tell(p, "No gold: %s disbanded.", UNITS[e->what].name);
                 if (e->kind == EVENT_BROKE && mine && e->extra) tell(p, "No gold: %s sold in %s.", BUILDINGS[e->what].name, city_name(g, e->foe));
@@ -1096,8 +1172,10 @@ const char *player_hint(const Player *p, const Game *g)
     case AIM_GO: return "A:move  B:cancel";
     case AIM_BOARD: return "A:go aboard  B:cancel";
     case AIM_LAND: return "A:land here  B:cancel";
-    case AIM_ATTACK: return UNITS[g->units[p->selected].type].range > 1 ? "A:shoot  B:cancel" : "A:attack  B:cancel";
-    case AIM_FAR: return "Too few moves for that  B:cancel";
+    case AIM_ATTACK: return is_flying(p, g) ? "A:strike  B:cancel" : UNITS[g->units[p->selected].type].range > 1 ? "A:shoot  B:cancel" : "A:attack  B:cancel";
+    case AIM_LOOK: return "A:fly there and look  B:cancel";
+    case AIM_FULL: return "No room for more planes  B:cancel";
+    case AIM_FAR: return is_flying(p, g) ? "It flew already this turn  B:cancel" : "Too few moves for that  B:cancel";
     case AIM_PEACE: return "At peace. L:menu to declare war";
     case AIM_NO: return "They can't go there  B:cancel";
     case AIM_PASS: return "Go on past them  B:cancel";
@@ -1106,7 +1184,8 @@ const char *player_hint(const Player *p, const Game *g)
     if (p->selected >= 0) {
         const Unit *u = &g->units[p->selected];
         bool can_found = unit_can_found(g, p->selected), settler = u->type == U_SETTLER;
-        if (!can_step(g, p->selected, unit_full_moves(g, u->type, u->owner)) && !unit_cargo_count(g, p->selected)) does = can_found ? "No way out  A:orders  " : "No way out  ";
+        if (is_flying(p, g)) does = u->moves ? "Point where to fly  " : "";
+        else if (!can_step(g, p->selected, unit_full_moves(g, u->type, u->owner)) && !unit_cargo_count(g, p->selected)) does = can_found ? "No way out  A:orders  " : "No way out  ";
         else if (can_land_someone(g, p->selected)) does = "Point at shore to land  ";
         else if (can_found) does = "A:orders, found city  ";
         else if (!u->moves) does = "";
@@ -1141,7 +1220,9 @@ void player_info(const Player *p, const Game *g, char *out, int size)
         const UnitInfo *t = &UNITS[g->units[p->selected].type];
         int foe = unit_soldier_at(g, aim.at), odds = combat_odds(g, p->selected, aim.at);
         const char *name = foe >= 0 ? UNITS[g->units[foe].type].name : "the townsfolk";
-        if (t->range > 1) snprintf(out, size, "%s at %s: about %d of 10 damage", t->name, name, (odds + 5) / 10);
+        int shooter, other = foe >= 0 ? g->units[foe].owner : g->cities[g->tiles[aim.at.y][aim.at.x].city].owner;
+        bool guns = is_flying(p, g) && air_guns(g, other, aim.at, &shooter);
+        if (t->range > 1) snprintf(out, size, guns ? "%s at %s: %d of 10. They shoot back" : "%s at %s: about %d of 10 damage", t->name, name, (odds + 5) / 10);
         else if (foe < 0) snprintf(out, size, "%s: %d%% to take %s", t->name, odds, city_name(g, g->tiles[aim.at.y][aim.at.x].city));
         else snprintf(out, size, "%s against %s: %d%% to win", t->name, name, odds);
         return;
@@ -1166,7 +1247,8 @@ void player_info(const Player *p, const Game *g, char *out, int size)
             else snprintf(out, size, "%s  Moves %d  A %s: +%s", UNITS[u->type].name, u->moves, improve_name(here), gives);
         }
         else if (unit_is_civilian(u->type)) snprintf(out, size, "%s  Moves %d%s", UNITS[u->type].name, u->moves, DOING[u->order]);
-        else if (unit_capacity(u->type)) snprintf(out, size, "%s  Health %d  Moves %d  %d aboard%s", UNITS[u->type].name, HEALTH - u->damage, u->moves, unit_cargo_count(g, unit), DOING[u->order]);
+        else if (unit_is_plane(u->type)) snprintf(out, size, "%s  Health %d  %s%s", UNITS[u->type].name, HEALTH - u->damage, u->moves ? "Ready to fly" : "Flew this turn", DOING[u->order]);
+        else if (unit_capacity(u->type) || u->type == U_CARRIER) snprintf(out, size, "%s  Health %d  Moves %d  %d aboard%s", UNITS[u->type].name, HEALTH - u->damage, u->moves, unit_cargo_count(g, unit), DOING[u->order]);
         else if (rank && u->order == ORDER_NONE) snprintf(out, size, "%s%s  Health %d  Moves %d  %s", UNITS[u->type].name, squad_word(u), HEALTH - u->damage, u->moves, rank_name(rank));
         else snprintf(out, size, "%s%s  Health %d  Moves %d%s", UNITS[u->type].name, squad_word(u), HEALTH - u->damage, u->moves, DOING[u->order]);
     } else if ((t->seen >> g->now & 1) && t->density) {

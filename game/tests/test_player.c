@@ -6,6 +6,7 @@
 #include "../src/rules/rules.h"
 #include "../src/rules/units.h"
 #include "../src/view/names.h"
+#include "../src/view/city_card.h"
 #include "../src/view/player.h"
 #include "../src/view/unit_card.h"
 #include "../src/view/settings.h"
@@ -1113,8 +1114,78 @@ static void a_plan_leads_past_our_own(void)
     CHECK(g.units[0].at.x == 22 && g.units[1].at.x == 21);
 }
 
+// A city of theirs at (20, 20) with a bomber, and warriors of the enemy at (26, 20).
+static int airfield(void)
+{
+    meadow();
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].seen = g.tiles[y][x].visible = 1;
+    g.player_count = 2;
+    g.players[0].alive = g.players[1].alive = g.players[0].human = true;
+    g.players[0].relation[1] = g.players[1].relation[0] = WAR;
+    g.units[1].active = false;
+    int city = unit_found(&g, 0);
+    g.cities[city].item = ITEM_WEALTH;
+    int bomber = unit_add(&g, U_BOMBER, 0, (Point){20, 20});
+    unit_add(&g, U_WARRIOR, 1, (Point){26, 20});
+    g.units[bomber].moves = 1;
+    player_start(&p, &g);
+    return bomber;
+}
+
+static void a_plane_points_anywhere_near(void)
+{
+    int bomber = airfield();
+    CHECK(p.selected == bomber && hint_has("Point where to fly"));
+    press((Input){.dir = {1, 1}});
+    press((Input){.dir = {1, 1}});
+    CHECK(player_aim(&p, &g).kind == AIM_LOOK && player_aim(&p, &g).at.x == 22 && hint_has("fly there and look"));
+    press((Input){.dir = {-1, -1}});
+    CHECK(player_aim(&p, &g).at.x == 21);
+    press((Input){.b = true});
+    CHECK(player_aim(&p, &g).kind == AIM_NONE && p.selected == bomber && cursor_at(20, 20));
+    for (int i = 0; i < 20; i++) press((Input){.dir = {1, 1}});
+    CHECK(player_aim(&p, &g).at.x == 20 + AIR_REACH);          // as far as it goes
+    press((Input){.dir = {-1, -1}});
+    press((Input){.dir = {-1, -1}});
+    char info[64];
+    player_info(&p, &g, info, sizeof info);
+    CHECK_MSG(player_aim(&p, &g).kind == AIM_ATTACK && hint_has("A:strike") && strstr(info, "of 10 damage"), "%s", info);
+    press((Input){.a = true});
+    CHECK(g.units[2].damage || !g.units[2].active);
+    CHECK(g.units[bomber].at.x == 20 && !g.units[bomber].moves && p.selected < 0 && cursor_at(26, 20));
+}
+
+static void held_units_can_be_called(void)
+{
+    int bomber = airfield();
+    press((Input){.z = true});
+    CHECK(g.units[bomber].order == ORDER_FORTIFY && p.selected < 0);
+    g.units[bomber].moves = 1;
+    focus_set(&p.focus, (Point){20, 20});
+    press((Input){.a = true});
+    CHECK(p.screen == SCREEN_CITY);
+    CityCard card;
+    city_card(&g, 0, &card);
+    CHECK_MSG(strstr(card.buttons, "L:wake"), "%s", card.buttons);
+    press((Input){.l = true});
+    CHECK(p.screen == SCREEN_MAP && p.selected == bomber && g.units[bomber].order == ORDER_NONE);
+}
+
+static void shot_down_planes_are_told(void)
+{
+    int bomber = airfield();
+    g.cities[0].owner = 0;
+    g.event_count = 0;
+    event_add(&g, (Event){.kind = EVENT_SHOT_DOWN, .who = 1, .other = 0, .what = U_BOMBER, .foe = NOBODY, .at = {26, 20}});
+    event_add(&g, (Event){.kind = EVENT_SHOT_DOWN, .who = 0, .other = 1, .what = U_FIGHTER, .foe = NOBODY, .at = {20, 20}});
+    player_news(&p, &g);
+    CHECK_MSG(p.news_count >= 2 && strstr(p.news[0], "shoot down your Bomber") && strstr(p.news[1], "You shoot down a Fighter"), "%s|%s", p.news[0], p.news[1]);
+    (void)bomber;
+}
+
 int main(void)
 {
+    RUN(a_plane_points_anywhere_near); RUN(held_units_can_be_called); RUN(shot_down_planes_are_told);
     RUN(orders_fit_their_panel); RUN(upgrades_say_what_they_need); RUN(ranks_are_told);
     RUN(the_menu_is_a_book); RUN(the_tree_goes_back_to_the_book);
     RUN(the_next_unit_comes_by_itself); RUN(orders_bring_the_next_unit_too); RUN(picking_yourself_comes_first); RUN(a_new_turn_starts_with_someone); RUN(a_busy_city_does_not_ask); RUN(cities_come_before_units); RUN(the_menu_turns_it_off);

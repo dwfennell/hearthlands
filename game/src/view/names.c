@@ -62,7 +62,7 @@ const char *good_name(int good)
 const char *good_help(int good)
 {
     static const char *HELP[GOODS] = {"", "Wheat: +2 food for the city that works it", "Horses: all your riders are 30% cheaper", "Iron: swords, pikes, catapults 30% cheaper",
-        "Saltpeter: guns and cannon are 30% cheaper", "Coal: factories, ironclads 30% cheaper", "Oil: tanks are 30% cheaper"};
+        "Saltpeter: guns and cannon are 30% cheaper", "Coal: factories, ironclads 30% cheaper", "Oil: tanks, planes, ships are 30% cheaper"};
     _Static_assert(GOODS_SAVE == 30, "say the right number");
     return HELP[good];
 }

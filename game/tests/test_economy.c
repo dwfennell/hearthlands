@@ -98,12 +98,12 @@ static void trade_becomes_gold_and_science(void)
     world();
     int c = settle_at(0, 20, 20);
     g.cities[c].trade = 20;
-    g.players[0].researching = K_POTTERY;
+    g.players[0].researching = K_MASONRY;
     player_take_turn(&g, 0);
     CHECK(g.players[0].gold == 110 && g.players[0].science == 10);
-    g.players[0].science = tech_cost(&g, K_POTTERY);
+    g.players[0].science = tech_cost(&g, K_MASONRY);
     player_take_turn(&g, 0);
-    CHECK(tech_known(&g, 0, K_POTTERY) && g.players[0].researching == NO_TECH);
+    CHECK(tech_known(&g, 0, K_MASONRY) && g.players[0].researching == NO_TECH);
     g.players[0].focus = FOCUS_GOLD;
     int gold = g.players[0].gold;
     player_take_turn(&g, 0);
@@ -199,7 +199,7 @@ static void holding_the_land_wins(void)
     settle_at(1, 40, 40);
     g.land = 10;
     players_count_land(&g);
-    g.players[0].land = 5;
+    g.players[0].land = 6;
     g.players[1].land = 1;
     players_check_win(&g);
     CHECK(g.win_kind == WIN_DOMINION && g.winner == 0);

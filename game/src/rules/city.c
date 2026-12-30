@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include "air.h"
 #include "government.h"
 #include "map.h"
 #include "players.h"
@@ -688,7 +689,8 @@ void city_produce(Game *g, int city)
         Point at;
         bool wait = type == U_SETTLER && c->population < SETTLER_CITY_MIN;
         if (wait && fresh) event_add(g, (Event){.kind = EVENT_FEW, .who = c->owner, .other = NOBODY, .what = city, .at = c->center});
-        if (wait || !(unit_is_boat(type) ? city_dock(g, city, true, &at) : place_unit(g, c, unit_is_civilian(type), &at))) { c->build_store = cost; return; }
+        if (unit_is_plane(type)) at = c->center, wait = air_count(g, at) >= CITY_PLANES;
+        if (wait || !(unit_is_plane(type) || (unit_is_boat(type) ? city_dock(g, city, true, &at) : place_unit(g, c, unit_is_civilian(type), &at)))) { c->build_store = cost; return; }
         int unit = unit_add(g, type, c->owner, at);
         if (unit < 0) {
             c->build_store = cost;

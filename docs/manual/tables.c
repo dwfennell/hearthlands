@@ -56,7 +56,7 @@ int main(void)
     printf(",\n\"river\": "); yield(river);
     printf(",\n\"DOM_LAND\": %d, \"DOM_LAND_LARGE\": %d, \"DOM_ISLANDS\": %d, \"DOM_ISLANDS_LARGE\": %d, \"DOM_CONTINENTS\": %d, \"DOM_CONTINENTS_LARGE\": %d", dominion[0][0], dominion[0][1], dominion[1][0], dominion[1][1], dominion[2][0], dominion[2][1]);
     for (int i = 0; i < 3; i++) printf(", \"QUIET%d\": %d, \"GRACE%d\": %d, \"GOLD%d\": %d", i, quiet[i], i, grace[i], i, gold[i]);
-    printf(",\n\"SALTPETER_TECH\": \"%s\", \"COAL_TECH\": \"%s\", \"OIL_TECH\": \"%s\"", tech(shown_by[GOOD_SALTPETER]), tech(shown_by[GOOD_COAL]), tech(shown_by[GOOD_OIL]));
+    printf(",\n\"SALTPETER_TECH\": \"%s\", \"COAL_TECH\": \"%s\", \"OIL_TECH\": \"%s\", \"EXHIBITION_TECH\": \"%s\"", tech(shown_by[GOOD_SALTPETER]), tech(shown_by[GOOD_COAL]), tech(shown_by[GOOD_OIL]), tech(EXHIBITION_TECH));
     N(ENGINEERING_MORE); N(AGRICULTURE_MORE); N(PRINTING_MORE); N(ELECTRICITY_PERCENT);
     N(LAST_TURN); N(CITY_SPACING); N(FIELD_RANGE); N(CONTENT_BASE); N(CONTENT_TEMPLE); N(CONTENT_LANDMARK); N(CONTENT_LINK); N(LINKS_MAX);
     N(DRY_POPULATION); N(SETTLER_PEOPLE); N(SETTLER_CITY_MIN); N(BUY_GOLD); N(BUY_WONDER); N(BUY_FEE); N(WEALTH_PERCENT); N(IMPROVE_TURNS); N(POST_TRADE); N(POST_RIVER_TRADE);
@@ -66,6 +66,7 @@ int main(void)
     N(FORTIFY_PERCENT); N(VETERAN_PERCENT); N(SQUAD_PERCENT); N(VETERAN_WINS); N(ELITE_PERCENT); N(ELITE_WINS); N(SPEAR_PERCENT); N(SIEGE_PERCENT); N(HEAL_CITY); N(HEAL_FIELD); N(PLUNDER_GOLD); N(CAPTURE_KEEPS);
     N(VILLAGE_GOLD); N(VILLAGE_SCIENCE); N(CAMP_GOLD); N(TRUCE_TURNS); N(CROWD_TILES); N(TECH_SCORE); N(EXHIBITION_COST); N(CARAVAN_COST); N(TRADE_BASE); N(TRADE_STEP);
     N(TRADE_FAR); N(TRADE_ABROAD); N(GALLEY_ROOM); N(GALLEON_ROOM); N(WONDER_RENOWN); N(GREAT_FIRST); N(GREAT_STEP); N(GREAT_BASE); N(GREAT_GROWTH);
+    N(TRANSPORT_ROOM); N(AIR_REACH); N(CITY_PLANES); N(CARRIER_ROOM); N(FIGHTER_GUARDS); N(FLAK_REACH);
     N(GREAT_SCIENCE); N(UNREST_TURNS); N(CRAFT_PRODUCTION); N(CRAFT_TRADE); N(SACK_PEOPLE);
     printf("}\n");
 }

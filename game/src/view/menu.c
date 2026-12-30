@@ -168,6 +168,7 @@ static void describe_order(Menu *m, const Game *g, int unit)
     const MenuLine *line = &m->lines[m->at < 0 || m->at >= m->count ? 0 : m->at];
     int value = line->value, learning = g->players[u->owner].researching;
     char gives[MENU_WIDTH + 2];
+    if (value >= DO_CARGO && unit_is_plane(g->units[value - DO_CARGO].type)) { SAY(m->note, line->on ? "Then point where to fly, and press A." : "It flew already this turn."); return; }
     if (value >= DO_CARGO) { SAY(m->note, line->on ? "Then point at the shore, and press A." : "It can land next turn."); return; }
     if (value >= DO_ATTACK) {
         Point at = action_target(g, unit, value);
@@ -206,7 +207,8 @@ static void describe_order(Menu *m, const Game *g, int unit)
     case DO_HELP: SAY(m->note, "+%d made each turn. One team in each city.", HELP_PRODUCTION); break;
     case DO_AUTO: SAY(m->note, u->type == U_WORKER ? "They lay roads, improve land, or help in town." : "It goes where nobody has been."); break;
     case DO_FORTIFY:
-        if (unit_is_civilian(u->type) || unit_is_boat(u->type)) SAY(m->note, "It stays until you call it again.");
+        if (u->type == U_FIGHTER) SAY(m->note, "It still rises against planes that come near.");
+        else if (unit_is_civilian(u->type) || unit_is_boat(u->type) || unit_is_plane(u->type)) SAY(m->note, "It stays until you call it again.");
         else SAY(m->note, "+%d%% defense until it moves.", FORTIFY_PERCENT);
         break;
     case DO_HEAL: SAY(m->note, "%d health a turn in a city or fort, else %d.", HEAL_CITY, HEAL_FIELD); break;
@@ -234,9 +236,11 @@ void menu_orders(Menu *m, const Game *g, int unit)
     SAY(name, "%s%s", UNITS[u->type].name, squad_word(u));
     menu_clear(m, name);
     bool boat = unit_is_boat(u->type);
-    add_attacks(m, g, unit);
+    bool plane = unit_is_plane(u->type);
+    if (plane) SAY(m->info[0], "Point at a place, up to %d tiles away.", UNITS[u->type].range);
+    else add_attacks(m, g, unit);
     for (int i = unit_cargo(g, unit, -1); i >= 0; i = unit_cargo(g, unit, i))
-        menu_add(m, DO_CARGO + i, g->units[i].moves, "Land %s", UNITS[g->units[i].type].name);
+        menu_add(m, DO_CARGO + i, g->units[i].moves, unit_is_plane(g->units[i].type) ? "Fly %s" : "Land %s", UNITS[g->units[i].type].name);
     if (u->order != ORDER_NONE) menu_add(m, DO_WAKE, true, "Wake up");
     if (u->type == U_SETTLER) menu_add(m, DO_FOUND, unit_can_found(g, unit), "Found a city");
     if (u->type == U_WORKER) worker_orders(m, g, unit);
@@ -246,12 +250,12 @@ void menu_orders(Menu *m, const Game *g, int unit)
     if (!m->info[0][0] && u->type == U_WORKER) SAY(m->info[0], "Farms, mines and roads.");
     if ((u->type == U_SCOUT || boat) && !unit_aboard(g, unit)) menu_add(m, DO_AUTO, true, "Explore by itself");
     if (!unit_is_civilian(u->type)) {
-        menu_add(m, DO_FORTIFY, true, boat ? "Hold until called" : "Hold and dig in");
+        menu_add(m, DO_FORTIFY, true, boat || plane ? "Hold until called" : "Hold and dig in");
         if (u->damage) menu_add(m, DO_HEAL, true, "Rest until healed");
         if (unit_is_soldier(u->type) && !u->squad && tech_known(g, u->owner, SQUAD_TECH)) menu_add(m, DO_JOIN, unit_can_join(g, unit), "Form a squad");
         add_upgrades(m, g, unit);
     }
-    menu_add(m, DO_GOTO, u->moves, "Go to...");
+    if (!plane) menu_add(m, DO_GOTO, u->moves, "Go to...");
     if (u->type == U_WORKER && unit_can_fort(g, unit))              // below, so that nobody loses a farm by pressing A
         menu_add(m, DO_FORT, u->moves, "Build a %s", tech_known(g, u->owner, CASTLE_TECH) ? "castle" : "fort");
     if (u->type == U_WORKER) change_orders(m, g, unit);
@@ -273,6 +277,8 @@ static void describe(Menu *m, int item)
         else if (item - 1 == U_WORKER) SAY(m->note, "Builds farms, mines and roads.");
         else if (item - 1 == U_CARAVAN) SAY(m->note, "Trades far away, or adds %d to a wonder.", CARAVAN_COST);
         else if (unit_capacity(item - 1)) SAY(m->note, "Carries %d units over the sea.", unit_capacity(item - 1));
+        else if (item - 1 == U_CARRIER) SAY(m->note, "Carries %d planes. They fly from it.", CARRIER_ROOM);
+        else if (unit_is_plane(item - 1)) SAY(m->note, "Attack %d  Defense %d  Flies %d tiles", t->attack, t->defense, t->range);
         else SAY(m->note, "Attack %d  Defense %d  Moves %d%s", t->attack, t->defense, t->moves, t->range > 1 ? "  Shoots" : "");
     } else if (ITEM_IS_BUILDING(item)) SAY(m->note, "%s", BUILDINGS[BUILDING_OF(item)].help);
     else if (ITEM_IS_WONDER(item)) SAY(m->note, "Wonder: %s.", WONDERS_OF_THE_WORLD[item - ITEM_WONDER(0)].help);
@@ -443,8 +449,7 @@ void menu_cities(Menu *m, const Game *g)
     m->column = 13;
     int n = 0;
     for (int good = GOOD_NONE + 1; good < GOODS; good++)
-        if (player_holds(g, g->now, good)) n += snprintf(m->info[0] + n, sizeof m->info[0] - n, "%s%s", n ? ", " : "You have ", good_name(good));
-    if (n) snprintf(m->info[0] + n, sizeof m->info[0] - n, ".");
+        if (player_holds(g, g->now, good) && n < MENU_WIDTH) n += snprintf(m->info[0] + n, sizeof m->info[0] - n, "%s%s", n ? ", " : "Have ", good_name(good));      // all of them just fit
     for (int i = 0; i < g->city_count; i++) {
         const City *c = &g->cities[i];
         if (c->owner != g->now) continue;

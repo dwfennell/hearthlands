@@ -38,7 +38,7 @@
 #define AUTO_SIZE 0
 #endif
 
-typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_LATE_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_TIES, SIGHT_CROWD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME, SIGHT_RAIL, SIGHT_SQUAD } Sight;
+typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_LATE_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_TIES, SIGHT_CROWD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME, SIGHT_RAIL, SIGHT_SQUAD, SIGHT_AIR, SIGHT_FLEET } Sight;
 
 typedef struct {
     float at;               // seconds since power-on, or with SIGHTS since the last step
@@ -114,7 +114,10 @@ static const AutoStep AUTO_STEPS[] = {
     {1.5f, "robot", .robot = 1, .mash = true},
 #ifdef AUTO_MENUS                       // "MENUS=1" as well: only the menu
     REST(70, 0, "menus"), {0.3f, "ties", .find = SIGHT_TIES}, {0.8f, "demand", .shot = true}, {0.4f, "refuse", .b = true}, {0.6f, "close", .b = true}, {0.4f, "close", .b = true}, {0.4f, "close", .b = true}, {0.5f, "menu", .l = true}, {0.6f, "game-menu", .shot = true}, {1, "still"}, PAGES,
-    {1.2f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true}, {0.5f, "crowd", .find = SIGHT_CROWD}, {0.5f, "orders", .a = true}, {0.6f, "too-close", .shot = true}, {0.5f, "done"},
+    {1.2f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true}, {0.5f, "crowd", .find = SIGHT_CROWD}, {0.5f, "orders", .a = true}, {0.6f, "too-close", .shot = true}, {0.5f, "back", .b = true},
+    {0.4f, "air", .find = SIGHT_AIR}, {1, "air-aim", .shot = true}, {1, "strike", .a = true}, {0.35f, "air-strike", .shot = true}, {2, "still"},
+    {0.4f, "fleet", .find = SIGHT_FLEET}, {1, "air-fleet", .shot = true}, {0.5f, "orders", .a = true}, {0.6f, "air-orders", .shot = true}, {0.5f, "back", .b = true}, {0.4f, "back", .b = true},
+    {0.5f, "menu", .l = true}, {0.5f, "tree", .a = true}, {0.8f, "air-tree", .shot = true}, {0.5f, "done"},
 #else
     REST(1, SIGHT_VILLAGE, "early"), LOOK(SIGHT_VILLAGE, "village"), PLAY,
     REST(5, SIGHT_CAMP, "camps"), LOOK(SIGHT_CAMP, "camp"), PLAY,
@@ -362,6 +365,49 @@ static void autoplay_look(Game *g, Player *p)
                 p->selected = unit, p->plan = (Plan){0}, p->screen = SCREEN_MAP;
                 focus_set(&p->focus, at);
             }
+        auto_find = 0;
+        return;
+    }
+    if (auto_find == SIGHT_AIR) {                    // a bomber about to fly from a city by the sea, and a fleet beside it
+        static const uint8_t SHIPS[] = {U_CARRIER, U_BATTLESHIP, U_DESTROYER, U_TRANSPORT};
+        Point base = {0}, foe = {0};
+        int least = 9999, ships = 0;
+        for (int i = 0; i < g->city_count; i++)
+            for (int y = 0; y < map_size && !g->cities[i].owner; y++)
+                for (int x = 0; x < map_size; x++) {
+                    int dx = x - g->cities[i].center.x, dy = y - g->cities[i].center.y;
+                    if (g->tiles[y][x].sea && dx * dx + dy * dy < least) least = dx * dx + dy * dy, base = g->cities[i].center;
+                }
+        for (int far = 1; far < 12; far++)
+            for (int y = base.y - far; y <= base.y + far; y++)
+                for (int x = base.x - far; x <= base.x + far; x++) {
+                    Point at = {x, y};
+                    if (!map_inside(x, y) || unit_at(g, at) >= 0) continue;
+                    if (g->tiles[y][x].sea && ships < 4) unit_add(g, SHIPS[ships++], 0, at);
+                    if (far == 4 && !foe.x && !g->tiles[y][x].sea && !g->tiles[y][x].density && unit_add(g, U_RIFLEMAN, 1, at) >= 0) foe = at;
+                }
+        g->players[0].relation[1] = g->players[1].relation[0] = WAR;
+        g->players[0].techs = ~0u, g->players[0].researching = K_FLIGHT;
+        unit_add(g, U_FIGHTER, 0, base);
+        p->selected = unit_add(g, U_BOMBER, 0, base);
+        g->units[p->selected].moves = 1;
+        units_see(g);
+        unit_reveal(g, 0, foe, 1);
+        p->plan = (Plan){.step = {{foe.x - base.x, foe.y - base.y}}, .count = 1};
+        p->screen = SCREEN_MAP, p->moving_on = p->asked = 0;
+        focus_set(&p->focus, foe);
+        auto_find = 0;
+        return;
+    }
+    if (auto_find == SIGHT_FLEET) {                  // the fighter now waits on the carrier
+        for (int i = 0; i < g->unit_count; i++) {
+            Unit *u = &g->units[i];
+            if (!u->active || u->owner || u->type != U_CARRIER) continue;
+            p->selected = unit_add(g, U_FIGHTER, 0, u->at);
+            g->units[p->selected].moves = 1;
+            p->plan = (Plan){0}, p->screen = SCREEN_MAP, p->moving_on = p->asked = 0;
+            focus_set(&p->focus, u->at);
+        }
         auto_find = 0;
         return;
     }

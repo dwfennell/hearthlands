@@ -122,6 +122,7 @@ void ties_fade(Game *g, int player)
     if (g->turn % FADE_TURNS) return;
     for (int o = 0; o < MAX_PLAYERS; o++) {
         int w = warmth(g, player, o);
+        if (w > 0 && wonder_holder(g, W_BROADCAST) == o) continue;
         if (w) set_warmth(g, player, o, w > 0 ? w - 1 : w + 1);
     }
 }

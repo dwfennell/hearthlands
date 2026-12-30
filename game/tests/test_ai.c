@@ -1,4 +1,5 @@
 #include "world.h"
+#include "../src/rules/air.h"
 
 // Everything that must hold in any game, however long.
 static void check_world(int seed)
@@ -23,6 +24,11 @@ static void check_world(int seed)
         const Unit *a = &g.units[i];
         if (!a->active) continue;
         bool afloat = g.tiles[a->at.y][a->at.x].sea;
+        if (unit_is_plane(a->type)) {               // many can wait in one place
+            Point base;
+            CHECK_MSG(air_base(&g, a->owner, a->at, &base) && air_count(&g, base) <= air_room(&g, base), "seed %d turn %d: a plane with no place", seed, g.turn);
+            continue;
+        }
         if (unit_aboard(&g, i)) {
             int boat = unit_soldier_at(&g, a->at);
             CHECK_MSG(boat >= 0 && g.units[boat].owner == a->owner && unit_cargo_count(&g, boat) <= unit_capacity(g.units[boat].type), "seed %d turn %d: %s in the water", seed, g.turn, UNITS[a->type].name);
@@ -30,7 +36,7 @@ static void check_world(int seed)
         CHECK((unit_is_boat(a->type) ? afloat : afloat || map_buildable(&g, a->at.x, a->at.y)) && a->damage < HEALTH && (a->owner == WILD || g.players[a->owner].alive));
         for (int j = 0; j < i; j++) {
             const Unit *b = &g.units[j];
-            if (!b->active || unit_aboard(&g, i) || unit_aboard(&g, j) || b->at.x != a->at.x || b->at.y != a->at.y) continue;
+            if (!b->active || unit_is_plane(b->type) || unit_aboard(&g, i) || unit_aboard(&g, j) || b->at.x != a->at.x || b->at.y != a->at.y) continue;
             CHECK_MSG(a->owner == b->owner && unit_is_civilian(a->type) != unit_is_civilian(b->type), "seed %d turn %d: two units at %d,%d", seed, g.turn, a->at.x, a->at.y);
         }
     }

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "air.h"
 #include "city.h"
 #include "known.h"
 #include "map.h"
@@ -15,16 +16,17 @@
 
 bool unit_is_civilian(int type) { return type == U_SETTLER || type == U_WORKER || type == U_GREAT || type == U_CARAVAN; }
 
-bool unit_is_boat(int type) { return (type >= U_GALLEY && type <= U_FRIGATE) || type == U_GALLEON || type == U_IRONCLAD; }
+bool unit_is_boat(int type) { return (type >= U_GALLEY && type <= U_FRIGATE) || type == U_GALLEON || type == U_IRONCLAD || (type >= U_TRANSPORT && type <= U_CARRIER); }
+bool unit_is_plane(int type) { return type == U_FIGHTER || type == U_BOMBER; }
 bool unit_is_soldier(int type) { return (type > U_SCOUT && type < U_GALLEY) || type == U_RIFLEMAN || type == U_TANK || type == U_ARTILLERY; }
 int unit_needs(int type)
 {
     if (type == U_HORSEMAN || type == U_KNIGHT || type == U_CAVALRY) return GOOD_HORSES;
     if (type == U_SWORDSMAN || type == U_CATAPULT || type == U_PIKEMAN) return GOOD_IRON;
     if (type == U_MUSKETEER || type == U_CANNON || type == U_RIFLEMAN || type == U_ARTILLERY) return GOOD_SALTPETER;
-    return type == U_IRONCLAD ? GOOD_COAL : type == U_TANK ? GOOD_OIL : GOOD_NONE;
+    return type == U_IRONCLAD ? GOOD_COAL : type == U_TANK || unit_is_plane(type) || (type >= U_TRANSPORT && type <= U_CARRIER) ? GOOD_OIL : GOOD_NONE;
 }
-int unit_capacity(int type) { return type == U_GALLEY ? GALLEY_ROOM : type == U_GALLEON ? GALLEON_ROOM : 0; }
+int unit_capacity(int type) { return type == U_GALLEY ? GALLEY_ROOM : type == U_GALLEON ? GALLEON_ROOM : type == U_TRANSPORT ? TRANSPORT_ROOM : 0; }
 
 bool unit_aboard(const Game *g, int unit)
 {
@@ -94,7 +96,7 @@ void unit_place(Game *g, int unit, Point to)
 // Whoever is aboard a boat is out of sight: at sea, only the boat is found.
 static bool found(const Unit *u, Point at, bool civilian, bool sea)
 {
-    return u->at.x == at.x && u->at.y == at.y && u->active && unit_is_civilian(u->type) == civilian && (!sea || unit_is_boat(u->type));
+    return u->at.x == at.x && u->at.y == at.y && u->active && !unit_is_plane(u->type) && unit_is_civilian(u->type) == civilian && (!sea || unit_is_boat(u->type));
 }
 
 static int look_for(const Game *g, Point at, bool civilian, bool sea)
@@ -155,6 +157,7 @@ int unit_move_cost(const Game *g, Point to)
 
 int unit_step_cost(const Game *g, int unit, Point to)
 {
+    if (unit_is_plane(g->units[unit].type)) return 0;           // it flies, see air_trip
     if (map_inside(to.x, to.y) && g->tiles[to.y][to.x].sea) return 1;
     return unit_is_boat(g->units[unit].type) ? 0 : unit_move_cost(g, to);
 }
@@ -413,7 +416,7 @@ int unit_next_waiting(const Game *g, int after)
     for (int i = 1; i <= g->unit_count; i++) {
         int n = (after + i + g->unit_count) % g->unit_count;
         const Unit *u = &g->units[n];
-        if (u->active && u->owner == g->now && u->moves && u->order == ORDER_NONE && !unit_aboard(g, n)) return n;
+        if (u->active && u->owner == g->now && u->moves && u->order == ORDER_NONE && (!unit_aboard(g, n) || unit_is_plane(u->type))) return n;
     }
     return -1;
 }
@@ -565,6 +568,7 @@ static bool at_home(const Game *g, const Unit *u)
 
 void units_refresh(Game *g)
 {
+    air_ground(g);
     for (int i = 0; i < g->unit_count; i++) {
         Unit *u = &g->units[i];
         if (!u->active) continue;

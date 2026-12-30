@@ -23,7 +23,8 @@ static const TreePlace PLACES[TECHS] = {
     [K_ENGINEERING] = {5, 0, 3}, [K_METALLURGY] = {5, 2, 2}, [K_TACTICS] = {5, 3, 2},
     [K_STEAM] = {6, 2, 1},
     [K_INDUSTRY] = {7, 2, 2}, [K_RIFLING] = {7, 3, 0},
-    [K_ELECTRICITY] = {8, 2, 3}, [K_COMBUSTION] = {8, 3, 2}};
+    [K_ELECTRICITY] = {8, 2, 3}, [K_COMBUSTION] = {8, 3, 2},
+    [K_RADIO] = {9, 2, 0}, [K_FLIGHT] = {9, 3, 0}};
 
 TreePlace tree_place(int tech) { return PLACES[tech]; }
 
@@ -100,6 +101,8 @@ void tree_describe(TreeText *out, const Game *g, int tech)
         const UnitInfo *u = &UNITS[i];
         if (u->tech != tech) continue;
         if (i == U_CARAVAN) SAY(out->lines[n++], "%s: Trades far away or helps a wonder", u->name);
+        else if (i == U_CARRIER) SAY(out->lines[n++], "%s: %d planes fly from it", u->name, CARRIER_ROOM);
+        else if (unit_is_plane(i)) SAY(out->lines[n++], "%s: attack %d, flies %d tiles", u->name, u->attack, u->range);
         else if (unit_capacity(i)) SAY(out->lines[n++], "%s: carries %d over the sea", u->name, unit_capacity(i));
         else SAY(out->lines[n++], "%s: attack %d defense %d%s", u->name, u->attack, u->defense, u->range > 1 ? " shoots" : u->moves > 2 && !unit_is_boat(i) ? " fast" : "");
     }

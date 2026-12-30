@@ -16,6 +16,8 @@ PDF, STAMP = HERE / "posterity-manual.pdf", HERE / "built-from.txt"
 SPRITES = {"Settlers": "settler", "Workers": "worker", "Archers": "archer", "Warriors": "warrior", "Spearmen": "spearman", "Horsemen": "horseman",
            "Swordsmen": "swordsman", "Pikemen": "pikeman", "Knights": "knight", "Musketeers": "musketeer", "Riflemen": "rifleman", "Tanks": "tank", "Artillery": "artillery", "War Galley": "war_galley", "Great Person": "great"}
 HELPERS = {"Settlers": "Found cities", "Workers": "Improve the land", "Great Person": "Do one great thing", "Caravan": "Trades, or helps a wonder"}
+BOATS = ("Galley", "War Galley", "Frigate", "Galleon", "Ironclad", "Transport", "Destroyer", "Battleship", "Carrier")
+PLANES = ("Fighter", "Bomber")
 LAND = ["Ocean", "Shore", "Grassland", "Plains", "Forest", "Hills", "Mountains"]
 BETTER = {"Shore": "Fishery", "Grassland": "Farm", "Plains": "Farm", "Forest": "Lumber camp", "Hills": "Mine"}
 # Where the numbers go on the picture of the screen, in percent.
@@ -55,15 +57,17 @@ def gives(y):
 
 def unit_kind(u):
     if u["name"] in HELPERS: return "helpers"
-    return "boats" if u["name"] in ("Galley", "War Galley", "Frigate", "Galleon", "Ironclad") else "soldiers"
+    return "boats" if u["name"] in BOATS else "planes" if u["name"] in PLANES else "soldiers"
 
 
 def table(name, r):
-    if name in ("soldiers", "boats", "helpers"):
+    if name in ("soldiers", "boats", "planes", "helpers"):
         units = sorted((u for u in r["units"] if unit_kind(u) == name), key=lambda u: u["cost"])
         icon = lambda u: picture(SPRITES.get(u["name"], u["name"].lower()))
         if name == "helpers":
             return rows(["", "Helper", "Moves", "Cost", "Needs", ""], [[icon(u), u["name"], u["moves"], u["cost"] or "", u["tech"], HELPERS[u["name"]]] for u in units], "units")
+        if name == "planes":
+            return rows(["", "", "Attack", "Defense", "Flies", "Cost", "Needs"], [[icon(u), u["name"], u["attack"], u["defense"], f'{u["range"]} tiles', u["cost"], u["tech"]] for u in units], "units")
         return rows(["", "", "Attack", "Defense", "Moves", "Range", "Cost", "Needs"],
                     [[icon(u), u["name"], u["attack"] or "", u["defense"], u["moves"], u["range"] or "", u["cost"], u["tech"]] for u in units], "units")
     if name in ("buildings", "wonders"):
@@ -72,7 +76,7 @@ def table(name, r):
                     [[b["name"], b["cost"], b["tech"]] + ([b["upkeep"] or ""] if upkeep else []) + [b["help"]] for b in r[name]])
     if name in ("techs-early", "techs-late"):
         techs = sorted(r["techs"], key=lambda t: t["cost"])
-        half = 14
+        half = 16
         new = {t["name"]: [] for t in techs}
         for list_ in ("units", "buildings", "wonders", "governments"):
             for thing in r[list_]:

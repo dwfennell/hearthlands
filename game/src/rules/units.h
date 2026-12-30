@@ -7,6 +7,7 @@
 
 bool unit_is_civilian(int type);                            // settlers, workers, caravans and great people
 bool unit_is_boat(int type);
+bool unit_is_plane(int type);                               // waits in a city or on a carrier, see air.h. The searches by place below never find one
 bool unit_is_soldier(int type);                             // fights on land; not scouts
 int  unit_needs(int type);                       // the Good that makes it cheaper, or GOOD_NONE
 int  unit_capacity(int type);                               // how many it can carry

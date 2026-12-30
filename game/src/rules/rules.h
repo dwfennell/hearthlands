@@ -284,11 +284,12 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 // Percent of the land that wins, by world: the usual size, and large. It is harder to hold
 // much of a land that is wide, or that lies across the sea.
 #ifndef DOMINION_TABLE
-#define DOMINION_TABLE {[WORLD_LAND] = {45, 36}, [WORLD_ISLANDS] = {32, 25}, [WORLD_CONTINENTS] = {45, 36}}
+#define DOMINION_TABLE {[WORLD_LAND] = {54, 43}, [WORLD_ISLANDS] = {33, 26}, [WORLD_CONTINENTS] = {49, 39}}
 #endif
 #ifndef EXHIBITION_COST
-#define EXHIBITION_COST 7500
+#define EXHIBITION_COST 14000
 #endif
+#define EXHIBITION_TECH K_ELECTRICITY
 
 #ifndef GALLEY_DEFENSE
 #define GALLEY_DEFENSE 9            // soldiers drown with it, so it should be hard to sink
@@ -331,16 +332,36 @@ typedef struct {
     [U_WAR_GALLEY] = {11, 9, 5, 1, 40, K_NAVIGATION, U_FRIGATE, "War Galley"}, \
     [U_FRIGATE]   = {20, 18, 6, 2, 80, K_METALLURGY, U_IRONCLAD, "Frigate"}, \
     [U_GREAT]     = {0, 0, 4, 0, 0, NO_TECH, U_GREAT, "Great Person"}, \
-    [U_GALLEON]   = {0, 18, 6, 0, 55, K_GUNPOWDER, U_GALLEON, "Galleon"}, \
-    [U_IRONCLAD]  = {32, 30, 6, 2, 115, K_STEAM, U_IRONCLAD, "Ironclad"}, \
+    [U_GALLEON]   = {0, 18, 6, 0, 55, K_GUNPOWDER, U_TRANSPORT, "Galleon"}, \
+    [U_IRONCLAD]  = {32, 30, 6, 2, 115, K_STEAM, U_BATTLESHIP, "Ironclad"}, \
     [U_CARAVAN]   = {0, 0, 2, 0, CARAVAN_COST, K_CURRENCY, U_CARAVAN, "Caravan"}, \
     [U_RIFLEMAN]  = {24, 27, 2, 1, 80, K_RIFLING, U_RIFLEMAN, "Riflemen"}, \
     [U_TANK]      = {38, 28, 5, 1, 120, K_COMBUSTION, U_TANK, "Tanks"}, \
-    [U_ARTILLERY] = {36, 10, 2, 2, 110, K_RIFLING, U_ARTILLERY, "Artillery"} }
+    [U_ARTILLERY] = {36, 10, 2, 2, 110, K_RIFLING, U_ARTILLERY, "Artillery"}, \
+    [U_FIGHTER]   = {26, 26, 1, AIR_REACH, 110, K_FLIGHT, U_FIGHTER, "Fighter"}, \
+    [U_BOMBER]    = {44, 16, 1, AIR_REACH, 150, K_FLIGHT, U_BOMBER, "Bomber"}, \
+    [U_TRANSPORT] = {0, 26, 8, 0, 90, K_COMBUSTION, U_TRANSPORT, "Transport"}, \
+    [U_DESTROYER] = {36, 32, 8, 1, 120, K_COMBUSTION, U_DESTROYER, "Destroyer"}, \
+    [U_BATTLESHIP] = {54, 46, 6, 2, 190, K_ELECTRICITY, U_BATTLESHIP, "Battleship"}, \
+    [U_CARRIER]   = {0, 36, 6, 0, 170, K_FLIGHT, U_CARRIER, "Carrier"} }
 // What a unit can become instead, for a person to choose.
 #define ALSO_TABLE {[U_WARRIOR] = U_SWORDSMAN, [U_ARCHER] = U_MUSKETEER}
 #define GALLEY_ROOM 4               // units it can carry
 #define GALLEON_ROOM 6
+#define TRANSPORT_ROOM 8
+
+// Planes strike from their city or carrier and come back. They cannot take a city.
+#define AIR_REACH 8                 // tiles, there and back, or to another base
+#define AIR_SIGHT 2                 // what one sees around where it flies
+#define CITY_PLANES 4               // that can wait in one city
+#define CARRIER_ROOM 3
+#define FIGHTER_GUARDS 4            // tiles around its base where it rises against enemy planes
+#define FLAK_REACH 2                // tiles around the center of a city with such guns
+#define AIR_SHOT 8                  // most damage to a plane, as SHOT_MAX is to others
+#define FLAK_GUNS 40
+#define DESTROYER_GUNS 30
+#define SHIP_GUNS 16
+#define FIELD_GUNS 8                // riflemen and tanks
 
 typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; } BuildingInfo;
 #define BUILDING_TABLE { \
@@ -355,8 +376,9 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
     [B_AQUEDUCT]   = {80, K_MATHEMATICS, 1, "Aqueduct", "Needed past 20 people"}, \
     [B_UNIVERSITY] = {300, K_LEARNING, 2, "University", "+75% science"}, \
     [B_BANK]       = {300, K_BANKING, 0, "Bank", "+50% gold"}, \
-    [B_EXHIBITION] = {EXHIBITION_COST, K_INDUSTRY, 0, "Great Exhibition", "Wins, unless you are stopped"}, \
-    [B_FACTORY]    = {240, K_INDUSTRY, 2, "Factory", "+50% production"} }
+    [B_EXHIBITION] = {EXHIBITION_COST, EXHIBITION_TECH, 0, "Great Exhibition", "Wins the game"}, \
+    [B_FACTORY]    = {240, K_INDUSTRY, 2, "Factory", "+50% production"}, \
+    [B_FLAK]       = {120, K_RADIO, 1, "Flak Guns", "Shoot at planes nearby"} }
 
 // One of each in the world. They work for whoever holds the city: most in all their cities, two only where they stand.
 #define GREAT_WALL_PERCENT 50       // at the center of each city, on top of its own walls
@@ -390,7 +412,8 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
     [W_CHARTER]    = {340, K_BANKING, 0, "Great Charter", "No bad side to your government"}, \
     [W_ARMORY]     = {200, K_IRON, 0, "Royal Armory", "2 more free soldiers per city"}, \
     [W_CANAL]      = {420, K_STEAM, 0, "Grand Canal", "+2 moves for boats"}, \
-    [W_DAM]        = {480, K_ELECTRICITY, 0, "Great Dam", "+25% production in cities"} }
+    [W_DAM]        = {480, K_ELECTRICITY, 0, "Great Dam", "+25% production in cities"}, \
+    [W_BROADCAST]  = {500, K_RADIO, 0, "World Broadcast", "Friends stay fond of you"} }
 
 // Great people: renown each turn is 1 for each temple, monument, library and university.
 #define WONDER_RENOWN 3
@@ -407,7 +430,7 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
 // The real cost is cost x (first + cost x slope / 100) / 100: later ideas take much longer.
 #define TECH_FIRST 30
 #ifndef TECH_SLOPE
-#define TECH_SLOPE 140
+#define TECH_SLOPE 90
 #endif
 typedef struct { uint16_t cost; uint8_t needs[2]; const char *name; } TechInfo;
 #define TECH_TABLE { \
@@ -438,7 +461,9 @@ typedef struct { uint16_t cost; uint8_t needs[2]; const char *name; } TechInfo;
     [K_STEAM]       = {450, {K_METALLURGY, K_ENGINEERING}, "Steam"}, \
     [K_RIFLING]     = {480, {K_TACTICS, NO_TECH}, "Rifling"}, \
     [K_COMBUSTION]  = {640, {K_INDUSTRY, K_RIFLING}, "Combustion"}, \
-    [K_ELECTRICITY] = {640, {K_INDUSTRY, NO_TECH}, "Electricity"} }
+    [K_ELECTRICITY] = {640, {K_INDUSTRY, NO_TECH}, "Electricity"}, \
+    [K_FLIGHT]      = {700, {K_COMBUSTION, NO_TECH}, "Flight"}, \
+    [K_RADIO]       = {680, {K_ELECTRICITY, NO_TECH}, "Radio"} }
 
 // For the first of all to learn some of them: a unit, gold, or science toward the next.
 typedef enum { PRIZE_NONE, PRIZE_UNIT, PRIZE_GOLD, PRIZE_SCIENCE } PrizeKind;

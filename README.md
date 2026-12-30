@@ -6,7 +6,7 @@ the land against up to three rivals who have plans of their own.
 
 ![Turn 65: the red capital Frosthaven by the sea, joined to Snowden by a road, each city with what it is making and the turns left](docs/demo/shots/hero.png)
 
-**[Read the manual](docs/manual/posterity-manual.pdf)**: 24 pages, from your first turns to every unit and wonder.
+**[Read the manual](docs/manual/posterity-manual.pdf)**: 25 pages, from your first turns to every unit and wonder.
 
 It is written in C with [libdragon](https://github.com/DragonMinded/libdragon) and
 runs as an ordinary N64 ROM, tried in the Ares emulator and on a real console with a
@@ -16,18 +16,20 @@ SummerCart64.
 
 - **Cities that spread by themselves.** Houses leave rivers and farms free, wrap
   around hills and grow denser as people move in.
-- **23 kinds of unit, 13 buildings, 28 technologies.** Workers add farms, mines,
+- **29 kinds of unit, 14 buildings, 30 technologies.** Workers add farms, mines,
   lumber camps, fisheries or trading posts, and lay roads. Everyone goes twice as far
   along roads and rivers, and cities joined by either trade with each other. With Steam they
   lay railroads, which carry their owner four times as far.
 - **Squads.** Three soldiers of a kind can join and fight as one, which keeps late armies off the map.
+- **Planes and modern ships.** Fighters and bombers fly from cities and carriers, strike and come home.
+  Fighters, flak guns and warships shoot back. Destroyers, transports and battleships take over the sea.
 - **Forts and castles** to hold a pass or a border, built by workers.
 - **Wheat, horses and iron** worth settling for: more food, or cheaper soldiers. Later ideas
   show saltpeter, coal and oil that were in the land all along.
 - **Four governments.** Everyone starts as a Chiefdom. Monarchy fights harder, a Republic earns
   and learns more, and a Guild Council makes things faster. Each has a cost, and changing
   brings two turns of unrest.
-- **Seventeen wonders**, one of each in the world and one to a city. Fifteen help a whole people, two
+- **Eighteen wonders**, one of each in the world and one to a city. Sixteen help a whole people, two
   help only the city that built them, and three of them are about government. Gold can finish one. And **great people**, born where
   there is culture, who each do one great thing: study, build or trade.
 - **Caravans** that trade for gold, more the further they go and half as much again in other
@@ -55,9 +57,9 @@ There are four ways to win:
 
 | Victory | How |
 |---|---|
-| Dominion | Hold enough of all the land: 45% of one land or of continents, 36% when they are large, 32% among islands, 25% among large islands |
+| Dominion | Hold enough of all the land: 54% of one land or 49% of continents, 43% and 39% when they are large, 33% among islands, 26% among large islands |
 | Conquest | Hold every people's first city, your own included |
-| Great Exhibition | Learn Industry and build it, while everyone comes to stop you |
+| Great Exhibition | Learn Electricity and build it, while everyone comes to stop you |
 | Score | Have the best one at turn 200 |
 
 | | |

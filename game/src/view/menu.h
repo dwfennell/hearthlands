@@ -7,7 +7,7 @@
 
 #define MENU_WIDTH 46               // letters that fit in a panel
 #define MENU_ROWS 10                // lines shown at once
-#define MENU_LINES 40
+#define MENU_LINES 48               // all that one city could make, and more
 #define MENU_TRIPS 4
 
 typedef struct { char text[MENU_WIDTH + 2]; int16_t value; bool on; } MenuLine;

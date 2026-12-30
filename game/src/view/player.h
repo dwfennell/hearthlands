@@ -25,12 +25,18 @@ typedef enum {
 } Screen;
 
 // Where the chosen unit would go: the stick points, and A does it.
-typedef enum { AIM_NONE, AIM_GO, AIM_BOARD, AIM_LAND, AIM_ATTACK, AIM_FAR, AIM_PEACE, AIM_NO, AIM_PASS } AimKind;     // from AIM_FAR on it cannot; AIM_PASS: one of its own is there, so only past it
+typedef enum {
+    AIM_NONE, AIM_GO, AIM_BOARD, AIM_LAND, AIM_ATTACK,
+    AIM_LOOK,                   // a plane, over that place
+    AIM_FAR, AIM_PEACE, AIM_NO, // from here on it cannot
+    AIM_PASS,                   // one of its own is there, so only past it
+    AIM_FULL                    // no room for another plane
+} AimKind;
 typedef struct { uint8_t kind; Point at; } Aim;
 
 #define PLAN_STEPS 8
 typedef struct {
-    Point step[PLAN_STEPS];     // each from the one before, on the map
+    Point step[PLAN_STEPS];     // each from the one before, on the map. A plane has a single long one
     uint8_t count;
     bool again;                 // only the last direction once more: another push of the stick replaces it
 } Plan;

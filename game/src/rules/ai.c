@@ -6,6 +6,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include "air.h"
 #include "caravan.h"
 #include "city.h"
 #include "combat.h"
@@ -821,6 +822,18 @@ static int soldier_count(const Game *g, int player)
     return n;
 }
 
+static int galleys_making(const Game *g, int player)
+{
+    return count_making(g, player, ITEM_UNIT(U_GALLEY)) + count_making(g, player, ITEM_UNIT(U_GALLEON)) + count_making(g, player, ITEM_UNIT(U_TRANSPORT));
+}
+
+// Does anyone this player is at war with know how to fly?
+static bool planes_feared(const Game *g, int player)
+{
+    for (int o = 0; o < g->player_count; o++) if (g->players[o].alive && at_war(g, player, o) && tech_known(g, o, K_FLIGHT)) return true;
+    return false;
+}
+
 // Soldiers cost gold every turn, so there must be some to spare.
 static bool can_afford(const Game *g, int player)
 {
@@ -858,6 +871,7 @@ static int plain_worth(const Game *g, int city, int b)
     case B_BANK: return 14 + c->trade * 2;
     case B_WORKSHOP: case B_FACTORY: return 20 + c->production * 3;
     case B_AQUEDUCT: return c->population >= DRY_POPULATION - 4 ? 88 : 5;
+    case B_FLAK: return planes_feared(g, c->owner) ? 50 + c->population : 8;
     case B_EXHIBITION:
         for (int i = 0; i < g->city_count; i++)
             if (g->cities[i].owner == c->owner && i != city &&
@@ -907,6 +921,7 @@ static int wonder_worth(const Game *g, int city, int wonder)
     case W_ARMORY: return worth - 10 + n->war * 2 + (g->players[c->owner].government == GOV_REPUBLIC ? 8 : 0);
     case W_CANAL: return g->world != WORLD_LAND ? worth : worth - 35;
     case W_DAM: return worth + n->expand;
+    case W_BROADCAST: return worth - 20;
     case WONDERS: break;
     }
     return 0;
@@ -954,6 +969,8 @@ static int caravan_worth(const Game *g, int city)
 #define TEAMS_MOST 12
 #define SPARE_GOLD 15               // kept when it buys something
 #define IDLE_GOLD 100               // with this much and nothing left to build, a city makes soldiers
+#define PLANE_CITIES 2              // cities for each plane, and one more
+#define PLANE_WORTH 90
 #define IDLE_ARMY 70                // until there are so many
 int ai_pick_item(const Game *g, int city, bool soldiers)
 {
@@ -973,13 +990,16 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
     if (soldiers) {
         bool danger = ai.danger[c->center.y][c->center.x] > 0;
         int settlers = count_making(g, c->owner, ITEM_UNIT(U_SETTLER));
-        int galleys = count_making(g, c->owner, ITEM_UNIT(U_GALLEY)) + count_making(g, c->owner, ITEM_UNIT(U_GALLEON)), fleet = galleys_wanted(g, p, cities);
-        for (int boat = U_GALLEY; boat <= U_GALLEON && galleys < fleet && !danger; boat += U_GALLEON - U_GALLEY) OFFER(ITEM_UNIT(boat), galleys ? 88 : 84);
-        int warships = count_making(g, c->owner, ITEM_UNIT(U_WAR_GALLEY)) + count_making(g, c->owner, ITEM_UNIT(U_FRIGATE)) + count_making(g, c->owner, ITEM_UNIT(U_IRONCLAD));
+        int galleys = galleys_making(g, c->owner), fleet = galleys_wanted(g, p, cities);
+        for (int boat = U_GALLEY; boat < UNIT_TYPES && galleys < fleet && !danger; boat++) if (unit_capacity(boat)) OFFER(ITEM_UNIT(boat), galleys ? 88 : 84);
+        int warships = count_making(g, c->owner, ITEM_UNIT(U_WAR_GALLEY)) + count_making(g, c->owner, ITEM_UNIT(U_FRIGATE)) + count_making(g, c->owner, ITEM_UNIT(U_IRONCLAD)) +
+                       count_making(g, c->owner, ITEM_UNIT(U_DESTROYER)) + count_making(g, c->owner, ITEM_UNIT(U_BATTLESHIP));
         if ((ai.overseas || ai.sea_foes) && warships < 1 + galleys * ESCORTS / 100 && can_afford(g, c->owner)) {
             OFFER(ITEM_UNIT(U_WAR_GALLEY), 80);
             OFFER(ITEM_UNIT(U_FRIGATE), 82);
             OFFER(ITEM_UNIT(U_IRONCLAD), 84);
+            OFFER(ITEM_UNIT(U_DESTROYER), 86);
+            OFFER(ITEM_UNIT(U_BATTLESHIP), 88);
         }
         bool room = ai.sites || (ai.far_sites && galleys);
         if (habit(g, c->owner, BUILDS) && cities >= (map_size > MAP_SIZE ? FEW_CITIES_LARGE : FEW_CITIES)) room = false;
@@ -1006,6 +1026,10 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
         int soldier = best_soldier(g, city, p->stance != STANCE_DEFEND, siege);
         if (soldier == ITEM_NONE) soldier = best_soldier(g, city, true, false);
         OFFER(soldier, push);
+        // Planes go with an army; alone they win nothing.
+        int fighters = count_making(g, c->owner, ITEM_UNIT(U_FIGHTER)), planes = fighters + count_making(g, c->owner, ITEM_UNIT(U_BOMBER));
+        if (p->stance >= STANCE_PREPARE && ai.guards[city] && planes < 1 + cities / PLANE_CITIES && can_afford(g, c->owner) && air_count(g, c->center) < CITY_PLANES)
+            OFFER(ITEM_UNIT(planes_feared(g, c->owner) && fighters * 2 <= planes ? U_FIGHTER : U_BOMBER), PLANE_WORTH);
         if (best_score < LEAST_WORTH && soldier != ITEM_NONE && p->gold > IDLE_GOLD && count < IDLE_ARMY) return soldier;
     }
 #undef OFFER
@@ -1041,7 +1065,8 @@ int ai_pick_tech(const Game *g, int player)
         [K_CHIVALRY] = {8, 0, 0}, [K_LEARNING] = {1, 3, 9}, [K_BANKING] = {1, 6, 5}, [K_GUNPOWDER] = {9, 1, 3},
         [K_METALLURGY] = {8, 1, 3}, [K_TACTICS] = {8, 0, 0}, [K_INDUSTRY] = {0, 6, 12},
         [K_SAILING] = {1, 1, 0}, [K_NAVIGATION] = {1, 0, 0}, [K_ENGINEERING] = {1, 8, 2}, [K_AGRICULTURE] = {0, 8, 1},
-        [K_PRINTING] = {0, 2, 7}, [K_STEAM] = {2, 5, 5}, [K_RIFLING] = {10, 0, 0}, [K_COMBUSTION] = {11, 1, 0}, [K_ELECTRICITY] = {1, 9, 3}};
+        [K_PRINTING] = {0, 2, 7}, [K_STEAM] = {2, 5, 5}, [K_RIFLING] = {10, 0, 0}, [K_COMBUSTION] = {11, 1, 0}, [K_ELECTRICITY] = {1, 9, 3},
+        [K_FLIGHT] = {11, 0, 0}, [K_RADIO] = {4, 3, 3}};
     static const uint8_t AT_SEA[TECHS][3] = {[K_SAILING] = {7, 12, 5}, [K_NAVIGATION] = {6, 0, 0}};      // more, where there is a sea to cross
     const Player_State *p = &g->players[player];
     const Nature *nature = nature_of(g, player);
@@ -1064,7 +1089,7 @@ int ai_pick_tech(const Game *g, int player)
             if (tech_available(g, player, n) && score > first_score) first_score = score, first = n;
         }
         int score = total * 1000 / (cost + TECH_PATIENCE);
-        if (g->turn >= LATE_TURN + (habit(g, player, RAIDS) || habit(g, player, SPREADS) ? FIGHT_LONGER : 0) && t == K_INDUSTRY) return first;
+        if (g->turn >= LATE_TURN + (habit(g, player, RAIDS) || habit(g, player, SPREADS) ? FIGHT_LONGER : 0) && t == EXHIBITION_TECH) return first;
         if (score > best_score) { best_score = score; best = first; }
     }
     return best;
@@ -1695,7 +1720,7 @@ static bool give_up(Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
     if (!player_cities(g, ai.player)) { unit_found(g, unit); return false; }        // the first city may stand anywhere
-    if (ai.far_sites && count_making(g, ai.player, ITEM_UNIT(U_GALLEY)) + count_making(g, ai.player, ITEM_UNIT(U_GALLEON))) return false;   // a boat is coming
+    if (ai.far_sites && galleys_making(g, ai.player)) return false;   // a boat is coming
     const Tile *t = &g->tiles[u->at.y][u->at.x];
     if (t->density && mine(g, t->city)) { city_join(g, t->city, unit); return false; }
     return go_home(g, unit) && u->moves;
@@ -1964,10 +1989,33 @@ static bool run_caravan(Game *g, int unit)
     return false;
 }
 
+#define PLANE_HURT 5                // worse than this, a plane stays home until it is mended
+// It strikes what is in reach, or else moves up to where the army is going, or has a look there.
+static bool run_plane(Game *g, int unit)
+{
+    const Unit *u = &g->units[unit];
+    const Player_State *p = &g->players[ai.player];
+    Point at, front;
+    if (u->damage >= PLANE_HURT) return false;
+    if (find_attack(g, unit, &at)) { air_fly(g, unit, at); return false; }
+    if (p->target_city >= g->city_count || mine(g, p->target_city)) return false;
+    front = g->cities[p->target_city].center;
+    int best = -1, nearest = far(u->at, front);
+    if (nearest <= UNITS[u->type].range) { if (at_war(g, ai.player, g->cities[p->target_city].owner)) air_fly(g, unit, front); return false; }
+    for (int i = 0; i < g->city_count; i++) {
+        if (!mine(g, i) || far(g->cities[i].center, front) >= nearest || air_trip(g, unit, g->cities[i].center) != AIR_LAND) continue;
+        nearest = far(g->cities[i].center, front), best = i;
+    }
+    if (best >= 0) air_fly(g, unit, g->cities[best].center);
+    return false;
+}
+
 static bool run_unit(Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
-    if (!u->active || u->owner != ai.player || !u->moves || unit_aboard(g, unit)) return false;
+    if (!u->active || u->owner != ai.player || !u->moves) return false;
+    if (unit_is_plane(u->type)) return run_plane(g, unit);
+    if (unit_aboard(g, unit)) return false;
     if (unit_capacity(u->type)) return run_galley(g, unit);
     if (unit_is_boat(u->type)) return run_warship(g, unit);
     if (u->type == U_SETTLER) return settle(g, unit);

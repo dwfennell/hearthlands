@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw
 
 import make_sprites as ms
 import ship_pictures as ships
+import modern_pictures
 import tech_pictures
 
 SIZE, BIG = 48, 4
@@ -428,7 +429,7 @@ def ship(make): return lambda: make(Picture)
 LEADERS = [ashfolk, tidewardens, oakholders, stonekin, sunfielders, frostmere, anyone]
 UNITS = [settler, worker, scout, warrior, archer, spearman, horseman, swordsman, catapult, pikeman, knight, musketeer,
          ship(ships.cannon), cavalry, ship(ships.galley), ship(ships.war_galley), ship(ships.frigate),
-         great, ship(ships.galleon), ship(ships.ironclad), caravan, rifleman, tank, artillery]
+         great, ship(ships.galleon), ship(ships.ironclad), caravan, rifleman, tank, artillery] + [ship(make) for make in modern_pictures.UNITS]
 
 
 def fewer(img, most=15):
@@ -444,7 +445,7 @@ def fewer(img, most=15):
 
 def main():
     pictures = {f"face{i}": make() for i, make in enumerate(LEADERS)} | {f"person{i}": make() for i, make in enumerate(UNITS)}
-    pictures |= {f"idea{i}": make(Picture) for i, make in enumerate(tech_pictures.TECHS)}
+    pictures |= {f"idea{i}": make(Picture) for i, make in enumerate(tech_pictures.TECHS + modern_pictures.TECHS)}
     out = {}
     for name, p in pictures.items():
         out[name] = fewer(p.finish())

@@ -26,7 +26,8 @@ void unit_card(const Game *g, int unit, UnitCard *out)
     if (u->squad) SAY(more, " +%d%%", SQUAD_PERCENT);
     SAY(out->attack, "Attack %d%s", t->attack, more);
     SAY(out->defense, "Defense %d%s", t->defense, more);
-    SAY(out->moves, "Moves %d of %d", u->moves, t->moves);
+    if (unit_is_plane(u->type)) SAY(out->moves, "Flies %d tiles", t->range);
+    else SAY(out->moves, "Moves %d of %d", u->moves, t->moves);
     if (better) SAY(out->rank, "%s +%d%%", rank_name(rank), better);
     else SAY(out->rank, "%s", rank_name(rank));
 }

@@ -51,7 +51,7 @@ void help_page(HelpPage *p, const Game *g, int topic)
     case HELP_WINNING:
         say(p, "Dominion: hold %d%% of the land.", players_dominion(g));
         say(p, "Conquest: hold every capital. They have a star (*).");
-        say(p, "Exhibition: learn Industry and build it. Only friends let you.");
+        say(p, "Exhibition: learn %s and build it. Only friends let you.", TECHNOLOGIES[EXHIBITION_TECH].name);
         say(p, "Score: the best on turn %d wins. People, land and ideas count.", LAST_TURN);
         say(p, "Rivals can win too. Watch them!");
         break;
@@ -98,6 +98,7 @@ void help_page(HelpPage *p, const Game *g, int topic)
         say(p, "Point the galley at the shore, then A lands them.");
         say(p, "Settlers can go too, and found cities on other land.");
         say(p, "Better boats: in their orders, beside your cities.");
+        say(p, "Planes live in cities and on carriers. Point, then A.");
         break;
     case HELP_LEARNING:
         say(p, "Pick any idea, even far away. What it needs comes first.");
