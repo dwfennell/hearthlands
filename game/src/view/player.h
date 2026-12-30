@@ -59,7 +59,6 @@ typedef struct {
     float asked;                // seconds since "Next turn?" came up, or 0
     float unasked;              // seconds until a city that opened by itself takes A
     bool quit;                  // back to the title
-    uint8_t alarmed;            // rivals known to be building the Great Exhibition, as bits
     bool fallen;                // the loss of the last city has been told
     int events_seen;
     Event heard[MAX_EVENTS];    // what happened since this player last looked, for the news

@@ -79,11 +79,11 @@ def table(name, r):
         first = next(i for i, b in enumerate(r["buildings"]) if b["name"] == MODERN)
         list_ = r["wonders"] if not upkeep else r["buildings"][:first] if name == "buildings" else r["buildings"][first:]
         return rows(["", "Cost", "Needs"] + (["Gold"] if upkeep else []) + ["What it does"],
-                    [[b["name"], b["cost"], b["tech"]] + ([b["upkeep"] or ""] if upkeep else []) + [b["help"]] for b in list_])
+                    [[b["name"], b["cost"], b["tech"]] + ([b["upkeep"] or ""] if upkeep else []) + [b["help"]] for b in list_], "buildings" if upkeep else "wonders")
     if name in TECH_PAGES:
         techs = sorted(r["techs"], key=lambda t: t["cost"])
         new = {t["name"]: [] for t in techs}
-        for list_ in ("units", "buildings", "wonders", "governments"):
+        for list_ in ("units", "buildings", "wonders", "ship", "governments"):
             for thing in r[list_]:
                 if thing["tech"]: new[thing["tech"]].append(thing["name"])
         new["Masonry"].append("Forts")
@@ -197,6 +197,7 @@ ul,ol{padding-left:.17in}li{margin-bottom:.045in}li::marker{color:#a8322a;font-w
 .tip{background:#2c2260;color:#fff0cc;border-left:4px solid #f4bd48;border-radius:3px;padding:.06in .1in}
 table{width:100%;border-collapse:collapse;font-size:8.4pt;line-height:1.25}th{background:#2c2260;color:#ffdf78;font-size:6.8pt;font-weight:900;text-align:left;padding:4px 4px}
 td{padding:4px 4px;border-bottom:1px solid #dccba4;vertical-align:middle}tr:nth-child(odd) td{background:#f1e3c0}td:first-child{font-weight:bold}.headless th{display:none}
+.wonders td{padding-top:3px;padding-bottom:3px}
 .units td,.units th{padding-left:2px;padding-right:2px}.units td{padding-top:0;padding-bottom:0;height:.32in}.units td:first-child{width:.32in}.units td:nth-child(2){font-weight:bold}.sprite{width:.3in;height:.3in;image-rendering:pixelated;display:block}
 .y0{color:#4e7a22}.y1{color:#a34a1c}.y2{color:#86640a}.y0,.y1,.y2{font-weight:bold;white-space:nowrap}
 figure{text-align:center}figure img{width:2.55in;border:2px solid #f4bd48;outline:2px solid #2c2260;display:block;margin:2px auto 5px}figcaption{font-size:7.4pt;font-style:italic;color:#5c4a5e}

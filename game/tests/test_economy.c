@@ -156,13 +156,13 @@ static void playing_alone_still_has_an_end(void)
 {
     world();
     g.player_count = 1;
-    int city = settle_at(0, 20, 20);
+    settle_at(0, 20, 20);
     g.players[0].land = g.land = 10;
     players_check_win(&g);
     CHECK(g.win_kind == WIN_NONE);                      // all the land is no feat with nobody else there
-    g.cities[city].buildings = 1 << B_EXHIBITION;
+    g.players[0].flight = 1;                            // the ship is there
     players_check_win(&g);
-    CHECK_MSG(g.win_kind == WIN_EXHIBITION && g.winner == 0, "kind %d, winner %d, city %d", g.win_kind, g.winner, city);
+    CHECK_MSG(g.win_kind == WIN_SPACE && g.winner == 0, "kind %d, winner %d", g.win_kind, g.winner);
 }
 
 static void broke_players_lose_soldiers(void)

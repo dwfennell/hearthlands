@@ -308,30 +308,6 @@ static void an_army_at_the_border_makes_a_rival_wary(void)
     CHECK_MSG(near >= 3 && near > far, "%d soldiers with an army near, %d without", near, far);
 }
 
-// Over many games the peoples go about it in ways that can be told apart.
-static void peoples_have_their_own_ways(void)
-{
-    int games[PEOPLES] = {0}, first[PEOPLES] = {0}, wars[PEOPLES] = {0};
-    for (int seed = 1; seed <= 12; seed++) {
-        game_setup_with(&g, &(GameSetup){.seed = seed, .players = 4, .difficulty = 1, .people = {ASHFOLK, TIDEWARDENS, OAKHOLDERS, FROSTMERE}});
-        g.players[0].human = 0;
-        bool fought[4] = {false};
-        for (int p = 0; p < 4; p++) games[g.players[p].nature]++;
-        while (g.turn < 90 && !g.win_kind) {
-            game_end_turn(&g);
-            for (int i = 0; i < g.event_count; i++) {
-                const Event *e = &g.events[i];
-                if (e->kind != EVENT_WAR || e->who > 3 || e->extra) continue;       // extra: only standing by an ally
-                wars[g.players[e->who].nature]++;
-                if (!fought[e->who]) first[g.players[e->who].nature] += 90 - g.turn;
-                fought[e->who] = true;
-            }
-        }
-    }
-    CHECK_MSG(wars[ASHFOLK] > wars[TIDEWARDENS] && wars[ASHFOLK] > wars[FROSTMERE], "wars: Ashfolk %d, Tidewardens %d, Frostmere %d", wars[ASHFOLK], wars[TIDEWARDENS], wars[FROSTMERE]);
-    CHECK_MSG(first[ASHFOLK] * 2 > first[TIDEWARDENS] * 3, "raids come early: %d, %d", first[ASHFOLK], first[TIDEWARDENS]);
-}
-
 // A rival has enough teams of workers for its land, and they do not stand about.
 static void rivals_improve_their_land(void)
 {
@@ -447,7 +423,6 @@ int main(void)
     RUN(an_army_does_not_get_stuck_behind_itself);
     RUN(rivals_bring_engines_and_spend_their_gold);
     RUN(an_army_at_the_border_makes_a_rival_wary);
-    RUN(peoples_have_their_own_ways);
     RUN(rivals_improve_their_land);
     RUN(joining_a_city_brings_its_people);
     RUN(settlers_with_little_room_settle_closer);

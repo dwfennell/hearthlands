@@ -189,7 +189,7 @@ static void a_prize_caravan_comes_from_the_capital(void)
 static void a_city_offers_everything_once(void)
 {
     world();
-    int c = settle_at(0, 20, 20), seen[ITEM_COUNT] = {0}, last = 0;
+    int c = settle_at(0, 20, 20), seen[256] = {0}, last = 0;
     g.players[0].techs = g.players[0].late_techs = ~0u;
     Menu m;
     menu_city(&m, &g, c);
@@ -201,7 +201,7 @@ static void a_city_offers_everything_once(void)
 // Saves have these numbers, so they may never change.
 static void old_orders_keep_their_numbers(void)
 {
-    CHECK(ITEM_BUILDING(B_EXHIBITION) == 43 && ITEM_WEALTH == 44 && ITEM_WONDER(0) == 45 && ITEM_WONDER(W_ARMORY) == 59);
+    CHECK(ITEM_BUILDING(B_LAUNCH) == 43 && ITEM_WEALTH == 44 && ITEM_WONDER(0) == 45 && ITEM_WONDER(W_ARMORY) == 59);
     for (int b = 0; b < BUILDING_TYPES; b++) CHECK(ITEM_IS_BUILDING(ITEM_BUILDING(b)) && BUILDING_OF(ITEM_BUILDING(b)) == b && !ITEM_IS_WONDER(ITEM_BUILDING(b)));
     for (int w = 0; w < WONDERS; w++) CHECK(!ITEM_IS_BUILDING(ITEM_WONDER(w)));
     CHECK(!ITEM_IS_BUILDING(ITEM_WEALTH) && !ITEM_IS_UNIT(ITEM_BUILDING(B_FACTORY)));

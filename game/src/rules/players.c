@@ -7,12 +7,14 @@
 #include "government.h"
 #include "great.h"
 #include "rules.h"
+#include "space.h"
 #include "ties.h"
 #include "units.h"
 
 const UnitInfo UNITS[] = UNIT_TABLE;
 const BuildingInfo BUILDINGS[] = BUILDING_TABLE;
 const BuildingInfo WONDERS_OF_THE_WORLD[] = WONDER_TABLE;
+const BuildingInfo SHIP[] = SHIP_TABLE;
 const TechInfo TECHNOLOGIES[] = TECH_TABLE;
 const PeopleInfo PEOPLE[PEOPLES] = PEOPLE_TABLE;
 
@@ -237,26 +239,32 @@ bool wonder_in(const Game *g, int city)
     return false;
 }
 
-// In the streets of its city: the first takes the oldest tile but the center, and so on.
-bool wonder_spot(const Game *g, int wonder, Point *out)
+// In the streets of a city: the first is the oldest tile but the center, and so on. With too few, the center.
+Point city_street(const Game *g, int city, int nth)
 {
-    int city = wonder_city(g, wonder), before = 0, last = 0;
-    if (city < 0) return false;
     const City *c = &g->cities[city];
-    for (int w = 0; w < wonder; w++) before += wonder_here(g, city, w);
-    *out = c->center;
-    for (; before >= 0; before--) {
+    Point at = c->center;
+    for (int last = 0; nth >= 0; nth--) {
         int oldest = 0x10000;
         for (int y = c->low.y; y <= c->high.y; y++)
             for (int x = c->low.x; x <= c->high.x; x++) {
                 const Tile *t = &g->tiles[y][x];
                 if (!t->density || t->city != city || t->claimed <= last || t->claimed >= oldest || (x == c->center.x && y == c->center.y)) continue;
                 oldest = t->claimed;
-                *out = (Point){x, y};
+                at = (Point){x, y};
             }
-        if (oldest == 0x10000) { *out = c->center; break; }
+        if (oldest == 0x10000) return c->center;
         last = oldest;
     }
+    return at;
+}
+
+bool wonder_spot(const Game *g, int wonder, Point *out)
+{
+    int city = wonder_city(g, wonder), before = 0;
+    if (city < 0) return false;
+    for (int w = 0; w < wonder; w++) before += wonder_here(g, city, w);
+    *out = city_street(g, city, before);
     return true;
 }
 
@@ -345,6 +353,7 @@ void player_take_turn(Game *g, int player)
     p->science = stored > most && stored > p->science ? (p->science > most ? p->science : most) : stored;
     learn(g, player);
     government_take_turn(g, player);
+    space_take_turn(g, player);
     if (p->patience) p->patience--;
     ties_fade(g, player);
     for (int i = 0; i < MAX_PLAYERS; i++) if (p->since[i] < 255) p->since[i]++;
@@ -453,8 +462,7 @@ void players_check_win(Game *g)
         last = p;
         if (best < 0 || g->players[p].score > g->players[best].score) best = p;
     }
-    for (int i = 0; i < g->city_count; i++)
-        if (city_has(&g->cities[i], B_EXHIBITION)) win(g, g->cities[i].owner, WIN_EXHIBITION);
+    for (int p = 0; p < g->player_count; p++) if (g->players[p].alive && space_arrived(g, p)) win(g, p, WIN_SPACE);
     if (alive == 1 && !alone) win(g, last, WIN_CONQUEST);
     // Every capital, your own included. One not founded yet still counts.
     int capitals = 0;

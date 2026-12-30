@@ -7,6 +7,7 @@
 #include "map.h"
 #include "players.h"
 #include "rules.h"
+#include "space.h"
 #include "units.h"
 
 static int city_center_at(const Game *g, Point at)
@@ -141,6 +142,7 @@ static void city_capture(Game *g, int city, int by)
     c->build_store = 0;
     c->automatic = !g->players[by].human;
     city_lose(c, B_WALLS);
+    if (city_has(c, B_LAUNCH)) { city_lose(c, B_LAUNCH); space_lost(g, from); }
     for (int b = 0; b < BUILDING_TYPES; b++)
         if ((int)(rng_next(&g->rng) % 100) >= CAPTURE_KEEPS) city_lose(c, b);
     for (int lost = c->population / 4; lost > 0; lost--) city_shrink(g, city, true);

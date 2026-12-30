@@ -13,10 +13,12 @@ typedef struct {
     char land[32], army[24];        // land: with the capitals they hold
     char wars[48];                  // whom they fight, as far as you know
     char mood[40];                  // why they feel that way about you; empty for a person or in a war
+    char ship[48];                  // how far they are in the space race, or empty
     uint8_t kind;                   // a Ties
 } RivalCard;
 
 void rival_card(const Game *g, int player, RivalCard *out);
+bool ship_words(const Game *g, int player, char *out, int size);       // false with no launch site
 int  rival_wars(const Game *g, int player);         // how many they have with others than you
 
 #endif

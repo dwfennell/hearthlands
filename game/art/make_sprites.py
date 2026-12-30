@@ -1231,6 +1231,31 @@ def good(kind):
     return o.img
 
 
+def launch(ready):
+    """A concrete pad with its red tower, and on it the ship while it is being put together."""
+    o = Obj()
+    o.pave("STONE_DK", 0.02)
+    o.poly("STONE", (0.10, 0.10), (0.90, 0.10), (0.90, 0.90), (0.10, 0.90))
+    o.poly("STEEL_DK", (0.34, 0.34), (0.80, 0.34), (0.80, 0.80), (0.34, 0.80))
+    for u, v in ((0.12, 0.88), (0.88, 0.12), (0.88, 0.88)): o.dot("MARK", u, v, 0)
+    x, y = o.at(0.24, 0.40, 0)                      # the tower
+    for k in range(0, 20, 4):
+        o.draw.line([(x - 2, y - k), (x + 2, y - k - 4)], fill=PAL["BANNER"])
+        o.draw.line([(x + 2, y - k), (x - 2, y - k - 4)], fill=PAL["BANNER"])
+    for k in (-2, 2): o.draw.line([(x + k, y), (x + k, y - 21)], fill=PAL["BANNER"])
+    x, y = o.at(0.56, 0.56, 1)
+    o.draw.line([(x - 7, y - 15), (x - (3 if ready else 5), y - 15)], fill=PAL["BANNER"])
+    if ready:
+        o.draw.polygon([(x - 3, y), (x - 3, y - 16), (x, y - 23), (x + 3, y - 16), (x + 3, y)], fill=PAL["INK"])
+        o.draw.rectangle([x - 2, y - 15, x + 2, y - 1], fill=PAL["SNOW"])
+        o.draw.rectangle([x + 1, y - 15, x + 2, y - 1], fill=PAL["STONE"])
+        o.draw.polygon([(x - 2, y - 16), (x, y - 21), (x + 2, y - 16)], fill=PAL["BANNER"])
+        o.draw.rectangle([x - 2, y - 11, x + 2, y - 10], fill=PAL["INK"])
+        o.draw.polygon([(x - 3, y - 6), (x - 6, y + 1), (x - 3, y + 1)], fill=PAL["BANNER"])
+        o.draw.polygon([(x + 3, y - 6), (x + 6, y + 1), (x + 3, y + 1)], fill=PAL["BANNER"])
+    return o.img
+
+
 def ruins():
     o, rng = Obj(), random.Random(8)
     o.pave("SAND_DK", 0.08)
@@ -1428,6 +1453,38 @@ def wonder(kind):
         for u, v in ((0.52, 0.82), (0.84, 0.56)):
             x, y = o.at(u, v, 0)
             o.draw.rectangle([x - 1, y - 3, x + 1, y - 1], fill=PAL["FOREST"])
+    elif kind == 18:                                # Great Exhibition: a long glass hall in tiers, with an arch across it
+        for a, h, up in ((0.16, 0, 6), (0.30, 6, 5)):
+            o.poly("RIVER_LT", (0.04, 1 - a, h), (0.96, 1 - a, h), (0.96, 1 - a, h + up), (0.04, 1 - a, h + up))
+            o.poly("RIVER", (0.96, a, h), (0.96, 1 - a, h), (0.96, 1 - a, h + up), (0.96, a, h + up))
+            o.poly("SNOW", (0.04, a, h + up), (0.96, a, h + up), (0.96, 1 - a, h + up), (0.04, 1 - a, h + up))
+            for k in range(7):                      # its iron frame
+                u = 0.04 + k * 0.153
+                o.draw.line([o.at(u, 1 - a, h), o.at(u, 1 - a, h + up)], fill=PAL["SNOW"])
+        x, y = o.at(0.52, 0.86, 0)
+        o.draw.rectangle([x - 4, y - 14, x + 4, y], fill=PAL["RIVER_LT"])
+        o.draw.pieslice([x - 5, y - 19, x + 5, y - 9], 180, 360, fill=PAL["SNOW"])
+        o.draw.pieslice([x - 3, y - 17, x + 3, y - 10], 180, 360, fill=PAL["RIVER"])
+        for k in (-5, 0, 5): o.draw.line([(x + k, y - 13), (x + k, y - 1)], fill=PAL["SNOW"])
+        o.draw.line([(x - 4, y - 8), (x + 4, y - 8)], fill=PAL["SNOW"])
+        o.draw.rectangle([x - 1, y - 4, x + 1, y], fill=PAL["INK"])
+        for u, v, h, color in ((0.10, 0.50, 11, "BANNER"), (0.92, 0.50, 11, "MARK"), (0.52, 0.80, 19, "BANNER")):
+            a, b = o.at(u, v, h)
+            o.draw.line([(a, b), (a, b - 4)], fill=PAL["INK"])
+            o.draw.rectangle([a + 1, b - 4, a + 3, b - 3], fill=PAL[color])
+    elif kind == 19:                                # Space Telescope: a white dome, open, with the great tube looking out
+        o.tower(0.08, 0.08, 0.92, 0.92, 2, STONE, "STONE")
+        x, y = o.at(0.5, 0.5, 2)
+        o.draw.rectangle([x - 9, y - 6, x + 9, y], fill=PAL["STONE"])
+        o.draw.ellipse([x - 9, y - 4, x + 9, y + 4], fill=PAL["STONE"])
+        o.draw.rectangle([x + 4, y - 6, x + 9, y + 1], fill=PAL["STONE_DK"])
+        o.draw.pieslice([x - 10, y - 17, x + 10, y + 3], 180, 360, fill=PAL["SNOW"])
+        o.draw.pieslice([x - 10, y - 17, x + 10, y + 3], 310, 360, fill=PAL["STONE"])
+        o.draw.line([(x - 10, y - 6), (x + 10, y - 6)], fill=PAL["STEEL_DK"])
+        o.draw.polygon([(x - 2, y - 8), (x + 2, y - 8), (x + 5, y - 15), (x + 1, y - 17)], fill=PAL["INK"])
+        o.draw.line([(x + 1, y - 9), (x + 6, y - 19)], fill=PAL["STEEL"], width=3)
+        o.draw.line([(x + 5, y - 20), (x + 8, y - 19)], fill=PAL["MARK"])
+        o.draw.rectangle([x - 2, y - 1, x, y + 3], fill=PAL["INK"])
     elif kind == 10:                                # Great Foundry: a stone hall with a glowing mouth
         o.house(0.08, 0.20, 0.72, 0.84, 9, 5, STONE, ("WOOD", "WOOD_DK"), True)
         o.tower(0.70, 0.08, 0.96, 0.34, 21, STONE, "INK")
@@ -1588,8 +1645,9 @@ def main():
     for i in range(6): sprites[f"good{i}"] = good(i)
     for i in range(3):
         sprites[f"obj_mountain{i}"] = mountain(i)
-    for i in range(18):
+    for i in range(20):
         sprites[f"wonder{i}"] = wonder(i)
+    sprites["launch0"], sprites["launch1"] = launch(False), launch(True)
     for name, make in UNIT_SPRITES.items():
         sprites[name] = make(0)
     for old in OUT.glob("*.ci4.png"):               # pictures nothing draws any more

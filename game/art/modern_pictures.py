@@ -183,10 +183,25 @@ def computers(P):
     return p
 
 
+def rocketry(P):
+    """A tall ship on its fire, over the smoke of the pad."""
+    p = P("NIGHT", "NIGHT_LT")
+    for x, y in ((5, 6), (12, 15), (7, 27), (41, 8), (36, 18), (43, 27), (34, 3)): p.draw.rectangle([x * 4, y * 4, x * 4 + 3, y * 4 + 3], fill=(240, 240, 236))
+    p.oval("MARK", 17, 30, 31, 46); p.poly("ROOF0", (18, 32), (30, 32), (27, 46), (21, 46)); p.poly("SNOW", (21, 32), (27, 32), (24.6, 42), (23.4, 42))
+    for x, y, r in ((4, 46, 8), (14, 46, 7), (34, 46, 7), (44, 45, 8), (24, 49, 7)): p.oval("STONE", x - r, y - r, x + r, y + r)
+    for x, y, r in ((2, 44, 5), (13, 44, 4.4), (33, 44, 4.4), (42, 42, 5)): p.oval("SNOW", x - r, y - r, x + r, y + r)
+    p.poly("ROOF0_DK", (19, 21), (12, 33), (19, 31.6)); p.poly("ROOF0_DK", (29, 21), (36, 33), (29, 31.6)); p.poly("ROOF0", (19, 21), (12, 33), (17, 30))
+    p.poly("STONE", (18, 32), (18, 13), (24, 1), (30, 13), (30, 32)); p.poly("SNOW", (18, 32), (18, 13), (24, 1), (26, 13), (26, 32))
+    p.poly("ROOF0", (18, 13), (24, 1), (30, 13)); p.poly("ROOF0_DK", (26, 13), (24, 1), (30, 13))
+    p.oval("STEEL_DK", 20.6, 15.6, 27.4, 22.4); p.oval("ICE", 21.8, 16.8, 26.2, 21.2)
+    p.box("INK", 18, 26, 30, 28); p.box("STEEL_DK", 20, 32, 28, 34)
+    return p
+
+
 def ring(p, y):
     """One reel of tape."""
     p.oval("STONE", 31, y + .6, 40, y + 9.4); p.oval("STEEL_DK", 34, y + 3.4, 37, y + 6.4)
 
 
 UNITS = [fighter, bomber, transport, destroyer, battleship, carrier]
-TECHS = [flight, radio, medicine, economics, computers]
+TECHS = [flight, radio, medicine, economics, computers, rocketry]

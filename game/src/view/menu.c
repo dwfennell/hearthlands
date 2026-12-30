@@ -15,6 +15,7 @@
 #include "rival_card.h"
 #include "tree.h"
 #include "../rules/rules.h"
+#include "../rules/space.h"
 #include "../rules/ties.h"
 #include "../rules/units.h"
 #include "unit_card.h"
@@ -281,7 +282,8 @@ static void describe(Menu *m, int item)
         else if (unit_is_plane(item - 1)) SAY(m->note, "Attack %d  Defense %d  Flies %d tiles", t->attack, t->defense, t->range);
         else SAY(m->note, "Attack %d  Defense %d  Moves %d%s", t->attack, t->defense, t->moves, t->range > 1 ? "  Shoots" : "");
     } else if (ITEM_IS_BUILDING(item)) SAY(m->note, "%s", BUILDINGS[BUILDING_OF(item)].help);
-    else if (ITEM_IS_WONDER(item)) SAY(m->note, "Wonder: %s.", WONDERS_OF_THE_WORLD[item - ITEM_WONDER(0)].help);
+    else if (ITEM_IS_WONDER(item)) SAY(m->note, "Wonder: %s.", WONDERS_OF_THE_WORLD[WONDER_OF(item)].help);
+    else if (ITEM_IS_PART(item)) SAY(m->note, "%s.", SHIP[item - ITEM_PART(0)].help);
     else if (item == ITEM_WEALTH) SAY(m->note, "Turns half of production into gold.");
 }
 
@@ -290,11 +292,11 @@ void menu_city(Menu *m, const Game *g, int city)
     const City *c = &g->cities[city];
     menu_clear(m, city_name(g, city));
     m->team = c->owner;
-    enum { FIRST = ITEM_WEALTH, LATE = BUILDING_TYPES - BUILDINGS_ROOM, ALL = FIRST + LATE + WONDERS };
-    for (int n = 1; n <= ALL; n++) {        // units, buildings, wonders, and gold comes last
-        int item = n < FIRST ? n : n < FIRST + LATE ? ITEM_BUILDING(BUILDINGS_ROOM + n - FIRST) : n < ALL ? ITEM_WONDER(n - FIRST - LATE) : ITEM_WEALTH;
+    enum { FIRST = ITEM_WEALTH, LATE = BUILDING_TYPES - BUILDINGS_ROOM, SHIPS = FIRST + LATE + WONDERS, ALL = SHIPS + SHIP_PARTS };
+    for (int n = 1; n <= ALL; n++) {        // units, buildings, wonders, parts of a ship, and gold comes last
+        int item = n < FIRST ? n : n < FIRST + LATE ? ITEM_BUILDING(BUILDINGS_ROOM + n - FIRST) : n < SHIPS ? ITEM_WONDER(n - FIRST - LATE) : n < ALL ? ITEM_PART(n - SHIPS) : ITEM_WEALTH;
         const char *lacks = city_lacks(g, city, item);
-        if (lacks && !city_has(c, BUILDING_OF(item)) && tech_known(g, c->owner, BUILDINGS[BUILDING_OF(item)].tech)) {
+        if (lacks && ITEM_IS_BUILDING(item) && !city_has(c, BUILDING_OF(item)) && tech_known(g, c->owner, BUILDINGS[BUILDING_OF(item)].tech)) {
             menu_add(m, item, false, " %-16s  --", item_name(item));
             continue;
         }
@@ -337,6 +339,8 @@ void menu_rivals(Menu *m, const Game *g)
     int mine = player_strength(g, g->now) + 10;
     if (g->player_count > 1) SAY(m->info[0], "You hold %d%% of the land. %d%% wins.", g->players[g->now].land * 100 / (g->land ? g->land : 1), players_dominion(g));
     if (g->player_count > 1) SAY(m->info[1], "You hold %d of %d capitals. All of them wins.", player_capitals(g, g->now), g->player_count);
+    char ship[MENU_WIDTH + 2];
+    if (ship_words(g, g->now, ship, sizeof ship)) SAY(m->info[1], "Your ship: %s", ship);
     for (int p = 0; p < g->player_count; p++) {
         const Player_State *o = &g->players[p];
         if (p == g->now) continue;
@@ -356,6 +360,10 @@ void menu_rivals(Menu *m, const Game *g)
         if (g->players[p].people && !g->players[p].human) {
             SAY(m->about[0], "%s.", PEOPLE[g->players[p].people - 1].way);
             if (g->players[p].wary >> g->now & 1) SAY(m->about[1], "They are wary of your army.");
+        }
+        if (ship_words(g, p, ship, sizeof ship)) {          // that matters more
+            if (!m->about[0][0]) SAY(m->about[0], "They want to win the space race.");
+            SAY(m->about[1], "Their ship: %s", ship);
         }
         SAY(m->foot, "A:talk  B:close");
     } else SAY(m->foot, "B:close");
@@ -508,7 +516,7 @@ void menu_help(Menu *m)
 
 void menu_ending(Menu *m, const Game *g)
 {
-    static const char *HOW[] = {"", [WIN_DOMINION] = "holds the most land", [WIN_CONQUEST] = "holds every capital", [WIN_EXHIBITION] = "built the Great Exhibition", [WIN_SCORE] = "has the best score"};
+    static const char *HOW[] = {"", [WIN_DOMINION] = "holds the most land", [WIN_CONQUEST] = "holds every capital", [WIN_EXHIBITION] = "built the Great Exhibition", [WIN_SCORE] = "has the best score", [WIN_SPACE] = "reached the stars"};
     menu_clear(m, g->winner == g->now ? "You win!" : "The game is over");
     m->team = g->winner;
     SAY(m->info[0], "%s %s.", g->winner == g->now ? "Your people:" : player_name(g, g->winner), HOW[g->win_kind]);

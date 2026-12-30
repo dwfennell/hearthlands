@@ -187,10 +187,11 @@ static void one_in_each_city(void)
     CHECK(city_can_make(&g, a, ITEM_WONDER(W_WALL)) && city_can_make(&g, b, ITEM_WONDER(W_WALL)));
     g.wonders[W_WALL] = 1 + a;
     CHECK(!city_can_make(&g, a, ITEM_WONDER(W_GARDENS)) && city_can_make(&g, b, ITEM_WONDER(W_GARDENS)));
-    CHECK(city_can_make(&g, a, ITEM_BUILDING(B_EXHIBITION)));
+    g.players[0].late_techs = ~0u;
+    CHECK(city_can_make(&g, a, ITEM_BUILDING(B_LAUNCH)));
 }
 
-// Twice what other things cost, and never the one that wins the game.
+// Twice what other things cost.
 static void gold_can_finish_one(void)
 {
     int c, other;
@@ -206,9 +207,6 @@ static void gold_can_finish_one(void)
     CHECK(city_buy(&g, c) && g.players[0].gold == 0);
     city_produce(&g, c);
     CHECK(wonder_holder(&g, W_WALL) == 0);
-    city_set_item(&g, c, ITEM_BUILDING(B_EXHIBITION));
-    g.players[0].gold = 9999;
-    CHECK(g.cities[c].item == ITEM_BUILDING(B_EXHIBITION) && city_buy_cost(&g, c) == 0 && !city_buy(&g, c));
 }
 
 static void two_are_late(void)

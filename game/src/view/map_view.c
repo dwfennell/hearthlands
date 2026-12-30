@@ -10,6 +10,7 @@
 #include "../rules/map.h"
 #include "../rules/players.h"
 #include "../rules/rules.h"
+#include "../rules/space.h"
 #include "../rules/units.h"
 
 #define TILE_W 32
@@ -42,7 +43,8 @@ enum {
     SPR_MINE = SPR_MOUNTAIN + 3, SPR_LUMBER = SPR_MINE + 2,
     SPR_GOOD = SPR_LUMBER + 2,                      // in front of what is built there
     SPR_WONDER = SPR_GOOD + GOODS - 1,
-    SPR_BUILDING = SPR_WONDER + WONDERS,            // 4 players x 3 densities x 4 variants
+    SPR_LAUNCH = SPR_WONDER + WONDERS,              // empty, and with a ship on it
+    SPR_BUILDING = SPR_LAUNCH + 2,                  // 4 players x 3 densities x 4 variants
     SPR_CAMP = SPR_BUILDING + MAX_PLAYERS * 12, SPR_VILLAGE,
     SPR_UNIT,                                       // each type x 5: raiders have a color too, in front of buildings
     SPR_SMOKE = SPR_UNIT + UNIT_TYPES * SEATS,      // 4 steps
@@ -127,7 +129,7 @@ void map_view_init(void)
         {SPR_OCEAN, 0, 4, "ocean"}, {SPR_GRASS, 0, 2, "grass"}, {SPR_PLAINS, 0, 2, "plains"}, {SPR_FIELD, 0, 2, "field"},
         {SPR_SHORE, 1, 16, "shore"}, {SPR_RIVER, 0, 16, "river"}, {SPR_ROAD, 0, 16, "road"}, {SPR_RAIL, 0, 16, "rail"}, {SPR_FOG_EDGE, 1, 16, "fog_edge"},
         {SPR_FOREST, 0, 4, "obj_forest"}, {SPR_HILLS, 0, 4, "obj_hills"}, {SPR_MOUNTAIN, 0, 3, "obj_mountain"},
-        {SPR_MINE, 0, 2, "mine"}, {SPR_LUMBER, 0, 2, "lumber"}, {SPR_GOOD, 0, GOODS - 1, "good"}, {SPR_WONDER, 0, WONDERS, "wonder"}, {SPR_SMOKE, 0, 4, "smoke"}};
+        {SPR_MINE, 0, 2, "mine"}, {SPR_LUMBER, 0, 2, "lumber"}, {SPR_GOOD, 0, GOODS - 1, "good"}, {SPR_WONDER, 0, WONDERS, "wonder"}, {SPR_LAUNCH, 0, 2, "launch"}, {SPR_SMOKE, 0, 4, "smoke"}};
     for (unsigned i = 0; i < sizeof ONE / sizeof *ONE; i++) prepare(ONE[i].sprite, load(ONE[i].name), 0);
     for (unsigned i = 0; i < sizeof SET / sizeof *SET; i++) load_set(SET[i].sprite, SET[i].name, SET[i].from, SET[i].to);
     for (int i = 0; i < 12; i++) {
@@ -251,7 +253,7 @@ static inline int ground_sprite(const Tile *t, int x, int y, int waves)
     return FLOOR[t->terrain];
 }
 
-static struct { Point at; uint8_t kind; } wonders[WONDERS];         // the ones that stand, for this picture
+static struct { Point at; uint16_t sprite; } wonders[WONDERS + MAX_PLAYERS];      // the ones that stand, and launch sites, for this picture
 static int wonder_count;
 
 static inline int object_sprite(const Game *g, const Tile *t, int x, int y, const BuildAnims *anims)
@@ -260,7 +262,7 @@ static inline int object_sprite(const Game *g, const Tile *t, int x, int y, cons
         const BuildAnim *a = &anims->list[i];
         if (a->at.x == x && a->at.y == y && a->progress < 0.5f) return SPR_SCAFFOLD;
     }
-    if (t->density) for (int i = 0; i < wonder_count; i++) if (wonders[i].at.x == x && wonders[i].at.y == y) return SPR_WONDER + wonders[i].kind;
+    if (t->density) for (int i = 0; i < wonder_count; i++) if (wonders[i].at.x == x && wonders[i].at.y == y) return wonders[i].sprite;
     if (t->density) return SPR_BUILDING + g->cities[t->city].owner * 12 + (t->density - 1) * 4 + variant(x, y);
     if (t->fort) return t->castle ? SPR_CASTLE : SPR_FORT;
     if (t->camp) return SPR_CAMP;
@@ -587,7 +589,11 @@ void map_view_draw(const MapPicture *p)
     // Each tile is looked at once. Its ground is queued: tiles never overlap, so they
     // can be grouped freely. What stands on it is noted, to be drawn row by row.
     wonder_count = 0;
-    for (int w = 0; w < WONDERS; w++) if (wonder_spot(g, w, &wonders[wonder_count].at)) wonders[wonder_count++].kind = w;
+    for (int w = 0; w < WONDERS; w++) if (wonder_spot(g, w, &wonders[wonder_count].at)) wonders[wonder_count++].sprite = SPR_WONDER + w;
+    for (int o = 0; o < g->player_count; o++) {
+        int city = space_city(g, o);
+        if (city >= 0) wonders[wonder_count].at = space_spot(g, city), wonders[wonder_count++].sprite = SPR_LAUNCH + (space_count(g, o) && !space_flying(g, o));
+    }
     static int16_t objects[MAX_ROWS + 1];           // where each row's start
     static struct { int16_t x, y; } chimneys[24];
     int waves = (int)(p->motion->time * 1.6f), chimney_count = 0;

@@ -28,7 +28,7 @@ int caravan_gold(const Game *g, int unit, int city)
         distance = dx > dy ? dx : dy;
     }
     if (distance > TRADE_FAR) distance = TRADE_FAR;
-    return (TRADE_BASE + distance * TRADE_STEP) * (100 + (abroad ? TRADE_ABROAD : 0)) / 100;
+    return (TRADE_BASE + distance * TRADE_STEP) * (100 + (abroad ? TRADE_ABROAD : 0)) / 100 * (wonder_holder(g, W_EXHIBITION) == u->owner ? FAIR_TIMES : 1);
 }
 
 int caravan_help(const Game *g, int unit, int city)

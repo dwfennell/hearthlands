@@ -6,7 +6,7 @@ the land against up to three rivals who have plans of their own.
 
 ![Turn 65: the red capital Frosthaven by the sea, joined to Snowden by a road, each city with what it is making and the turns left](docs/demo/shots/hero.png)
 
-**[Read the manual](docs/manual/posterity-manual.pdf)**: 25 pages, from your first turns to every unit and wonder.
+**[Read the manual](docs/manual/posterity-manual.pdf)**: 28 pages, from your first turns to every unit and wonder.
 
 It is written in C with [libdragon](https://github.com/DragonMinded/libdragon) and
 runs as an ordinary N64 ROM, tried in the Ares emulator and on a real console with a
@@ -16,7 +16,7 @@ SummerCart64.
 
 - **Cities that spread by themselves.** Houses leave rivers and farms free, wrap
   around hills and grow denser as people move in.
-- **29 kinds of unit, 18 buildings, 33 technologies.** Workers add farms, mines,
+- **29 kinds of unit, 18 buildings, 34 technologies.** Workers add farms, mines,
   lumber camps, fisheries or trading posts, and lay roads. Everyone goes twice as far
   along roads and rivers, and cities joined by either trade with each other. With Steam they
   lay railroads, which carry their owner four times as far.
@@ -31,7 +31,7 @@ SummerCart64.
 - **Four governments.** Everyone starts as a Chiefdom. Monarchy fights harder, a Republic earns
   and learns more, and a Guild Council makes things faster. Each has a cost, and changing
   brings two turns of unrest.
-- **Eighteen wonders**, one of each in the world and one to a city. Sixteen help a whole people, two
+- **Twenty wonders**, one of each in the world and one to a city. Eighteen help a whole people, two
   help only the city that built them, and three of them are about government. Gold can finish one. And **great people**, born where
   there is culture, who each do one great thing: study, build or trade.
 - **Caravans** that trade for gold, more the further they go and half as much again in other
@@ -62,7 +62,7 @@ There are four ways to win:
 |---|---|
 | Dominion | Hold enough of all the land: 54% of one land or 49% of continents, 43% and 39% when they are large, 33% among islands, 26% among large islands |
 | Conquest | Hold every people's first city, your own included |
-| Great Exhibition | Learn Electricity and build it, while everyone comes to stop you |
+| Space race | Build a launch site and the three parts of a ship, then hold that city for the 10 turns it travels, while everyone comes to stop you |
 | Score | Have the best one at turn 200 |
 
 | | |

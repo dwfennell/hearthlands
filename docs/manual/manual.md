@@ -32,8 +32,8 @@ Hold enough of all the land: {DOM_LAND}% of one land and {DOM_CONTINENTS}% of co
 ## Conquest
 Hold every capital, your own included. A capital is the first city a people founded, and has a star by its name.
 
-## The Great Exhibition
-Learn {EXHIBITION_TECH}, then build the Great Exhibition in one of your cities. It takes {EXHIBITION_COST} production, and neither gold nor a great person can hurry it. All but your friends will come to stop you, so guard that city well.
+## The space race
+Learn {LAUNCH_TECH} and build a Launch Site. Then any of your cities can make the three parts of a ship: the Engine ({ENGINE_TECH}), Guidance ({GUIDANCE_TECH}) and Life Support ({LIFE_TECH}). Each takes {PART_COST} production, and nothing can hurry it. With the third part the ship leaves, and you win when it arrives {SHIP_TURNS} turns later. If the city with the Launch Site is taken before that, the ship and all its parts are lost. Everyone hears how far you are, and all but your friends will come to stop you.
 
 ## Score
 If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each person, 1 for each tile of land and {TECH_SCORE} for each technology.
@@ -321,11 +321,9 @@ Each change brings {UNREST_TURNS} turns of unrest, when nothing is made or learn
 
 # Wonders
 
-There is one of each in the world, and a city can build only one. They work for whoever holds the city.
+There is one of each in the world, and one to a city. They work for whoever holds it. If someone else is first, what you made becomes gold.
 
 {table wonders}
-
-If someone else finishes first, what you made becomes gold.
 
 # Great people and caravans
 
@@ -333,7 +331,7 @@ If someone else finishes first, what you made becomes gold.
 
 Temples, monuments, libraries and universities each earn 1 renown a turn, and wonders {WONDER_RENOWN}. At {GREAT_FIRST} renown a great person is born. Each one after that needs {GREAT_STEP} more than the last.
 
-Bring them to one of your cities. They can do one great thing, once: **study**, **build** or **trade**. The later in the game, the more it is worth. They cannot work on the Great Exhibition.
+Bring them to one of your cities. They can do one great thing, once: **study**, **build** or **trade**. The later in the game, the more it is worth. They cannot work on the parts of a ship.
 
 ## Caravans
 

@@ -6,6 +6,7 @@
 #include "title.h"
 #include "../rules/players.h"
 #include "../rules/rules.h"
+#include "../rules/space.h"
 #include "../rules/ties.h"
 
 #define SAY(where, ...) snprintf(where, sizeof where, __VA_ARGS__)
@@ -15,6 +16,15 @@ int rival_wars(const Game *g, int player)
     int wars = 0;
     for (int p = 0; p < g->player_count; p++) wars += p != player && p != g->now && g->players[p].alive && at_war(g, player, p);
     return wars;
+}
+
+bool ship_words(const Game *g, int player, char *out, int size)
+{
+    int city = space_city(g, player), turns = space_turns(g, player);
+    if (city < 0) return false;
+    if (space_flying(g, player)) snprintf(out, size, "%d turn%s left (%s)", turns, turns == 1 ? "" : "s", city_name(g, city));
+    else snprintf(out, size, "%d of %d parts (%s)", space_count(g, player), SHIP_PARTS, city_name(g, city));
+    return true;
 }
 
 static void say_wars(const Game *g, int player, char *out, int size)
@@ -56,4 +66,5 @@ void rival_card(const Game *g, int player, RivalCard *out)
     SAY(out->land, "%d%% land, %d capital%s", land, capitals, capitals == 1 ? "" : "s");
     SAY(out->army, "Army: %s", ratio > 130 ? "stronger" : ratio < 75 ? "weaker" : "equal");
     say_wars(g, player, out->wars, sizeof out->wars);
+    ship_words(g, player, out->ship, sizeof out->ship);
 }

@@ -18,6 +18,7 @@
 #include "players.h"
 #include "roads.h"
 #include "rules.h"
+#include "space.h"
 #include "ties.h"
 #include "units.h"
 #include "wild.h"
@@ -29,7 +30,7 @@
 #define SITE_SPACING 7              // rivals leave their cities room to spread
 #define TIGHT_SPACING 5             // what settlers make do with when nothing roomier is left
 #define TIGHT_MIN 16                // and how good such a place must be
-#define EXHIBITION_ALARM 80        // how much more a rival wants to fight whoever builds it
+#define SHIP_ALARM 80              // how much more a rival wants to fight whoever has a launch site
 #define WIDE_ENOUGH 14              // tiles before a rival's city is told to build up
 #define SEARCHERS 6                 // most soldiers of one player that look for an enemy
 #define UNIT_STEPS 8                // most actions for one unit in one turn
@@ -279,13 +280,6 @@ static int gap_between(const Game *g, int a, int b)
     return best;
 }
 
-static bool building_exhibition(const Game *g, int player)
-{
-    for (int i = 0; i < g->city_count; i++)
-        if (g->cities[i].owner == player && g->cities[i].item == ITEM_BUILDING(B_EXHIBITION)) return true;
-    return false;
-}
-
 #define CAPITAL_PRIZE 14            // how much more a capital is worth attacking
 
 static bool is_capital(const Game *g, int city) { return player_capital(g, g->cities[city].name / 16) == city; }
@@ -297,22 +291,16 @@ static int menace(const Game *g, int player)
     int share = g->players[player].land * 100 / (g->land ? g->land : 1), m = 0;
     int near = players_dominion(g) * 2 / 3;
     if (share > near) m = (share - near) * 5;
-    if (building_exhibition(g, player)) m += 40;
+    if (space_city(g, player) >= 0) m += space_flying(g, player) ? 100 : 40;
     int held = player_capitals(g, player);
     if (held > 1) m += held * 100 / g->player_count - 25;
     return m > 100 ? 100 : m;
 }
 
-// Whoever is building the Great Exhibition is about to win.
-static bool exhibition_at(const Game *g, int city) { return g->cities[city].item == ITEM_BUILDING(B_EXHIBITION); }
+// Whoever has a launch site is about to win.
+static int race_to_stop(const Game *g, int other) { return space_city(g, other) >= 0 ? SHIP_ALARM : 0; }
 
-static int race_to_stop(const Game *g, int other)
-{
-    for (int i = 0; i < g->city_count; i++) if (g->cities[i].owner == other && exhibition_at(g, i)) return EXHIBITION_ALARM;
-    return 0;
-}
-
-// Someone besides these two is building it, which matters more than their quarrel.
+// Someone besides these two has one, which matters more than their quarrel.
 static bool race_elsewhere(const Game *g, int player, int from)
 {
     if (race_to_stop(g, from) || race_to_stop(g, player)) return false;
@@ -404,7 +392,7 @@ static int wish_for_war(const Game *g, int other)
 
 // Wars over the sea take longer to get going.
 #define VAIN 30
-#define MAKE_UP 60                  // how much readier for peace while someone else builds the Great Exhibition
+#define MAKE_UP 60                  // how much readier for peace while someone else builds a ship
 #define MARCH_LONG 14               // turns on the way before it looks for another target
 #define SEA_TIRED 75                 // percent, where 200 is as on land
 // How much more it would rather fight on than have peace; below 0 it wants peace.
@@ -489,7 +477,7 @@ static void compare_armies(const Game *g)
             ai.outarmed |= mine_now * 100 < player_strength(g, o) * KEEP_UP_FROM;
 }
 
-// The Great Exhibition has to be stopped, whatever other wars there are.
+// A ship has to be stopped, whatever other wars there are.
 #define STOP_READY 60               // percent of the builder's strength that is enough
 static void join_the_race(Game *g)
 {
@@ -590,7 +578,7 @@ static int choose_target(const Game *g)
             if (mine(g, j) && far(g->cities[j].center, c->center) < gap) gap = far(g->cities[j].center, c->center);
         if (by_sea) gap = gap / 2 + 6;
         int score = c->population + 10 - gap * 3 - center_defense(g, i) * 2 + (i == g->players[ai.player].target_city ? 12 : 0)
-                    + (is_capital(g, i) ? CAPITAL_PRIZE : 0) + (exhibition_at(g, i) ? EXHIBITION_ALARM : 0);
+                    + (is_capital(g, i) ? CAPITAL_PRIZE : 0) + (city_has(c, B_LAUNCH) ? SHIP_ALARM : 0);
         if (i == g->players[ai.player].target_city && g->players[ai.player].marching > MARCH_LONG) score -= 40;       // try another
         if (score > best_score) { best_score = score; best = i; }
     }
@@ -775,8 +763,8 @@ static void assign_guards(const Game *g)
     for (int round = 0; round < 3; round++)
         for (int i = 0; i < g->city_count; i++) {
             Point c = g->cities[i].center;
-            if (!mine(g, i) || (round == 2 && ai.worry[i] <= center_defense(g, i) * 2)) continue;
-            if (round && !ai.worry[i] && ai.danger[c.y][c.x] <= (is_capital(g, i) ? 0 : center_defense(g, i))) continue;      // two for a capital in danger
+            if (!mine(g, i) || (round == 2 && !city_has(&g->cities[i], B_LAUNCH) && ai.worry[i] <= center_defense(g, i) * 2)) continue;
+            if (round && !ai.worry[i] && !city_has(&g->cities[i], B_LAUNCH) && ai.danger[c.y][c.x] <= (is_capital(g, i) ? 0 : center_defense(g, i))) continue;      // two for a capital in danger
             int best = NO_UNIT, best_score = -1000;
             for (int n = 0; n < g->unit_count; n++) {
                 const Unit *u = &g->units[n];
@@ -860,12 +848,29 @@ static bool wants_tall(const Game *g, int city)
     return c->tiles >= (habit(g, c->owner, BUILDS) ? TALL_ENOUGH : WIDE_ENOUGH) && (c->tall ? c->food > 0 : c->food > 2);
 }
 
+#define SHIP_WORTH 150              // more than anything but a guard for a city in danger
+// How many of its owner's cities make more than this one, and are not at work on the ship already.
+static int stronger_makers(const Game *g, int city)
+{
+    int n = 0, made = city_production(g, &g->cities[city]);
+    for (int i = 0; i < g->city_count; i++)
+        if (i != city && g->cities[i].owner == g->cities[city].owner && !ITEM_IS_PART(g->cities[i].item) && city_production(g, &g->cities[i]) > made) n++;
+    return n;
+}
+
+// The parts go to the cities that make the most, one to each.
+static int part_worth(const Game *g, int city)
+{
+    int player = g->cities[city].owner, left = SHIP_PARTS - space_count(g, player);
+    for (int i = 0; i < g->city_count; i++) left -= g->cities[i].owner == player && ITEM_IS_PART(g->cities[i].item);
+    return stronger_makers(g, city) < left ? SHIP_WORTH : 0;
+}
+
 static int plain_worth(const Game *g, int city, int b)
 {
     const City *c = &g->cities[city];
     const Nature *n = nature_of(g, c->owner);
     int room = city_content_limit(g, c) - c->population;
-    bool best = true;
     switch ((BuildingType)b) {
     case B_GRANARY: return c->food > 0 ? 58 - c->population : 10;
     case B_TEMPLE: return room <= 3 ? 86 : 40;
@@ -883,11 +888,7 @@ static int plain_worth(const Game *g, int city, int b)
     case B_HOSPITAL: return c->food > 0 && room > 0 ? 34 + c->population : 12;
     case B_EXCHANGE: return 14 + c->trade * 2;
     case B_LAB: return 20 + c->trade * 2 + n->science * 2;
-    case B_EXHIBITION:
-        for (int i = 0; i < g->city_count; i++)
-            if (g->cities[i].owner == c->owner && i != city &&
-                (g->cities[i].item == ITEM_BUILDING(b) || city_production(g, &g->cities[i]) > city_production(g, c))) best = false;
-        return best ? 150 : 0;
+    case B_LAUNCH: return stronger_makers(g, city) ? 0 : SHIP_WORTH;
     case BUILDING_TYPES: break;
     }
     return 0;
@@ -934,6 +935,8 @@ static int wonder_worth(const Game *g, int city, int wonder)
     case W_CANAL: return g->world != WORLD_LAND ? worth : worth - 35;
     case W_DAM: return worth + n->expand;
     case W_BROADCAST: return worth - 20;
+    case W_EXHIBITION: return worth - 10 + (habit(g, c->owner, TRADES) ? 20 : 0);
+    case W_TELESCOPE: return worth + 10;
     case WONDERS: break;
     }
     return 0;
@@ -996,6 +999,7 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
 
     for (int b = 0; b < BUILDING_TYPES; b++) OFFER(ITEM_BUILDING(b), building_worth(g, city, b));
     for (int w = 0; w < WONDERS; w++) OFFER(ITEM_WONDER(w), wonder_worth(g, city, w));
+    for (int i = 0; i < SHIP_PARTS && space_city(g, c->owner) >= 0; i++) OFFER(ITEM_PART(i), part_worth(g, city));
     int workers = count_making(g, c->owner, ITEM_UNIT(U_WORKER)), wanted = cities * TEAMS / 6 + 1;
     if (workers < wanted && workers < TEAMS_MOST) OFFER(ITEM_UNIT(U_WORKER), workers ? 58 : 82);
 
@@ -1020,7 +1024,7 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
         if (g->turn < 40 && !count_making(g, c->owner, ITEM_UNIT(U_SCOUT))) OFFER(ITEM_UNIT(U_SCOUT), 45);
         if (!ai.guards[city]) OFFER(best_soldier(g, city, false, false), danger ? 140 : can_afford(g, c->owner) ? 70 : 20);
         else if (danger && ai.guards[city] < 3) OFFER(best_soldier(g, city, false, false), 105);
-        else if (ai.worry[city] && ai.guards[city] < 3) OFFER(best_soldier(g, city, false, false), 92);
+        else if ((ai.worry[city] || city_has(c, B_LAUNCH)) && ai.guards[city] < 3) OFFER(best_soldier(g, city, false, false), 92);
         if (!danger) OFFER(ITEM_UNIT(U_CARAVAN), caravan_worth(g, city));
         int count = soldier_count(g, c->owner), army = count - cities;
         int shooters = 0, one_in = habit(g, c->owner, BUILDS) ? SIEGE_BUILDS : habit(g, c->owner, RAIDS) ? SIEGE_RAIDS : SIEGE_ONE_IN;
@@ -1065,7 +1069,7 @@ static void run_city(Game *g, int city)
 }
 
 #define TECH_PATIENCE 200
-#define LATE_TURN 65                // from here on it heads for the Great Exhibition,
+#define LATE_TURN 65                // from here on it heads for the ship,
 #define PRIZE_PULL 25               // more for being the first
 #define FIGHT_LONGER 30             // but those who live by taking land do so this much later
 int ai_pick_tech(const Game *g, int player)
@@ -1079,12 +1083,15 @@ int ai_pick_tech(const Game *g, int player)
         [K_METALLURGY] = {8, 1, 3}, [K_TACTICS] = {8, 0, 0}, [K_INDUSTRY] = {0, 6, 12},
         [K_SAILING] = {1, 1, 0}, [K_NAVIGATION] = {1, 0, 0}, [K_ENGINEERING] = {1, 8, 2}, [K_AGRICULTURE] = {0, 8, 1},
         [K_PRINTING] = {0, 2, 7}, [K_STEAM] = {2, 5, 5}, [K_RIFLING] = {10, 0, 0}, [K_COMBUSTION] = {11, 1, 0}, [K_ELECTRICITY] = {1, 9, 3},
-        [K_FLIGHT] = {11, 0, 0}, [K_RADIO] = {4, 3, 3}, [K_MEDICINE] = {2, 8, 2}, [K_ECONOMICS] = {0, 7, 4}, [K_COMPUTERS] = {0, 2, 12}};
+        [K_FLIGHT] = {11, 0, 0}, [K_RADIO] = {4, 3, 3}, [K_MEDICINE] = {2, 8, 2}, [K_ECONOMICS] = {0, 7, 4}, [K_COMPUTERS] = {0, 2, 12}, [K_ROCKETRY] = {0, 1, 2}};
+    static const uint8_t FOR_THE_SHIP[] = {K_ROCKETRY, K_COMPUTERS, K_MEDICINE};
     static const uint8_t AT_SEA[TECHS][3] = {[K_SAILING] = {7, 12, 5}, [K_NAVIGATION] = {6, 0, 0}};      // more, where there is a sea to cross
     const Player_State *p = &g->players[player];
     const Nature *nature = nature_of(g, player);
     int best = NO_TECH, best_score = -1;
-    int war = nature->war + (p->stance >= STANCE_PREPARE ? 4 : 0);
+    int war = nature->war + (p->stance >= STANCE_PREPARE ? 4 : 0), goal = NO_TECH;
+    if (g->turn >= LATE_TURN + (habit(g, player, RAIDS) || habit(g, player, SPREADS) ? FIGHT_LONGER : 0))
+        for (unsigned i = 0; i < sizeof FOR_THE_SHIP && goal == NO_TECH; i++) if (!tech_known(g, player, FOR_THE_SHIP[i])) goal = FOR_THE_SHIP[i];
     // Each is worth what it brings together with all it needs first.
     for (int t = 0; t < TECHS; t++) {
         if (tech_known(g, player, t)) continue;
@@ -1102,7 +1109,7 @@ int ai_pick_tech(const Game *g, int player)
             if (tech_available(g, player, n) && score > first_score) first_score = score, first = n;
         }
         int score = total * 1000 / (cost + TECH_PATIENCE);
-        if (g->turn >= LATE_TURN + (habit(g, player, RAIDS) || habit(g, player, SPREADS) ? FIGHT_LONGER : 0) && t == EXHIBITION_TECH) return first;
+        if (t == goal) return first;
         if (score > best_score) { best_score = score; best = first; }
     }
     return best;

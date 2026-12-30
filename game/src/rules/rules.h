@@ -166,8 +166,8 @@ extern const PeopleInfo PEOPLE[PEOPLES];
     [ASHFOLK]     = {"Ashfolk", BONUS_ATTACK, 15, "Soldiers attack harder", "Raids early, and burns houses"}, \
     [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 15, "Cities earn more gold", "Would rather trade than fight"}, \
     [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 40, "Cities learn faster", "Races to learn everything"}, \
-    [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 6, "Cities make things faster", "A few tall cities, and wonders"}, \
-    [SUNFIELDERS] = {"Sunfielders", BONUS_SETTLING, 10, "Settlers and workers cost less", "Settles every open place"}, \
+    [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 8, "Cities make things faster", "A few tall cities, and wonders"}, \
+    [SUNFIELDERS] = {"Sunfielders", BONUS_SETTLING, 13, "Settlers and workers cost less", "Settles every open place"}, \
     [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 35, "Soldiers defend harder", "Slow to anger, slow to forgive"}, \
     [REEDFOLK]    = {"Reedfolk", BONUS_GROWTH, 15, "Cities need less food to grow", "A few big cities, all well fed"}, \
     [DUSKMARCH]   = {"Duskmarch", BONUS_ARMY, 20, "Soldiers cost less to make", "Waits, then takes from the weak"} }
@@ -299,10 +299,20 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 #ifndef DOMINION_TABLE
 #define DOMINION_TABLE {[WORLD_LAND] = {54, 43}, [WORLD_ISLANDS] = {33, 26}, [WORLD_CONTINENTS] = {49, 39}}
 #endif
-#ifndef EXHIBITION_COST
-#define EXHIBITION_COST 14000
+// The space race. Rivals come to stop whoever has a launch site.
+#ifndef LAUNCH_COST
+#define LAUNCH_COST 1200
 #endif
-#define EXHIBITION_TECH K_ELECTRICITY
+#ifndef PART_COST
+#define PART_COST 3600
+#endif
+#ifndef SHIP_TURNS
+#define SHIP_TURNS 10               // on its way
+#endif
+#define SHIP_TABLE { \
+    [PART_ENGINE]   = {PART_COST, K_ROCKETRY, 0, "Ship Engine", "A part of your ship"}, \
+    [PART_GUIDANCE] = {PART_COST, K_COMPUTERS, 0, "Ship Guidance", "A part of your ship"}, \
+    [PART_LIFE]     = {PART_COST, K_MEDICINE, 0, "Life Support", "A part of your ship"} }
 
 #ifndef GALLEY_DEFENSE
 #define GALLEY_DEFENSE 9            // soldiers drown with it, so it should be hard to sink
@@ -401,7 +411,7 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
     [B_AQUEDUCT]   = {80, K_MATHEMATICS, 1, "Aqueduct", "Needed past 20 people"}, \
     [B_UNIVERSITY] = {300, K_LEARNING, 2, "University", "+75% science"}, \
     [B_BANK]       = {300, K_BANKING, 0, "Bank", "+50% gold"}, \
-    [B_EXHIBITION] = {EXHIBITION_COST, EXHIBITION_TECH, 0, "Great Exhibition", "Wins the game"}, \
+    [B_LAUNCH]     = {LAUNCH_COST, K_ROCKETRY, 0, "Launch Site", "For a ship. Guard this city!"}, \
     [B_FACTORY]    = {240, K_INDUSTRY, 2, "Factory", "+50% production"}, \
     [B_FLAK]       = {120, K_RADIO, 1, "Flak Guns", "Shoot at planes nearby"}, \
     [B_POWER]      = {POWER_COST, K_ELECTRICITY, 2, "Power Plant", "+50% output (coal, oil)"}, \
@@ -424,6 +434,8 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
 #define ARMORY_UNITS 2
 #define CANAL_MOVES 2
 #define DAM_PERCENT 25
+#define FAIR_TIMES 2                // what caravans bring
+#define TELESCOPE_PERCENT 25
 #define WONDER_TABLE { \
     [W_WALL]       = {160, K_MASONRY, 0, "Great Wall", "+50% defense in all cities"}, \
     [W_LIGHTHOUSE] = {160, K_SAILING, 0, "Great Lighthouse", "+3 trade in seaside cities"}, \
@@ -442,7 +454,9 @@ typedef struct { uint16_t cost; uint8_t tech, upkeep; const char *name, *help; }
     [W_ARMORY]     = {200, K_IRON, 0, "Royal Armory", "2 more free soldiers per city"}, \
     [W_CANAL]      = {420, K_STEAM, 0, "Grand Canal", "+2 moves for boats"}, \
     [W_DAM]        = {480, K_ELECTRICITY, 0, "Great Dam", "+25% production in cities"}, \
-    [W_BROADCAST]  = {500, K_RADIO, 0, "World Broadcast", "Friends stay fond of you"} }
+    [W_BROADCAST]  = {500, K_RADIO, 0, "World Broadcast", "Friends stay fond of you"}, \
+    [W_EXHIBITION] = {440, K_INDUSTRY, 0, "Great Exhibition", "Caravans bring twice as much"}, \
+    [W_TELESCOPE]  = {600, K_COMPUTERS, 0, "Space Telescope", "Ship parts cost 25% less"} }
 
 // Great people: renown each turn is 1 for each temple, monument, library and university.
 #define WONDER_RENOWN 3
@@ -495,7 +509,8 @@ typedef struct { uint16_t cost; uint8_t needs[2]; const char *name; } TechInfo;
     [K_RADIO]       = {680, {K_ELECTRICITY, NO_TECH}, "Radio"}, \
     [K_MEDICINE]    = {400, {K_PRINTING, K_AGRICULTURE}, "Medicine"}, \
     [K_ECONOMICS]   = {620, {K_INDUSTRY, K_NAVIGATION}, "Economics"}, \
-    [K_COMPUTERS]   = {760, {K_RADIO, NO_TECH}, "Computers"} }
+    [K_COMPUTERS]   = {760, {K_RADIO, NO_TECH}, "Computers"}, \
+    [K_ROCKETRY]    = {780, {K_FLIGHT, K_RADIO}, "Rocketry"} }
 
 // For the first of all to learn some of them: a unit, gold, or science toward the next.
 typedef enum { PRIZE_NONE, PRIZE_UNIT, PRIZE_GOLD, PRIZE_SCIENCE } PrizeKind;
@@ -505,7 +520,7 @@ typedef struct { uint8_t kind, amount; } Prize;         // amount: for a unit, i
     [K_CHIVALRY] = {PRIZE_UNIT, U_KNIGHT}, [K_PRINTING] = {PRIZE_UNIT, U_GREAT}, [K_STEAM] = {PRIZE_GOLD, 200} }
 
 extern const UnitInfo UNITS[];
-extern const BuildingInfo BUILDINGS[], WONDERS_OF_THE_WORLD[];
+extern const BuildingInfo BUILDINGS[], WONDERS_OF_THE_WORLD[], SHIP[];
 extern const TechInfo TECHNOLOGIES[];
 
 #endif

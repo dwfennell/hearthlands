@@ -28,6 +28,7 @@ void wonder_place(Game *g, int wonder, int city);
 int  wonder_holder(const Game *g, int wonder);              // the player whose city has it, or NOBODY
 bool wonder_here(const Game *g, int city, int wonder);      // for those that help only their own city
 bool wonder_in(const Game *g, int city);                    // any of them; a city can only build one
+Point city_street(const Game *g, int city, int nth);         // a tile of it for something that stands there; see wonder_spot
 bool wonder_spot(const Game *g, int wonder, Point *out);    // where it stands; false if nobody built it
 void player_count_income(Game *g, int player);              // what a turn brings: gold_rate and science_rate
 void player_take_turn(Game *g, int player);                 // gold, science, upkeep

@@ -22,6 +22,7 @@
 #include "tree.h"
 #include "unit_card.h"
 #include "../rules/rules.h"
+#include "../rules/space.h"
 #include "../rules/ties.h"
 #include "../rules/units.h"
 
@@ -1013,11 +1014,13 @@ const Menu *player_menu(const Player *p)
 
 static bool is_capital(const Game *g, int city) { return player_capital(g, g->cities[city].name / 16) == city; }
 
+static bool for_the_ship(int item) { return ITEM_IS_PART(item) || item == ITEM_BUILDING(B_LAUNCH); }
+
 // What this player should know about, out of everything that happened.
 static bool concerns(const Event *e, int player)
 {
     return e->who == player || (e->other == player && e->kind != EVENT_BUILT) || e->kind == EVENT_CAPTURE || e->kind == EVENT_DESTROYED || e->kind == EVENT_WAR || e->kind == EVENT_ALLIED ||
-           (e->kind == EVENT_BUILT && ITEM_IS_WONDER(e->what));
+           e->kind == EVENT_LAUNCH || e->kind == EVENT_SHIP_LOST || (e->kind == EVENT_BUILT && (ITEM_IS_WONDER(e->what) || for_the_ship(e->what)));
 }
 
 int player_made(const Player *p, const Game *g) { return g->cities[p->city].item == ITEM_NONE ? p->made[p->city] : ITEM_NONE; }
@@ -1034,6 +1037,7 @@ void player_hear(Player *p, const Game *g, int player)
     }
 }
 
+#define SHIP_NEAR 3                 // turns before it arrives, when everyone is told again
 void player_news(Player *p, const Game *g)
 {
     player_hear(p, g, g->now);
@@ -1046,14 +1050,12 @@ void player_news(Player *p, const Game *g)
     p->moving_on = p->asked = 0;
     move_on(p, g);                          // what to study comes before that: see raise_matters
     if (g->player_count < 1) { p->heard_count = 0; return; }
-    uint8_t building = 0;
-    for (int i = 0; i < g->city_count; i++) {
-        const City *c = &g->cities[i];
-        if (c->owner == g->now || c->item != ITEM_BUILDING(B_EXHIBITION)) continue;
-        building |= 1 << c->owner;
-        if (!(p->alarmed >> c->owner & 1)) tell(p, "%s builds the Great Exhibition!", city_name(g, i));
+    for (int o = 0; o < g->player_count && g->win_kind == WIN_NONE; o++) {
+        int left = space_turns(g, o);
+        if (left < 1 || left > SHIP_NEAR) continue;
+        if (o == g->now) tell(p, "Your ship arrives in %d turn%s.", left, left == 1 ? "" : "s");
+        else tell(p, "%s ship: %d turn%s left! Take %s!", g->players[g->now].relation[o] == UNMET ? "A stranger's" : player_name(g, o), left, left == 1 ? "" : "s", city_name(g, space_city(g, o)));
     }
-    p->alarmed = building;
     // What touches the player most comes first.
     for (int pass = 0; pass < 2; pass++)
         for (int i = 0; i < p->heard_count; i++) {
@@ -1088,6 +1090,15 @@ void player_news(Player *p, const Game *g)
                     if (known) tell(p, "The %s build the %s!", who, item_name(e->what));
                     else tell(p, "Someone has built the %s!", item_name(e->what));
                 }
+                if (e->kind == EVENT_BUILT && !mine && e->what == ITEM_BUILDING(B_LAUNCH)) {
+                    if (known) tell(p, "%s has a Launch Site! (%s)", city_name(g, e->other), who);
+                    else tell(p, "Someone has built a Launch Site!");
+                }
+                if (e->kind == EVENT_BUILT && !mine && ITEM_IS_PART(e->what)) tell(p, "%s: %s ready, %d of %d", known ? who : "Someone", item_name(e->what), space_count(g, e->who), SHIP_PARTS);
+                if (e->kind == EVENT_LAUNCH && mine) tell(p, "Your ship has left! Hold %s %d turns.", city_name(g, space_city(g, e->who)), space_turns(g, e->who));
+                if (e->kind == EVENT_LAUNCH && !mine) tell(p, "%s ship has left: %d turns to go!", known ? who : "A stranger's", space_turns(g, e->who));
+                if (e->kind == EVENT_SHIP_LOST && mine) tell(p, "Your ship is lost with its launch site!");
+                if (e->kind == EVENT_SHIP_LOST && !mine) tell(p, "%s ship is lost!", known ? who : "A stranger's");
                 if (e->kind == EVENT_GOVERNMENT && mine) tell(p, "Your people are a %s now.", GOVERNMENT[e->what].name);
                 for (int i = 0; i < GOVERNMENTS && e->kind == EVENT_TECH && mine; i++)
                     if (GOVERNMENT[i].tech == e->what) tell(p, "You can now be a %s: see the menu", GOVERNMENT[i].name);

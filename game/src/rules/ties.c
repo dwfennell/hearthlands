@@ -4,6 +4,7 @@
 #include "ai.h"
 #include "players.h"
 #include "rules.h"
+#include "space.h"
 
 #define MOST 8
 #define SAME_ENEMY 2
@@ -82,9 +83,7 @@ static bool uneasy(const Game *g, int player, int about) { return g->players[pla
 static bool feared(const Game *g, int about)
 {
     if (g->players[about].land * 100 >= players_dominion(g) * 4 / 5 * (g->land ? g->land : 1)) return true;
-    for (int i = 0; i < g->city_count; i++)
-        if (g->cities[i].owner == about && g->cities[i].item == ITEM_BUILDING(B_EXHIBITION)) return true;
-    return false;
+    return space_city(g, about) >= 0;
 }
 
 int ties_feeling(const Game *g, int player, int about)

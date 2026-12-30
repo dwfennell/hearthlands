@@ -3,7 +3,9 @@
 #include <stddef.h>
 #include <string.h>
 #include "pack.h"
+#include "../rules/city.h"
 #include "../rules/map.h"
+#include "../rules/players.h"
 #include "save_format.h"
 
 #define SLOT_MAGIC 0x48534C54
@@ -13,7 +15,7 @@
 
 _Static_assert(SLOTS * SLOT_COPIES * SLOT_BLOCK <= SAVE_SPACE, "the slots do not fit in the save memory");
 _Static_assert(sizeof(SlotHeader) == 32 && sizeof(SlotHeader) % 16 == 0, "copies must start on even addresses");
-_Static_assert(sizeof(Player_State) == 56, "games saved on cartridges could not be opened any more");
+_Static_assert(sizeof(Player_State) == 60, "games saved on cartridges could not be opened any more");
 _Static_assert(sizeof(Player_State) <= PACK_RECORD && sizeof(City) <= PACK_RECORD && sizeof(Tile) <= PACK_RECORD
                && sizeof(Unit) <= PACK_RECORD && offsetof(Game, players) <= PACK_RECORD, "a record is too big to pack");
 
@@ -55,6 +57,17 @@ static void add_goods(Game *g)
     for (int y = 0; y < map_size; y++) for (int x = 0; x < map_size; x++) good |= g->tiles[y][x].good != 0, late |= g->tiles[y][x].late != 0;
     if (!good) map_place_goods(g);
     if (!late) map_place_late(g);
+}
+
+// The Great Exhibition once won the game, and had the number that the launch site has now.
+static void move_exhibition(Game *g)
+{
+    for (int i = 0; i < g->city_count; i++) {
+        City *c = &g->cities[i];
+        if (tech_known(g, c->owner, K_ROCKETRY)) continue;
+        city_lose(c, B_LAUNCH);
+        if (c->item == ITEM_BUILDING(B_LAUNCH)) c->item = ITEM_WONDER(W_EXHIBITION);
+    }
 }
 
 static bool load_copy(Slots *s, int copy)       // into `packed`
@@ -124,6 +137,7 @@ bool slots_read(Slots *s, int slot, Game *g)
         if ( !unpack(parts, PARTS, packed, s->copies[copy].bytes)) continue;
         map_use(g);
         add_goods(g);
+        move_exhibition(g);
         return true;
     }
     memset(g, 0, sizeof *g);

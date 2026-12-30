@@ -14,7 +14,7 @@ _Static_assert(SQUAD_TECH == CASTLE_TECH, "they share a line");
 
 // Each one stands to the right of what it needs, no box covers a line, and few lines cross. The third number is
 // the lane where the lines from it go up or down: just before what they lead to, or with `true`, just after it.
-// A search found this order, with a place for Rocketry at the end; a test checks any change to it.
+// A search found this order, and a test checks any change to it.
 static const TreePlace PLACES[TECHS] = {
     [K_BRONZE] = {0, 1, 0}, [K_POTTERY] = {0, 2, 2}, [K_ARCHERY] = {0, 3, 3}, [K_MASONRY] = {0, 4, 0}, [K_RIDING] = {0, 5, 2},
     [K_SAILING] = {1, 0, 3}, [K_IRON] = {1, 1, 2}, [K_CURRENCY] = {1, 2, 1}, [K_WRITING] = {1, 3, 0},
@@ -26,7 +26,7 @@ static const TreePlace PLACES[TECHS] = {
     [K_INDUSTRY] = {7, 2, 3}, [K_RIFLING] = {7, 3, 2},
     [K_ECONOMICS] = {8, 1, 3}, [K_ELECTRICITY] = {8, 2, 1}, [K_COMBUSTION] = {8, 3, 0},
     [K_RADIO] = {9, 2, 2}, [K_FLIGHT] = {9, 3, 0},
-    [K_COMPUTERS] = {10, 2, 0}};
+    [K_COMPUTERS] = {10, 2, 0}, [K_ROCKETRY] = {10, 3, 0}};
 
 TreePlace tree_place(int tech) { return PLACES[tech]; }
 
@@ -110,6 +110,7 @@ void tree_describe(TreeText *out, const Game *g, int tech)
     }
     for (int i = 0; i < BUILDING_TYPES && n < TREE_LINES - 1; i++)
         if (BUILDINGS[i].tech == tech) SAY(out->lines[n++], "%s: %s", BUILDINGS[i].name, BUILDINGS[i].help);
+    for (int i = 0; i < SHIP_PARTS && n < TREE_LINES - 1; i++) if (SHIP[i].tech == tech) SAY(out->lines[n++], "%s: %s", SHIP[i].name, SHIP[i].help);
     if (tech == RAIL_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Railroads: go %d times as far", RAIL_TIMES);
     if (tech == FORT_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Forts: from workers, +%d%% defense", FORT_PERCENT);
     if (tech == CASTLE_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Castles: +%d%% defense. Squads of %d", CASTLE_PERCENT, SQUAD);      // one line, as there is no room for two

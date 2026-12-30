@@ -589,16 +589,18 @@ static void city_screen_sets_and_buys(void)
     CHECK(g.cities[0].automatic);
 }
 
-static void warns_of_the_exhibition_once(void)
+static void warns_when_a_ship_is_near(void)
 {
     standoff();
-    int city = 0;
     g.city_count = 1;
-    g.cities[city] = (City){.center = {30, 30}, .owner = 1, .item = ITEM_BUILDING(B_EXHIBITION), .population = 9};
-    player_news(&p, &g);
-    CHECK(p.news_count == 1 && strstr(p.news[0], "Exhibition"));
+    g.cities[0] = (City){.center = {30, 30}, .owner = 1, .population = 9};
+    city_add(&g.cities[0], B_LAUNCH);
+    g.players[1].flight = 1 + 8;
     player_news(&p, &g);
     CHECK(p.news_count == 0);
+    g.players[1].flight = 1 + 2;
+    player_news(&p, &g);
+    CHECK(p.news_count == 1 && strstr(p.news[0], "2 turns left"));
 }
 
 static void peace_offers_wait_for_an_answer(void)
@@ -1193,7 +1195,7 @@ int main(void)
     RUN(a_seized_unit_is_let_go); RUN(refusing_peace_lasts_a_while); RUN(disbanding_asks_first);
     RUN(shots_and_meetings_are_told); RUN(the_defeated_still_see_the_ending); RUN(small_cities_cannot_pick_settlers);
     RUN(asks_before_attacking); RUN(start_does_nothing_in_a_menu); RUN(city_screen_sets_and_buys);
-    RUN(warns_of_the_exhibition_once); RUN(peace_offers_wait_for_an_answer); RUN(long_walks_carry_on); RUN(several_steps_make_a_plan); RUN(a_rolling_thumb_makes_one_step); RUN(a_full_plan_takes_no_more); RUN(a_plan_stops_beside_an_enemy); RUN(a_city_says_what_it_made); RUN(settlers_that_wait_say_so); RUN(a_stray_press_does_not_choose); RUN(z_brings_the_cursor); RUN(the_pad_zooms_and_visits_cities); RUN(mashing_is_safe);
+    RUN(warns_when_a_ship_is_near); RUN(peace_offers_wait_for_an_answer); RUN(long_walks_carry_on); RUN(several_steps_make_a_plan); RUN(a_rolling_thumb_makes_one_step); RUN(a_full_plan_takes_no_more); RUN(a_plan_stops_beside_an_enemy); RUN(a_city_says_what_it_made); RUN(settlers_that_wait_say_so); RUN(a_stray_press_does_not_choose); RUN(z_brings_the_cursor); RUN(the_pad_zooms_and_visits_cities); RUN(mashing_is_safe);
     RUN(news_comes_two_lines_at_a_time); RUN(starts_ready_to_go); RUN(a_step_is_pointed_at_first); RUN(a_direction_with_a_counts_at_once); RUN(letting_go_of_a_diagonal_keeps_it); RUN(soldiers_keep_their_direction); RUN(a_walk_never_ends_in_a_fight); RUN(blocked_settler_keeps_the_cursor);
     RUN(a_siege_is_explained); RUN(b_lets_go_and_a_picks_up); RUN(a_founds_a_city); RUN(too_close_says_so); RUN(r_goes_to_the_next_settler);
     RUN(r_asks_to_end_the_turn); RUN(the_question_must_be_seen); RUN(the_question_says_who_is_left); RUN(start_ends_the_turn_once); RUN(boxed_in_says_so); RUN(too_few_moves_says_so); RUN(backing_off_is_not_a_step); RUN(no_affordable_step_means_end_turn);

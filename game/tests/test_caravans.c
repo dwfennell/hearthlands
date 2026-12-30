@@ -118,8 +118,9 @@ static void all_of_it_goes_into_a_wonder(void)
     city_set_item(&g, far_one, ITEM_BUILDING(B_GRANARY));
     CHECK(caravan_help(&g, u, far_one) == 0);
     g.players[0].techs = ~0u;
-    city_set_item(&g, far_one, ITEM_BUILDING(B_EXHIBITION));
-    CHECK(g.cities[far_one].item == ITEM_BUILDING(B_EXHIBITION) && caravan_help(&g, u, far_one) == 0);      // the game is not won that way
+    g.players[0].late_techs = ~0u;
+    city_set_item(&g, far_one, ITEM_BUILDING(B_LAUNCH));
+    CHECK(g.cities[far_one].item == ITEM_BUILDING(B_LAUNCH) && caravan_help(&g, u, far_one) == 0);      // the game is not won that way
     city_set_item(&g, far_one, ITEM_WONDER(W_WALL));
     CHECK(caravan_help(&g, u, far_one) == CARAVAN_COST && caravan_help(&g, u, foreign) == 0);
     int store = g.cities[far_one].build_store;

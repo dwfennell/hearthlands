@@ -7,6 +7,7 @@
 #include "map.h"
 #include "players.h"
 #include "rules.h"
+#include "space.h"
 #include "units.h"
 
 // The box around a city's built tiles, and some more on each side.
@@ -552,7 +553,8 @@ int city_item_cost(const Game *g, int city, int item)
         if (unit_is_soldier(item - 1)) cost = cost * (100 - player_bonus(g, g->cities[city].owner, BONUS_ARMY)) / 100;
         return good && player_holds(g, g->cities[city].owner, good) ? cost * (100 - GOODS_SAVE) / 100 : cost;
     }
-    if (ITEM_IS_WONDER(item)) return WONDERS_OF_THE_WORLD[item - ITEM_WONDER(0)].cost;
+    if (ITEM_IS_WONDER(item)) return WONDERS_OF_THE_WORLD[WONDER_OF(item)].cost;
+    if (ITEM_IS_PART(item)) return SHIP[item - ITEM_PART(0)].cost * (100 - (wonder_holder(g, W_TELESCOPE) == g->cities[city].owner ? TELESCOPE_PERCENT : 0)) / 100;
     if (!ITEM_IS_BUILDING(item)) return 0;
     int cost = BUILDINGS[BUILDING_OF(item)].cost;
     return item == ITEM_BUILDING(B_FACTORY) && player_holds(g, g->cities[city].owner, GOOD_COAL) ? cost * (100 - GOODS_SAVE) / 100 : cost;
@@ -561,7 +563,8 @@ int city_item_cost(const Game *g, int city, int item)
 const char *item_name(int item)
 {
     if (ITEM_IS_UNIT(item)) return UNITS[item - 1].name;
-    if (ITEM_IS_WONDER(item)) return WONDERS_OF_THE_WORLD[item - ITEM_WONDER(0)].name;
+    if (ITEM_IS_WONDER(item)) return WONDERS_OF_THE_WORLD[WONDER_OF(item)].name;
+    if (ITEM_IS_PART(item)) return SHIP[item - ITEM_PART(0)].name;
     return ITEM_IS_BUILDING(item) ? BUILDINGS[BUILDING_OF(item)].name : item == ITEM_WEALTH ? "Wealth" : "Nothing";
 }
 
@@ -587,6 +590,7 @@ bool city_dock(const Game *g, int city, bool must_be_free, Point *out)
 const char *city_lacks(const Game *g, int city, int item)
 {
     const City *c = &g->cities[city];
+    if (ITEM_IS_PART(item) && space_city(g, c->owner) < 0) return "a Launch Site";
     if (item == c->item) return NULL;                       // what has begun can be finished
     if (item == ITEM_BUILDING(B_LAB) && !city_has(c, B_UNIVERSITY)) return "a University";
     if (item == ITEM_BUILDING(B_EXCHANGE) && !city_has(c, B_BANK)) return "a Bank";
@@ -606,7 +610,9 @@ bool city_can_make(const Game *g, int city, int item)
         return tech_known(g, c->owner, u->tech) && !outdated && (!unit_is_boat(item - 1) || city_dock(g, city, false, &dock)) && (item == c->item || units_room(g, c->owner));
     }
     if (item == ITEM_WEALTH) return true;
-    if (ITEM_IS_WONDER(item)) return wonder_city(g, item - ITEM_WONDER(0)) < 0 && !wonder_in(g, city) && tech_known(g, c->owner, WONDERS_OF_THE_WORLD[item - ITEM_WONDER(0)].tech);
+    if (ITEM_IS_WONDER(item)) return wonder_city(g, WONDER_OF(item)) < 0 && !wonder_in(g, city) && tech_known(g, c->owner, WONDERS_OF_THE_WORLD[WONDER_OF(item)].tech);
+    if (ITEM_IS_PART(item)) return tech_known(g, c->owner, SHIP[item - ITEM_PART(0)].tech) && !space_has(g, c->owner, item - ITEM_PART(0)) && !city_lacks(g, city, item) && !space_made_elsewhere(g, city, item);
+    if (item == ITEM_BUILDING(B_LAUNCH) && (space_city(g, c->owner) >= 0 || space_made_elsewhere(g, city, item))) return false;      // one is enough
     if (!ITEM_IS_BUILDING(item)) return false;
     return !city_has(c, BUILDING_OF(item)) && tech_known(g, c->owner, BUILDINGS[BUILDING_OF(item)].tech) && !city_lacks(g, city, item);
 }
@@ -638,7 +644,7 @@ int city_buy_cost(const Game *g, int city)
 {
     const City *c = &g->cities[city];
     int missing = city_item_cost(g, city, c->item) - c->build_store;
-    if (c->item == ITEM_NONE || c->item == ITEM_WEALTH || c->item == ITEM_BUILDING(B_EXHIBITION) || missing <= 0) return 0;
+    if (c->item == ITEM_NONE || c->item == ITEM_WEALTH || ITEM_IS_PART(c->item) || missing <= 0) return 0;
     return BUY_FEE + missing * (ITEM_IS_WONDER(c->item) ? BUY_WONDER : BUY_GOLD);
 }
 
@@ -729,10 +735,12 @@ void city_produce(Game *g, int city)
         if (type == U_CARAVAN) g->units[unit].home = 1 + city;
         g->units[unit].veteran = type > U_SCOUT && (city_has(c, B_BARRACKS) || wonder_holder(g, W_ACADEMY) == c->owner);
         if (type == U_SETTLER) for (int i = 0; i < SETTLER_PEOPLE; i++) city_shrink(g, city, false);
-    } else if (ITEM_IS_WONDER(made)) wonder_place(g, made - ITEM_WONDER(0), city);
-    else city_add(c, BUILDING_OF(made));
+    } else if (ITEM_IS_WONDER(made)) wonder_place(g, WONDER_OF(made), city);
+    else if (!ITEM_IS_PART(made)) city_add(c, BUILDING_OF(made));
+    if (made == ITEM_BUILDING(B_LAUNCH)) space_built(g, c->owner, city);
     c->build_store -= cost;
     if (c->build_store > cost / 2) c->build_store = cost / 2;
     event_add(g, (Event){.kind = EVENT_BUILT, .who = c->owner, .other = city, .what = made, .at = c->center});
+    if (ITEM_IS_PART(made)) space_add(g, c->owner, made - ITEM_PART(0));
     c->item = ITEM_NONE;
 }

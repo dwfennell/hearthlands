@@ -11,6 +11,7 @@
 #include "rules/units.h"
 #include "rules/wild.h"
 #include "rules/players.h"
+#include "rules/space.h"
 #include "rules/ties.h"
 #include "view/player.h"
 #include "view/timing.h"
@@ -38,7 +39,7 @@
 #define AUTO_SIZE 0
 #endif
 
-typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_LATE_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_TIES, SIGHT_CROWD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME, SIGHT_RAIL, SIGHT_SQUAD, SIGHT_AIR, SIGHT_FLEET } Sight;
+typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_LATE_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_TIES, SIGHT_CROWD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME, SIGHT_RAIL, SIGHT_SQUAD, SIGHT_AIR, SIGHT_FLEET, SIGHT_SHIP, SIGHT_LAUNCH } Sight;
 
 typedef struct {
     float at;               // seconds since power-on, or with SIGHTS since the last step
@@ -118,7 +119,9 @@ static const AutoStep AUTO_STEPS[] = {
     {0.4f, "air", .find = SIGHT_AIR}, {1, "air-aim", .shot = true}, {1, "strike", .a = true}, {0.35f, "air-strike", .shot = true}, {2, "still"},
     {0.4f, "fleet", .find = SIGHT_FLEET}, {1, "air-fleet", .shot = true}, {0.5f, "orders", .a = true}, {0.6f, "air-orders", .shot = true}, {0.5f, "back", .b = true}, {0.4f, "back", .b = true},
     {0.5f, "menu", .l = true}, {0.5f, "tree", .a = true}, {0.8f, "air-tree", .shot = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true},
-    {0.5f, "menu", .l = true}, {0.4f, "still"}, RIGHT, {0.5f, "city", .a = true}, {0.5f, "still"}, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, {0.6f, "city-modern", .shot = true}, {0.5f, "done"},
+    {0.5f, "menu", .l = true}, {0.4f, "still"}, RIGHT, {0.5f, "city", .a = true}, {0.5f, "still"}, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, {0.6f, "city-modern", .shot = true}, {0.5f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true},
+    {0.4f, "ship", .find = SIGHT_SHIP}, {1, "ship-parts", .shot = true}, {0.5f, "menu", .l = true}, {0.4f, "still"}, RIGHT, {0.4f, "still"}, RIGHT, {0.6f, "ship-rivals", .shot = true}, {0.5f, "back", .b = true}, {0.4f, "back", .b = true},
+    {0.4f, "launch", .find = SIGHT_LAUNCH}, {1, "ship-away", .shot = true}, {0.5f, "done"},
 #else
     REST(1, SIGHT_VILLAGE, "early"), LOOK(SIGHT_VILLAGE, "village"), PLAY,
     REST(5, SIGHT_CAMP, "camps"), LOOK(SIGHT_CAMP, "camp"), PLAY,
@@ -398,6 +401,27 @@ static void autoplay_look(Game *g, Player *p)
         p->plan = (Plan){.step = {{foe.x - base.x, foe.y - base.y}}, .count = 1};
         p->screen = SCREEN_MAP, p->moving_on = p->asked = 0;
         focus_set(&p->focus, foe);
+        auto_find = 0;
+        return;
+    }
+    if (auto_find == SIGHT_SHIP || auto_find == SIGHT_LAUNCH) {     // two parts of our ship are ready; then it is on its way, and a rival has begun
+        int mine = -1, theirs = -1;
+        for (int i = g->city_count - 1; i >= 0; i--) if (!g->cities[i].owner) mine = i; else if (g->cities[i].owner == 1) theirs = i;
+        if (mine < 0 || theirs < 0) { auto_find = 0; return; }
+        g->event_count = 0;
+        if (auto_find == SIGHT_SHIP) {
+            city_add(&g->cities[mine], B_LAUNCH);
+            space_built(g, 0, mine);
+            space_add(g, 0, PART_ENGINE), space_add(g, 0, PART_GUIDANCE);
+            city_add(&g->cities[theirs], B_LAUNCH);
+            space_built(g, 1, theirs);
+            space_add(g, 1, PART_LIFE);
+            wonder_place(g, W_EXHIBITION, mine);
+        } else space_add(g, 0, PART_LIFE);
+        p->news_count = 0;
+        player_news(p, g);
+        p->selected = -1, p->asked = 0, p->plan = (Plan){0}, p->screen = SCREEN_MAP, p->moving_on = 0;
+        focus_set(&p->focus, space_spot(g, mine));
         auto_find = 0;
         return;
     }
