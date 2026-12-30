@@ -130,9 +130,7 @@ void caravan_go(Game *g, int unit)
     for (int y = c->low.y; y <= c->high.y; y++) for (int x = c->low.x; x <= c->high.x; x++) if (houses_of(g, city, x, y)) goals[count++] = (Point){x, y};
     path_for(g, unit, goals, count, TRIP_LIMIT, field);
     if (field[u->at.y][u->at.x] == PATH_FAR) { u->order = ORDER_NONE; return; }
-    Point step;
-    while (u->moves && path_next(g, unit, field, &step)) {
-        if (!unit_move(g, unit, step.x - u->at.x, step.y - u->at.y)) break;
+    while (u->moves && unit_walk(g, unit, field)) {
         if (caravan_there(g, unit, city)) { arrive(g, unit, city, amount); return; }
     }
 }

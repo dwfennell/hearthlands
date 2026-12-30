@@ -80,8 +80,8 @@ void help_page(HelpPage *p, const Game *g, int topic)
         say(p, "With nowhere pointed at, A shows their orders.");
         say(p, "R: whoever still waits, then the next turn.");
         say(p, "Z: soldiers dig in, others wait.");
-        say(p, "Go to... walks there by itself.");
-        say(p, "Scouts and workers can be left to run themselves.");
+        say(p, "Go to... walks by itself, and past your own units.");
+        say(p, "Scouts and workers can run themselves.");
         break;
     case HELP_WAR:
         say(p, "Point at an enemy to see your chances. A attacks.");

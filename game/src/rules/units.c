@@ -232,6 +232,15 @@ void units_see(Game *g)
         if (g->units[i].active) unit_reveal(g, g->units[i].owner, g->units[i].at, sight(g->units[i].type));
 }
 
+// Are the houses on this tile open to it?
+static bool gate_open(const Game *g, const Unit *u, Point to)
+{
+    const Tile *t = &g->tiles[to.y][to.x];
+    if (!t->density || g->cities[t->city].owner == u->owner) return true;
+    const Point c = g->cities[t->city].center;
+    return !unit_is_civilian(u->type) && at_war(g, u->owner, g->cities[t->city].owner) && !(c.x == to.x && c.y == to.y);
+}
+
 bool unit_can_step(const Game *g, int unit, Point to)
 {
     const Unit *u = &g->units[unit];
@@ -243,13 +252,7 @@ bool unit_can_step(const Game *g, int unit, Point to)
         return boat >= 0 && g->units[boat].owner == u->owner && unit_cargo_count(g, boat) < unit_capacity(g->units[boat].type);
     }
     bool civilian = unit_is_civilian(u->type);
-    if (t->density) {
-        int owner = g->cities[t->city].owner;
-        if (owner != u->owner) {
-            const Point c = g->cities[t->city].center;
-            if (civilian || !at_war(g, u->owner, owner) || (c.x == to.x && c.y == to.y)) return false;
-        }
-    }
+    if (!gate_open(g, u, to)) return false;
     int soldier = unit_soldier_at(g, to), other = unit_civilian_at(g, to);
     if (soldier >= 0 && (!civilian || g->units[soldier].owner != u->owner)) return false;
     if (other < 0) return true;
@@ -268,12 +271,9 @@ static void seize(Game *g, int by, Point at)
     g->units[n] = (Unit){.at = at, .active = room, .type = type, .owner = by, .home = g->units[n].home};
 }
 
-bool unit_move(Game *g, int unit, int dx, int dy)
+static void step_onto(Game *g, int unit, Point to, int cost)
 {
     Unit *u = &g->units[unit];
-    Point to = {u->at.x + dx, u->at.y + dy};
-    int cost = unit_step_cost(g, unit, to);
-    if (!u->active || (!dx && !dy) || !cost || cost > u->moves || !unit_can_step(g, unit, to)) return false;
     // Getting on or off a boat takes the rest of the turn.
     bool afloat = unit_aboard(g, unit) || (g->tiles[to.y][to.x].sea && !unit_is_boat(u->type));
     if (!g->tiles[to.y][to.x].sea) seize(g, u->owner, to);
@@ -290,7 +290,91 @@ bool unit_move(Game *g, int unit, int dx, int dy)
     if (unit_aboard(g, unit)) u->order = ORDER_NONE, u->automatic = 0;
     unit_look(g, unit);
     wild_enter(g, unit);
+}
+
+bool unit_move(Game *g, int unit, int dx, int dy)
+{
+    const Unit *u = &g->units[unit];
+    Point to = {u->at.x + dx, u->at.y + dy};
+    int cost = unit_step_cost(g, unit, to);
+    if (!u->active || (!dx && !dy) || !cost || cost > u->moves || !unit_can_step(g, unit, to)) return false;
+    step_onto(g, unit, to, cost);
     return true;
+}
+
+// --- Past their own ---
+
+bool unit_can_pass(const Game *g, int unit, Point to)
+{
+    const Unit *u = &g->units[unit];
+    // Not boats: two on one tile would mix up who is aboard which.
+    if (unit_is_boat(u->type) || !unit_step_cost(g, unit, to) || unit_aboard(g, unit)) return false;
+    if (g->tiles[to.y][to.x].sea || !gate_open(g, u, to)) return false;
+    int other = unit_is_civilian(u->type) ? unit_civilian_at(g, to) : unit_soldier_at(g, to);
+    return other >= 0 && other != unit && g->units[other].owner == u->owner;
+}
+
+bool unit_can_cross(const Game *g, int unit, const Point *way, int count)
+{
+    Unit walker = g->units[unit];                   // who goes ahead, only on paper
+    if (!walker.active || count < 1 || !unit_can_step(g, unit, way[count - 1])) return false;
+    for (int i = 0; i < count; i++) {
+        int cost = unit_step_cost(g, unit, way[i]);
+        if (!walker.moves || cost > walker.moves || (i < count - 1 && !unit_can_pass(g, unit, way[i]))) return false;
+        walker.moves -= unit_ride(g, &walker, way[i], cost);
+        walker.at = way[i];
+    }
+    return true;
+}
+
+bool unit_cross(Game *g, int unit, const Point *way, int count)
+{
+    if (!unit_can_cross(g, unit, way, count)) return false;
+    for (int i = 0; i < count; i++) step_onto(g, unit, way[i], unit_step_cost(g, unit, way[i]));
+    return true;
+}
+
+// The way on past its own people, always to where the field is lowest. 0 if they are not in the way, or it leads nowhere.
+static int way_past(const Game *g, int unit, PathField field, Point way[PASS_STEPS])
+{
+    Point at = g->units[unit].at;
+    for (int count = 0; count < PASS_STEPS; ) {
+        int best = field[at.y][at.x];
+        bool found = false, open = false;
+        for (int v = -1; v <= 1; v++)
+            for (int w = -1; w <= 1; w++) {
+                Point to = {at.x + w, at.y + v};
+                if ((!v && !w) || !map_inside(to.x, to.y) || field[to.y][to.x] > best || (field[to.y][to.x] == best && (!found || open))) continue;
+                bool free = unit_can_step(g, unit, to);
+                if (!free && (field[to.y][to.x] == best && found ? true : !unit_can_pass(g, unit, to))) continue;
+                best = field[to.y][to.x];
+                open = free;
+                found = true;
+                way[count] = to;
+            }
+        if (!found) return 0;
+        at = way[count++];
+        if (open) return count > 1 ? count : 0;
+    }
+    return 0;
+}
+
+bool unit_walk(Game *g, int unit, PathField field)
+{
+    Point way[PASS_STEPS], step;
+    const Point at = g->units[unit].at;
+    bool open = path_next(g, unit, field, &step);
+    int reach = open ? field[step.y][step.x] : field[at.y][at.x];
+    // Mostly the best tile is free. Only when one of its own stands on a better one is there more to look at.
+    bool blocked = false;
+    for (int y = at.y - 1; y <= at.y + 1; y++)
+        for (int x = at.x - 1; x <= at.x + 1; x++)
+            if (!blocked && map_inside(x, y) && field[y][x] < reach) blocked = unit_can_pass(g, unit, (Point){x, y});
+    if (blocked) {
+        int past = way_past(g, unit, field, way);
+        if (past && unit_cross(g, unit, way, past)) return true;
+    }
+    return open && unit_move(g, unit, step.x - at.x, step.y - at.y);
 }
 
 bool unit_can_found(const Game *g, int unit)
@@ -340,11 +424,9 @@ bool unit_keep_going(Game *g, int unit)
 {
     static PathField field;
     Unit *u = &g->units[unit];
-    Point step;
     path_for(g, unit, &u->goal, 1, 200, field);
     int start = field[u->at.y][u->at.x];
-    while (u->moves && path_next(g, unit, field, &step))
-        if (!unit_move(g, unit, step.x - u->at.x, step.y - u->at.y)) break;
+    while (u->moves && unit_walk(g, unit, field)) {}
     int left = field[u->at.y][u->at.x];
     bool more = left > 0 && left != PATH_FAR && (left < start || u->moves < unit_full_moves(g, u->type, u->owner));      // or wait for a fresh start
     if (!more) u->order = ORDER_NONE;

@@ -152,7 +152,7 @@ bool wild_step(Game *g, bool *ready, uint16_t *index)
         Point at = g->units[unit].at, to;
         if (pick_fight(g, unit, &to)) { combat_attack(g, unit, to); break; }
         if (g->tiles[at.y][at.x].density) break;                    // busy burning it
-        if (!path_next(g, unit, field, &to) || !unit_move(g, unit, to.x - at.x, to.y - at.y)) break;
+        if (!unit_walk(g, unit, field)) break;
     }
     return true;
 }

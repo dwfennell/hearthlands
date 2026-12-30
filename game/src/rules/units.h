@@ -2,6 +2,7 @@
 #ifndef UNITS_H
 #define UNITS_H
 
+#include "path.h"
 #include "types.h"
 
 bool unit_is_civilian(int type);                            // settlers, workers, caravans and great people
@@ -31,6 +32,12 @@ int  unit_step_cost(const Game *g, int unit, Point to);     // the same for this
 int  unit_ride(const Game *g, Unit *u, Point to, int cost);
 bool unit_can_step(const Game *g, int unit, Point to);      // ignoring how many moves are left
 bool unit_move(Game *g, int unit, int dx, int dy);          // one step in 8 directions
+// Land units may pass through others of their own side, but never stop where one stands.
+#define PASS_STEPS 8                // most steps at once
+bool unit_can_pass(const Game *g, int unit, Point to);      // only one of its own is in the way
+bool unit_can_cross(const Game *g, int unit, const Point *way, int count);     // over all but the last place of a way, this turn
+bool unit_cross(Game *g, int unit, const Point *way, int count);
+bool unit_walk(Game *g, int unit, PathField field);         // goes on toward the goal of a field: a step, or past its own
 bool unit_can_found(const Game *g, int unit);
 int  unit_found(Game *g, int unit);                         // the new city's index, or -1
 int  unit_next_waiting(const Game *g, int after);           // the player's next unit to order, or -1

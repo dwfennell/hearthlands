@@ -1074,12 +1074,7 @@ int ai_pick_tech(const Game *g, int player)
 
 #define FINDS 256                   // most villages, camps or forts to keep in mind
 
-static bool walk(Game *g, int unit, PathField field)
-{
-    Point step;
-    Unit *u = &g->units[unit];
-    return path_next(g, unit, field, &step) && unit_move(g, unit, step.x - u->at.x, step.y - u->at.y);
-}
+static bool walk(Game *g, int unit, PathField field) { return unit_walk(g, unit, field); }
 
 // Where workers and settlers are going this turn, so that only their first step has to be planned.
 static struct { int unit; PathField field; } trail = {.unit = -1};

@@ -59,7 +59,7 @@ static void take_unit(Player *p, const Game *g, int unit)
     const Unit *u = &g->units[unit];
     p->selected = unit;
     p->plan = same(p->walks[unit].at, u->at) ? p->walks[unit].plan : (Plan){0};
-    if ((p->plan.again && unit_is_civilian(u->type)) || first_aim(p, g).kind != AIM_GO) p->plan = (Plan){0};
+    if ((p->plan.again && unit_is_civilian(u->type)) || (first_aim(p, g).kind != AIM_GO && first_aim(p, g).kind != AIM_PASS)) p->plan = (Plan){0};
 }
 
 static void select_unit(Player *p, const Game *g, int unit)
@@ -373,7 +373,8 @@ static Aim aim_at(const Game *g, int unit, Point to, bool near)
         (unit_soldier_at(g, to) >= 0 || (t->density && same(g->cities[t->city].center, to)))) return (Aim){AIM_ATTACK, to};
     if (boat && !t->sea) return (Aim){passenger_for(g, unit, to) >= 0 ? AIM_LAND : AIM_NO, to};
     if (!near && !seen) return (Aim){unit_step_cost(g, unit, to) && t->sea == boat && owner == g->now ? AIM_GO : AIM_NO, to};
-    if (!unit_can_step(g, unit, to)) return (Aim){AIM_NO, to};
+    if (near && unit_step_cost(g, unit, to) > u->moves && unit_can_pass(g, unit, to)) return (Aim){AIM_FAR, to};
+    if (!unit_can_step(g, unit, to)) return (Aim){unit_can_pass(g, unit, to) ? AIM_PASS : AIM_NO, to};
     if (near && unit_step_cost(g, unit, to) > u->moves) return (Aim){AIM_FAR, to};
     return (Aim){t->sea && !boat ? AIM_BOARD : AIM_GO, to};
 }
@@ -390,13 +391,30 @@ static Aim first_aim(const Player *p, const Game *g)
     return aiming(p) ? aim_at(g, p->selected, place_after(p, g, 1), true) : (Aim){0};
 }
 
+// The places from here to the first where it may stop, when its own people are in between.
+static int way_past(const Player *p, const Game *g, Point way[PLAN_STEPS])
+{
+    int count = 0;
+    while (count < p->plan.count) {
+        way[count] = place_after(p, g, count + 1);
+        if (!unit_can_pass(g, p->selected, way[count++])) break;
+    }
+    return count;
+}
+
 Aim player_aim(const Player *p, const Game *g)
 {
     if (p->screen != SCREEN_MAP || !aiming(p)) return (Aim){0};
     Aim first = first_aim(p, g);
     if (p->plan.count == 1) return first;
     Aim last = aim_at(g, p->selected, place_after(p, g, p->plan.count), false);
-    if (first.kind >= AIM_FAR) last.kind = first.kind;          // it cannot even begin
+    if (first.kind == AIM_PASS && last.kind < AIM_FAR) {
+        Point way[PLAN_STEPS];
+        int count = way_past(p, g, way);
+        if (!unit_can_step(g, p->selected, way[count - 1])) last.kind = AIM_NO;
+        else if (!unit_can_cross(g, p->selected, way, count)) last.kind = AIM_FAR;
+    }
+    else if (first.kind >= AIM_FAR && first.kind != AIM_PASS) last.kind = first.kind;          // it cannot even begin
     return last;
 }
 
@@ -415,7 +433,7 @@ int player_way(const Player *p, const Game *g, Point places[PLAN_STEPS], int *to
         int cost = known ? unit_step_cost(g, p->selected, to) : 1;
         going &= moves && cost <= moves;
         if (!going) continue;
-        *today = i + 1;
+        if (!known || !unit_can_pass(g, p->selected, to)) *today = i + 1;       // it never stops on its own people
         if (!boat && (t->sea || unit_aboard(g, p->selected))) moves = 0;            // on or off a boat
         else if (!boat && known) cost = unit_ride(g, &walker, to, cost);
         moves -= moves ? cost : 0;
@@ -447,9 +465,9 @@ static void add_step(Player *p, const Game *g, Point step)
     Plan *plan = &p->plan;
     Point *last = &plan->step[plan->count ? plan->count - 1 : 0];
     if (p->pushed && plan->count && same(*last, step)) return;
-    if (!p->pushed && !plan->again && plan->count && player_aim(p, g).kind < AIM_FAR && last->x == -step.x && last->y == -step.y) { undo_step(p, g); p->pushed = true; return; }
+    if (!p->pushed && !plan->again && plan->count && (player_aim(p, g).kind < AIM_FAR || player_aim(p, g).kind == AIM_PASS) && last->x == -step.x && last->y == -step.y) { undo_step(p, g); p->pushed = true; return; }
     if (plan->again) *plan = (Plan){0};
-    else if (plan->count && (p->pushed || player_aim(p, g).kind != AIM_GO)) plan->count--;       // nothing leads on from there
+    else if (plan->count && (p->pushed || (player_aim(p, g).kind != AIM_GO && player_aim(p, g).kind != AIM_PASS))) plan->count--;       // nothing leads on from there
     p->pushed = true;
     if (plan->count == PLAN_STEPS || !map_inside(place_after(p, g, plan->count).x + step.x, place_after(p, g, plan->count).y + step.y)) return;
     plan->step[plan->count++] = step;
@@ -482,11 +500,14 @@ static void go_there(Player *p, Game *g)
         return;
     }
     Point way = p->plan.step[0];
-    while (aim.kind == AIM_GO || aim.kind == AIM_BOARD) {
+    while (aim.kind == AIM_GO || aim.kind == AIM_BOARD || aim.kind == AIM_PASS) {
         bool alone = !enemy_beside(g, u->at);
         way = p->plan.step[0];
-        if (!unit_move(g, unit, way.x, way.y)) break;
-        memmove(p->plan.step, p->plan.step + 1, --p->plan.count * sizeof way);
+        Point past[PLAN_STEPS];
+        int count = aim.kind == AIM_PASS ? way_past(p, g, past) : 1;
+        if (count > 1 ? !unit_cross(g, unit, past, count) : !unit_move(g, unit, way.x, way.y)) break;
+        p->plan.count -= count;
+        memmove(p->plan.step, p->plan.step + count, p->plan.count * sizeof way);
         if (aim.kind == AIM_BOARD && unit_aboard(g, unit)) {
             int boat = unit_soldier_at(g, aim.at);
             p->news_count = 0;
@@ -1027,7 +1048,7 @@ static bool can_step(const Game *g, int unit, int moves)
         for (int u = -1; u <= 1; u++) {
             Point to = {at.x + u, at.y + v};
             int cost = unit_step_cost(g, unit, to);
-            if ((u || v) && cost && cost <= moves && unit_can_step(g, unit, to)) return true;
+            if ((u || v) && cost && cost <= moves && (unit_can_step(g, unit, to) || unit_can_pass(g, unit, to))) return true;
         }
     return false;
 }
@@ -1066,6 +1087,7 @@ const char *player_hint(const Player *p, const Game *g)
     case AIM_FAR: return "Too few moves for that  B:undo";
     case AIM_PEACE: return "At peace  B:undo";
     case AIM_NO: return "They can't go there  B:undo";
+    case AIM_PASS: return "Go on past them  B:undo";
     case AIM_ATTACK: return "A:walk up to them  B:undo";
     default: return "A:go  B:undo";
     }
@@ -1078,6 +1100,7 @@ const char *player_hint(const Player *p, const Game *g)
     case AIM_FAR: return "Too few moves for that  B:cancel";
     case AIM_PEACE: return "At peace. L:menu to declare war";
     case AIM_NO: return "They can't go there  B:cancel";
+    case AIM_PASS: return "Go on past them  B:cancel";
     }
     const char *next = next_hint(p, g), *does = "";
     if (p->selected >= 0) {

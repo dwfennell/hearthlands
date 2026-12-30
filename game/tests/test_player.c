@@ -1090,6 +1090,29 @@ static void ranks_are_told(void)
     CHECK(told && strstr(card.rank, "Veteran") && card.fights && card.learned == 0);
 }
 
+static void a_plan_leads_past_our_own(void)
+{
+    Point way[PLAN_STEPS];
+    int today;
+    meadow();
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].seen = g.tiles[y][x].visible = 1;
+    unit_place(&g, 1, (Point){21, 19});              // to the right on the screen
+    press((Input){.dir = {1, 0}});
+    CHECK(player_aim(&p, &g).kind == AIM_PASS && hint_has("Go on past them") && player_way(&p, &g, way, &today) == 1 && !today);
+    press((Input){.a = true});
+    CHECK(g.units[0].at.x == 20);                           // no place to stop
+    press((Input){.dir = {1, 0}});
+    CHECK(player_aim(&p, &g).kind == AIM_GO && player_way(&p, &g, way, &today) == 2 && today == 2 && hint_has("A:go"));
+    press((Input){.dir = {-1, 0}});
+    CHECK(player_aim(&p, &g).kind == AIM_PASS);
+    press((Input){.dir = {1, 0}});
+    g.units[0].moves = 1;
+    CHECK(player_aim(&p, &g).kind == AIM_FAR && hint_has("Too few moves"));
+    g.units[0].moves = 2;
+    press((Input){.a = true});
+    CHECK(g.units[0].at.x == 22 && g.units[1].at.x == 21);
+}
+
 int main(void)
 {
     RUN(orders_fit_their_panel); RUN(upgrades_say_what_they_need); RUN(ranks_are_told);
@@ -1103,5 +1126,6 @@ int main(void)
     RUN(news_comes_two_lines_at_a_time); RUN(starts_ready_to_go); RUN(a_step_is_pointed_at_first); RUN(a_direction_with_a_counts_at_once); RUN(letting_go_of_a_diagonal_keeps_it); RUN(soldiers_keep_their_direction); RUN(a_walk_never_ends_in_a_fight); RUN(blocked_settler_keeps_the_cursor);
     RUN(a_siege_is_explained); RUN(b_lets_go_and_a_picks_up); RUN(a_founds_a_city); RUN(too_close_says_so); RUN(r_goes_to_the_next_settler);
     RUN(r_asks_to_end_the_turn); RUN(the_question_must_be_seen); RUN(the_question_says_who_is_left); RUN(start_ends_the_turn_once); RUN(boxed_in_says_so); RUN(too_few_moves_says_so); RUN(backing_off_is_not_a_step); RUN(no_affordable_step_means_end_turn);
+    RUN(a_plan_leads_past_our_own);
     return FINISH();
 }

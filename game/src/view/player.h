@@ -25,7 +25,7 @@ typedef enum {
 } Screen;
 
 // Where the chosen unit would go: the stick points, and A does it.
-typedef enum { AIM_NONE, AIM_GO, AIM_BOARD, AIM_LAND, AIM_ATTACK, AIM_FAR, AIM_PEACE, AIM_NO } AimKind;     // from AIM_FAR on it cannot
+typedef enum { AIM_NONE, AIM_GO, AIM_BOARD, AIM_LAND, AIM_ATTACK, AIM_FAR, AIM_PEACE, AIM_NO, AIM_PASS } AimKind;     // from AIM_FAR on it cannot; AIM_PASS: one of its own is there, so only past it
 typedef struct { uint8_t kind; Point at; } Aim;
 
 #define PLAN_STEPS 8

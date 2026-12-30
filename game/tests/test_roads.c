@@ -316,6 +316,46 @@ static void rivals_build_railroads(void)
     CHECK_MSG(tracks > 20 && tracks < 1200, "%d", tracks);
 }
 
+static void units_pass_through_their_own(void)
+{
+    world();
+    int a = put(U_HORSEMAN, 0, 20, 20), b = put(U_WARRIOR, 0, 21, 20);
+    Point over[] = {{21, 20}, {22, 20}};
+    CHECK(!unit_can_step(&g, a, over[0]) && unit_can_pass(&g, a, over[0]) && !unit_move(&g, a, 1, 0));
+    CHECK(!unit_cross(&g, a, over, 1) && g.units[a].at.x == 20);        // never to stay there
+    int moves = g.units[a].moves;
+    CHECK(unit_cross(&g, a, over, 2) && g.units[a].at.x == 22 && g.units[a].moves == moves - 2 && g.units[b].at.x == 21);
+    CHECK(unit_soldier_at(&g, over[0]) == b);
+    // Not without the moves to come out on the other side.
+    g.units[a].moves = 1;
+    CHECK(!unit_cross(&g, a, (Point[]){{21, 20}, {20, 20}}, 2) && g.units[a].at.x == 22 && g.units[a].moves == 1);
+    // Nor through anybody else, or onto a tile that is taken.
+    g.units[a].moves = 4;
+    put(U_WARRIOR, 0, 20, 20);
+    CHECK(!unit_cross(&g, a, (Point[]){{21, 20}, {20, 20}}, 2) && unit_cross(&g, a, (Point[]){{21, 20}, {20, 20}, {19, 20}}, 3));
+    g.units[a].moves = 4;
+    int foe = put(U_WARRIOR, 1, 19, 19);
+    CHECK(!unit_can_pass(&g, a, g.units[foe].at));
+}
+
+static void a_long_walk_goes_past_its_own(void)
+{
+    world();
+    int a = put(U_HORSEMAN, 0, 20, 20);
+    for (int y = 0; y < MAP_SIZE; y++) if (y != 20) g.tiles[y][21].terrain = g.tiles[y][22].terrain = T_MOUNTAIN;        // a pass, with soldiers in it
+    put(U_WARRIOR, 0, 21, 20); put(U_WARRIOR, 0, 22, 20);
+    unit_go(&g, a, (Point){25, 20});
+    CHECK_MSG(g.units[a].at.x == 24, "at %d", g.units[a].at.x);
+}
+
+static void workers_pass_workers(void)
+{
+    world();
+    int a = put(U_WORKER, 0, 20, 20);
+    put(U_WORKER, 0, 21, 20);
+    CHECK(unit_can_pass(&g, a, (Point){21, 20}) && unit_cross(&g, a, (Point[]){{21, 20}, {22, 20}}, 2));
+}
+
 int main(void)
 {
     RUN(railroads_go_four_times_as_far); RUN(every_other_track_is_only_a_road); RUN(enemies_only_find_a_road); RUN(tracks_take_steam_and_time);
@@ -323,5 +363,6 @@ int main(void)
     RUN(roads_double_the_way); RUN(one_road_tile_is_no_road); RUN(rivers_carry_like_roads); RUN(a_river_joins_cities); RUN(a_worker_lays_only_what_the_river_leaves); RUN(nobody_paves_a_river); RUN(streets_are_roads_for_their_owner); RUN(a_won_fight_still_ends_the_turn);
     RUN(the_way_uses_roads); RUN(cities_lay_no_roads); RUN(a_worker_joins_two_cities); RUN(no_road_to_an_island);
     RUN(a_road_across_enemies_is_given_up); RUN(automatic_workers_build_roads); RUN(rivals_build_roads);
+    RUN(units_pass_through_their_own); RUN(a_long_walk_goes_past_its_own); RUN(workers_pass_workers);
     return FINISH();
 }

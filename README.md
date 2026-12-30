@@ -94,8 +94,9 @@ With several players, the next one presses A when they are ready, on their own
 controller or on the first. Peace between two players needs a yes from both.
 
 Units only move when you press A, so a slip of the stick costs nothing. Point at an
-enemy to see your chances, then A attacks. Walk onto a galley to board it; point the
-galley at the shore and press A to land. Soldiers who win fights become veterans.
+enemy to see your chances, then A attacks. Land units can walk past your own
+people, but not stop on them. Walk onto a galley to board it; point the galley at
+the shore and press A to land. Soldiers who win fights become veterans.
 
 ## Build it
 

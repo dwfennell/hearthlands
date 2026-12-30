@@ -42,7 +42,7 @@ If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each pe
 
 | Button | What it does |
 |---|---|
-| **Stick** | Moves the cursor. With a unit, each push adds a step |
+| **Stick** | Moves the cursor. With a unit, each push adds a step. They can walk past your own people, but not stop on them |
 | **D‑pad** | Up and down: closer or further. Left and right: your cities |
 | **A** | Goes the way you pointed, or attacks. Otherwise selects, shows orders, or opens a city |
 | **B** | Takes back the last step, lets go, or goes back. Hold it to hurry your rivals |
