@@ -2,6 +2,7 @@
 
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "names.h"
 #include "../rules/combat.h"
@@ -25,7 +26,16 @@ LandMark land_mark(const Game *g, LandView v, int x, int y)
 {
     const Tile *t = &g->tiles[y][x];
     if (v.mode == LAND_CITY) return t->worked && !t->density && t->city == v.city ? MARK_WORKED : MARK_NONE;
-    return v.mode == LAND_WORK && land_needs_work(g, (Point){x, y}) ? MARK_TO_DO : MARK_NONE;
+    if (v.mode == LAND_WORK) return land_needs_work(g, (Point){x, y}) ? MARK_TO_DO : MARK_NONE;
+    if (v.mode != LAND_SETTLE) return MARK_NONE;
+    int away = abs(x - v.around.x) > abs(y - v.around.y) ? abs(x - v.around.x) : abs(y - v.around.y);
+    return away && away <= FIELD_RANGE && (t->seen >> g->now & 1) && !t->density ? MARK_GIVES : MARK_NONE;      // houses go where they stand
+}
+
+Yield land_dots(const Game *g, LandView v, Point at)
+{
+    const Tile *t = &g->tiles[at.y][at.x];
+    return v.mode == LAND_WORK ? improve_yield(g, g->now, t, false) : tile_yield(g, g->now, t);
 }
 
 int land_user(const Game *g, Point at)

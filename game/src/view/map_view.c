@@ -505,15 +505,13 @@ static void find_marked(const MapPicture *p, int row0, int row1, int col0, int c
         }
 }
 
-// Dots on marked land: green food, orange production, yellow trade. A city shows
-// what each tile brings in; a worker, what building there would add.
+// Dots on marked land: green food, orange production, yellow trade.
 static void draw_yields(const MapPicture *p)
 {
     if (!marked_count) return;
-    const Game *g = p->game;
     static const uint32_t COLORS[] = {PAL_FOOD, PAL_PRODUCTION, PAL_TRADE};
-    // A city marks many tiles, so its dots are small, each with only a shadow.
-    bool small = p->land.mode == LAND_CITY;
+    // A city or settlers mark many tiles, so those dots are small, each with only a shadow.
+    bool small = p->land.mode != LAND_WORK;
     int size = small ? 2 : 3, step = 4;
     rdpq_set_mode_fill(RGBA32(0, 0, 0, 255));
     for (int ink = 1; ink >= 0; ink--) {
@@ -521,8 +519,7 @@ static void draw_yields(const MapPicture *p)
             uint32_t c = ink ? PAL_INK : COLORS[kind];
             rdpq_set_fill_color(RGBA32(c >> 16 & 255, c >> 8 & 255, c & 255, 255));
             for (int m = 0; m < marked_count; m++) {
-                const Tile *t = &p->game->tiles[marked[m].at.y][marked[m].at.x];
-                Yield gives = p->land.mode == LAND_CITY ? tile_yield(g, g->now, t) : improve_yield(g, g->now, t, false);
+                Yield gives = land_dots(p->game, p->land, marked[m].at);
                 int amounts[] = {gives.food, gives.production, gives.trade}, all = amounts[0] + amounts[1] + amounts[2];
                 int left = marked[m].x + 16 - all * step / 2, top = marked[m].y + (small ? 8 : 7);
                 for (int k = 0; k < kind; k++) left += amounts[k] * step;

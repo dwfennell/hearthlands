@@ -1402,7 +1402,11 @@ void player_info(const Player *p, const Game *g, char *out, int size)
 
 LandView player_land(const Player *p, const Game *g)
 {
-    if (p->selected >= 0) return (LandView){.mode = g->units[p->selected].type == U_WORKER ? LAND_WORK : LAND_PLAIN};
+    if (p->selected >= 0) {
+        const Unit *u = &g->units[p->selected];
+        Aim aim = player_aim(p, g);
+        return (LandView){.mode = u->type == U_WORKER ? LAND_WORK : u->type == U_SETTLER ? LAND_SETTLE : LAND_PLAIN, .around = aim.kind ? aim.at : u->at};
+    }
     int city = p->screen == SCREEN_CITY ? p->city : -1;
     return city >= 0 ? (LandView){.mode = LAND_CITY, .city = city} : (LandView){0};
 }

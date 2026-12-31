@@ -545,6 +545,22 @@ static void a_worker_shows_where_to_build(void)
     CHECK(player_land(&p, &g).mode == LAND_PLAIN);
 }
 
+static void settlers_show_what_a_city_would_live_from(void)
+{
+    town();
+    p.selected = put(U_SETTLER, 0, 27, 20);
+    p.focus.cursor = (Point){27, 20};
+    LandView v = player_land(&p, &g);
+    CHECK(v.mode == LAND_SETTLE && count(v, MARK_GIVES) == 24 && land_mark(&g, v, 27, 20) == MARK_NONE);
+    CHECK(land_dots(&g, v, (Point){29, 20}).food == tile_yield(&g, 0, &g.tiles[20][29]).food);
+    press((Input){.dir = {1, 0}});                      // the dots go along to where they point
+    v = player_land(&p, &g);
+    Point to = player_aim(&p, &g).at;
+    CHECK(to.x != 27 && v.around.x == to.x && v.around.y == to.y);
+    g.tiles[to.y][to.x + 2].seen = 0;
+    CHECK(land_mark(&g, v, to.x + 2, to.y) == MARK_NONE);       // nothing given away about land nobody has seen
+}
+
 static void a_worker_among_houses_is_told_why(void)
 {
     p.selected = town();
@@ -916,7 +932,7 @@ int main(void)
     RUN(the_c_buttons_move_the_marker); RUN(rivals_go_up_and_wide);
     RUN(the_city_screen_says_what_comes_next); RUN(the_city_screen_fits); RUN(long_words_wrap); RUN(the_camera_makes_room_for_the_list); RUN(a_farm_is_all_that_worked_land_wants); RUN(joined_cities_trade); RUN(the_card_says_which_land_is_in_reach);
     RUN(workers_in_town_help); RUN(the_menu_offers_to_help); RUN(idle_workers_go_and_help);
-    RUN(nobody_is_sent_to_farm_the_middle); RUN(a_worker_among_houses_is_told_why);
+    RUN(nobody_is_sent_to_farm_the_middle); RUN(settlers_show_what_a_city_would_live_from); RUN(a_worker_among_houses_is_told_why);
     RUN(a_worker_on_worked_land_can_build); RUN(a_workers_orders_begin_with_the_land); RUN(land_takes_a_farm_or_a_trading_post); RUN(the_card_describes_the_land); RUN(the_card_names_the_city_that_works_it);
     RUN(the_card_shows_only_over_the_map); RUN(the_line_below_adds_to_the_card); RUN(research_is_never_a_mystery);
     RUN(a_new_split_shows_at_once); RUN(a_city_opens_in_its_place);
