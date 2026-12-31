@@ -39,7 +39,8 @@ enum {
     SPR_BORDER,                                     // 4 players x 16, by sides
     SPR_CURSOR = SPR_BORDER + MAX_PLAYERS * PATH_PIECES, SPR_CURSOR_HOLDING,
     SPR_MARK_WORKED, SPR_MARK_TO_DO, SPR_SHADE, SPR_PLUS = SPR_SHADE + 2, SPR_RISE,
-    SPR_GROUND_END,
+    SPR_WORKED,                                     // 16, by sides where the worked land ends
+    SPR_GROUND_END = SPR_WORKED + PATH_PIECES,
     SPR_SCAFFOLD = SPR_GROUND_END, SPR_RUINS, SPR_FARM, SPR_FISHERY, SPR_FORT, SPR_CASTLE, SPR_POST,
     SPR_FOREST, SPR_HILLS = SPR_FOREST + VARIANTS, SPR_MOUNTAIN = SPR_HILLS + VARIANTS,
     SPR_MINE = SPR_MOUNTAIN + 3, SPR_LUMBER = SPR_MINE + 2,
@@ -129,7 +130,7 @@ void map_view_init(void)
         {SPR_SCAFFOLD, "scaffold"}, {SPR_RUINS, "ruins"}, {SPR_FARM, "farm"}, {SPR_FISHERY, "fishery"}, {SPR_POST, "post"}, {SPR_FORT, "fort"}, {SPR_CASTLE, "castle"}, {SPR_CAMP, "camp"}, {SPR_VILLAGE, "village"}, {SPR_CLASH, "clash"}};
     static const struct { uint16_t sprite; uint8_t from, to; const char *name; } SET[] = {
         {SPR_OCEAN, 0, 4, "ocean"}, {SPR_GRASS, 0, 2, "grass"}, {SPR_PLAINS, 0, 2, "plains"}, {SPR_FIELD, 0, 2, "field"},
-        {SPR_SHORE, 1, 16, "shore"}, {SPR_RIVER, 0, 16, "river"}, {SPR_ROAD, 0, 16, "road"}, {SPR_RAIL, 0, 16, "rail"}, {SPR_FOG_EDGE, 1, 16, "fog_edge"},
+        {SPR_SHORE, 1, 16, "shore"}, {SPR_RIVER, 0, 16, "river"}, {SPR_ROAD, 0, 16, "road"}, {SPR_RAIL, 0, 16, "rail"}, {SPR_FOG_EDGE, 1, 16, "fog_edge"}, {SPR_WORKED, 1, 16, "worked"},
         {SPR_FOREST, 0, 4, "obj_forest"}, {SPR_HILLS, 0, 4, "obj_hills"}, {SPR_MOUNTAIN, 0, 3, "obj_mountain"},
         {SPR_MINE, 0, 2, "mine"}, {SPR_LUMBER, 0, 2, "lumber"}, {SPR_GOOD, 0, GOODS - 1, "good"}, {SPR_WONDER, 0, WONDERS, "wonder"}, {SPR_LAUNCH, 0, 2, "launch"}, {SPR_SMOKE, 0, 4, "smoke"}};
     for (unsigned i = 0; i < sizeof ONE / sizeof *ONE; i++) prepare(ONE[i].sprite, load(ONE[i].name), 0);
@@ -377,7 +378,10 @@ static void draw_bar(int x, int y, int left)
 static void draw_rank(int x, int y, Rank rank)
 {
     rdpq_set_fill_color(RGBA32(20, 18, 16, 255));
-    fill(x - 1, y - rank * 3, x + 6, y + 2);
+    int peak = y - rank * 3;                        // cut to the shape of the chevron, to hide less
+    fill(x + 1, peak, x + 4, peak + 1);
+    fill(x, peak + 1, x + 5, peak + 2);
+    fill(x - 1, peak + 2, x + 6, y + 2);
     rdpq_set_fill_color(RGBA32(PAL_CURSOR >> 16 & 255, PAL_CURSOR >> 8 & 255, PAL_CURSOR & 255, 255));
     for (int i = 0; i < (int)rank; i++) {
         int top = y - 1 - i * 3;
@@ -520,7 +524,7 @@ static void draw_yields(const MapPicture *p)
                 const Tile *t = &p->game->tiles[marked[m].at.y][marked[m].at.x];
                 Yield gives = p->land.mode == LAND_CITY ? tile_yield(g, g->now, t) : improve_yield(g, g->now, t, false);
                 int amounts[] = {gives.food, gives.production, gives.trade}, all = amounts[0] + amounts[1] + amounts[2];
-                int left = marked[m].x + 16 - all * step / 2, top = marked[m].y + 7;
+                int left = marked[m].x + 16 - all * step / 2, top = marked[m].y + (small ? 8 : 7);
                 for (int k = 0; k < kind; k++) left += amounts[k] * step;
                 if (!amounts[kind] || left < 1 || left + amounts[kind] * step > 319 || top < 1 || top > 235) continue;
                 if (ink && !small) { fill(left - 1, top - 1, left + amounts[kind] * step, top + 4); continue; }
@@ -537,6 +541,8 @@ static inline bool reached(const Game *g, int city, int x, int y)
     const City *c = &g->cities[city];
     return x >= c->low.x - FIELD_RANGE && x <= c->high.x + FIELD_RANGE && y >= c->low.y - FIELD_RANGE && y <= c->high.y + FIELD_RANGE && city_reaching(g, x, y) == city;
 }
+
+static bool works(const MapPicture *p, int x, int y) { return map_inside(x, y) && land_mark(p->game, p->land, x, y); }
 
 // The land a city works, over any trees and hills. On its own screen the land out of
 // its reach is dimmed, and marks show where the next houses go and where else they could.
@@ -558,11 +564,15 @@ static void draw_city_land(const MapPicture *p, int row0, int row1, int col0, in
                 if (chosen) next = count;
                 later[count].sprite = chosen ? SPR_MARK_TO_DO : t->density ? SPR_RISE : SPR_PLUS;
                 later[count].x = SCREEN_X;
-                later[count++].y = SCREEN_Y - (t->density && !chosen ? 8 : 0);
+                later[count++].y = SCREEN_Y - (t->density && !chosen ? 4 : 0);      // up on the roofs, but clear of the dots behind
             } else if (!land_mark(g, p->land, x, y) && !(t->density && t->city == city) && !reached(g, city, x, y)) add(shade, SCREEN_X, SCREEN_Y, false);
         }
     flush();
-    for (int i = 0; i < marked_count; i++) if (g->tiles[marked[i].at.y][marked[i].at.x].seen & eye) add(SPR_MARK_WORKED, marked[i].x, marked[i].y, false);
+    for (int i = 0; i < marked_count; i++) {
+        int x = marked[i].at.x, y = marked[i].at.y;
+        int ends = 15 ^ (works(p, x + 1, y) | works(p, x - 1, y) << 1 | works(p, x, y + 1) << 2 | works(p, x, y - 1) << 3);
+        if (ends && (g->tiles[y][x].seen & eye)) add(SPR_WORKED + ends, marked[i].x, marked[i].y, false);
+    }
     flush();
     for (int i = 0; i < count; i++) if (i != next) add(later[i].sprite, later[i].x, later[i].y, false);
     flush();
