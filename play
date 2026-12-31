@@ -16,6 +16,7 @@ settings="$root/game/build/ares-settings.bml"
 ares=/Applications/ares.app/Contents/MacOS/ares
 [ -x "$ares" ] || { echo "Ares is not installed: brew install --cask ares-emulator"; exit 1; }
 [ -f "$rom" ] || { echo "No ROM yet. Build it first: ./n64 make -C game"; exit 1; }
+[ -z "$(find "$root/game/src" "$root/game/assets" -type f -newer "$rom" 2>/dev/null | head -1)" ] || echo "This ROM is older than the source. For the latest: ./n64 make -C game"
 
 mkdir -p "$(dirname "$settings")"
 /usr/bin/python3 - "$HOME/Library/Application Support/ares/settings.bml" "$settings" <<'PY'
