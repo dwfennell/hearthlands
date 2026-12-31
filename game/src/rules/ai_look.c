@@ -112,6 +112,14 @@ static int site_worth(const Game *g, int x, int y, bool *tight)
     return total > 127 ? 127 : total;
 }
 
+// One more place where a city would fit, if it is not too near those found already.
+static void add_apart(Point *places, int *count, Point at, int spacing)
+{
+    if (*count == MAX_CITIES) return;
+    for (int i = 0; i < *count; i++) if (far(places[i], at) < spacing) return;
+    places[(*count)++] = at;
+}
+
 void ai_weigh_sites(const Game *g, int row)
 {
     if (row == 0) {
@@ -135,9 +143,7 @@ void ai_weigh_sites(const Game *g, int row)
                 continue;
             }
             ai.sites++;
-            bool apart = ai.rooms < MAX_CITIES;
-            for (int i = 0; i < ai.rooms && apart; i++) apart = far(ai.room[i], (Point){x, y}) >= SITE_SPACING;
-            if (apart) ai.room[ai.rooms++] = (Point){x, y};
+            add_apart(ai.room, &ai.rooms, (Point){x, y}, SITE_SPACING);
             if (worth > ai.best_site) ai.best_site = worth;
         }
 }

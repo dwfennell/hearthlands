@@ -100,12 +100,12 @@ static void workers_do_not_all_go_to_the_same_place(void)
     world();
     settle_at(0, 20, 20);
     crowd(0, 6);
-    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].worked = 0;
-    g.tiles[17][34] = g.tiles[29][34] = (Tile){.terrain = T_GRASS, .city = 0, .worked = 1};
-    int a = put(U_WORKER, 0, 34, 23), b = put(U_WORKER, 0, 35, 23);
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].improved = 1;
+    g.tiles[18][18] = g.tiles[22][18] = (Tile){.terrain = T_GRASS, .city = 0, .worked = 1};
+    int a = put(U_WORKER, 0, 17, 20), b = put(U_WORKER, 0, 16, 20);
     ai_worker(&g, a);
     ai_worker(&g, b);
-    CHECK((g.units[a].at.y - 23) * (g.units[b].at.y - 23) < 0);         // one up, one down
+    CHECK_MSG((g.units[a].at.y - 20) * (g.units[b].at.y - 20) < 0, "at %d,%d and %d,%d", g.units[a].at.x, g.units[a].at.y, g.units[b].at.x, g.units[b].at.y);      // one up, one down
 }
 
 // Settlers who set out together head for different places.
@@ -475,7 +475,7 @@ static int engines_for(bool strong)
     g.cities[city].buildings = 0xFFFF & ~(1 << B_LAUNCH);
     g.players[1].nature = OAKHOLDERS;
     g.players[1].techs = 1 << K_BRONZE | 1 << K_IRON | 1 << K_MATHEMATICS;
-    for (int i = 0; i < 3; i++) put(U_WORKER, 1, 11 + i, 21);
+    for (int i = 0; i < 16; i++) put(U_WORKER, 1, 4 + i, 24);
     for (int i = 0; i < 6; i++) put(i < 4 ? U_SWORDSMAN : U_CATAPULT, 1, 12 + i % 2, 20 - i / 2);       // a third of them shoot
     if (strong) { g.cities[theirs].buildings |= 1 << B_WALLS; unit_order(&g, put(U_PIKEMAN, 0, 30, 20), ORDER_FORTIFY); }
     unit_reveal(&g, 1, g.cities[theirs].center, 2);
@@ -616,14 +616,69 @@ static void gold_for_arms_is_kept(void)
         memset(ai.danger, 0, sizeof ai.danger); memset(ai.worry, 0, sizeof ai.worry);
         ai.saving = saving ? 400 : 0;
         ai_run_city(&g, city);
+        ai_buy(&g);
         CHECK_MSG((g.players[1].gold == 400) == saving, "saving %d, gold %d", saving, g.players[1].gold);
     }
     ai.saving = 0;
 }
 
+// A city that is about to need water gets an aqueduct, however much a bank would bring.
+static void cities_make_what_pays_back(void)
+{
+    world();
+    int city = settle_at(1, 20, 20);
+    City *c = &g.cities[city];
+    ai.player = 1; ai.threatened = -1; ai.wary = -1;
+    memset(ai.danger, 0, sizeof ai.danger); memset(ai.worry, 0, sizeof ai.worry);
+    g.players[1].nature = OAKHOLDERS;
+    g.players[1].techs = 1ull << K_POTTERY | 1ull << K_BANKING | 1ull << K_MATHEMATICS;
+    *c = (City){.owner = 1, .center = c->center, .low = c->low, .high = c->high, .tiles = c->tiles, .population = DRY_POPULATION, .food = 20, .production = 5, .trade = 50};
+    for (int i = 0; i < 3; i++) put(U_WORKER, 1, 25 + i, 25);
+    CHECK_MSG(ai_pick_item(&g, city, false) == ITEM_BUILDING(B_AQUEDUCT), "%s for a full city", item_name(ai_pick_item(&g, city, false)));
+    c->population = 5;
+    CHECK_MSG(ai_pick_item(&g, city, false) == ITEM_BUILDING(B_GRANARY), "%s for one that grows", item_name(ai_pick_item(&g, city, false)));
+    c->food = 0;
+    CHECK_MSG(ai_pick_item(&g, city, false) == ITEM_BUILDING(B_BANK), "%s for one that does not", item_name(ai_pick_item(&g, city, false)));
+}
+
+// The first city in the list does not get all the gold: it goes where it saves the most.
+static void gold_goes_where_it_saves_most(void)
+{
+    world();
+    int first = settle_at(1, 12, 20), second = settle_at(1, 30, 20);
+    ai.player = 1; ai.threatened = -1; ai.saving = 0;
+    memset(ai.danger, 0, sizeof ai.danger); memset(ai.worry, 0, sizeof ai.worry);
+    g.cities[first].item = ITEM_BUILDING(B_MONUMENT);
+    g.cities[second].item = ITEM_UNIT(U_SETTLER);
+    g.players[1].gold = 120;
+    ai_buy(&g);
+    CHECK(g.players[1].gold < 120 && city_buy_cost(&g, first) && !city_buy_cost(&g, second));
+}
+
+// Farms for the hungry; and where there is plenty, a mine that people would leave their grass for.
+static void workers_give_a_city_what_it_lacks(void)
+{
+    for (int hungry = 0; hungry < 2; hungry++) {
+        world();
+        int city = settle_at(0, 20, 20), farms = 0, mines = 0;
+        crowd(0, 4);
+        g.tiles[18][18] = g.tiles[18][19] = (Tile){.terrain = T_HILLS, .city = NO_CITY};
+        city_assign_workers(&g);
+        CHECK(!g.tiles[18][18].worked);
+        g.cities[city].food = hungry ? 0 : 6;
+        g.tiles[17][18].improved = 1;                 // where the worker stands
+        int w = put(U_WORKER, 0, 18, 17);
+        ai_worker(&g, w);
+        for (int i = 0; i < 3; i++) if (!g.units[w].order) { g.units[w].moves = 2; ai_worker(&g, w); }
+        int terrain = g.tiles[g.units[w].at.y][g.units[w].at.x].terrain;
+        farms += terrain == T_GRASS, mines += terrain == T_HILLS;
+        CHECK_MSG(g.units[w].order == ORDER_IMPROVE && (hungry ? farms : mines), "hungry %d: terrain %d", hungry, terrain);
+    }
+}
+
 int main(void)
 {
-    RUN(fears_are_not_passed_on); RUN(gold_for_arms_is_kept); RUN(rivals_answer_what_they_see); RUN(guards_in_danger_get_better_arms); RUN(arms_go_where_they_matter);
+    RUN(fears_are_not_passed_on); RUN(gold_for_arms_is_kept); RUN(cities_make_what_pays_back); RUN(gold_goes_where_it_saves_most); RUN(workers_give_a_city_what_it_lacks); RUN(rivals_answer_what_they_see); RUN(guards_in_danger_get_better_arms); RUN(arms_go_where_they_matter);
     RUN(engines_go_where_the_walls_are); RUN(a_fleet_is_answered_with_warships);
     RUN(riders_raid_a_city_that_is_too_strong); RUN(a_few_in_front_of_many_go_back);
     RUN(an_army_does_not_get_stuck_behind_itself);

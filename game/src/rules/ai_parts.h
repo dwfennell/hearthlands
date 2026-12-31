@@ -79,6 +79,7 @@ typedef struct {
     int round;                      // of the units: see Round
     Point forts[MAX_CITIES];                // where workers should build one, or a castle
     int fort_count;
+    int chores;                             // tiles that are worth improving
     PathField *seeking;                     // the field being worked out, a piece at a time
     PathField gather, board, dock, pickup, landing, shore;      // see ai_plan_sea
 } Ai;
@@ -132,6 +133,7 @@ bool ai_new_arms(Game *g, int unit);
 int ai_galleys_making(const Game *g, int player);
 bool ai_wants_tall(const Game *g, int city);
 void ai_run_city(Game *g, int city);
+void ai_buy(Game *g);
 
 // ai_land.c
 extern int16_t ai_foes[MAX_UNITS];
