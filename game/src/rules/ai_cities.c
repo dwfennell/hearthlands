@@ -265,7 +265,7 @@ static int building_gain(const Game *g, int city, int b)
     }
 }
 
-#define QUICKLY 84                  // for what pays for itself at once; one less for each turn that it takes
+#define QUICKLY 76                  // for what pays for itself at once; one less for each turn that it takes
 static int pays_back(const Game *g, int city, int b)
 {
     int gain = building_gain(g, city, b), worth = gain > 0 ? QUICKLY - city_item_cost(g, city, ITEM_BUILDING(b)) * 10 / gain : 0;
