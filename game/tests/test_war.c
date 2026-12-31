@@ -28,8 +28,24 @@ static void quiet_cities_send_their_guards(void)
     }
 }
 
+// Engines can empty a city but not take it, so whoever is near goes in, even from guard at home.
+static void somebody_walks_into_an_open_city(void)
+{
+    world();
+    settle_at(1, 14, 20);
+    int foe = settle_at(0, 20, 20);
+    settle_at(0, 34, 34);
+    crowd(foe, 6);
+    g.cities[foe].damage = HEALTH - 1;
+    put(U_SWORDSMAN, 1, 14, 20);
+    put(U_CATAPULT, 1, 18, 20);
+    for (int turn = 0; turn < 4 && g.cities[foe].owner == 0; turn++) one_turn(g.cities[foe].center);
+    CHECK(g.cities[foe].owner == 1);
+}
+
 int main(void)
 {
     RUN(quiet_cities_send_their_guards);
+    RUN(somebody_walks_into_an_open_city);
     return FINISH();
 }

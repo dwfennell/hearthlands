@@ -77,6 +77,8 @@ typedef struct {
     bool muster;                            // it gets ready for a war over the sea
     int travelers;                          // soldiers who are not on guard, ashore or afloat
     int round;                      // of the units: see Round
+    PathField doors;                        // to enemy cities where no soldier stands
+    int door_count;                         // how many there are, or -1 while nobody has looked
     Point forts[MAX_CITIES];                // where workers should build one, or a castle
     int fort_count;
     PathField *seeking;                     // the field being worked out, a piece at a time

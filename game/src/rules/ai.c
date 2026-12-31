@@ -112,6 +112,7 @@ void ai_start(Game *g, int player)
     ai.index = ai.steps = ai.taken_count = ai.searchers = 0;
     ai.seeking = NULL;
     ai.round = ROUND_BATTLE;
+    ai.door_count = -1;
 }
 
 int ai_phase(void) { return ai.phase; }
