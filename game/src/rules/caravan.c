@@ -110,6 +110,7 @@ int caravan_trips(const Game *g, int unit, Trip *out, int room)
     const Unit *u = &g->units[unit];
     int count = 0, turn = UNITS[U_CARAVAN].moves * PATH_MOVE;
     if (!is_caravan(u) || unit_aboard(g, unit)) return 0;
+    Trip best_help = {0};
     bool looked = false;                            // the way is only worth asking for if somewhere wants the caravan
     for (int i = 0; i < g->city_count; i++) {
         int gold = caravan_gold(g, unit, i), help = caravan_help(g, unit, i);
@@ -120,9 +121,17 @@ int caravan_trips(const Game *g, int unit, Trip *out, int room)
         int way = way_to(g, i, field);
         if (way == PATH_FAR && !sails) continue;
         Trip t = {.city = i, .turns = sails ? 0 : (way + turn - 1) / turn};
-        if (help && way != PATH_FAR) t.help = true, t.amount = help, count = insert(out, count, room, t);
+        if (help && way != PATH_FAR) {
+            t.help = true;
+            t.amount = help;
+            count = insert(out, count, room, t);
+            if (!best_help.help || trip_worth(t) > trip_worth(best_help)) best_help = t;
+        }
         if (gold) t.help = false, t.office = g->cities[i].owner != u->owner && !league_office(g, u->owner, i), t.amount = gold, count = insert(out, count, room, t);
     }
+    bool helps = false;
+    for (int i = 0; i < count; i++) helps |= out[i].help;
+    if (best_help.help && !helps && room > 1) out[count - 1] = best_help;       // a list always has one wonder to help
     return count;
 }
 
