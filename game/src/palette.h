@@ -75,6 +75,7 @@
 #define PAL_BANNER     0xD8412F
 #define PAL_SOFT       0xE8D9B0   // the second part of a line in a list
 #define PAL_FAINT      0xA29C90
+#define PAL_LOCKED     0xCEC7BA   // an idea that is still out of reach
 // The line of a list that is chosen, and its edge.
 #define PAL_CHOSEN     0x5A3A1A
 #define PAL_CHOSEN_LT  0xB07A2C

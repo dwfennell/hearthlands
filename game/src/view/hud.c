@@ -28,8 +28,8 @@
 #define BOTTOM_WORDS 221    // and the first of the two in the bottom one
 #define RGB(pal) RGBA32((pal) >> 16 & 255, (pal) >> 8 & 255, (pal) & 255, 255)
 
-enum { STYLE_PLAIN, STYLE_FAINT, STYLE_GOLD, STYLE_FOOD, STYLE_PRODUCTION, STYLE_TRADE, STYLE_INK, STYLE_SOFT };
-static const uint32_t STYLE[] = {PAL_SNOW, PAL_FAINT, PAL_CURSOR, PAL_FOOD, PAL_PRODUCTION, PAL_TRADE, PAL_INK, PAL_SOFT};
+enum { STYLE_PLAIN, STYLE_FAINT, STYLE_GOLD, STYLE_FOOD, STYLE_PRODUCTION, STYLE_TRADE, STYLE_INK, STYLE_SOFT, STYLE_LOCKED };
+static const uint32_t STYLE[] = {PAL_SNOW, PAL_FAINT, PAL_CURSOR, PAL_FOOD, PAL_PRODUCTION, PAL_TRADE, PAL_INK, PAL_SOFT, PAL_LOCKED};
 static const uint32_t TEAM[] = {PAL_TEAM0, PAL_TEAM1, PAL_TEAM2, PAL_TEAM3};
 static const uint32_t TEAM_DARK[] = {PAL_TEAM0_DK, PAL_TEAM1_DK, PAL_TEAM2_DK, PAL_TEAM3_DK};
 
@@ -434,7 +434,7 @@ static void draw_talk(const Menu *m, const Game *g, int player, bool letter)
         y += rows * LINE + 2;
     }
     if (m->note[0]) text(TALK_LEFT + 11, (y += LINE + 2) - 2, STYLE_PLAIN, m->note);
-    text(TALK_LEFT + 11, y + 13, STYLE_FAINT, m->foot);
+    text(TALK_LEFT + 11, y + 13, STYLE_GOLD, m->foot);
 }
 
 // --- The book that L opens: always the same size, with its tabs along the top ---
@@ -587,7 +587,7 @@ static void draw_menu(const Menu *m)
     if (top + MENU_ROWS < m->count) text(x1 - 12, y + (MENU_ROWS - 1) * LINE + 8, STYLE_FAINT, "v");
     y += rows * LINE;
     if (m->note[0]) text(x, (y += LINE + 3) - 2, STYLE_PLAIN, m->note);
-    text(x, y + 11, STYLE_FAINT, m->foot);
+    text(x, y + 11, STYLE_GOLD, m->foot);
 }
 
 // --- The tree of technologies ---
@@ -638,10 +638,10 @@ static void draw_tree(const Menu *m, const Game *g)
         if (x + TREE_BOX <= TREE_LEFT || x >= TREE_RIGHT) continue;
         bool known = tech_known(g, g->now, t), open = tech_available(g, g->now, t), now = g->players[g->now].researching == t;
         if (t == at) tree_fill(x - 2, y - 2, x + TREE_BOX + 2, y + 15, PAL_CURSOR);
-        else tree_fill(x - 1, y - 1, x + TREE_BOX + 1, y + 14, known || open ? PAL_STONE_DK : PAL_INK);
+        else tree_fill(x - 1, y - 1, x + TREE_BOX + 1, y + 14, known || open ? PAL_STONE_DK : PAL_FOG_LT);
         tree_fill(x, y, x + TREE_BOX, y + 13, now ? PAL_WOOD_DK : known ? PAL_FOREST_DK : open ? PAL_TEAM1_DK : PAL_INK);
         // A name that would run over the edge is left out; the box still shows there is more.
-        if (x >= TREE_LEFT && x + TREE_BOX <= TREE_RIGHT + 3) text(x + 3, y + 9, now ? STYLE_GOLD : known || open ? STYLE_PLAIN : STYLE_FAINT, TECHNOLOGIES[t].name);
+        if (x >= TREE_LEFT && x + TREE_BOX <= TREE_RIGHT + 3) text(x + 3, y + 9, now ? STYLE_GOLD : known || open ? STYLE_PLAIN : STYLE_LOCKED, TECHNOLOGIES[t].name);
     }
     TreeText words;
     tree_describe(&words, g, at);
@@ -660,7 +660,7 @@ static void draw_tree(const Menu *m, const Game *g)
             text(TREE_LEFT + 5 + inset * LETTER, y, i ? STYLE_PLAIN : STYLE_GOLD, line);
             rest += n + (rest[n] == ' ');
         }
-    text(TREE_LEFT + 5, 229, STYLE_FAINT, m->foot);
+    text(TREE_LEFT + 5, 229, STYLE_GOLD, m->foot);
 }
 
 // The land under the cursor, in the corner above the bottom bar. The colors are
@@ -746,7 +746,7 @@ static void draw_city(const Menu *m, const Game *g, int city, int made)
     for (int row = 0; row < 2 && *rest; row++) {
         int n = wrap_words(rest, CITY_LIST_WIDTH);
         snprintf(words, sizeof words, "%.*s", n, rest);
-        text(x, y += LINE, STYLE_FAINT, words);
+        text(x, y += LINE, STYLE_SOFT, words);
         rest += n + (rest[n] == ' ');
     }
 
