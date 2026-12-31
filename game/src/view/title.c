@@ -56,7 +56,7 @@ static void write_about(Title *t)
                                            [WORLD_ISLANDS] = {"Each people has an island. Learn to sail.", "Big islands, far apart. Learn to sail."},
                                            [WORLD_CONTINENTS] = {"Two lands. Some rivals live over the sea.", "Two wide lands, with a sea between them."}};
     static const uint8_t GRACE[] = GRACE_TURNS;
-    static const char *RIVALS[] = {"Rivals earn less than you.", "Rivals earn about as much as you.", "Rivals earn more than you."};
+    static const char *RIVALS[] = {"Rivals make many mistakes.", "Rivals make some mistakes.", "Rivals play their best."};
     Menu *m = &t->menu;
     int line = m->lines[m->at].value, seat = title_seat(t, m->at);
     m->about[0][0] = m->about[1][0] = 0;

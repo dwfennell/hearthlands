@@ -365,7 +365,7 @@ static int caravan_worth(const Game *g, int city)
         if (g->units[i].order == ORDER_SUPPLY) going++;
         else others++;
     }
-    bool league = tech_known(g, ai.player, LEAGUE_TECH) || g->turn > LATE_TURN || aims(g, ai.player, WAY_LEAGUE);
+    bool league = (tech_known(g, ai.player, LEAGUE_TECH) || g->turn > LATE_TURN || aims(g, ai.player, WAY_LEAGUE)) && !ai_forgets(g, ai.player, SLIP_PLAN, 0);
     int new_offices = 0;
     for (int i = 0; i < g->city_count; i++) {
         const City *o = &g->cities[i];
@@ -408,7 +408,7 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
     Stock have;
     take_stock(g, c->owner, &have);
 #define OFFER(item, score) do { int i_ = (item), s_ = (score); \
-    if (i_ != ITEM_NONE && city_can_make(g, city, i_)) { int t_ = city_turns_to_make(g, city, i_); s_ -= t_ > 30 ? 30 : t_; \
+    if (i_ != ITEM_NONE && city_can_make(g, city, i_)) { int t_ = city_turns_to_make(g, city, i_); s_ += ai_misjudges(g, c->owner, SLIP_ITEM, city * 256 + i_) - (t_ > 30 ? 30 : t_); \
         if (s_ > best_score) { best_score = s_; best = i_; } } } while (0)
 
     for (int b = 0; b < BUILDING_TYPES; b++) OFFER(ITEM_BUILDING(b), building_worth(g, city, b));
@@ -434,7 +434,7 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
         bool few = (habit(g, c->owner, BUILDS) || habit(g, c->owner, GROWS)) && cities >= (map_size > MAP_SIZE ? FEW_CITIES_LARGE : FEW_CITIES), room = ai.sites || (ai.far_sites && galleys);
         int fit = ai.rooms + ROOM_MORE + (ai.far_sites && galleys ? SETTLERS : 0), most = SETTLERS + (ai.sites && g->world != WORLD_ISLANDS ? cities / 3 : 0);
         room = room && !few;
-        if (room && settlers < (fit < most ? fit : most) && c->population >= SETTLER_CITY_MIN - 1 && !danger && !ai.worry[city])
+        if (room && settlers < (fit < most ? fit : most) && c->population >= SETTLER_CITY_MIN - 1 && !danger && !ai.worry[city] && !ai_forgets(g, c->owner, SLIP_SETTLE, city))
             OFFER(ITEM_UNIT(U_SETTLER), 78 + n->expand * 2 + (p->aim == WAY_LAND ? 8 : 0) + (cities < 3 ? 15 : 0));
         if (g->turn < 40 && !have.of[U_SCOUT]) OFFER(ITEM_UNIT(U_SCOUT), 45);
         if (!ai.guards[city]) OFFER(best_soldier(g, city, false, false), danger ? 140 : can_afford(g, c->owner) ? 70 : 20);
@@ -474,6 +474,7 @@ void ai_run_city(Game *g, int city)
     // Plans change when the enemy is at the gate.
     if (danger && !ai.guards[city] && !ITEM_IS_UNIT(c->item)) c->item = ITEM_NONE;
     if (c->item == ITEM_WEALTH) c->item = ITEM_NONE;        // think again each turn
+    if (c->item == ITEM_NONE && !danger && ai_forgets(g, c->owner, SLIP_ORDERS, city)) return;
     if (c->item == ITEM_NONE || !city_can_make(g, city, c->item)) c->item = ai_pick_item(g, city, true);
 }
 
@@ -503,6 +504,7 @@ static int hurry(const Game *g, int city)
 void ai_buy(Game *g)
 {
     const Player_State *p = &g->players[ai.player];
+    if (ai_forgets(g, ai.player, SLIP_GOLD, 0)) return;
     for (int best = 0; best != NO_CITY;) {
         int best_score = 0;
         best = NO_CITY;

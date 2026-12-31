@@ -347,13 +347,6 @@ bool wonder_spot(const Game *g, int wonder, Point *out)
 
 // --- Money ---
 
-int income_percent(const Game *g, int player)
-{
-    // Islands are a race to grow, where the same edge counts for more.
-    static const uint8_t RIVAL[WORLDS][3] = {{43, 58, 74}, ISLAND_INCOME, CONTINENT_INCOME};
-    return g->players[player].human ? 100 : RIVAL[g->world % WORLDS][g->difficulty % 3];
-}
-
 static int upkeep(const Game *g, int player)
 {
     int soldiers = 0, cities = 0, total = 0;
@@ -411,11 +404,10 @@ void player_count_income(Game *g, int player)
         science += learned * (100 + (city_has(c, B_LIBRARY) ? LIBRARY_PERCENT : 0) +
                               (city_has(c, B_UNIVERSITY) ? UNIVERSITY_PERCENT : 0) + (city_has(c, B_LAB) ? LAB_PERCENT : 0)) / 100;
     }
-    int percent = income_percent(g, player);
     gold = gold * (100 + (wonder_holder(g, W_BAZAAR) == player ? BAZAAR_PERCENT : 0) + government_percent(g, player, EFFECT_GOLD)) / 100;
     science = science * (100 + (wonder_holder(g, W_LIBRARY) == player ? GREAT_LIBRARY_PERCENT : 0) + government_percent(g, player, EFFECT_SCIENCE)) / 100;
-    p->gold_rate = gold / 100 * (percent + player_bonus(g, player, BONUS_GOLD)) / 100 - upkeep(g, player) + (percent ? league_income(g, player) : 0);
-    p->science_rate = (science + 50) / 100 * (percent + player_bonus(g, player, BONUS_SCIENCE)) / 100;
+    p->gold_rate = gold / 100 * (100 + player_bonus(g, player, BONUS_GOLD)) / 100 - upkeep(g, player) + league_income(g, player);
+    p->science_rate = (science + 50) / 100 * (100 + player_bonus(g, player, BONUS_SCIENCE)) / 100;
 }
 
 void player_take_turn(Game *g, int player)

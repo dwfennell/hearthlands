@@ -82,6 +82,7 @@ static void rivals_fill_a_large_land(void)
     int cities = 0;
     for (int seed = 1; seed <= 3; seed++) {
         begin(&g, seed, WORLD_LAND, MAP_LARGE);
+        g.difficulty = 2;
         g.players[0].human = 0;
         while (g.turn < 100 && !g.win_kind) game_end_turn(&g);
         cities += g.city_count;

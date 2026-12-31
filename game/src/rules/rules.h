@@ -163,12 +163,12 @@ typedef enum { BONUS_NONE, BONUS_ATTACK, BONUS_GOLD, BONUS_SETTLING, BONUS_PRODU
 typedef struct { const char *name; uint8_t bonus, amount; const char *good_at, *way; } PeopleInfo;       // way: how they play as rivals; see Habit
 extern const PeopleInfo PEOPLE[PEOPLES];
 #define PEOPLE_TABLE { \
-    [ASHFOLK]     = {"Ashfolk", BONUS_ATTACK, 15, "Soldiers attack harder", "Raids early, and burns houses"}, \
+    [ASHFOLK]     = {"Ashfolk", BONUS_ATTACK, 10, "Soldiers attack harder", "Raids early, and burns houses"}, \
     [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 15, "Cities earn more gold", "Would rather trade than fight"}, \
     [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 30, "Cities learn faster", "Races to learn everything"}, \
-    [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 8, "Cities make things faster", "A few tall cities, and wonders"}, \
+    [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 13, "Cities make things faster", "A few tall cities, and wonders"}, \
     [SUNFIELDERS] = {"Sunfielders", BONUS_SETTLING, 13, "Settlers and workers cost less", "Settles every open place"}, \
-    [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 35, "Soldiers defend harder", "Slow to anger, slow to forgive"}, \
+    [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 30, "Soldiers defend harder", "Slow to anger, slow to forgive"}, \
     [REEDFOLK]    = {"Reedfolk", BONUS_GROWTH, 15, "Cities need less food to grow", "A few big cities, all well fed"}, \
     [DUSKMARCH]   = {"Duskmarch", BONUS_ARMY, 20, "Soldiers cost less to make", "Waits, then takes from the weak"} }
 
@@ -280,12 +280,6 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 #define SACK_PEOPLE 2
 
 // Treaties.
-#ifndef ISLAND_INCOME
-#define ISLAND_INCOME {24, 44, 72}
-#endif
-#ifndef CONTINENT_INCOME
-#define CONTINENT_INCOME {42, 62, 76}
-#endif
 #ifndef TECH_SCORE
 #define TECH_SCORE 16               // points for each discovery; 2 a person, 1 a tile
 #endif
@@ -308,7 +302,7 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 // Percent of the land that wins, by world: the usual size, and large. It is harder to hold
 // much of a land that is wide, or that lies across the sea.
 #ifndef DOMINION_TABLE
-#define DOMINION_TABLE {[WORLD_LAND] = {62, 44}, [WORLD_ISLANDS] = {60, 46}, [WORLD_CONTINENTS] = {62, 46}}
+#define DOMINION_TABLE {[WORLD_LAND] = {56, 44}, [WORLD_ISLANDS] = {58, 46}, [WORLD_CONTINENTS] = {60, 46}}
 #endif
 #ifndef DOMINION_TURNS
 #define DOMINION_TURNS 5            // to hold it, in all
@@ -323,7 +317,10 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 #define LEAGUE_LEAST 5              // offices, however few cities there are
 #endif
 #ifndef LEAGUE_TURNS
-#define LEAGUE_TURNS 10
+#define LEAGUE_TURNS 12
+#endif
+#ifndef LEAGUE_FADES
+#define LEAGUE_FADES 4              // turns in which a war that keeps someone from leading takes one of those back
 #endif
 #define OFFICE_GOLD 2               // each turn, for whose it is
 #define OFFICE_HOST_GOLD 1          // and for whose city it is in

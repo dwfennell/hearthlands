@@ -2,6 +2,7 @@
 
 #include <string.h>
 #include "ai.h"
+#include "ai_parts.h"
 #include "league.h"
 #include "map.h"
 #include "players.h"
@@ -102,5 +103,5 @@ void aim_think(Game *g, int player)
 {
     Player_State *p = &g->players[player];
     p->aim %= WAYS;
-    if (g->turn >= AIM_FROM && (!p->aim || (g->turn + player) % AIM_EVERY == 0)) p->aim = aim_pick(g, player);
+    if (g->turn >= AIM_FROM && (!p->aim || (g->turn + player) % AIM_EVERY == 0)) p->aim = ai_forgets(g, player, SLIP_PLAN, 1) ? WAY_NONE : aim_pick(g, player);
 }

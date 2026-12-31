@@ -43,6 +43,7 @@ static void everyone_is_their_enemy(void)
 static void camps_send_raiders_once_the_peace_is_over(void)
 {
     world();
+    g.difficulty = 1;
     camp_at(20, 20);
     for (g.turn = 1; g.turn < 30; g.turn++) wild_moves();
     CHECK(raiders() == 1);

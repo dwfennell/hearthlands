@@ -618,7 +618,7 @@ bool city_can_make(const Game *g, int city, int item)
 
 int city_production(const Game *g, const City *c)
 {
-    int percent = income_percent(g, c->owner) + (city_has(c, B_WORKSHOP) ? WORKSHOP_PERCENT : 0) + (city_has(c, B_FACTORY) ? FACTORY_PERCENT : 0) +
+    int percent = 100 + (city_has(c, B_WORKSHOP) ? WORKSHOP_PERCENT : 0) + (city_has(c, B_FACTORY) ? FACTORY_PERCENT : 0) +
                   (city_has(c, B_POWER) ? POWER_PERCENT : 0) + player_bonus(g, c->owner, BONUS_PRODUCTION) +
                   government_percent(g, c->owner, EFFECT_PRODUCTION) +
                   (wonder_holder(g, W_FOUNDRY) == c->owner ? FOUNDRY_PERCENT : 0) + (wonder_holder(g, W_DAM) == c->owner ? DAM_PERCENT : 0);

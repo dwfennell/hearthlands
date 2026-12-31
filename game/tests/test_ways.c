@@ -32,7 +32,7 @@ static void peoples_have_their_own_ways(void)
 
 static void played_to(int turn)
 {
-    game_setup_with(&g, &(GameSetup){.seed = 5, .players = 4, .difficulty = 1, .people = {TIDEWARDENS, OAKHOLDERS, FROSTMERE, STONEKIN}});
+    game_setup_with(&g, &(GameSetup){.seed = 5, .players = 4, .difficulty = 2, .people = {TIDEWARDENS, OAKHOLDERS, FROSTMERE, STONEKIN}});
     g.players[0].human = 0;
     while (g.turn < turn && !g.win_kind) game_end_turn(&g);
 }

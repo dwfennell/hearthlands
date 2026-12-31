@@ -48,8 +48,8 @@ SummerCart64.
 - **Rivals worth playing against.** Eight peoples with different temperaments scout,
   settle, gather armies, lay siege, make peace and land troops from the sea. Each picks a way
   to win, builds what beats the armies it sees, and plays a siege through in its head before it
-  sets out. They win by playing well: even on Hard they get less than you would
-  from the same land.
+  sets out. They always earn what you would from
+  the same land: on Gentle and Fair they make mistakes, and on Hard they play their best.
   Each likes some peoples more than others: win them over with gifts, make an ally, pay off a
   threat or call its bluff. Stonekin bring many siege engines, Ashfolk ride in early, and the
   Duskmarch wait until they are strong, then come for the weakest. They go to war for a reason, say so
@@ -69,10 +69,10 @@ There are five ways to win:
 
 | Victory | How |
 |---|---|
-| Dominion | Hold enough of all the land: 62% of one land or of continents, 60% of islands, and 44%, 46% and 46% when they are large. Keep it for 5 more turns |
+| Dominion | Hold enough of all the land: 56% of one land, 58% of islands and 60% of continents, or 44%, 46% and 46% when they are large. Keep it for 5 more turns |
 | Conquest | Hold every people's first city, your own included |
 | Space race | Build a launch site and the three parts of a ship, then hold that city for the 10 turns it travels, while everyone comes to stop you |
-| Trade League | Learn Economics and keep trade offices open in half of all foreign cities for 10 turns. Caravans open them, and war shuts them |
+| Trade League | Learn Economics and keep trade offices open in half of all foreign cities for 12 turns. Caravans open them, and war shuts them |
 | Score | Have the best one at turn 200 |
 
 | | |

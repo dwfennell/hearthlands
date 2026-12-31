@@ -59,9 +59,17 @@ bool league_welcome(Game *g, int player, int city)
     return true;
 }
 
+static bool shut_by_war(const Game *g, int player)
+{
+    for (int i = 0; i < g->city_count; i++) if (g->cities[i].owner != player && league_office(g, player, i) && !league_open(g, player, i)) return true;
+    return false;
+}
+
 void league_take_turn(Game *g, int player)
 {
     Player_State *p = &g->players[player];
-    if (!league_leads(g, player) || p->league >= LEAGUE_TURNS) return;
+    bool leads = league_leads(g, player);
+    if (!leads && p->league && g->turn % LEAGUE_FADES == 0 && shut_by_war(g, player)) p->league--;
+    if (!leads || p->league >= LEAGUE_TURNS) return;
     if (!p->league++) event_add(g, (Event){.kind = EVENT_LEAGUE, .who = player, .other = NOBODY});
 }

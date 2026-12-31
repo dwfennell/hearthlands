@@ -105,6 +105,11 @@ static inline int center_defense(const Game *g, int city)
     return combat_defense_strength(g, U_SWORDSMAN, g->cities[city].center) / 100;
 }
 
+// ai_slips.c: what makes rivals easier below Hard
+typedef enum { SLIP_ITEM, SLIP_TECH, SLIP_GOLD, SLIP_WORK, SLIP_BATTLE, SLIP_SETTLE, SLIP_ORDERS, SLIP_PLAN, SLIPS } SlipKind;
+int ai_misjudges(const Game *g, int player, SlipKind kind, int about);     // how far off it rates a choice; 0 on Hard and for people
+bool ai_forgets(const Game *g, int player, SlipKind kind, int about);      // to think of it this turn
+
 // ai_look.c
 void ai_look_for_gathering(Game *g);
 void ai_look(const Game *g);

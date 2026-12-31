@@ -134,7 +134,12 @@ static bool charge_at(Game *g, int unit, Point at)
 // One battle at a time, and a step for each thought and each attack: after a fight they think again. False when all are done.
 bool ai_fight_together(Game *g)
 {
-    if (!ai.index) { find_battles(g); ai.index = 1; return true; }
+    if (!ai.index) {
+        find_battles(g);
+        if (ai_forgets(g, ai.player, SLIP_BATTLE, 0)) battles.count = 0;        // each for itself
+        ai.index = 1;
+        return true;
+    }
     if (battles.next >= 0) {
         if (!charge_at(g, battles.next, battles.place[battles.at])) battle_leave(battles.next);
         battles.next = -1;

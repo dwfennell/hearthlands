@@ -43,7 +43,7 @@ int ai_pick_tech(const Game *g, int player)
             total += worth; cost += tech_cost(g, n);
             if (tech_available(g, player, n) && score > first_score) first_score = score, first = n;
         }
-        int score = total * 1000 / (cost + TECH_PATIENCE);
+        int score = total * 1000 / (cost + TECH_PATIENCE) * (100 + ai_misjudges(g, player, SLIP_TECH, t)) / 100;
         if (t == goal) return first;
         if (score > best_score) { best_score = score; best = first; }
     }

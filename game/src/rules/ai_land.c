@@ -345,6 +345,7 @@ bool ai_work(Game *g, int unit)
         return false;
     }
     if (ai_go_on(g, unit)) return true;
+    if (ai_forgets(g, u->owner, SLIP_WORK, unit)) return false;
     enum { ROADS, LAND, FORTS };
     for (int job = ROADS; job <= FORTS; job++) {            // joining cities comes first
         if (job == LAND) {

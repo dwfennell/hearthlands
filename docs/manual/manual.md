@@ -36,7 +36,7 @@ Hold every capital, your own included: the first city of each people, with a sta
 Learn {LAUNCH_TECH} and build a Launch Site. Then any of your cities can make the three parts of a ship: the Engine ({ENGINE_TECH}), Guidance ({GUIDANCE_TECH}) and Life Support ({LIFE_TECH}). Each takes {PART_COST} production, and nothing can hurry it. With the third part the ship leaves, and you win when it arrives {SHIP_TURNS} turns later. Lose the city with the Launch Site before that, and it is all lost. Everyone hears how far you are, and all but your friends come to stop you.
 
 ## The Trade League
-Learn {LEAGUE_TECH}, and have open trade offices in half of all foreign cities, but at least {LEAGUE_LEAST}. Lead like that for {LEAGUE_TURNS} turns in all, and you win. A war shuts your offices in that people's cities until there is peace. After {LEAGUE_NEAR} turns others go to war for that. See *Caravans*.
+Learn {LEAGUE_TECH}, and have open trade offices in half of all foreign cities, but at least {LEAGUE_LEAST}. Lead for {LEAGUE_TURNS} turns in all, and you win. War shuts offices until there is peace. If that costs you the lead, you lose a turn of it every {LEAGUE_FADES}. After {LEAGUE_NEAR} turns others go to war for that. See *Caravans*.
 
 ## Score
 If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each person, 1 for each tile of land and {TECH_SCORE} for each technology.
@@ -86,7 +86,7 @@ Choose **New game**. Left and right change a line, and START begins.
 
 - **Players** and **Rivals**: up to four in all.
 - **You lead**: the card shows their leader and what they are good at. See *Peoples*.
-- **Difficulty**: Gentle, Fair or Hard. Rivals get less than you would from the same land: least on Gentle, most on Hard. None will attack you before turn {GRACE0} on Gentle, {GRACE1} on Fair and {GRACE2} on Hard.
+- **Difficulty**: Gentle, Fair or Hard. Rivals earn what you would. They blunder often on Gentle, less on Fair, never on Hard. None attack you before turn {GRACE0} on Gentle, {GRACE1} on Fair and {GRACE2} on Hard.
 - **World**: one land, two continents or islands, in the usual size or large.
 - **Map**: every number is a different world. Press A for a surprise.
 

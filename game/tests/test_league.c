@@ -136,6 +136,35 @@ static void others_act_before_it_is_too_late(void)
     CHECK_MSG(ai_accepts_peace(&g, 1, 0), "tired of the war, once nothing hangs on it");
 }
 
+// A war that keeps someone from leading wears their lead off, and then there can be peace again.
+static void a_lead_fades_while_a_war_shuts_offices(void)
+{
+    ready();
+    offices(LEAGUE_LEAST);
+    g.event_count = 0;
+    g.players[0].league = LEAGUE_NEAR + 1;
+    g.players[0].relation[1] = g.players[1].relation[0] = WAR;
+    g.players[0].since[1] = g.players[1].since[0] = 100;
+    for (int i = 0; i < LEAGUE_FADES - 1; i++) { g.turn = LEAGUE_FADES * 10 + 1 + i; league_take_turn(&g, 0); }
+    CHECK_MSG(g.players[0].league == LEAGUE_NEAR + 1, "too soon: %d", g.players[0].league);
+    g.turn++, league_take_turn(&g, 0);
+    CHECK_MSG(g.players[0].league == LEAGUE_NEAR && !ai_accepts_peace(&g, 1, 0), "%d", g.players[0].league);
+    for (int i = 0; i < LEAGUE_FADES; i++) g.turn++, league_take_turn(&g, 0);
+    CHECK_MSG(g.players[0].league == LEAGUE_NEAR - 1 && ai_accepts_peace(&g, 1, 0), "%d", g.players[0].league);
+    for (int i = 0; i < LEAGUE_FADES * 9; i++) g.turn++, league_take_turn(&g, 0);
+    CHECK(g.players[0].league == 0 && g.event_count == 0);
+}
+
+// Only a war does that, not an office too few.
+static void a_lead_stays_in_peace(void)
+{
+    ready();
+    offices(LEAGUE_LEAST - 1);
+    g.players[0].league = LEAGUE_NEAR;
+    for (int i = 0; i < LEAGUE_FADES * 2; i++) g.turn++, league_take_turn(&g, 0);
+    CHECK(g.players[0].league == LEAGUE_NEAR);
+}
+
 static void it_takes_economics(void)
 {
     ready();
@@ -226,6 +255,6 @@ static void saves_keep_offices(void)
 int main(void)
 {
     RUN(the_first_caravan_opens_an_office); RUN(offices_pay_both_sides_in_peace); RUN(two_caravans_are_not_promised_one_office); RUN(half_of_all_foreign_cities); RUN(keeping_them_long_enough_wins);
-    RUN(others_act_before_it_is_too_late); RUN(it_takes_economics); RUN(whoever_takes_a_city_shuts_its_offices); RUN(caravans_sail_between_ports); RUN(everyone_can_see_it_coming); RUN(saves_keep_offices);
+    RUN(others_act_before_it_is_too_late); RUN(a_lead_fades_while_a_war_shuts_offices); RUN(a_lead_stays_in_peace); RUN(it_takes_economics); RUN(whoever_takes_a_city_shuts_its_offices); RUN(caravans_sail_between_ports); RUN(everyone_can_see_it_coming); RUN(saves_keep_offices);
     return FINISH();
 }

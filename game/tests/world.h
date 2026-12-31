@@ -28,7 +28,7 @@ static inline void world(void)
     g.rng = 7;
     g.land = MAP_SIZE * MAP_SIZE;
     g.player_count = 2;
-    g.difficulty = 1;
+    g.difficulty = 2;                       // where rivals make no mistakes
     for (int p = 0; p < 2; p++)
         g.players[p] = (Player_State){.alive = 1, .human = p == 0, .researching = NO_TECH, .target_city = NO_CITY, .gold = 100};
     g.players[0].relation[1] = g.players[1].relation[0] = WAR;

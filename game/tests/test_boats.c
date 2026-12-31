@@ -363,17 +363,6 @@ static void an_army_gathers_before_it_sails(void)
     CHECK_MSG(far_off <= 1 && abs(g.units[b].at.y - 20) <= 5, "%d far away, the boat at %d,%d", far_off, g.units[b].at.x, g.units[b].at.y);
 }
 
-static void rivals_earn_less_among_islands(void)
-{
-    channel();
-    for (g.difficulty = 0; g.difficulty < 3; g.difficulty++) {
-        g.world = WORLD_LAND;
-        int land = income_percent(&g, 1);
-        g.world = WORLD_ISLANDS;
-        CHECK(income_percent(&g, 1) < land && income_percent(&g, 0) == 100);
-    }
-}
-
 static void a_loaded_galley_is_never_let_go_for_gold(void)
 {
     channel();
@@ -499,7 +488,7 @@ int main(void)
     RUN(galleons_take_over_from_galleys); RUN(warships_are_refitted_in_port); RUN(ironclads_rule_the_late_sea); RUN(rivals_use_the_new_boats);
     RUN(a_loaded_galley_is_never_let_go_for_gold); RUN(boarding_ends_standing_orders); RUN(a_long_walk_can_start_aboard);
     RUN(a_war_at_home_needs_no_boats); RUN(a_convoy_keeps_moving); RUN(warships_keep_off_the_landing); RUN(idle_guns_shell_the_coast); RUN(a_full_harbor_keeps_nobody_aboard); RUN(engines_abroad_get_company); RUN(a_small_army_needs_few_boats); RUN(an_army_gathers_before_it_sails);
-    RUN(rivals_earn_less_among_islands); RUN(half_of_them_share_each_continent);
+    RUN(half_of_them_share_each_continent);
     RUN(the_army_at_home_is_not_forgotten);
     RUN(boats_keep_to_the_sea); RUN(a_galley_carries_units_across); RUN(a_galley_has_room_for_four); RUN(passengers_go_down_with_the_boat);
     RUN(nobody_digs_or_settles_aboard); RUN(who_can_fight_whom); RUN(only_ports_make_boats); RUN(boats_go_a_long_way); RUN(every_island_world_is_fair); RUN(rivals_cross_the_sea);
