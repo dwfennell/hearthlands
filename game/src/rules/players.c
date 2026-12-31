@@ -227,6 +227,8 @@ void war_declare(Game *g, int a, int b, WarCause why)
 // Soldiers inside a city, or anyone on land, that they may no longer enter walk out to the nearest free land.
 void units_leave_shut_land(Game *g)
 {
+    static uint8_t land[MAP_MAX][MAP_MAX];              // which piece each tile is of, looked up when someone first has to walk out
+    bool looked = false;
     for (int i = 0; i < g->unit_count; i++) {
         Unit *u = &g->units[i];
         const Tile *here = &g->tiles[u->at.y][u->at.x];
@@ -236,14 +238,19 @@ void units_leave_shut_land(Game *g)
         bool shut = unit_shut_out(g, i, u->at);
         if (!shut && (owner == u->owner || at_war(g, owner, u->owner))) continue;
         Point out = u->at;
-        // Rings around it, until one has room.
-        for (int d = 1; d < map_size && out.x == u->at.x && out.y == u->at.y; d++)
-            for (int y = u->at.y - d; y <= u->at.y + d; y++)
-                for (int x = u->at.x - d; x <= u->at.x + d; x += abs(y - u->at.y) == d ? 1 : 2 * d) {
+        // Rings around it, until one has room: first on the same land, then anywhere.
+        if (!boat && !looked) map_regions(g, true, land), looked = true;
+        for (int d = 1; d < 2 * map_size && out.x == u->at.x && out.y == u->at.y; d++) {
+            bool near = d < map_size;
+            int r = near ? d : d - map_size + 1;
+            for (int y = u->at.y - r; y <= u->at.y + r; y++)
+                for (int x = u->at.x - r; x <= u->at.x + r; x += abs(y - u->at.y) == r ? 1 : 2 * r) {
                     Point to = {x, y};
-                    if ((out.x != u->at.x || out.y != u->at.y) || !map_inside(x, y) || g->tiles[y][x].density || (boat ? !g->tiles[y][x].sea : !unit_move_cost(g, to)) || unit_at(g, to) >= 0 || unit_shut_out(g, i, to)) continue;
+                    if ((out.x != u->at.x || out.y != u->at.y) || !map_inside(x, y) || (near && !boat && land[y][x] != land[u->at.y][u->at.x]) || g->tiles[y][x].density || (boat ? !g->tiles[y][x].sea : !unit_move_cost(g, to)) || unit_at(g, to) >= 0 || unit_shut_out(g, i, to)) continue;
                     out = to;
                 }
+        }
+        if (out.x == u->at.x && out.y == u->at.y) continue;                 // no room in the world
         if (shut) event_add(g, (Event){.kind = EVENT_SHUT_OUT, .who = land_holder(g, u->at.x, u->at.y), .other = u->owner, .what = u->type, .from = u->at, .at = out});
         for (int c = unit_cargo(g, i, -1), next; c >= 0; c = next) {
             next = unit_cargo(g, i, c);

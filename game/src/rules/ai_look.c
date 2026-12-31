@@ -75,7 +75,7 @@ void ai_look(const Game *g)
 // Which lands are its own. Before the first city, wherever its people stand.
 void ai_look_at_lands(const Game *g)
 {
-    map_regions(g, true, ai.region);
+    path_regions(g, ai.player, ai.region);
     memset(ai.home, 0, sizeof ai.home);
     ai.boats = 0;
     bool any = false;
@@ -115,7 +115,7 @@ static int site_worth(const Game *g, int x, int y, bool *tight)
 void ai_weigh_sites(const Game *g, int row)
 {
     if (row == 0) {
-        ai.best_site = ai.sites = ai.far_sites = ai.far_worth = 0;
+        ai.best_site = ai.sites = ai.rooms = ai.far_sites = ai.far_worth = 0;
         memset(ai.region_sites, 0, sizeof ai.region_sites);
     }
     int capital = player_capital(g, ai.player);
@@ -135,6 +135,9 @@ void ai_weigh_sites(const Game *g, int row)
                 continue;
             }
             ai.sites++;
+            bool apart = ai.rooms < MAX_CITIES;
+            for (int i = 0; i < ai.rooms && apart; i++) apart = far(ai.room[i], (Point){x, y}) >= SITE_SPACING;
+            if (apart) ai.room[ai.rooms++] = (Point){x, y};
             if (worth > ai.best_site) ai.best_site = worth;
         }
 }

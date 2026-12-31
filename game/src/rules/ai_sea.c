@@ -42,7 +42,7 @@ static int waters_off(const Game *g, bool (*fits)(const Game *, Point), Point *o
     return count;
 }
 
-static bool open_ground(const Game *g, Point p) { return !g->tiles[p.y][p.x].density && unit_soldier_at(g, p) < 0; }
+static bool open_ground(const Game *g, Point p) { return !g->tiles[p.y][p.x].density && unit_soldier_at(g, p) < 0 && path_open(g, ai.player, p.x, p.y); }
 static bool own_street(const Game *g, Point p) { const Tile *t = &g->tiles[p.y][p.x]; return t->density && mine(g, t->city); }
 static bool near_rally(const Game *g, Point p) { return ai.home[region_at(p)] && far(p, g->players[ai.player].rally) <= 3 && ai.gather[p.y][p.x] != PATH_FAR; }
 static bool near_far_site(const Game *g, Point p) { return region_at(p) == region_at(ai.far_site) && far(p, ai.far_site) <= 4 && open_ground(g, p); }

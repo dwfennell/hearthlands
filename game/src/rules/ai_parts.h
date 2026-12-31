@@ -44,6 +44,8 @@ typedef struct {
     int8_t site[MAP_MAX][MAP_MAX];        // worth as a city, or -1
     int8_t tight[MAP_MAX][MAP_MAX];       // the same for places too near another city to be a site
     int best_site, sites;
+    Point room[MAX_CITIES];                 // where cities would fit beside each other, of those sites
+    int rooms;
     PathField route;                        // to the target city, or to the rally point
     uint8_t post[MAX_UNITS];                // the city this unit guards, or NO_CITY
     uint8_t guards[MAX_CITIES];

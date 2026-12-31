@@ -14,7 +14,8 @@
 #define GROW_WORTH 15               // more for all that makes room for people
 #define WAIT_ARMY 10                // how much more it wants soldiers in peace
 #define TALL_ENOUGH 9
-#define SETTLERS 4                  // under way at once, at the least
+#define SETTLERS 4                  // under way at once, at the least, where there is land for them
+#define ROOM_MORE 2                 // than the cities that would fit well: some settle for less
 #define HOLD_WALLS 20
 #define FEW_CITIES 6                // enough for the builders, and more on a large map
 #define FEW_CITIES_LARGE 10
@@ -387,7 +388,8 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
         }
         bool room = ai.sites || (ai.far_sites && galleys);
         if ((habit(g, c->owner, BUILDS) || habit(g, c->owner, GROWS)) && cities >= (map_size > MAP_SIZE ? FEW_CITIES_LARGE : FEW_CITIES)) room = false;
-        if (room && settlers < SETTLERS + (ai.sites && g->world != WORLD_ISLANDS ? cities / 3 : 0) && c->population >= SETTLER_CITY_MIN - 1 && !danger)
+        int fit = ai.rooms + ROOM_MORE + (ai.far_sites && galleys ? SETTLERS : 0), most = SETTLERS + (ai.sites && g->world != WORLD_ISLANDS ? cities / 3 : 0);
+        if (room && settlers < (fit < most ? fit : most) && c->population >= SETTLER_CITY_MIN - 1 && !danger)
             OFFER(ITEM_UNIT(U_SETTLER), 78 + n->expand * 2 + (p->aim == WAY_LAND ? 8 : 0) + (cities < 3 ? 15 : 0));
         if (g->turn < 40 && !count_making(g, c->owner, ITEM_UNIT(U_SCOUT))) OFFER(ITEM_UNIT(U_SCOUT), 45);
         if (!ai.guards[city]) OFFER(best_soldier(g, city, false, false), danger ? 140 : can_afford(g, c->owner) ? 70 : 20);

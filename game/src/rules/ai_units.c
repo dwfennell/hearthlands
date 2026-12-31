@@ -105,7 +105,7 @@ static bool go_find(Game *g, int unit, bool camps, int range)
     for (int i = 0; i < find_count; i++) {
         Point at = finds[i];
         const Tile *t = &g->tiles[at.y][at.x];
-        if (far(from, at) > range || !(camps ? t->camp : t->hut) || !knows(g, ai.player, at)) continue;
+        if (far(from, at) > range || !(camps ? t->camp : t->hut) || !knows(g, ai.player, at) || !path_open(g, ai.player, at.x, at.y)) continue;
         int guard = camps ? unit_soldier_at(g, at) : -1;
         if (guard < 0 || UNITS[g->units[unit].type].attack > UNITS[g->units[guard].type].defense) goals[count++] = at;
     }

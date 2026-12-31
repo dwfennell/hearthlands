@@ -224,3 +224,43 @@ bool path_next(const Game *g, int unit, PathField field, Point *step)
         }
     return found;
 }
+
+// Gives every tile of this kind that hangs together with those listed from `first` on their number.
+static uint8_t piece[WIDE * WIDE];                  // its number, or a PIECE_ without one yet, or 0: nobody walks there
+static uint16_t numbered[MAP_MAX * MAP_MAX];
+enum { PIECE_CLOSED = 254, PIECE_OPEN = 255 };
+static int spread(int kind, int first, int count)
+{
+    static const int8_t AROUND[8] = {-WIDE - 1, -WIDE, -WIDE + 1, -1, 1, WIDE - 1, WIDE, WIDE + 1};
+    for (int i = first; i < count; i++)
+        for (int d = 0; d < 8; d++) {
+            int next = numbered[i] + AROUND[d];
+            if (piece[next] != kind) continue;
+            piece[next] = piece[numbered[i]];
+            numbered[count++] = next;
+        }
+    return count;
+}
+
+void path_regions(const Game *g, int player, uint8_t out[MAP_MAX][MAP_MAX])
+{
+    int count = 0, pieces = 0;
+    forget_costs(g, player, false);
+    memset(piece, 0, sizeof piece);
+    for (int y = 0; y < map_size; y++)
+        for (int x = 0; x < map_size; x++)
+            if (map_buildable(g, x, y)) piece[AT(x, y)] = look_up(g, false, AT(x, y)) ? PIECE_OPEN : PIECE_CLOSED;
+    for (int kind = PIECE_OPEN; kind >= PIECE_CLOSED; kind--) {
+        if (kind == PIECE_CLOSED) count = spread(kind, 0, count);
+        for (int y = 0; y < map_size; y++)
+            for (int x = 0; x < map_size; x++) {
+                int n = AT(x, y);
+                if (piece[n] != kind) continue;
+                piece[n] = pieces < PIECE_CLOSED - 1 ? ++pieces : 0;
+                if (!piece[n]) continue;
+                numbered[count] = n;
+                count = spread(kind, count, count + 1);
+            }
+    }
+    for (int y = 0; y < map_size; y++) memcpy(out[y], &piece[AT(0, y)], MAP_MAX);
+}

@@ -25,6 +25,9 @@ void path_crowded(Point at);
 // Or a little further at a time: path_away is then right for tiles no more than `moves` away.
 void path_reach(int moves);
 int  path_away(Point at);           // in half moves
+// Numbers each piece of land its units can walk around in from 1, like map_regions. Land that is
+// closed to them parts what lies on its two sides, and counts with one of the pieces beside it.
+void path_regions(const Game *g, int player, uint8_t out[MAP_MAX][MAP_MAX]);
 bool path_fast(const Game *g, int player, int x, int y);    // a road, a river, or its own streets
 bool path_rail(const Game *g, int player, int x, int y);    // a railroad that runs for this player
 bool path_open(const Game *g, int player, int x, int y);    // may its units stand there?
