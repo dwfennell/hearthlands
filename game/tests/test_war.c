@@ -56,10 +56,62 @@ static void an_army_finishes_what_is_before_it(void)
     CHECK_MSG(g.cities[before].owner == 1 || g.players[1].target_city == before, "it wants %d", g.players[1].target_city);
 }
 
+// Player 1 with an army of four at `x`, before a city of player 0 at 30,20 held by one of that kind.
+static int army_before(int x, int guard)
+{
+    world();
+    settle_at(1, 14, 20);
+    int foe = settle_at(0, 30, 20);
+    crowd(foe, 6);
+    unit_order(&g, put(guard, 0, 30, 20), ORDER_FORTIFY);
+    for (int i = 0; i < 2; i++) put(U_SWORDSMAN, 1, x, 19 + i);
+    for (int i = 0; i < 2; i++) put(U_CATAPULT, 1, x, 21 + i);
+    unit_reveal(&g, 1, (Point){30, 20}, 4);
+    units_see(&g);
+    unit_reveal(&g, 1, (Point){30, 20}, 4);
+    ai.player = 1;
+    ai_look_at_lands(&g);
+    memset(ai.post, NO_CITY, sizeof ai.post);
+    return foe;
+}
+
+static void the_look_ahead_makes_sense(void)
+{
+    int here = ai_ahead(&g, army_before(28, U_WARRIOR)), far = ai_ahead(&g, army_before(20, U_WARRIOR));
+    CHECK_MSG(here == 1, "from beside it: %d", here);
+    CHECK_MSG(far > 3, "from afar: %d", far);
+    int foe = army_before(28, U_RIFLEMAN), hard = ai_ahead(&g, foe);
+    CHECK_MSG(hard > here, "against rifles: %d", hard);
+    for (int i = 0; i < 2; i++) g.units[g.unit_count - 1 - i].active = false;           // without the engines
+    CHECK(!ai_ahead(&g, foe));
+    // Others who come to its help make it take longer, or fail.
+    foe = army_before(28, U_PIKEMAN);
+    int alone = ai_ahead(&g, foe);
+    for (int i = 0; i < 4; i++) put(U_SPEARMAN, 0, 32, 18 + i);
+    int helped = ai_ahead(&g, foe);
+    CHECK_MSG(alone && (!helped || helped > alone), "alone %d, helped %d", alone, helped);
+    // Nobody sees those.
+    for (int y = 0; y < map_size; y++) for (int x = 32; x < map_size; x++) g.tiles[y][x].visible = 0;
+    CHECK(ai_ahead(&g, foe) == alone);
+}
+
+// Soldiers who are nearer the city than the place where they gather go at once, when it would fall to them.
+static void it_marches_when_that_is_enough(void)
+{
+    for (int strong = 0; strong < 2; strong++) {
+        int foe = army_before(24, strong ? U_RIFLEMAN : U_SPEARMAN);
+        if (strong) for (int i = 0; i < 2; i++) g.units[g.unit_count - 1 - i].active = false;       // and no engines
+        one_turn(g.cities[foe].center);
+        CHECK_MSG((g.players[1].marching == 0) == strong, "strong %d, marching %d", strong, g.players[1].marching);
+    }
+}
+
 int main(void)
 {
     RUN(quiet_cities_send_their_guards);
     RUN(somebody_walks_into_an_open_city);
     RUN(an_army_finishes_what_is_before_it);
+    RUN(the_look_ahead_makes_sense);
+    RUN(it_marches_when_that_is_enough);
     return FINISH();
 }

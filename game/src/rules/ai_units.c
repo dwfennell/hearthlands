@@ -254,7 +254,7 @@ static bool raid_fields(Game *g, int unit, bool *moved)
 static bool go_in(Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
-    if (UNITS[u->type].range > 1 || ai.round != ROUND_MOVE || u->damage >= 5) return false;
+    if (UNITS[u->type].range > 1 || ai.round != ROUND_MOVE || u->damage >= 5 || gentle(g)) return false;
     if (ai.door_count < 0) {
         Point open[MAX_CITIES];
         ai.door_count = 0;

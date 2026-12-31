@@ -27,6 +27,8 @@
 static inline const Nature *nature_of(const Game *g, int player) { return &NATURE[g->players[player].nature % PEOPLES]; }
 static inline bool aims(const Game *g, int player, WinWay a) { return g->players[player].aim == a; }
 static inline bool habit(const Game *g, int player, Habit h) { return nature_of(g, player)->habit == h; }
+// On Gentle, rivals make war without the last of their cunning.
+static inline bool gentle(const Game *g) { return !g->difficulty; }
 static inline bool raids_early(const Game *g, int player) { return habit(g, player, RAIDS) && g->turn < RAID_UNTIL; }
 
 // Units move in rounds: those who shoot, so the others find the enemy hurt, and then the
@@ -118,6 +120,10 @@ bool ai_within_walking(const Game *g, int other);
 int ai_riches(const Game *g, int player);
 void ai_talk(Game *g);
 int ai_race_alarm(const Game *g, int other);               // 0, or how much they are to be stopped from winning
+
+// ai_ahead.c
+#define AHEAD 8                     // turns
+int ai_ahead(const Game *g, int city);
 
 // ai_plans.c
 bool ai_is_army(const Game *g, int unit);

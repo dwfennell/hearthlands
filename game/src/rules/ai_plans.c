@@ -242,7 +242,7 @@ void ai_set_out(Game *g)
     if (p->target_city == NO_CITY) { p->marching = 0; return; }
     // It counts the turns it has been on the way, to know when to give up.
     if (p->marching) p->marching = total * 3 < need || p->marching > MARCH_LONG + 10 ? 0 : p->marching + 1;
-    else if (gathered >= need) p->marching = 1;
+    else if (gathered >= need || (!gentle(g) && ai_ahead(g, p->target_city))) p->marching = 1;
     // Those in front wait for the others, just out of reach.
     int front = at_the_gates(g);
     ai.charge = p->marching && front * 100 >= need * FRONT_ENOUGH;
@@ -274,7 +274,7 @@ void ai_find_route(Game *g)
 static bool quiet_city(const Game *g, int city)
 {
     Point c = g->cities[city].center;
-    if (g->players[ai.player].stance != STANCE_ATTACK || ai.danger[c.y][c.x] || ai.worry[city] || city_has(&g->cities[city], B_LAUNCH)) return false;
+    if (gentle(g) || g->players[ai.player].stance != STANCE_ATTACK || ai.danger[c.y][c.x] || ai.worry[city] || city_has(&g->cities[city], B_LAUNCH)) return false;
     for (int i = 0; i < g->city_count; i++) if (!mine(g, i) && knows(g, ai.player, g->cities[i].center) && far(g->cities[i].center, c) <= QUIET) return false;
     return true;
 }
