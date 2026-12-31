@@ -2,14 +2,6 @@
 // It counts on neither luck nor cleverness, and knows only the enemies in sight.
 #include "ai_parts.h"
 
-#define OURS 16                     // most soldiers that are followed on each side, the soonest first
-#define THEIRS 10
-#define FIELD 6                     // tiles from which others come to help a city
-#define WHOLE (HEALTH * 10)         // wounds are counted in tenths
-#define TIRED 50                    // with this many, a soldier goes home
-#define TOWN_MENDS 20
-#define SOLDIER_MENDS 30
-
 typedef struct { int16_t unit, attack, defense; uint8_t type, when, hurt; } Man;     // strengths are in hundredths, before wounds
 
 static int join(Man *side, int count, int most, Man m)

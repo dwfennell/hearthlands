@@ -5,9 +5,6 @@
 #include "city.h"
 #include "wild.h"
 
-#define WARY_REACH 6                // tiles from a city where soldiers of others make it uneasy
-#define WARY_LEAST 16               // and how much attack strength that takes
-
 // Strangers' soldiers near its cities, even in peace. Those at home in their own towns do not count.
 void ai_look_for_gathering(Game *g)
 {

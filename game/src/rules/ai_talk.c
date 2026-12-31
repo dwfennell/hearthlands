@@ -6,18 +6,6 @@
 #include "space.h"
 #include "ties.h"
 
-#define LEAGUE_ALARM 40             // and whoever leads the Trade League
-#define RAID_WISH 48
-#define TRADE_PEACE 30
-#define SPREAD_WISH 15
-#define HOLD_PEACE 10
-#define GRUDGE 50
-#define GROW_PEACE 10
-#define WAIT_PEACE 20
-#define PREY_AT 150                 // percent of the other's strength
-#define PREY_WISH 35
-
-#define BORDER_TILES 8              // cities this close share a border
 // The least distance between two players' cities, among those `a` knows about.
 // shared: how many of the other's lie at the border, or NULL.
 static int gap_between(const Game *g, int a, int b, int *shared)
@@ -38,10 +26,8 @@ static int gap_between(const Game *g, int a, int b, int *shared)
     return best;
 }
 
-
 bool ai_is_capital(const Game *g, int city) { return player_capital(g, g->cities[city].name / 16) == city; }
 
-#define TOO_CLOSE 50                // to winning, for anyone to sell them peace or stay their friend
 // How close someone is to winning, 0 to 100. Rivals gang up on the leader.
 static int menace(const Game *g, int player)
 {
@@ -64,7 +50,6 @@ static bool offices_to_shut(const Game *g, int player, int other)
 }
 
 // Whoever has a launch site, or almost enough land, is about to win. The closer to that land, the more it matters.
-#define LAND_ALARM_FROM 85          // percent of what it takes
 int ai_race_alarm(const Game *g, int other)
 {
     if (space_city(g, other) >= 0 || dominion_holds(g, other)) return SHIP_ALARM;
@@ -81,7 +66,6 @@ static bool race_elsewhere(const Game *g, int player, int from)
 }
 
 // With a second capital in hand, a rival wants them all.
-#define AMBITION 40
 static int ambition(const Game *g, int player, int other)
 {
     if (player_capitals(g, player) < 2) return 0;
@@ -108,21 +92,13 @@ bool ai_within_walking(const Game *g, int other)
     return false;
 }
 
-// How far it goes for a war, in tiles: further for the greedy, and over the sea.
-#define WAR_REACH (map_size * 3 / 8)
-#define GREED_REACH (map_size * 5 / 8)
-#define SEA_REACH (map_size * 3 / 4)
 // Gold with nothing left to buy tempts a ruler to raise an army: 0 to 40.
-#define RICH_FROM 250
 int ai_riches(const Game *g, int player)
 {
     int over = (g->players[player].gold - RICH_FROM) / 15;
     return over < 0 ? 0 : over > 40 ? 40 : over;
 }
 
-#define FEELING_WISH 10              // how much less it wants a war for each step of its feelings
-#define RESTLESS_FROM 15            // turns of peace with everyone, after which it wants war more each turn with those it does not like
-#define RESTLESS_MOST 30
 static int restless(const Game *g, int player)
 {
     const Player_State *p = &g->players[player];
@@ -139,11 +115,7 @@ static int restless(const Game *g, int player)
 // How each plan changes the wish for war, how long it lasts, and the wish for soldiers.
 static const int8_t AIM_WAR[WAYS] = {[WAY_LAND] = 20, [WAY_CONQUEST] = 25, [WAY_SPACE] = -15, [WAY_LEAGUE] = -30};
 static const int8_t AIM_EAGER[WAYS] = {[WAY_LAND] = 10, [WAY_CONQUEST] = 20, [WAY_SPACE] = -15, [WAY_LEAGUE] = -30};
-#define SEA_TEMPER 60               // percent of a people's temper that shows in wars over the sea
 #define NO_WAR -1000                // not for any reason
-#define BORDER_WISH 5               // for each city of theirs at the border
-#define BORDER_MOST 5
-#define ROOM_WISH 20                // once there is nowhere left to settle
 // What it remembers for good. Its feelings fade; this does not.
 static int old_scores(const Game *g, int player, int about)
 {
@@ -193,11 +165,7 @@ static int wish_for_war(const Game *g, int other, WarCause *why)
 }
 
 // Wars over the sea take longer to get going.
-#define VAIN 30
-#define MAKE_UP 60                  // how much readier for peace while someone else builds a ship
-#define SEA_TIRED 75                 // percent, where 200 is as on land
 // How much more it would rather fight on than have peace; below 0 it wants peace.
-#define KEEP_SHUT 100               // no peace with someone it would let win
 static int peace_lacks(const Game *g, int player, int from)
 {
     const Player_State *p = &g->players[player];
@@ -220,10 +188,6 @@ bool ai_accepts_peace(const Game *g, int player, int from)
     return at_war(g, player, from) && g->players[player].since[from] >= PEACE_SOONEST && peace_lacks(g, player, from) < 0;
 }
 
-#define PRICE_LEAST 30
-#define PRICE_FRESH 5               // how much more it lacks for each turn before PEACE_SOONEST
-#define PRICE_TURNS 40              // the price of the first turn doubles in this many
-#define PRICE_MOST 9990
 int ai_peace_price(const Game *g, int player, int from)
 {
     if (!at_war(g, player, from)) return PEACE_NEVER;
@@ -236,8 +200,6 @@ int ai_peace_price(const Game *g, int player, int from)
     return price > PRICE_MOST ? PRICE_MOST : price;
 }
 
-#define JOIN_WISH 10                // how much it must want the war itself; alone it takes 60
-#define JOIN_READY 110              // percent of the enemy's strength that both friends need together
 JoinAnswer ai_joins_war(const Game *g, int player, int from, int against)
 {
     const Player_State *p = &g->players[player];
@@ -267,8 +229,6 @@ static int weakest_city(const Game *g, int other)
     return weakest;
 }
 
-#define EASY 20                     // most that adds to the wish for war, or takes from it
-#define EASY_AT 4
 // Could the army it has take a city of theirs that it knows? Strong walls everywhere put it off.
 static int easy_prey(const Game *g, int other, int army)
 {
@@ -283,8 +243,6 @@ static int easy_prey(const Game *g, int other, int army)
     return ease > EASY ? EASY : ease < -EASY ? -EASY : ease;
 }
 
-#define SEA_READY 90
-#define KEEP_UP_FROM 95             // percent of the neighbor's strength
 static void compare_armies(const Game *g)
 {
     int me = ai.player, mine_now = player_strength(g, me);
@@ -295,7 +253,6 @@ static void compare_armies(const Game *g)
 }
 
 // A ship has to be stopped, whatever other wars there are.
-#define STOP_READY 60               // percent of the builder's strength that is enough
 static void join_the_race(Game *g)
 {
     int me = ai.player;
@@ -328,9 +285,6 @@ static void keep_friends(Game *g)
 }
 
 // Raiders do not ask. Others would rather have gold than a war with a person, unless the world is at stake.
-#define STRONG_ENOUGH 25            // percent stronger than usual, to attack someone who said no
-#define ASK_WISH 45                 // it takes less than a war does
-#define ASK_READY 100               // percent of their strength
 static bool ask_for_gold(Game *g, int target)
 {
     const Player_State *p = &g->players[ai.player];

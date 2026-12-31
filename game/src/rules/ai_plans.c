@@ -6,12 +6,6 @@
 #include "city.h"
 #include "government.h"
 
-#define RAID_NEED 51
-#define OVERRUN 15                  // times a city's defense near it, and the army stays home
-#define CAPITAL_PRIZE 17            // how much more a capital is worth attacking
-
-#define AT_IT 20                    // how much more a city is worth attacking for an army that stands before it, and could take it
-#define FRONT_REACH 9
 // The strength of those who stand before a city.
 static int at_the_gates(const Game *g, int city, int reach)
 {
@@ -51,11 +45,6 @@ bool ai_is_army(const Game *g, int unit)
 }
 
 // What a government is worth each turn, in hundredths of a gold.
-#define FIGHT_WORTH 1               // for each soldier and percent
-#define WAR_WORTH 2                 // and more in a war
-#define MAKE_WORTH 14               // tenths of a gold for each production
-#define LEARN_WORTH 40              // tenths of a gold for each science, as it lasts
-#define LEARN_LEFT 8                // technologies still to learn: with fewer, science is worth less
 static int government_worth(const Game *g, int player, int government)
 {
     const GovernmentInfo *t = &GOVERNMENT[government];
@@ -70,8 +59,6 @@ static int government_worth(const Game *g, int player, int government)
            t->percent[EFFECT_FIGHT] * soldiers * fight - (unpaid > 0 ? unpaid * 100 : 0);
 }
 
-#define FAVOR 10                    // percent of all it makes and earns
-#define FAVOR_LATE 20
 // The ways each people likes to live, when little speaks against it: at first, and in the modern age.
 static const uint8_t FAVORITE[PEOPLES][2] = {
     [ASHFOLK] = {GOV_MONARCHY, GOV_FASCISM}, [TIDEWARDENS] = {GOV_REPUBLIC, GOV_DEMOCRACY}, [OAKHOLDERS] = {GOV_REPUBLIC, GOV_DEMOCRACY},
@@ -84,7 +71,6 @@ static int favor(const Game *g, int player, int government)
 }
 
 // Changes only for something clearly better, as it costs some turns of work.
-#define CHANGE_TURNS 25             // to earn back what the unrest costs
 static void choose_government(Game *g)
 {
     int me = ai.player, best = GOV_CHIEFDOM, most = 0, trade = 0, made = 0;
@@ -169,8 +155,6 @@ void ai_plan(Game *g)
     choose_government(g);
 }
 
-#define MARCH_WITH 150              // percent of a city's defense that it gathers before it goes
-#define FRONT_ENOUGH 62
 // An army that goes by sea sets out once it is aboard, or the boats are full.
 static void set_sail(Game *g)
 {
@@ -195,7 +179,6 @@ static void set_sail(Game *g)
     ai.charge = landed && at_the_gates(g, p->target_city, FRONT_REACH) * 100 >= center_defense(g, p->target_city) * MARCH_WITH / 100 * FRONT_ENOUGH;
 }
 
-#define FIELD_REACH 4               // tiles around the target where its soldiers count
 // Do those around the target have twice the strength of those in front, and more than the whole army? Then back to
 // the rally point, and together next time.
 static bool outnumbered(const Game *g, int front, int total)
@@ -258,7 +241,6 @@ void ai_find_route(Game *g)
     ai_seek(g, false, houses, count, 120, &ai.route);
 }
 
-#define QUIET 8                     // tiles without a stranger's city
 // In a war, cities that nobody is near can do without a guard: the army needs everyone.
 static bool quiet_city(const Game *g, int city)
 {

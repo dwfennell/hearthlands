@@ -141,7 +141,7 @@ village, a camp, a raider, a great person, a caravan, a wonder, the governments 
 
 | Where | What |
 |---|---|
-| `game/src/rules/` | The whole game: map, cities, units, combat, rivals (`ai*.c`, starting from `ai.c`) |
+| `game/src/rules/` | The whole game: map, cities, units, combat, rivals (`ai*.c`, starting from `ai.c`; the numbers they judge by are all in `ai_numbers.h`) |
 | `game/src/rules/rules.h` | The numbers worth tuning |
 | `game/src/view/` | What the player sees and does: menus, map drawing, saves |
 | `game/src/n64/`, `game/src/main.c` | The parts that talk to the console |

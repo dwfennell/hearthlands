@@ -19,8 +19,6 @@ bool ai_wants_ride(const Game *g, int unit)
     return !ai.home[here] && g->players[ai.player].stance != STANCE_ATTACK;
 }
 
-#define LANDING_RANGE 8             // moves from the target when going ashore
-
 // Sea tiles beside land that `fits`.
 static int waters_off(const Game *g, bool (*fits)(const Game *, Point), Point *out)
 {
@@ -73,7 +71,6 @@ static bool lone_passenger(const Game *g, Point p)
     return false;
 }
 
-#define BOATLOAD 3                  // soldiers worth a crossing, once the first wave has gone
 // The fields for boats and passengers, one in each step.
 void ai_plan_sea(const Game *g, int part)
 {
@@ -140,7 +137,6 @@ bool ai_ride(Game *g, int unit)
     return u->type != U_SETTLER && ai.gather[u->at.y][u->at.x] > 3 * PATH_MOVE && ai_walk(g, unit, ai.gather);
 }
 
-#define COVER_WORTH 8               // percent of cover that make up for half a move
 // Puts everyone ashore, each on the best tile it can reach. True if anyone is still aboard.
 static bool unload(Game *g, int boat, bool settling)
 {
@@ -186,9 +182,6 @@ static bool someone_closer(Point from, Point at, int count)
     }
     return false;
 }
-
-#define SCOUT_LOOK 4                 // moves further to look each time
-#define SCOUT_ALSO (2 * PATH_MOVE)   // places this much further may still be nearer by the way back
 
 // To the nearest of these places, or with `split` of those that no fellow is closer to. There are
 // often hundreds, so it looks from the explorer outward first, to leave out all that are far away.
@@ -277,8 +270,6 @@ bool ai_run_galley(Game *g, int unit)
     return u->moves;                                // out of the way of the next boat
 }
 
-#define CARRIER_STANDS 6            // tiles from the town that its planes strike
-#define STAND_OFF 2                 // moves that warships stay away from the landing, which is for the others
 static bool stand_off(Game *g, int unit, PathField field)
 {
     const Unit *u = &g->units[unit];
@@ -336,8 +327,6 @@ static bool run_carrier(Game *g, int unit)
 }
 
 // With nothing else to do in a war, guns go and shell the nearest town on a shore.
-#define RAID_FAR 56
-#define RAID_SPOTS 4                // places to shoot from that it looks at, for each town
 typedef enum { RAID_NONE, RAID_THERE, RAID_SAILED } Raid;
 static Raid raid_coast(Game *g, int unit, PathField field)
 {

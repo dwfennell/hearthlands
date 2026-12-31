@@ -5,11 +5,6 @@
 #include "battle.h"
 #include "wild.h"
 
-#define BATTLE_REACH 5              // moves from which someone may still join in
-#define PLACES 12                   // most battles in one turn
-#define TAKE_PRIZE 90               // for taking a city, and
-#define TRIES 1200                  // attacks worked out in one turn, and then everybody fights as they like
-
 static struct {
     Point place[PLACES];
     int prize[PLACES], count, at, tried;
@@ -97,9 +92,9 @@ static void gather_for(const Game *g, Point at, int prize)
 {
     const Player_State *p = &g->players[ai.player];
     int city = combat_center_at(g, at), room = 0;
-    int nerve = 45 + nature_of(g, ai.player)->war * 2;
+    int nerve = NERVE + nature_of(g, ai.player)->war * 2;
     if (ai.charge && city >= 0 && city == p->target_city) nerve += CHARGE_NERVE;
-    battle_begin(g, at, prize, 10000 / (nerve + 60));
+    battle_begin(g, at, prize, 10000 / (nerve + NERVE_MORE));
     for (int y = at.y - 1; y <= at.y + 1; y++)
         for (int x = at.x - 1; x <= at.x + 1; x++) room += map_buildable(g, x, y) && unit_soldier_at(g, (Point){x, y}) < 0;
     // Those who shoot, those who stand beside it, and those who have to walk there, as far as there is room.

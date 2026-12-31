@@ -6,11 +6,6 @@
 #include "city.h"
 #include "known.h"
 
-#define SITE_REACH 32               // moves that settlers would walk
-#define SITE_LOOK 5                 // and how many further they look each time
-#define SEARCHERS 6                 // most soldiers of one player that look for an enemy
-#define FRONT_WAIT 3
-
 static bool near_city(const Game *g, Point p, int range)
 {
     for (int i = 0; i < ai.taken_count; i++) if (far(ai.taken[i], p) < range) return true;
@@ -165,10 +160,10 @@ bool ai_find_attack(const Game *g, int unit, Point *out)
                     if (risk == HEALTH) continue;
                 }
             } else {
-                int nerve = 45 + nature_of(g, ai.player)->war * 2;
+                int nerve = NERVE + nature_of(g, ai.player)->war * 2;
                 // Together they wear a city down, even if the first of them fall.
                 if (ai.charge && in_city && t->city == g->players[ai.player].target_city) nerve += CHARGE_NERVE;
-                score = odds * prize - (100 - odds) * UNITS[u->type].cost * unit_men(u) * 100 / (nerve + 60);
+                score = odds * prize - (100 - odds) * UNITS[u->type].cost * unit_men(u) * 100 / (nerve + NERVE_MORE);
             }
             if (score > best) { best = score; *out = at; }
         }
@@ -201,8 +196,6 @@ static bool join_up(Game *g, int unit)
     return unit_join(g, unit);
 }
 
-#define MATES_REACH 4               // tiles an idle soldier walks to form a squad
-
 // Idle soldiers of a kind gather around the first of them. True while this one is still on its way.
 static bool find_mates(Game *g, int unit)
 {
@@ -222,7 +215,6 @@ static bool find_mates(Game *g, int unit)
     return ai_walk(g, unit, field);
 }
 
-#define RAID_LOOK 5                 // tiles from its middle
 // Riders sit down on the fields of a city that is too strong for now: nobody works there, and somebody may come out.
 static bool raid_fields(Game *g, int unit, bool *moved)
 {
@@ -246,7 +238,6 @@ static bool raid_fields(Game *g, int unit, bool *moved)
     return *moved || !field[g->units[unit].at.y][g->units[unit].at.x];
 }
 
-#define DOORS_REACH 8               // moves
 // Engines can empty a city, but somebody has to walk in before new soldiers come: whoever is near does,
 // even a guard whose own city is in no danger. They look once a turn, after the engines have shot.
 static bool go_in(Game *g, int unit)

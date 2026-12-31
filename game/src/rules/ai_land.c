@@ -103,9 +103,6 @@ static bool help_out(Game *g, int unit)
 
 // --- Forts ---
 
-#define FORT_REACH 12               // a city with strangers this near gets one
-#define FORT_LAND 4                 // and it stands no further away than this
-
 // A fort beside one of its own cities.
 bool ai_own_fort(const Game *g, Point p)
 {
@@ -165,15 +162,6 @@ bool ai_man_fort(Game *g, int unit)
 }
 
 // --- What improving a tile is worth ---
-
-#define WORTH_MAKE 5
-#define WORTH_TRADE 4
-#define WORTH_FOOD 4                // it makes the city grow,
-#define WORTH_FOOD_HUNGRY 8
-#define WORTH_FOOD_FULL 1           // unless it is as big as it may be
-#define WORK_FAR 3                  // what each tile of walking takes off
-#define WORK_AROUND 9               // the most that is added for more to do beside it
-#define WORK_REACH 40               // moves that it would walk
 
 static int food_worth(const Game *g, const City *c)
 {
@@ -285,7 +273,6 @@ static void claim(int unit, Point at)
     claims.list[i].unit = unit;
 }
 
-#define WORK_TRIES 3                // places it looks for a way to, before it gives up for this turn
 // Sets out for the tile that gains the most for the walk, as the crow flies: a search from the worker
 // to all of them would take much longer, and is seldom of another mind.
 static bool go_improve(Game *g, int unit)

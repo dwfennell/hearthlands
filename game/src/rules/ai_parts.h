@@ -2,6 +2,7 @@
 #pragma once
 #include <stdlib.h>
 #include "ai.h"
+#include "ai_numbers.h"
 #include "combat.h"
 #include "map.h"
 #include "path.h"
@@ -9,19 +10,7 @@
 #include "rules.h"
 #include "units.h"
 
-#define SITE_ROWS 6                 // rows of city sites weighed in one step
-#define SITE_SPACING 7              // rivals leave their cities room to spread
-#define TIGHT_SPACING 5             // what settlers make do with when nothing roomier is left
-#define SHIP_ALARM 107             // how much more a rival wants to fight whoever has a launch site, or is about to win by land
-#define UNIT_STEPS 8                // most actions for one unit in one turn
-#define NEAR 4                      // tiles that count as gathered
 #define NO_UNIT -1
-#define RAID_UNTIL 110
-#define MARCH_LONG 12               // turns on the way before it looks for another target
-#define FIRST_WAVE 2                // times the target's defense: an army fit to take it from the sea
-#define FINDS 256                   // most villages, camps or forts to keep in mind
-#define CHARGE_NERVE 135
-#define PLANE_HURT 6                // worse than this, a plane stays home until it is mended
 
 static inline const Nature *nature_of(const Game *g, int player) { return &NATURE[g->players[player].nature % PEOPLES]; }
 static inline bool aims(const Game *g, int player, WinWay a) { return g->players[player].aim == a; }
@@ -127,7 +116,6 @@ void ai_talk(Game *g);
 int ai_race_alarm(const Game *g, int other);               // 0, or how much they are to be stopped from winning
 
 // ai_ahead.c
-#define AHEAD 8                     // turns
 int ai_ahead(const Game *g, int city);
 
 // ai_plans.c

@@ -22,9 +22,6 @@ Nature NATURE[PEOPLES] = {
     [REEDFOLK] = {3, 6, 5, GROWS}, [DUSKMARCH] = {6, 8, 7, WAITS},
 };
 
-#define SEA_PLANS 6
-#define PATH_PIECE 600              // tiles of a search in one step
-
 // A wonder if one is under way there, or else learning. Captured ones have to be brought home.
 static bool do_great_things(Game *g, int unit)
 {

@@ -3,7 +3,6 @@
 
 static const int8_t AIM_ARMS[WAYS] = {[WAY_LAND] = 4, [WAY_CONQUEST] = 8, [WAY_SPACE] = 4, [WAY_LEAGUE] = 4};      // learning better ones: whoever falls behind is eaten
 
-#define PRIZE_PULL 45               // more for being the first
 int ai_pick_tech(const Game *g, int player)
 {
     // How much each helps in war, for growth and for learning.
