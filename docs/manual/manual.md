@@ -86,7 +86,7 @@ Choose **New game**. Left and right change a line, and START begins.
 
 - **Players** and **Rivals**: up to four in all.
 - **You lead**: the card shows their leader and what they are good at. See *Peoples*.
-- **Difficulty**: Gentle, Fair or Hard. Rivals earn less on Gentle and more on Hard. None will attack you before turn {GRACE0} on Gentle, {GRACE1} on Fair and {GRACE2} on Hard.
+- **Difficulty**: Gentle, Fair or Hard. Rivals get less than you would from the same land: least on Gentle, most on Hard. None will attack you before turn {GRACE0} on Gentle, {GRACE1} on Fair and {GRACE2} on Hard.
 - **World**: one land, two continents or islands, in the usual size or large.
 - **Map**: every number is a different world. Press A for a surprise.
 
