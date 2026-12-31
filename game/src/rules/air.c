@@ -43,7 +43,7 @@ AirTrip air_trip(const Game *g, int unit, Point to)
     if (!u->active || !unit_is_plane(u->type) || !map_inside(to.x, to.y) || !apart(u->at, to)) return AIR_NO;
     bool home = air_base(g, u->owner, to, &base);
     if (home && !apart(u->at, base)) return AIR_NO;
-    if (apart(u->at, home ? base : to) > UNITS[u->type].range) return AIR_FAR;
+    if (apart(u->at, home ? base : to) > unit_of(g, u)->range) return AIR_FAR;
     if (!u->moves) return AIR_TIRED;
     if (home) return air_count(g, base) < air_room(g, base) ? AIR_LAND : AIR_FULL;
     if (combat_can_attack(g, unit, to)) return AIR_STRIKE;
@@ -103,7 +103,7 @@ int air_danger(const Game *g, int unit, Point at)
     if (foe < 0 && !t->density) return 0;
     int guns = air_guns(g, foe >= 0 ? g->units[foe].owner : g->cities[t->city].owner, at, &shooter);
     if (!guns) return 0;
-    int hurt = guns * AIR_SHOT / (guns + UNITS[u->type].defense) + 1;
+    int hurt = guns * AIR_SHOT / (guns + unit_of(g, u)->defense) + 1;
     return u->damage + hurt < HEALTH ? hurt : HEALTH;
 }
 
@@ -112,7 +112,7 @@ void air_shot_back(Game *g, int unit, int player, Point at)
     int shooter, guns = air_guns(g, player, at, &shooter);
     Unit *u = &g->units[unit];
     if (!guns) return;
-    int hurt = (guns * AIR_SHOT * 10 / (guns + UNITS[u->type].defense) + (int)(rng_next(&g->rng) % 20)) / 10;
+    int hurt = (guns * AIR_SHOT * 10 / (guns + unit_of(g, u)->defense) + (int)(rng_next(&g->rng) % 20)) / 10;
     u->damage = u->damage + hurt > HEALTH ? HEALTH : u->damage + hurt;
     if (u->damage < HEALTH) return;
     event_add(g, (Event){.kind = EVENT_SHOT_DOWN, .who = player, .other = u->owner, .what = u->type, .foe = shooter >= 0 ? g->units[shooter].type : NOBODY, .from = u->at, .at = at});

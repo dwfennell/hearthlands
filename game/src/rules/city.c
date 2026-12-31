@@ -547,7 +547,7 @@ int city_turns_to_grow(const Game *g, const City *c)
 int city_item_cost(const Game *g, int city, int item)
 {
     if (ITEM_IS_UNIT(item)) {
-        int cost = UNITS[item - 1].cost, good = unit_needs(item - 1);
+        int cost = unit_info(g, g->cities[city].owner, item - 1)->cost, good = unit_needs(item - 1);
         if (item == ITEM_UNIT(U_SETTLER) || item == ITEM_UNIT(U_WORKER)) return cost * (100 - player_trait(g, g->cities[city].owner, PIONEERING)) / 100;
         if (unit_is_soldier(item - 1)) cost = cost * (100 - player_trait(g, g->cities[city].owner, DISCIPLINED)) / 100;
         return good && player_holds(g, g->cities[city].owner, good) ? cost * (100 - GOODS_SAVE) / 100 : cost;
@@ -559,9 +559,9 @@ int city_item_cost(const Game *g, int city, int item)
     return item == ITEM_BUILDING(B_FACTORY) && player_holds(g, g->cities[city].owner, GOOD_COAL) ? cost * (100 - GOODS_SAVE) / 100 : cost;
 }
 
-const char *item_name(int item)
+const char *item_name(const Game *g, int player, int item)
 {
-    if (ITEM_IS_UNIT(item)) return UNITS[item - 1].name;
+    if (ITEM_IS_UNIT(item)) return unit_info(g, player, item - 1)->name;
     if (ITEM_IS_WONDER(item)) return WONDERS_OF_THE_WORLD[WONDER_OF(item)].name;
     if (ITEM_IS_PART(item)) return SHIP[item - ITEM_PART(0)].name;
     return ITEM_IS_BUILDING(item) ? BUILDINGS[BUILDING_OF(item)].name : item == ITEM_WEALTH ? "Wealth" : "Nothing";
@@ -602,7 +602,7 @@ bool city_can_make(const Game *g, int city, int item)
     const City *c = &g->cities[city];
     if (item == ITEM_UNIT(U_GREAT)) return false;
     if (ITEM_IS_UNIT(item)) {
-        const UnitInfo *u = &UNITS[item - 1];
+        const UnitInfo *u = unit_info(g, c->owner, item - 1);
         // Old kinds drop off the list once something better replaces them.
         bool outdated = u->becomes != item - 1 && tech_known(g, c->owner, UNITS[u->becomes].tech);
         Point dock;

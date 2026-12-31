@@ -13,6 +13,7 @@
 #include "units.h"
 
 const UnitInfo UNITS[] = UNIT_TABLE;
+const OwnUnit OWN_UNIT[PEOPLES] = OWN_UNIT_TABLE;
 const BuildingInfo BUILDINGS[] = BUILDING_TABLE;
 const BuildingInfo WONDERS_OF_THE_WORLD[] = WONDER_TABLE;
 const BuildingInfo SHIP[] = SHIP_TABLE;
@@ -160,7 +161,7 @@ static void give_prize(Game *g, int player, Prize prize)
     if (prize.kind == PRIZE_GOLD) p->gold += prize.amount;
     if (prize.kind != PRIZE_UNIT) return;
     int city = player_capital(g, player);
-    if (city < 0 || !city_send_out(g, city, prize.amount)) p->gold += prize.amount == U_GREAT ? great_amount(g, GREAT_TRADE) : UNITS[prize.amount].cost;
+    if (city < 0 || !city_send_out(g, city, prize.amount)) p->gold += prize.amount == U_GREAT ? great_amount(g, GREAT_TRADE) : unit_info(g, player, prize.amount)->cost;
 }
 
 static void learn(Game *g, int player)
@@ -385,7 +386,7 @@ static void disband_one(Game *g, int player)
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
         if (!u->active || u->owner != player || unit_is_civilian(u->type) || unit_cargo_count(g, i)) continue;
-        if (worst < 0 || UNITS[u->type].cost * unit_men(u) < UNITS[g->units[worst].type].cost * unit_men(&g->units[worst])) worst = i;
+        if (worst < 0 || unit_of(g, u)->cost * unit_men(u) < unit_of(g, &g->units[worst])->cost * unit_men(&g->units[worst])) worst = i;
     }
     if (worst < 0) { sell_one(g, player); return; }
     unit_remove(g, worst);
@@ -462,7 +463,7 @@ int player_strength(const Game *g, int player)
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
         if (!u->active || u->owner != player || !unit_is_soldier(u->type)) continue;
-        total += (UNITS[u->type].attack + UNITS[u->type].defense) * unit_men(u) * (HEALTH - u->damage / 2);
+        total += (unit_of(g, u)->attack + unit_of(g, u)->defense) * unit_men(u) * (HEALTH - u->damage / 2);
     }
     return total / HEALTH;
 }

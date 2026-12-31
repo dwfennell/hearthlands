@@ -458,12 +458,12 @@ static int answer_to(int type, int count, int people)
 static void rivals_answer_what_they_see(void)
 {
     int plain = answer_to(U_SWORDSMAN, 6, OAKHOLDERS);
-    CHECK_MSG(plain == ITEM_UNIT(U_KNIGHT), "%s against swords", item_name(plain));
-    CHECK_MSG(answer_to(U_KNIGHT, 6, OAKHOLDERS) == ITEM_UNIT(U_PIKEMAN), "%s against knights", item_name(g.cities[0].item));
-    CHECK_MSG(answer_to(U_PIKEMAN, 8, OAKHOLDERS) == ITEM_UNIT(U_SWORDSMAN), "%s against pikes", item_name(g.cities[0].item));
+    CHECK_MSG(plain == ITEM_UNIT(U_KNIGHT), "%s against swords", item_name(&g, 0, plain));
+    CHECK_MSG(answer_to(U_KNIGHT, 6, OAKHOLDERS) == ITEM_UNIT(U_PIKEMAN), "%s against knights", item_name(&g, 0, g.cities[0].item));
+    CHECK_MSG(answer_to(U_PIKEMAN, 8, OAKHOLDERS) == ITEM_UNIT(U_SWORDSMAN), "%s against pikes", item_name(&g, 0, g.cities[0].item));
     CHECK(answer_to(U_HORSEMAN, 1, OAKHOLDERS) == plain);
     CHECK(answer_to(U_PIKEMAN, 1, OAKHOLDERS) == plain);
-    CHECK_MSG(answer_to(U_PIKEMAN, 8, ASHFOLK) == ITEM_UNIT(U_KNIGHT), "Ashfolk make %s", item_name(g.cities[0].item));     // they ride whatever comes
+    CHECK_MSG(answer_to(U_PIKEMAN, 8, ASHFOLK) == ITEM_UNIT(U_KNIGHT), "Ashfolk make %s", item_name(&g, 0, g.cities[0].item));     // they ride whatever comes
 }
 
 // More engines for a siege of a city that is held well than for one that is nearly open.
@@ -489,7 +489,7 @@ static int engines_for(bool strong)
 static void engines_go_where_the_walls_are(void)
 {
     int strong = engines_for(true), open = engines_for(false);
-    CHECK_MSG(strong == ITEM_UNIT(U_CATAPULT) && open == ITEM_UNIT(U_SWORDSMAN), "%s for a strong city, %s for an open one", item_name(strong), item_name(open));
+    CHECK_MSG(strong == ITEM_UNIT(U_CATAPULT) && open == ITEM_UNIT(U_SWORDSMAN), "%s for a strong city, %s for an open one", item_name(&g, 0, strong), item_name(&g, 0, open));
 }
 
 // One warship is no answer to a fleet.
@@ -517,7 +517,7 @@ static int item_with_boats(int boats)
 static void a_fleet_is_answered_with_warships(void)
 {
     int one = item_with_boats(1), many = item_with_boats(4);
-    CHECK_MSG(one != ITEM_UNIT(U_WAR_GALLEY) && many == ITEM_UNIT(U_WAR_GALLEY), "%s for one boat, %s for four", item_name(one), item_name(many));
+    CHECK_MSG(one != ITEM_UNIT(U_WAR_GALLEY) && many == ITEM_UNIT(U_WAR_GALLEY), "%s for one boat, %s for four", item_name(&g, 0, one), item_name(&g, 0, many));
 }
 
 // A guard with the enemy at the gate gets the arms its people know how to make.
@@ -636,11 +636,11 @@ static void cities_make_what_pays_back(void)
     g.players[1].techs = 1ull << K_POTTERY | 1ull << K_BANKING | 1ull << K_MATHEMATICS;
     *c = (City){.owner = 1, .center = c->center, .low = c->low, .high = c->high, .tiles = c->tiles, .population = DRY_POPULATION, .food = 20, .production = 5, .trade = 50};
     for (int i = 0; i < 3; i++) put(U_WORKER, 1, 25 + i, 25);
-    CHECK_MSG(ai_pick_item(&g, city, false) == ITEM_BUILDING(B_AQUEDUCT), "%s for a full city", item_name(ai_pick_item(&g, city, false)));
+    CHECK_MSG(ai_pick_item(&g, city, false) == ITEM_BUILDING(B_AQUEDUCT), "%s for a full city", item_name(&g, 0, ai_pick_item(&g, city, false)));
     c->population = 5;
-    CHECK_MSG(ai_pick_item(&g, city, false) == ITEM_BUILDING(B_GRANARY), "%s for one that grows", item_name(ai_pick_item(&g, city, false)));
+    CHECK_MSG(ai_pick_item(&g, city, false) == ITEM_BUILDING(B_GRANARY), "%s for one that grows", item_name(&g, 0, ai_pick_item(&g, city, false)));
     c->food = 0;
-    CHECK_MSG(ai_pick_item(&g, city, false) == ITEM_BUILDING(B_BANK), "%s for one that does not", item_name(ai_pick_item(&g, city, false)));
+    CHECK_MSG(ai_pick_item(&g, city, false) == ITEM_BUILDING(B_BANK), "%s for one that does not", item_name(&g, 0, ai_pick_item(&g, city, false)));
 }
 
 // The first city in the list does not get all the gold: it goes where it saves the most.

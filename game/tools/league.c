@@ -109,7 +109,7 @@ int main(int argc, char **argv)
     printf("\nsea, each game: %.1f captures from the sea  %.1f cities founded abroad  %.1f pairs met  %.1f boats sunk", (double)by_sea / games, (double)abroad / games, (double)met / games, (double)sunk / games);
     printf("\nmade each game:");
     for (int i = 1; i < ITEM_COUNT; i++) if (i != ITEM_WEALTH && (i >= 32 || i <= UNIT_TYPES)) {
-        const char *name = item_name(i);
+        const char *name = item_name(&g, WILD, i);
         printf("  %s %.1f", name, (double)made[i] / games);
         if (ITEM_IS_UNIT(i) && fought_by[i - 1]) printf("(%ld%%)", 100 * won_by[i - 1] / fought_by[i - 1]);
     }

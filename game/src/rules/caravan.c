@@ -29,6 +29,7 @@ int caravan_pays(const Game *g, int player, int home, int city)
     }
     if (distance > TRADE_FAR) distance = TRADE_FAR;
     int gold = (TRADE_BASE + distance * TRADE_STEP) * (100 + (abroad ? TRADE_ABROAD : 0)) / 100 * (wonder_holder(g, W_EXHIBITION) == player ? FAIR_TIMES : 1);
+    gold = gold * (100 + unit_more(g, player, U_CARAVAN)) / 100;
     return abroad && league_office(g, player, city) ? gold * OFFICE_AGAIN / 100 : gold;
 }
 
@@ -121,7 +122,7 @@ int caravan_trips(const Game *g, int unit, Trip *out, int room)
 {
     static PathField field;
     const Unit *u = &g->units[unit];
-    int count = 0, turn = UNITS[U_CARAVAN].moves * PATH_MOVE;
+    int count = 0, turn = unit_of(g, u)->moves * PATH_MOVE;
     if (!is_caravan(u) || unit_aboard(g, unit)) return 0;
     uint64_t to_come = offices_to_come(g, unit);
     Trip best_help = {0};

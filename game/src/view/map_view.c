@@ -510,8 +510,8 @@ static void draw_yields(const MapPicture *p)
 {
     if (!marked_count) return;
     static const uint32_t COLORS[] = {PAL_FOOD, PAL_PRODUCTION, PAL_TRADE};
-    // A city or settlers mark many tiles, so those dots are small, each with only a shadow.
-    bool small = p->land.mode != LAND_WORK;
+    // A city marks many tiles, so its dots are small, each with only a shadow.
+    bool small = p->land.mode == LAND_CITY;
     int size = small ? 2 : 3, step = 4;
     rdpq_set_mode_fill(RGBA32(0, 0, 0, 255));
     for (int ink = 1; ink >= 0; ink--) {

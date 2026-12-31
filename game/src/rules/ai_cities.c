@@ -22,7 +22,7 @@ static bool may_face(const Game *g, int other)
 // What it sees of them, weighed once a turn for every type of soldier it could answer with.
 void ai_weigh_foes(const Game *g)
 {
-    int men[UNIT_TYPES] = {0}, attack = 0, defense = 0, guns = 0, all = 0, riders = 0;
+    int men[UNIT_TYPES] = {0}, hits[UNIT_TYPES] = {0}, holds[UNIT_TYPES] = {0}, attack = 0, defense = 0, guns = 0, all = 0, riders = 0;
     ai.foe_boats = ai.foe_planes = 0;
     for (int o = 0; o < SEATS; o++) {
         if (o == ai.player || !may_face(g, o)) continue;
@@ -30,22 +30,25 @@ void ai_weigh_foes(const Game *g)
         for (int t = U_WARRIOR; t < UNIT_TYPES; t++) {
             if (unit_is_boat(t)) ai.foe_boats += ai.seen_men[o][t];
             else if (unit_is_plane(t)) ai.foe_planes += ai.seen_men[o][t];
-            else men[t] += ai.seen_men[o][t];
+            else if (ai.seen_men[o][t]) {
+                const UnitInfo *kind = unit_info(g, o, t);
+                men[t] += ai.seen_men[o][t], hits[t] += ai.seen_men[o][t] * kind->attack, holds[t] += ai.seen_men[o][t] * kind->defense;
+            }
         }
     }
     int kinds[UNIT_TYPES], count = 0;
     for (int t = 0; t < UNIT_TYPES; t++) {
         if (!men[t]) continue;
         kinds[count++] = t;
-        all += men[t], attack += men[t] * UNITS[t].attack, defense += men[t] * UNITS[t].defense;
-        if (combat_against(t, U_SPEARMAN)) riders += men[t] * UNITS[t].attack;
+        all += men[t], attack += hits[t], defense += holds[t];
+        if (combat_against(t, U_SPEARMAN)) riders += hits[t];
     }
     for (int u = 0; u < UNIT_TYPES; u++) {
         int held = 0, met = 0;
         for (int i = 0; i < count; i++) {
             int t = kinds[i];
-            held += men[t] * UNITS[t].attack * combat_against(t, u);
-            met += men[t] * UNITS[t].defense * combat_against(u, t);
+            held += hits[t] * combat_against(t, u);
+            met += holds[t] * combat_against(u, t);
         }
         ai.held_more[u] = held / (attack + FEW_SEEN);
         ai.met_more[u] = met / (defense + FEW_SEEN);
@@ -60,7 +63,7 @@ static int best_soldier(const Game *g, int city, bool attack, bool siege)
     int best = ITEM_NONE, best_score = 0;
     for (int u = U_WARRIOR; u < UNIT_TYPES; u++) {
         if (!unit_is_soldier(u) || !city_can_make(g, city, ITEM_UNIT(u))) continue;
-        const UnitInfo *t = &UNITS[u];
+        const UnitInfo *t = unit_info(g, g->cities[city].owner, u);
         bool shoots = t->range > 1;
         if (siege != shoots) continue;
         int holds = t->defense, takes = t->attack;
@@ -81,7 +84,7 @@ static int guns_wanted(const Game *g, int player)
     int share = habit(g, player, INDUSTRIOUS) ? GUNS_BUILDS : habit(g, player, FIERCE) ? GUNS_RAIDS : GUNS;
     if (p->target_city == NO_CITY || p->stance != STANCE_ATTACK) return share;
     int best = 1, defense = center_defense(g, p->target_city);
-    for (int u = U_WARRIOR; u < UNIT_TYPES; u++) if (unit_is_soldier(u) && UNITS[u].range < 2 && UNITS[u].attack > best && tech_known(g, player, UNITS[u].tech)) best = UNITS[u].attack;
+    for (int u = U_WARRIOR; u < UNIT_TYPES; u++) if (unit_is_soldier(u) && UNITS[u].range < 2 && unit_info(g, player, u)->attack > best && tech_known(g, player, UNITS[u].tech)) best = unit_info(g, player, u)->attack;
     return share + (defense * 100 > best * HARD_CITY ? GUNS_SHIFT : defense * 100 < best * SOFT_CITY ? -GUNS_SHIFT : 0);
 }
 

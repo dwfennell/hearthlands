@@ -241,7 +241,7 @@ static void planes_ask_for_a_carrier(void)
     for (int i = 0; i < 3; i++) put(U_BATTLESHIP, 1, 17, 22 + i);
     for (int i = 0; i < 3; i++) put(U_TRANSPORT, 1, 17, 25 + i);
     rival_turn();
-    CHECK_MSG(g.cities[port].item == ITEM_UNIT(U_CARRIER), "it makes %s", item_name(g.cities[port].item));
+    CHECK_MSG(g.cities[port].item == ITEM_UNIT(U_CARRIER), "it makes %s", item_name(&g, 0, g.cities[port].item));
 }
 
 int main(void)

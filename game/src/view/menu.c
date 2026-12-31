@@ -73,8 +73,8 @@ static void add_attacks(Menu *m, const Game *g, int unit)
         Point at = action_target(g, unit, DO_ATTACK + n);
         if (!combat_can_attack(g, unit, at)) continue;
         int soldier = unit_soldier_at(g, at);
-        const char *who = soldier >= 0 ? UNITS[g->units[soldier].type].name : "townsfolk";
-        if (UNITS[u->type].range > 1) menu_add(m, DO_ATTACK + n, true, "Shoot %s", who);
+        const char *who = soldier >= 0 ? unit_of(g, &g->units[soldier])->name : "townsfolk";
+        if (unit_of(g, u)->range > 1) menu_add(m, DO_ATTACK + n, true, "Shoot %s", who);
         else menu_add(m, DO_ATTACK + n, true, "Attack %s %d%%", who, combat_odds(g, unit, at));
     }
 }
@@ -131,15 +131,15 @@ static void add_upgrades(Menu *m, const Game *g, int unit)
     for (int i = 0; i < 2; i++) {
         int to = unit_upgrade_type(u->type, i);
         if (to == u->type) continue;
-        bool on = unit_upgrade_state(g, unit, to) == UPGRADE_READY && g->players[u->owner].gold >= unit_upgrade_price(u, to);
-        menu_add(m, DO_UPGRADE + i, on, "Become %s", UNITS[to].name);
+        bool on = unit_upgrade_state(g, unit, to) == UPGRADE_READY && g->players[u->owner].gold >= unit_upgrade_price(g, u, to);
+        menu_add(m, DO_UPGRADE + i, on, "Become %s", unit_info(g, g->now, to)->name);
     }
 }
 
 static void describe_upgrade(Menu *m, const Game *g, int unit, int to)
 {
     const Unit *u = &g->units[unit];
-    int price = unit_upgrade_price(u, to), gold = g->players[u->owner].gold;
+    int price = unit_upgrade_price(g, u, to), gold = g->players[u->owner].gold;
     switch (unit_upgrade_state(g, unit, to)) {
     case UPGRADE_TECH: SAY(m->note, "First learn %s.", TECHNOLOGIES[UNITS[to].tech].name); break;
     case UPGRADE_AWAY: SAY(m->note, unit_is_boat(u->type) ? "%d gold, beside one of your cities." : "%d gold, in one of your cities.", price); break;
@@ -147,8 +147,8 @@ static void describe_upgrade(Menu *m, const Game *g, int unit, int to)
     case UPGRADE_NEVER: break;
     case UPGRADE_READY:
         if (gold < price) SAY(m->note, "%d gold. You have %d.", price, gold);
-        else if (unit_capacity(to)) SAY(m->note, "%d gold. Defense %d, room for %d.", price, UNITS[to].defense, unit_capacity(to));
-        else SAY(m->note, "%d gold. Attack %d, defense %d.", price, UNITS[to].attack, UNITS[to].defense);
+        else if (unit_capacity(to)) SAY(m->note, "%d gold. Defense %d, room for %d.", price, unit_info(g, g->now, to)->defense, unit_capacity(to));
+        else SAY(m->note, "%d gold. Attack %d, defense %d.", price, unit_info(g, g->now, to)->attack, unit_info(g, g->now, to)->defense);
     }
 }
 
@@ -157,7 +157,7 @@ static void describe_trip(Menu *m, const Game *g, int unit, const Trip *t)
     char when[16] = "now";
     int owner = g->cities[t->city].owner;
     if (t->turns) SAY(when, "%d turn%s", t->turns, t->turns == 1 ? "" : "s");
-    if (t->help) SAY(m->note, "%s: +%d, %s", item_name(g->cities[t->city].item), t->amount, when);
+    if (t->help) SAY(m->note, "%s: +%d, %s", item_name(g, g->now, g->cities[t->city].item), t->amount, when);
     else if (t->office) SAY(m->note, "+%d gold, %s. Opens a trade office.", t->amount, when);
     else if (owner != g->units[unit].owner) SAY(m->note, "+%d gold, %s. Half, with an office there.", t->amount, when);
     else SAY(m->note, "+%d gold, %s. Other peoples pay more.", t->amount, when);
@@ -168,7 +168,7 @@ static void describe_order(Menu *m, const Game *g, int unit)
 {
     if (!m->count) return;
     const Unit *u = &g->units[unit];
-    const UnitInfo *t = &UNITS[u->type];
+    const UnitInfo *t = unit_of(g, u);
     const Tile *here = &g->tiles[u->at.y][u->at.x];
     const MenuLine *line = &m->lines[m->at < 0 || m->at >= m->count ? 0 : m->at];
     int value = line->value, learning = g->players[u->owner].researching;
@@ -197,8 +197,8 @@ static void describe_order(Menu *m, const Game *g, int unit)
         break;
     case DO_IMPROVE: case DO_POST:
         yield_words(gives, sizeof gives, improve_yield(g, u->owner, here, value == DO_POST));
-        if (line->on && here->improved) SAY(m->note, "+%s, not the %s. %d turns.", gives, built_name(here), IMPROVE_TURNS);
-        else if (line->on) SAY(m->note, "+%s. Takes %d turns.", gives, IMPROVE_TURNS);
+        if (line->on && here->improved) SAY(m->note, "+%s, not the %s. %d turns.", gives, built_name(here), unit_improve_turns(g, g->now));
+        else if (line->on) SAY(m->note, "+%s. Takes %d turns.", gives, unit_improve_turns(g, g->now));
         else SAY(m->note, u->moves ? "Not on this land." : "No moves left this turn.");
         break;
     case DO_ROAD: SAY(m->note, "Everyone goes twice as far along roads."); break;
@@ -238,14 +238,14 @@ void menu_orders(Menu *m, const Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
     char name[MENU_WIDTH];
-    SAY(name, "%s%s", UNITS[u->type].name, squad_word(u));
+    SAY(name, "%s%s", unit_of(g, u)->name, squad_word(u));
     menu_clear(m, name);
     bool boat = unit_is_boat(u->type);
     bool plane = unit_is_plane(u->type);
-    if (plane) SAY(m->info[0], "Point at a place, up to %d tiles away.", UNITS[u->type].range);
+    if (plane) SAY(m->info[0], "Point at a place, up to %d tiles away.", unit_of(g, u)->range);
     else add_attacks(m, g, unit);
     for (int i = unit_cargo(g, unit, -1); i >= 0; i = unit_cargo(g, unit, i))
-        menu_add(m, DO_CARGO + i, g->units[i].moves, unit_is_plane(g->units[i].type) ? "Fly %s" : "Land %s", UNITS[g->units[i].type].name);
+        menu_add(m, DO_CARGO + i, g->units[i].moves, unit_is_plane(g->units[i].type) ? "Fly %s" : "Land %s", unit_of(g, &g->units[i])->name);
     if (u->order != ORDER_NONE) menu_add(m, DO_WAKE, true, "Wake up");
     if (u->type == U_SETTLER) menu_add(m, DO_FOUND, unit_can_found(g, unit), "Found a city");
     if (u->type == U_WORKER) worker_orders(m, g, unit);
@@ -274,11 +274,13 @@ void menu_orders(Menu *m, const Game *g, int unit)
 
 // --- A city ---
 
-static void describe(Menu *m, int item)
+static void describe(Menu *m, const Game *g, int player, int item)
 {
     if (ITEM_IS_UNIT(item)) {
-        const UnitInfo *t = &UNITS[item - 1];
-        if (item - 1 == U_SETTLER) SAY(m->note, "Founds a city. Takes %d people along.", SETTLER_PEOPLE);
+        const UnitInfo *t = unit_info(g, player, item - 1);
+        const OwnUnit *own = own_unit(g, player);
+        if (own && own->type == item - 1 && unit_is_civilian(item - 1)) SAY(m->note, "%s.", own->better);
+        else if (item - 1 == U_SETTLER) SAY(m->note, "Founds a city. Takes %d people along.", SETTLER_PEOPLE);
         else if (item - 1 == U_WORKER) SAY(m->note, "Builds farms, mines and roads.");
         else if (item - 1 == U_CARAVAN) SAY(m->note, "Trades far away, or adds %d to a wonder.", CARAVAN_COST);
         else if (unit_capacity(item - 1)) SAY(m->note, "Carries %d units over the sea.", unit_capacity(item - 1));
@@ -301,22 +303,22 @@ void menu_city(Menu *m, const Game *g, int city)
         int item = n < FIRST ? n : n < FIRST + LATE ? ITEM_BUILDING(BUILDINGS_ROOM + n - FIRST) : n < SHIPS ? ITEM_WONDER(n - FIRST - LATE) : n < ALL ? ITEM_PART(n - SHIPS) : ITEM_WEALTH;
         const char *lacks = city_lacks(g, city, item);
         if (lacks && ITEM_IS_BUILDING(item) && !city_has(c, BUILDING_OF(item)) && tech_known(g, c->owner, BUILDINGS[BUILDING_OF(item)].tech)) {
-            menu_add(m, item, false, " %-16s  --", item_name(item));
+            menu_add(m, item, false, " %-16s  --", item_name(g, c->owner, item));
             continue;
         }
         if (!city_can_make(g, city, item)) continue;
         const char *mark = item == c->item ? ">" : " ";
-        if (item == ITEM_WEALTH) menu_add(m, item, true, "%s%s", mark, item_name(item));
+        if (item == ITEM_WEALTH) menu_add(m, item, true, "%s%s", mark, item_name(g, c->owner, item));
         else if (item == ITEM_UNIT(U_SETTLER) && c->population < SETTLER_CITY_MIN)
-            menu_add(m, item, false, "%s%-16s  --", mark, item_name(item));
-        else menu_add(m, item, true, "%s%-16s %3d", mark, item_name(item), city_turns_to_make(g, city, item));
+            menu_add(m, item, false, "%s%-16s  --", mark, item_name(g, c->owner, item));
+        else menu_add(m, item, true, "%s%-16s %3d", mark, item_name(g, c->owner, item), city_turns_to_make(g, city, item));
     }
     menu_move(m, 0);
     if (!m->count) return;
     int chosen = m->lines[m->at].value;
     if (chosen == ITEM_UNIT(U_SETTLER) && !m->lines[m->at].on) SAY(m->note, "Needs a city of %d people.", SETTLER_CITY_MIN);
     else if (city_lacks(g, city, chosen)) SAY(m->note, "It needs %s first.", city_lacks(g, city, chosen));
-    else describe(m, chosen);
+    else describe(m, g, c->owner, chosen);
 }
 
 // --- Learning ---
@@ -516,7 +518,7 @@ void menu_cities(Menu *m, const Game *g)
     for (int i = 0; i < g->city_count; i++) {
         const City *c = &g->cities[i];
         if (c->owner != g->now) continue;
-        menu_add(m, i, true, "%s\t%3d people   %s", city_name(g, i), c->population, c->item == ITEM_NONE ? "- idle -" : item_name(c->item));
+        menu_add(m, i, true, "%s\t%3d people   %s", city_name(g, i), c->population, c->item == ITEM_NONE ? "- idle -" : item_name(g, c->owner, c->item));
     }
     SAY(m->foot, m->count ? "A:open  B:close" : "B:close");
 }

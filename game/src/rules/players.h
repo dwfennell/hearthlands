@@ -2,6 +2,7 @@
 #ifndef PLAYERS_H
 #define PLAYERS_H
 
+#include <stddef.h>
 #include "rules.h"
 
 int  players_dominion(const Game *g);                       // percent of the land that wins
@@ -27,6 +28,23 @@ int  player_capitals(const Game *g, int player);        // how many capitals the
 void war_declare(Game *g, int a, int b, WarCause why);
 void peace_make(Game *g, int a, int b);
 void peace_buy(Game *g, int buyer, int seller, int gold);    // if the buyer has it
+// What a kind of unit is like when this player has it.
+static inline const OwnUnit *own_unit(const Game *g, int player)
+{
+    int people = player < MAX_PLAYERS ? g->players[player].people : 0;
+    return people && people <= PEOPLES ? &OWN_UNIT[people - 1] : NULL;
+}
+static inline const UnitInfo *unit_info(const Game *g, int player, int type)
+{
+    const OwnUnit *own = own_unit(g, player);
+    return own && own->type == type ? &own->info : &UNITS[type];
+}
+static inline const UnitInfo *unit_of(const Game *g, const Unit *u) { return unit_info(g, u->owner, u->type); }
+static inline int unit_more(const Game *g, int player, int type)    // what only their own kind of it does
+{
+    const OwnUnit *own = own_unit(g, player);
+    return own && own->type == type ? own->more : 0;
+}
 int  player_trait(const Game *g, int player, int trait);     // the percentage, or 0 if its people do not have it
 int  wonder_city(const Game *g, int wonder);                // where it is, or -1
 void wonder_place(Game *g, int wonder, int city);

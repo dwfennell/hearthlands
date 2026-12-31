@@ -23,9 +23,9 @@ void ai_look_for_gathering(Game *g)
         if (u->owner >= MAX_PLAYERS || !unit_is_soldier(u->type)) continue;
         const Tile *t = &g->tiles[u->at.y][u->at.x];
         if (t->density && g->cities[t->city].owner == u->owner) continue;
-        if (UNITS[u->type].range > 1) ai.open_guns[u->owner] += unit_men(u);
+        if (unit_of(g, u)->range > 1) ai.open_guns[u->owner] += unit_men(u);
         for (int c = 0; c < g->city_count; c++)
-            if (mine(g, c) && far(g->cities[c].center, u->at) <= WARY_REACH) from[c][u->owner] += UNITS[u->type].attack * unit_men(u) * (HEALTH - u->damage / 2) / HEALTH;
+            if (mine(g, c) && far(g->cities[c].center, u->at) <= WARY_REACH) from[c][u->owner] += unit_of(g, u)->attack * unit_men(u) * (HEALTH - u->damage / 2) / HEALTH;
     }
     int worst = 0;
     for (int c = 0; c < g->city_count; c++) {
@@ -52,7 +52,7 @@ void ai_look(const Game *g)
         const Unit *u = &g->units[i];
         if (!u->active || !at_war(g, ai.player, u->owner) || unit_is_civilian(u->type) || !sees(g, u->at) || unit_aboard(g, i) || wild_guard(g, u)) continue;
         // A galley may be full of soldiers.
-        int power = unit_capacity(u->type) ? 10 : UNITS[u->type].attack * (u->squad ? 2 : 1);
+        int power = unit_capacity(u->type) ? 10 : unit_of(g, u)->attack * (u->squad ? 2 : 1);
         ai.sea_foes |= unit_is_boat(u->type);
         int reach = unit_full_moves(g, u->type, u->owner) + 1, attack = power * (HEALTH - u->damage / 2) / HEALTH;
         for (int y = u->at.y - reach; y <= u->at.y + reach; y++)

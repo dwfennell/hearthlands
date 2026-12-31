@@ -38,7 +38,7 @@ void change_add(Game *g, ChangeKind kind, Point at, int city);   // for showing 
 
 bool city_dock(const Game *g, int city, bool must_be_free, Point *out);     // a sea tile beside it
 int  city_item_cost(const Game *g, int city, int item);     // less with the right goods
-const char *item_name(int item);
+const char *item_name(const Game *g, int player, int item);     // as this player calls it
 const char *city_lacks(const Game *g, int city, int item);     // what a building needs first, besides its technology, or NULL
 bool city_can_make(const Game *g, int city, int item);
 int  city_production(const Game *g, const City *c);         // each turn, with bonuses

@@ -909,7 +909,7 @@ static void a_city_says_what_it_makes(void)
     int mine = settle_at(0, 20, 20), theirs = settle_at(1, 40, 40);
     g.players[0].techs = 1u << K_BRONZE | 1u << K_MASONRY | 1u << K_CURRENCY;
     city_set_item(&g, mine, ITEM_UNIT(U_SPEARMAN));
-    snprintf(want, sizeof want, "%s (%d)", item_name(ITEM_UNIT(U_SPEARMAN)), city_turns_to_make(&g, mine, ITEM_UNIT(U_SPEARMAN)));
+    snprintf(want, sizeof want, "%s (%d)", item_name(&g, 0, ITEM_UNIT(U_SPEARMAN)), city_turns_to_make(&g, mine, ITEM_UNIT(U_SPEARMAN)));
     CHECK(city_work(&g, mine, words, sizeof words));
     CHECK_MSG(!strcmp(words, want), "%s, not %s", words, want);
     city_set_item(&g, mine, ITEM_WEALTH);

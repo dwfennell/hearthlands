@@ -277,12 +277,12 @@ static bool stand_off(Game *g, int unit, PathField field)
     if (here > STAND_OFF * PATH_MOVE) return sail(g, unit, field);
     // Guns go on along the shore until they reach the town.
     Point town = g->cities[g->players[ai.player].target_city].center, close = u->at;
-    if (UNITS[u->type].range > 1) {
-        if (far(u->at, town) <= UNITS[u->type].range) return false;
+    if (unit_of(g, u)->range > 1) {
+        if (far(u->at, town) <= unit_of(g, u)->range) return false;
         for (int y = u->at.y - 1; y <= u->at.y + 1; y++)
             for (int x = u->at.x - 1; x <= u->at.x + 1; x++) {
                 Point at = {x, y};
-                if (map_inside(x, y) && far(at, town) < far(close, town) && (field[y][x] || far(at, town) <= UNITS[u->type].range) && unit_can_step(g, unit, at)) close = at;
+                if (map_inside(x, y) && far(at, town) < far(close, town) && (field[y][x] || far(at, town) <= unit_of(g, u)->range) && unit_can_step(g, unit, at)) close = at;
             }
         if (far(close, town) < far(u->at, town)) return unit_move(g, unit, close.x - u->at.x, close.y - u->at.y) && u->moves;
     }
@@ -332,7 +332,7 @@ static Raid raid_coast(Game *g, int unit, PathField field)
 {
     static Point goals[MAX_CITIES * RAID_SPOTS];
     const Unit *u = &g->units[unit];
-    int reach = UNITS[u->type].range, count = 0;
+    int reach = unit_of(g, u)->range, count = 0;
     for (int i = 0; i < g->city_count; i++) {
         Point c = g->cities[i].center;
         if (!at_war(g, ai.player, g->cities[i].owner) || !knows(g, ai.player, c)) continue;
@@ -369,7 +369,7 @@ bool ai_run_warship(Game *g, int unit)
         if (ai_walk(g, unit, field)) return true;
     }
     if (g->players[ai.player].marching && ai.overseas) return stand_off(g, unit, ai.landing);
-    Raid raid = UNITS[u->type].range > 1 ? raid_coast(g, unit, field) : RAID_NONE;
+    Raid raid = unit_of(g, u)->range > 1 ? raid_coast(g, unit, field) : RAID_NONE;
     if (raid) return raid == RAID_SAILED;
     return ai_walk(g, unit, ai.dock);
 }

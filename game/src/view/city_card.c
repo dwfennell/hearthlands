@@ -55,9 +55,9 @@ bool city_work(const Game *g, int city, char *out, int size)
     const City *c = &g->cities[city];
     if (c->owner != g->now || g->players[g->now].hide_work) return false;
     if (c->item == ITEM_NONE) say_words(out, size, "Idle");
-    else if (c->item == ITEM_WEALTH) say_words(out, size, "%s", item_name(c->item));
-    else if (c->item == ITEM_UNIT(U_SETTLER) && c->population < SETTLER_CITY_MIN && city_turns_to_make(g, city, c->item) == 1) say_words(out, size, "%s (size %d)", item_name(c->item), SETTLER_CITY_MIN);
-    else say_words(out, size, "%s (%d)", item_name(c->item), city_turns_to_make(g, city, c->item));
+    else if (c->item == ITEM_WEALTH) say_words(out, size, "%s", item_name(g, c->owner, c->item));
+    else if (c->item == ITEM_UNIT(U_SETTLER) && c->population < SETTLER_CITY_MIN && city_turns_to_make(g, city, c->item) == 1) say_words(out, size, "%s (size %d)", item_name(g, c->owner, c->item), SETTLER_CITY_MIN);
+    else say_words(out, size, "%s (%d)", item_name(g, c->owner, c->item), city_turns_to_make(g, city, c->item));
     return true;
 }
 

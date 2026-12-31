@@ -1,6 +1,7 @@
 #include "unit_card.h"
 
 #include <stdio.h>
+#include "../rules/players.h"
 #include "../rules/rules.h"
 #include "../rules/units.h"
 
@@ -17,7 +18,7 @@ const char *squad_word(const Unit *u) { return u->squad ? " squad" : ""; }
 void unit_card(const Game *g, int unit, UnitCard *out)
 {
     const Unit *u = &g->units[unit];
-    const UnitInfo *t = &UNITS[u->type];
+    const UnitInfo *t = unit_of(g, u);
     int wins = unit_wins(u), better = unit_rank_percent(u);
     Rank rank = unit_rank(u);
     *out = (UnitCard){.fights = !unit_is_civilian(u->type), .health = HEALTH - u->damage};

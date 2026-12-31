@@ -12,7 +12,7 @@ static int at_the_gates(const Game *g, int city, int reach)
     Point t = g->cities[city].center;
     int front = 0;
     for (int i = 0; i < g->unit_count; i++)
-        if (ai_is_army(g, i) && far(g->units[i].at, t) <= reach && region_at(g->units[i].at) == region_at(t)) front += UNITS[g->units[i].type].attack * unit_men(&g->units[i]) * (HEALTH - g->units[i].damage / 2) / HEALTH;
+        if (ai_is_army(g, i) && far(g->units[i].at, t) <= reach && region_at(g->units[i].at) == region_at(t)) front += unit_of(g, &g->units[i])->attack * unit_men(&g->units[i]) * (HEALTH - g->units[i].damage / 2) / HEALTH;
     return front;
 }
 
@@ -112,10 +112,10 @@ void ai_plan(Game *g)
         const Unit *u = &g->units[i];
         ai.travelers += u->active && u->owner == ai.player && unit_is_soldier(u->type) && ai.post[i] == NO_CITY;
         if (ai_is_army(g, i)) {
-            force[region_at(u->at)] += UNITS[u->type].attack * unit_men(u);
-            if (region_at(u->at) == there && UNITS[u->type].range < 2) walkers += UNITS[u->type].attack * unit_men(u);     // only they can take a city
+            force[region_at(u->at)] += unit_of(g, u)->attack * unit_men(u);
+            if (region_at(u->at) == there && unit_of(g, u)->range < 2) walkers += unit_of(g, u)->attack * unit_men(u);     // only they can take a city
         }
-        else if (u->active && u->owner == ai.player && unit_is_soldier(u->type) && unit_aboard(g, i)) afloat += UNITS[u->type].attack * unit_men(u);
+        else if (u->active && u->owner == ai.player && unit_is_soldier(u->type) && unit_aboard(g, i)) afloat += unit_of(g, u)->attack * unit_men(u);
     }
     for (int j = 0; j < g->city_count; j++) {
         int r = region_at(g->cities[j].center);
@@ -166,7 +166,7 @@ static void set_sail(Game *g)
         if (!u->active || u->owner != ai.player) continue;
         if (unit_capacity(u->type)) { int count = unit_cargo_count(g, i); boats++; room += unit_capacity(u->type) - count; sailing += ai_sails(u) && count; }
         if (!unit_is_soldier(u->type)) continue;
-        int strength = UNITS[u->type].attack * unit_men(u) * (HEALTH - u->damage / 2) / HEALTH;
+        int strength = unit_of(g, u)->attack * unit_men(u) * (HEALTH - u->damage / 2) / HEALTH;
         if (unit_aboard(g, i)) aboard += strength;
         else if (region_at(u->at) == there) landed += strength;
         else if (ai_is_army(g, i) && u->damage < 5 && ai.home[region_at(u->at)] && region_at(u->at) == region_at(p->rally)) ai.to_come++;
@@ -188,7 +188,7 @@ static bool outnumbered(const Game *g, int front, int total)
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
         if (u->active && at_war(g, ai.player, u->owner) && unit_is_soldier(u->type) && far(u->at, goal) && far(u->at, goal) <= FIELD_REACH && sees(g, u->at) && !unit_aboard(g, i))
-            field += UNITS[u->type].attack * unit_men(u) * (HEALTH - u->damage / 2) / HEALTH;
+            field += unit_of(g, u)->attack * unit_men(u) * (HEALTH - u->damage / 2) / HEALTH;
     }
     return field > front * 2 && field > total;
 }
@@ -204,7 +204,7 @@ void ai_set_out(Game *g)
     int gathered = 0, total = 0;
     for (int i = 0; i < g->unit_count; i++) {
         if (!ai_is_army(g, i)) continue;
-        int strength = UNITS[g->units[i].type].attack * unit_men(&g->units[i]) * (HEALTH - g->units[i].damage / 2) / HEALTH;
+        int strength = unit_of(g, &g->units[i])->attack * unit_men(&g->units[i]) * (HEALTH - g->units[i].damage / 2) / HEALTH;
         total += strength;
         if (far(g->units[i].at, p->rally) <= NEAR) gathered += strength;
     }
@@ -264,9 +264,9 @@ void ai_assign_guards(const Game *g)
             int best = NO_UNIT, best_score = -1000;
             for (int n = 0; n < g->unit_count; n++) {
                 const Unit *u = &g->units[n];
-                if (!ai_is_army(g, n) || UNITS[u->type].range > 1) continue;
+                if (!ai_is_army(g, n) || unit_of(g, u)->range > 1) continue;
                 int distance = far(u->at, c);
-                int score = (UNITS[u->type].defense * 2 + (u->squad ? 6 : 0)) - UNITS[u->type].attack - distance * 4 + (distance == 0 ? 8 : 0);
+                int score = (unit_of(g, u)->defense * 2 + (u->squad ? 6 : 0)) - unit_of(g, u)->attack - distance * 4 + (distance == 0 ? 8 : 0);
                 if (distance > 14 || score <= best_score || region_at(u->at) != region_at(c)) continue;
                 best = n;
                 best_score = score;

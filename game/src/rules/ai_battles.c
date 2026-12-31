@@ -24,7 +24,7 @@ bool ai_stay_away(Point at)
 static bool may_fight(const Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
-    return u->active && u->owner == ai.player && u->moves && (unit_is_soldier(u->type) ? !unit_aboard(g, unit) : UNITS[u->type].range > 1 && !(unit_is_plane(u->type) && u->damage >= PLANE_HURT));
+    return u->active && u->owner == ai.player && u->moves && (unit_is_soldier(u->type) ? !unit_aboard(g, unit) : unit_of(g, u)->range > 1 && !(unit_is_plane(u->type) && u->damage >= PLANE_HURT));
 }
 
 static void add_place(const Game *g, const int16_t *own, int count, Point at)
@@ -34,11 +34,11 @@ static void add_place(const Game *g, const int16_t *own, int count, Point at)
     if (!sees(g, at) || t->sea) return;
     for (int i = 0; i < count && near < 2; i++) {
         const Unit *u = &g->units[own[i]];
-        near += far(u->at, at) < UNITS[u->type].range + (ai_is_army(g, own[i]) ? u->moves : 1);
+        near += far(u->at, at) < unit_of(g, u)->range + (ai_is_army(g, own[i]) ? u->moves : 1);
     }
     if (near < 2) return;
     int prize = city >= 0 ? TAKE_PRIZE : t->density && mine(g, t->city) ? 30 : 0;
-    int order = prize + (soldier >= 0 ? UNITS[g->units[soldier].type].cost : 0), n = battles.count;
+    int order = prize + (soldier >= 0 ? unit_of(g, &g->units[soldier])->cost : 0), n = battles.count;
     static int key[PLACES];
     if (n == PLACES && key[--n] >= order) return;
     for (; n > 0 && key[n - 1] < order; n--) key[n] = key[n - 1], battles.place[n] = battles.place[n - 1], battles.prize[n] = battles.prize[n - 1];
@@ -68,7 +68,7 @@ static void find_battles(const Game *g)
 static bool step_beside(const Game *g, int unit, Point at, Point *out)
 {
     const Unit *u = &g->units[unit];
-    int best = -30000, range = UNITS[u->type].range;
+    int best = -30000, range = unit_of(g, u)->range;
     for (int y = u->at.y - 1; y <= u->at.y + 1; y++)
         for (int x = u->at.x - 1; x <= u->at.x + 1; x++) {
             Point to = {x, y};
@@ -85,7 +85,7 @@ static bool on_the_way(const Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
     int left = battles.way[u->at.y][u->at.x];
-    return left != PATH_FAR && left <= (u->moves + UNITS[u->type].range - 1) * PATH_MOVE;
+    return left != PATH_FAR && left <= (u->moves + unit_of(g, u)->range - 1) * PATH_MOVE;
 }
 
 static void gather_for(const Game *g, Point at, int prize)
@@ -102,7 +102,7 @@ static void gather_for(const Game *g, Point at, int prize)
         for (int i = 0; i < g->unit_count; i++) {
             const Unit *u = &g->units[i];
             Point to;
-            if (!may_fight(g, i) || (UNITS[u->type].range > 1) != !round || far(u->at, at) >= UNITS[u->type].range + u->moves) continue;
+            if (!may_fight(g, i) || (unit_of(g, u)->range > 1) != !round || far(u->at, at) >= unit_of(g, u)->range + u->moves) continue;
             if (unit_is_plane(u->type) && air_danger(g, i, at) > HEALTH - 1) continue;
             bool there = combat_can_attack(g, i, at);
             if (there ? round == 2 || !ai_safe_to_leave(g, i, at) : round == 1 || !ai_is_army(g, i) || ai_holds_city(g, i) || (!step_beside(g, i, at, &to) && !on_the_way(g, i))) continue;

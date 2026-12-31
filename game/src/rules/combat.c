@@ -41,9 +41,9 @@ bool combat_can_attack(const Game *g, int unit, Point at)
     const Unit *u = &g->units[unit];
     if (!u->active || !u->moves || unit_is_civilian(u->type) || !map_inside(at.x, at.y)) return false;
     int dx = abs(at.x - u->at.x), dy = abs(at.y - u->at.y), distance = dx > dy ? dx : dy;
-    if (!distance || distance > UNITS[u->type].range || (unit_aboard(g, unit) && !unit_is_plane(u->type))) return false;
+    if (!distance || distance > unit_of(g, u)->range || (unit_aboard(g, unit) && !unit_is_plane(u->type))) return false;
     // Boats and soldiers only reach each other by shooting.
-    if (UNITS[u->type].range < 2 && g->tiles[at.y][at.x].sea != unit_is_boat(u->type)) return false;
+    if (unit_of(g, u)->range < 2 && g->tiles[at.y][at.x].sea != unit_is_boat(u->type)) return false;
     int who = holder(g, at);
     return who != NOBODY && at_war(g, u->owner, who) && (u->owner == WILD || (g->tiles[at.y][at.x].visible >> u->owner & 1));
 }
@@ -63,7 +63,7 @@ int combat_attack_full(const Game *g, int unit, Point at)
                 government_percent(g, u->owner, EFFECT_FIGHT) +
                 (wonder_holder(g, W_ARCH) == u->owner ? ARCH_PERCENT : 0);
     if (is_siege(u->type) && (combat_center_at(g, at) >= 0 || g->tiles[at.y][at.x].fort)) bonus += SIEGE_PERCENT;
-    return UNITS[u->type].attack * bonus;
+    return unit_of(g, u)->attack * bonus;
 }
 
 int combat_attack_strength(const Game *g, int unit, Point at)
@@ -96,7 +96,7 @@ int combat_defense_full(const Game *g, int attacker_type, Point at, int soldier)
     if (center >= 0 && wonder_holder(g, W_WALL) == g->cities[center].owner) bonus += GREAT_WALL_PERCENT;
     if (soldier >= 0) {
         const Unit *u = &g->units[soldier];
-        base = UNITS[u->type].defense;
+        base = unit_of(g, u)->defense;
         if (t->density && g->cities[t->city].owner == u->owner) bonus += HOUSES_PERCENT;
         if (u->order == ORDER_FORTIFY && !unit_is_boat(u->type)) bonus += FORTIFY_PERCENT;
         bonus += unit_rank_percent(u) + (u->squad ? SQUAD_PERCENT : 0) + player_trait(g, u->owner, STEADFAST) + government_percent(g, u->owner, EFFECT_FIGHT);
@@ -139,7 +139,7 @@ int combat_odds(const Game *g, int unit, Point at)
 {
     int attack = combat_attack_strength(g, unit, at);
     int defense = combat_defense_strength(g, g->units[unit].type, at);
-    if (UNITS[g->units[unit].type].range > 1) return combat_shot(&g->units[unit], attack, defense);
+    if (unit_of(g, &g->units[unit])->range > 1) return combat_shot(&g->units[unit], attack, defense);
     int win = combat_rounds(defender_damage(g, at)), lose = combat_rounds(g->units[unit].damage);
     int p = combat_round_chance(attack, defense);
     int chance[HEALTH + 1][HEALTH + 1];             // [rounds to win][rounds to lose], in 1/1000
@@ -208,7 +208,7 @@ FightResult combat_attack(Game *g, int unit, Point at)
     u->order = ORDER_NONE;
     if (soldier >= 0) g->units[soldier].acted = 1;
 
-    if (UNITS[u->type].range > 1) {
+    if (unit_of(g, u)->range > 1) {
         int damage = (combat_shot(u, attack, defense) + (int)(rng_next(&g->rng) % SHOT_LUCK)) / 10;
         // A city is never taken from afar; someone has to walk in.
         int most = soldier >= 0 ? HEALTH : HEALTH - 1;

@@ -21,7 +21,7 @@ TreePlace tree_place(int tech);
 TreePath tree_path(int need, int tech);                         // the line between two boxes; pixels from the first box's corner
 int  tree_move(int tech, Point step);                           // the one that way, or the same
 int  tree_start(const Game *g, int player, int tech);           // what to study first on the way there; -1 if known
-bool tree_prize(char *out, int size, int tech);                 // what the first to learn it gets; false if nothing
+bool tree_prize(char *out, int size, const Game *g, int tech);                 // what the first to learn it gets; false if nothing
 void tree_describe(TreeText *out, const Game *g, int tech);     // state, what it gives, what it leads to
 bool research_words(const Game *g, char *out, int size);        // for the top of the screen; false when all is known
 

@@ -769,7 +769,7 @@ static void draw_city(const Menu *m, const Game *g, int city, int made)
     }
 
     if (made != ITEM_NONE) {                                    // why it is asking for new orders
-        snprintf(words, sizeof words, "%s ready", item_name(made));
+        snprintf(words, sizeof words, "%s ready", item_name(g, g->cities[city].owner, made));
         shape(FLAT, 0, TOP_END, LIST_X - 2, TOP_END + 14, 0, 0, PAL_INK);
         text(MARGIN, TOP_END + 10, STYLE_GOLD, words);
     }

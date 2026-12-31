@@ -1,6 +1,7 @@
 #include "battle.h"
 
 #include "combat.h"
+#include "players.h"
 #include "rules.h"
 #include "units.h"
 
@@ -43,7 +44,7 @@ void battle_begin(const Game *g, Point at, int prize, int loss)
     b.city_damage = b.center ? g->cities[center].damage : 0;
     b.count = 0;
     b.loss = loss;
-    int foe = b.foe >= 0 ? UNITS[g->units[b.foe].type].cost * unit_men(&g->units[b.foe]) * FINE : 0;
+    int foe = b.foe >= 0 ? unit_of(g, &g->units[b.foe])->cost * unit_men(&g->units[b.foe]) * FINE : 0;
     prize *= FINE;
     for (int d = 0; d < HEALTH; d++) {
         b.worth[d] = foe * d * HURT_WORTH / (100 * HEALTH);
@@ -98,8 +99,8 @@ bool battle_join(const Game *g, int unit)
     if (b.count >= FIGHTERS) return false;
     const Unit *u = &g->units[unit];
     int n = b.count++;
-    b.who[n] = (Fighter){.unit = unit, .shoots = UNITS[u->type].range > 1, .type = u->type, .damage = u->damage, .table = n,
-                         .full = combat_attack_full(g, unit, b.at), .loss = UNITS[u->type].cost * unit_men(u) * FINE * b.loss / 100};
+    b.who[n] = (Fighter){.unit = unit, .shoots = unit_of(g, u)->range > 1, .type = u->type, .damage = u->damage, .table = n,
+                         .full = combat_attack_full(g, unit, b.at), .loss = unit_of(g, u)->cost * unit_men(u) * FINE * b.loss / 100};
     // Two alike have the same chances.
     for (int i = 0; i < n; i++) {
         const Fighter *o = &b.who[i];

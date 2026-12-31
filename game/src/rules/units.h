@@ -52,6 +52,7 @@ bool unit_can_post(const Game *g, int unit);               // a trading post, al
 bool unit_can_fort(const Game *g, int unit);         // or make a castle of one
 bool unit_can_road(const Game *g, int unit);
 bool unit_can_rail(const Game *g, int unit);
+int  unit_improve_turns(const Game *g, int player);         // to build a farm, a mine, a trading post and so on
 int  unit_rail_turns(const Tile *t);                         // to lay a railroad there
 int  unit_full_moves(const Game *g, int type, int player);   // at the start of a turn
 void unit_order(Game *g, int unit, Order order);
@@ -65,7 +66,7 @@ int  unit_rank_percent(const Unit *u);                      // how much better i
 void unit_won(Game *g, int unit);                           // one more fight
 typedef enum { UPGRADE_READY, UPGRADE_NEVER, UPGRADE_TECH, UPGRADE_AWAY, UPGRADE_TIRED } UpgradeState;
 int  unit_upgrade_type(int type, int choice);               // choice 0 or 1; the same type if there is none
-int  unit_upgrade_price(const Unit *u, int to);
+int  unit_upgrade_price(const Game *g, const Unit *u, int to);
 int  unit_men(const Unit *u);                    // how many units it costs and counts as: SQUAD or 1
 int  unit_mates(const Game *g, int unit, int mates[SQUAD_MATES]);    // those beside it that could join it now
 bool unit_can_join(const Game *g, int unit);

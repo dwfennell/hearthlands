@@ -164,7 +164,7 @@ int unit_step_cost(const Game *g, int unit, Point to)
 
 int unit_full_moves(const Game *g, int type, int player)
 {
-    return UNITS[type].moves + (unit_is_boat(type) && wonder_holder(g, W_CANAL) == player ? CANAL_MOVES : 0);
+    return unit_info(g, player, type)->moves + (unit_is_boat(type) && wonder_holder(g, W_CANAL) == player ? CANAL_MOVES : 0);
 }
 
 // Tracks must go on from tile to tile, but the owner's streets do not break them.
@@ -405,10 +405,10 @@ int unit_found(Game *g, int unit)
     Unit *u = &g->units[unit];
     int city = g->city_count++, name = 0;
     for (int i = 0; i < city; i++) if (g->cities[i].name / 16 == u->owner) name++;
-    g->cities[city] = (City){.center = u->at, .low = u->at, .high = u->at, .population = 1, .tiles = 1,
+    g->cities[city] = (City){.center = u->at, .low = u->at, .high = u->at, .population = 1 + unit_more(g, u->owner, U_SETTLER), .tiles = 1,
                              .owner = u->owner, .name = u->owner * 16 + name % 16};
     Tile *t = &g->tiles[u->at.y][u->at.x];
-    t->density = 1;
+    t->density = g->cities[city].population;
     t->city = city;
     t->worked = t->ruins = t->improved = t->post = t->work = t->fort = t->castle = 0;
     t->claimed = ++g->claims;
@@ -496,6 +496,7 @@ static int nearest_city(const Game *g, int player, Point at)
     return best;
 }
 
+int unit_improve_turns(const Game *g, int player) { return IMPROVE_TURNS - unit_more(g, player, U_WORKER); }
 int unit_rail_turns(const Tile *t) { return t->road ? RAIL_TURNS : RAIL_BARE_TURNS; }
 
 bool unit_can_rail(const Game *g, int unit)
@@ -543,7 +544,7 @@ static void dig(Game *g, Unit *u)
     int home = rail ? nearest_city(g, u->owner, u->at) : -1;
     Order after = u->order == ORDER_ROUTE ? ORDER_ROUTE : u->automatic ? ORDER_AUTO : ORDER_NONE;
     if (t->density || (road && (t->road || t->river)) || (rail && (t->rail || home < 0))) { u->order = after; return; }
-    if (++t->work < (rail ? unit_rail_turns(t) : road ? ROAD_TURNS : fort ? FORT_TURNS : IMPROVE_TURNS)) return;
+    if (++t->work < (rail ? unit_rail_turns(t) : road ? ROAD_TURNS : fort ? FORT_TURNS : unit_improve_turns(g, u->owner))) return;
     if (road) {
         t->road = 1;
         change_add(g, CHANGE_ROAD, u->at, t->city == NO_CITY ? 0 : t->city);
@@ -681,7 +682,7 @@ int unit_upgrade_type(int type, int choice)
     return ALSO[type] ? ALSO[type] : type;
 }
 
-int unit_upgrade_price(const Unit *u, int to) { return BUY_FEE + (UNITS[to].cost - UNITS[u->type].cost) * BUY_GOLD * unit_men(u); }
+int unit_upgrade_price(const Game *g, const Unit *u, int to) { return BUY_FEE + (unit_info(g, u->owner, to)->cost - unit_of(g, u)->cost) * BUY_GOLD * unit_men(u); }
 
 UpgradeState unit_upgrade_state(const Game *g, int unit, int to)
 {
@@ -696,7 +697,7 @@ bool unit_upgrade_to(Game *g, int unit, int to)
 {
     Unit *u = &g->units[unit];
     if (unit_upgrade_state(g, unit, to) != UPGRADE_READY) return false;
-    int cost = unit_upgrade_price(u, to);
+    int cost = unit_upgrade_price(g, u, to);
     if (g->players[u->owner].gold < cost) return false;
     g->players[u->owner].gold -= cost;
     u->type = to;
@@ -708,7 +709,7 @@ bool unit_upgrade_to(Game *g, int unit, int to)
 int unit_upgrade_cost(const Game *g, int unit)
 {
     int type = g->units[unit].type, to = unit_upgrade_type(type, 0);
-    return unit_upgrade_state(g, unit, to) == UPGRADE_READY ? unit_upgrade_price(&g->units[unit], to) : 0;
+    return unit_upgrade_state(g, unit, to) == UPGRADE_READY ? unit_upgrade_price(g, &g->units[unit], to) : 0;
 }
 
 bool unit_upgrade(Game *g, int unit) { return unit_upgrade_to(g, unit, unit_upgrade_type(g->units[unit].type, 0)); }

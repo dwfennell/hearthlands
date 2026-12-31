@@ -73,11 +73,11 @@ static void add_name(char *line, int size, const char *start, const char *name)
     snprintf(line + n, size - n, "%s%s", n ? ", " : start, name);
 }
 
-bool tree_prize(char *out, int size, int tech)
+bool tree_prize(char *out, int size, const Game *g, int tech)
 {
     static const Prize PRIZES[TECHS] = PRIZE_TABLE;
     const Prize *p = &PRIZES[tech];
-    if (p->kind == PRIZE_UNIT) say_words(out, size, "a free %s", p->amount == U_KNIGHT ? "team of Knights" : UNITS[p->amount].name);
+    if (p->kind == PRIZE_UNIT) say_words(out, size, "%s %s", p->amount == U_KNIGHT ? "free" : "a free", unit_info(g, g->now, p->amount)->name);
     else if (p->kind) say_words(out, size, "%d %s", p->amount, p->kind == PRIZE_GOLD ? "gold" : "science");
     return p->kind;
 }
@@ -100,7 +100,7 @@ void tree_describe(TreeText *out, const Game *g, int tech)
         SAY(out->lines[0], "%s: Needs %s", t->name, needs);
     }
     for (int i = 0; i < UNIT_TYPES && n < TREE_LINES - 1; i++) {
-        const UnitInfo *u = &UNITS[i];
+        const UnitInfo *u = unit_info(g, g->now, i);
         if (u->tech != tech) continue;
         if (i == U_CARAVAN) SAY(out->lines[n++], "%s: Trades far away or helps a wonder", u->name);
         else if (i == U_CARRIER) SAY(out->lines[n++], "%s: %d planes fly from it", u->name, CARRIER_ROOM);
@@ -125,7 +125,7 @@ void tree_describe(TreeText *out, const Game *g, int tech)
     for (int w = 0; w < WONDERS && n < TREE_LINES - 1; w++)
         if (WONDERS_OF_THE_WORLD[w].tech == tech) SAY(out->lines[n++], "%s: %s", WONDERS_OF_THE_WORLD[w].name, WONDERS_OF_THE_WORLD[w].help);
     char prize[MENU_WIDTH];
-    if (n < TREE_LINES - 1 && tech_prize(g, tech).kind && tree_prize(prize, sizeof prize, tech)) SAY(out->lines[n++], "First to learn it: %s", prize);
+    if (n < TREE_LINES - 1 && tech_prize(g, tech).kind && tree_prize(prize, sizeof prize, g, tech)) SAY(out->lines[n++], "First to learn it: %s", prize);
     for (int i = 0; i < TECHS; i++)
         if (TECHNOLOGIES[i].needs[0] == tech || TECHNOLOGIES[i].needs[1] == tech) add_name(out->lines[n], sizeof out->lines[n], "Leads to ", TECHNOLOGIES[i].name);
 }

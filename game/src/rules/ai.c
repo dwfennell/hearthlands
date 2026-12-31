@@ -55,9 +55,9 @@ static bool run_plane(Game *g, int unit)
     if (ai_find_attack(g, unit, &at)) { air_fly(g, unit, at); return false; }
     if (p->target_city >= g->city_count || mine(g, p->target_city)) return false;
     front = g->cities[p->target_city].center;
-    if (ai_needs_carrier(g) && (g->tiles[u->at.y][u->at.x].sea ? far(u->at, front) > UNITS[u->type].range : ai_board_carrier(g, unit))) return false;
+    if (ai_needs_carrier(g) && (g->tiles[u->at.y][u->at.x].sea ? far(u->at, front) > unit_of(g, u)->range : ai_board_carrier(g, unit))) return false;
     int best = -1, nearest = far(u->at, front);
-    if (nearest <= UNITS[u->type].range) { if (air_trip(g, unit, front) == AIR_LOOK) air_fly(g, unit, front); return false; }
+    if (nearest <= unit_of(g, u)->range) { if (air_trip(g, unit, front) == AIR_LOOK) air_fly(g, unit, front); return false; }
     for (int i = 0; i < g->city_count; i++) {
         if (!mine(g, i) || far(g->cities[i].center, front) >= nearest || air_trip(g, unit, g->cities[i].center) != AIR_LAND) continue;
         nearest = far(g->cities[i].center, front), best = i;
@@ -88,7 +88,7 @@ static bool in_round(const Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
     if (!u->active || u->owner != ai.player) return false;
-    if (ai.round <= ROUND_MOVE) return (UNITS[u->type].range > 1) == (ai.round == ROUND_SHOOT);
+    if (ai.round <= ROUND_MOVE) return (unit_of(g, u)->range > 1) == (ai.round == ROUND_SHOOT);
     if (unit_capacity(u->type)) return ai.overseas && u->moves && unit_cargo_count(g, unit);     // a convoy in narrow waters
     return u->moves && ai_is_army(g, unit) && ai.route[u->at.y][u->at.x] != PATH_FAR;
 }

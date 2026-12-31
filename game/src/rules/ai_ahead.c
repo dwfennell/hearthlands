@@ -17,7 +17,7 @@ static int join(Man *side, int count, int most, Man m)
 static int turns_away(const Game *g, int unit, Point to)
 {
     const Unit *u = &g->units[unit];
-    int away = far(u->at, to) - UNITS[u->type].range, moves = unit_full_moves(g, u->type, u->owner);
+    int away = far(u->at, to) - unit_of(g, u)->range, moves = unit_full_moves(g, u->type, u->owner);
     return away <= 0 ? 0 : away * 5 / (4 * moves);          // no way is quite straight
 }
 
@@ -55,7 +55,7 @@ int ai_ahead(const Game *g, int city)
         int when = turns_away(g, i, at);
         if (when >= AHEAD) continue;
         if (ai_is_army(g, i)) {
-            if (u->damage * 10 < TIRED && region_at(u->at) == here) count = join(ours, count, OURS, (Man){i, combat_attack_full(g, i, at), UNITS[u->type].defense * 100, u->type, when, u->damage * 10});
+            if (u->damage * 10 < TIRED && region_at(u->at) == here) count = join(ours, count, OURS, (Man){i, combat_attack_full(g, i, at), unit_of(g, u)->defense * 100, u->type, when, u->damage * 10});
         } else if (at_war(g, ai.player, u->owner) && u->owner < MAX_PLAYERS && far(u->at, at) <= FIELD && sees(g, u->at) && !unit_aboard(g, i)) {
             foe_count = join(foes, foe_count, THEIRS, (Man){i, combat_attack_full(g, i, u->at), combat_defense_full(g, U_SWORDSMAN, at, i), u->type, when, u->damage * 10});
         }

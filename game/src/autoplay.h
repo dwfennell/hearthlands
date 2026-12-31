@@ -474,7 +474,7 @@ static void autoplay_look(Game *g, Player *p)
     for (int i = 0; (auto_find == SIGHT_GREAT || auto_find == SIGHT_CARAVAN) && i < g->unit_count; i++) {
         Unit *u = &g->units[i];
         if (!u->active || u->owner || u->type != (auto_find == SIGHT_GREAT ? U_GREAT : U_CARAVAN)) continue;
-        u->order = ORDER_NONE, u->moves = UNITS[u->type].moves;     // as if it had just been made
+        u->order = ORDER_NONE, u->moves = unit_of(g, u)->moves;     // as if it had just been made
         p->selected = i;
         focus_set(&p->focus, u->at);
     }

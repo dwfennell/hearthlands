@@ -101,7 +101,7 @@ static bool go_find(Game *g, int unit, bool camps, int range)
         const Tile *t = &g->tiles[at.y][at.x];
         if (far(from, at) > range || !(camps ? t->camp : t->hut) || !knows(g, ai.player, at) || !path_open(g, ai.player, at.x, at.y)) continue;
         int guard = camps ? unit_soldier_at(g, at) : -1;
-        if (guard < 0 || UNITS[g->units[unit].type].attack > UNITS[g->units[guard].type].defense) goals[count++] = at;
+        if (guard < 0 || unit_of(g, &g->units[unit])->attack > unit_of(g, &g->units[guard])->defense) goals[count++] = at;
     }
     if (!count) return false;
     path_for(g, unit, goals, count, range * 2, field);
@@ -137,7 +137,7 @@ void ai_scout(Game *g, int unit)
 bool ai_find_attack(const Game *g, int unit, Point *out)
 {
     const Unit *u = &g->units[unit];
-    int range = UNITS[u->type].range, best = 0;
+    int range = unit_of(g, u)->range, best = 0;
     for (int y = u->at.y - range; y <= u->at.y + range; y++)
         for (int x = u->at.x - range; x <= u->at.x + range; x++) {
             Point at = {x, y};
@@ -146,7 +146,7 @@ bool ai_find_attack(const Game *g, int unit, Point *out)
             const Tile *t = &g->tiles[y][x];
             if (range < 2 && ai_stay_away(at)) continue;
             bool in_city = t->density && g->cities[t->city].center.x == x && g->cities[t->city].center.y == y;
-            int prize = soldier >= 0 ? UNITS[g->units[soldier].type].cost : 0;
+            int prize = soldier >= 0 ? unit_of(g, &g->units[soldier])->cost : 0;
             if (in_city) prize += soldier >= 0 ? 30 : 60 + g->cities[t->city].population * 3;
             // Driving off someone who is burning houses is worth more.
             if (t->density && mine(g, t->city)) prize += 30;
@@ -156,14 +156,14 @@ bool ai_find_attack(const Game *g, int unit, Point *out)
                 score = prize + odds * 2;
                 if (unit_is_plane(u->type)) {
                     int risk = air_danger(g, unit, at);
-                    score -= UNITS[u->type].cost * risk / HEALTH;
+                    score -= unit_of(g, u)->cost * risk / HEALTH;
                     if (risk == HEALTH) continue;
                 }
             } else {
                 int nerve = NERVE + nature_of(g, ai.player)->war * 2;
                 // Together they wear a city down, even if the first of them fall.
                 if (ai.charge && in_city && t->city == g->players[ai.player].target_city) nerve += CHARGE_NERVE;
-                score = odds * prize - (100 - odds) * UNITS[u->type].cost * unit_men(u) * 100 / (nerve + NERVE_MORE);
+                score = odds * prize - (100 - odds) * unit_of(g, u)->cost * unit_men(u) * 100 / (nerve + NERVE_MORE);
             }
             if (score > best) { best = score; *out = at; }
         }
@@ -181,9 +181,9 @@ bool ai_holds_city(const Game *g, int unit)
 
 bool ai_safe_to_leave(const Game *g, int unit, Point enemy)
 {
-    if (!ai_holds_city(g, unit) || UNITS[g->units[unit].type].range > 1) return true;
+    if (!ai_holds_city(g, unit) || unit_of(g, &g->units[unit])->range > 1) return true;
     int foe = unit_soldier_at(g, enemy), danger = ai.danger[g->units[unit].at.y][g->units[unit].at.x];
-    return foe >= 0 && danger <= UNITS[g->units[foe].type].attack * (HEALTH - g->units[foe].damage / 2) / HEALTH;
+    return foe >= 0 && danger <= unit_of(g, &g->units[foe])->attack * (HEALTH - g->units[foe].damage / 2) / HEALTH;
 }
 
 // With two of its kind beside it. A guard may take in others, but never leaves its post for them.
@@ -243,7 +243,7 @@ static bool raid_fields(Game *g, int unit, bool *moved)
 static bool go_in(Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
-    if (UNITS[u->type].range > 1 || ai.round != ROUND_MOVE || u->damage >= 5 || gentle(g)) return false;
+    if (unit_of(g, u)->range > 1 || ai.round != ROUND_MOVE || u->damage >= 5 || gentle(g)) return false;
     if (ai.door_count < 0) {
         Point open[MAX_CITIES];
         ai.door_count = 0;
@@ -293,12 +293,12 @@ bool ai_fight(Game *g, int unit)
     }
     if (p->stance == STANCE_ATTACK || p->stance == STANCE_DEFEND) {
         bool moved;
-        if (!p->marching && p->stance == STANCE_ATTACK && !ai.overseas && UNITS[u->type].moves > 2 && u->damage < 3 && raid_fields(g, unit, &moved)) return moved;
+        if (!p->marching && p->stance == STANCE_ATTACK && !ai.overseas && unit_of(g, u)->moves > 2 && u->damage < 3 && raid_fields(g, unit, &moved)) return moved;
         bool gathering = !p->marching && !ai.overseas && ai.route[u->at.y][u->at.x] <= 3 * PATH_MOVE;
         // The first to come wait for the rest.
         if (p->stance == STANCE_ATTACK && p->marching && !ai.overseas && !ai.charge && !ai_raiding(g) && ai.route[u->at.y][u->at.x] <= FRONT_WAIT * PATH_MOVE) return false;
         // Shooters stop at range rather than walking up to the walls.
-        bool in_place = (p->marching || ai.overseas) && UNITS[u->type].range > 1 && ai.route[u->at.y][u->at.x] <= 2 * PATH_MOVE;
+        bool in_place = (p->marching || ai.overseas) && unit_of(g, u)->range > 1 && ai.route[u->at.y][u->at.x] <= 2 * PATH_MOVE;
         if (gathering || in_place) return false;
         if (ai_walk(g, unit, ai.route)) return true;
         if (ai.round >= ROUND_AGAIN) ai_walk_around(g, unit, ai.route);

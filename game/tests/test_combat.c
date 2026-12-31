@@ -235,7 +235,7 @@ static void warriors_can_become_swordsmen(void)
     g.units[a].at.x = 30;
     CHECK(unit_upgrade_state(&g, a, U_SWORDSMAN) == UPGRADE_AWAY);
     g.units[a].at.x = 20;
-    int price = unit_upgrade_price(&(Unit){.type = U_WARRIOR}, U_SWORDSMAN);
+    int price = unit_upgrade_price(&g, &(Unit){.type = U_WARRIOR}, U_SWORDSMAN);
     CHECK(unit_upgrade_to(&g, a, U_SWORDSMAN) && g.units[a].type == U_SWORDSMAN && g.players[0].gold == 500 - price && unit_wins(&g.units[a]) == 3);
     CHECK(!g.units[a].moves);                   // but it takes the rest of the turn
 }

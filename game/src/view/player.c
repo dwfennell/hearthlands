@@ -265,10 +265,10 @@ static void after_order(Player *p, const Game *g)
 
 // --- Orders ---
 
-static void tell_first(Player *p, int tech)
+static void tell_first(Player *p, const Game *g, int tech)
 {
     char prize[MENU_WIDTH];
-    if (tree_prize(prize, sizeof prize, tech)) tell(p, "First with %s: %s!", TECHNOLOGIES[tech].name, prize);
+    if (tree_prize(prize, sizeof prize, g, tech)) tell(p, "First with %s: %s!", TECHNOLOGIES[tech].name, prize);
 }
 
 // What a unit came upon.
@@ -310,14 +310,14 @@ static void attack(Player *p, Game *g, Point at)
     p->news_count = 0;
     for (int i = before; i < g->event_count; i++) {
         const Event *e = &g->events[i];
-        const char *foe = e->foe == NOBODY ? "townsfolk" : UNITS[e->foe].name;
-        if (e->kind == EVENT_FIGHT) tell(p, e->extra ? "Your %s beat the %s!" : "Your %s fell to the %s.", UNITS[e->what].name, foe);
+        const char *foe = e->foe == NOBODY ? "townsfolk" : unit_info(g, e->other, e->foe)->name;
+        if (e->kind == EVENT_FIGHT) tell(p, e->extra ? "Your %s beat the %s!" : "Your %s fell to the %s.", unit_info(g, e->who, e->what)->name, foe);
         if (e->foe != NOBODY && e->extra && townsfolk_left(g, at)) tell(p, "Now beat the townsfolk to take %s.", city_name(g, g->tiles[at.y][at.x].city));
-        if (e->kind == EVENT_SHOT) tell(p, e->extra ? "Your %s destroyed the %s!" : "Your %s hit the %s.", UNITS[e->what].name, foe);
-        if (e->kind == EVENT_SHOT_DOWN) tell(p, "They shoot your %s down!", UNITS[e->what].name);
+        if (e->kind == EVENT_SHOT) tell(p, e->extra ? "Your %s destroyed the %s!" : "Your %s hit the %s.", unit_info(g, e->who, e->what)->name, foe);
+        if (e->kind == EVENT_SHOT_DOWN) tell(p, "They shoot your %s down!", unit_info(g, e->who, e->what)->name);
         if (e->kind == EVENT_CAPTURE) tell(p, "%s is yours!", city_name(g, e->what));
-        if (e->kind == EVENT_RANK) tell(p, RANK_NEWS, UNITS[e->what].name, rank_name(e->extra), e->extra == RANK_ELITE ? ELITE_PERCENT : VETERAN_PERCENT);
-        if (e->kind == EVENT_SEIZED) tell(p, "You seize a %s.", UNITS[e->what].name);
+        if (e->kind == EVENT_RANK) tell(p, RANK_NEWS, unit_info(g, e->who, e->what)->name, rank_name(e->extra), e->extra == RANK_ELITE ? ELITE_PERCENT : VETERAN_PERCENT);
+        if (e->kind == EVENT_SEIZED) tell(p, "You seize a %s.", unit_info(g, e->who, e->what)->name);
         if (e->kind == EVENT_DESTROYED) tell(p, "The %s are no more.", player_name(g, e->who));
     }
     p->plan = (Plan){0};
@@ -364,7 +364,7 @@ static void obey(Player *p, Game *g, int action)
     case DO_WAKE: unit_order(g, unit, ORDER_NONE); p->screen = SCREEN_MAP; return;
     case DO_GOTO: p->screen = SCREEN_GOTO; return;
     case DO_UPGRADE: case DO_UPGRADE_ALSO: unit_upgrade_to(g, unit, unit_upgrade_type(u->type, action - DO_UPGRADE)); break;
-    case DO_JOIN: if (unit_join(g, unit)) tell(p, "Three %s march as one.", UNITS[u->type].name); break;
+    case DO_JOIN: if (unit_join(g, unit)) tell(p, "Three %s march as one.", unit_of(g, u)->name); break;
     case DO_DISBAND: open_screen(p, SCREEN_DISBAND); return;
     case DO_TRIP: case DO_ATTACK: case DO_CARGO: break;
     }
@@ -390,7 +390,7 @@ static void land_passenger(Player *p, Game *g, Point step)
     int who = passenger_for(g, p->selected, to);
     p->news_count = 0;
     if (who < 0) return;
-    if (unit_move(g, who, step.x, step.y)) tell(p, "Ashore: %s.", UNITS[g->units[who].type].name);
+    if (unit_move(g, who, step.x, step.y)) tell(p, "Ashore: %s.", unit_of(g, &g->units[who])->name);
     else tell(p, "They can land next turn.");
 }
 
@@ -515,7 +515,7 @@ static void point_plane(Player *p, const Game *g, Point step)
 {
     Plan *plan = &p->plan;
     Point far = plan->count ? plan->step[0] : (Point){0}, at = g->units[p->selected].at;
-    int reach = UNITS[g->units[p->selected].type].range;
+    int reach = unit_of(g, &g->units[p->selected])->range;
     far.x += step.x, far.y += step.y;
     if (abs(far.x) > reach || abs(far.y) > reach || !map_inside(at.x + far.x, at.y + far.y)) return;
     *plan = (Plan){.step = {far}, .count = far.x || far.y};
@@ -542,7 +542,7 @@ static void add_step(Player *p, const Game *g, Point step)
 static void fly_there(Player *p, Game *g, Aim aim)
 {
     int unit = p->selected;
-    const char *name = UNITS[g->units[unit].type].name;
+    const char *name = unit_of(g, &g->units[unit])->name;
     if (aim.kind == AIM_ATTACK) { attack(p, g, aim.at); return; }
     air_fly(g, unit, aim.at);
     p->news_count = 0;
@@ -590,7 +590,7 @@ static void go_there(Player *p, Game *g)
         if (aim.kind == AIM_BOARD && unit_aboard(g, unit)) {
             int boat = unit_soldier_at(g, aim.at);
             p->news_count = 0;
-            tell(p, "%s aboard, %d of %d.", UNITS[u->type].name, unit_cargo_count(g, boat), unit_capacity(g->units[boat].type));
+            tell(p, "%s aboard, %d of %d.", unit_of(g, u)->name, unit_cargo_count(g, boat), unit_capacity(g->units[boat].type));
             focus_move(&p->focus, u->at);
             let_go(p);
             move_on(p, g);
@@ -634,7 +634,7 @@ static void update_menu(Player *p, Game *g)
         break;
     case SCREEN_DISBAND:
         menu_clear(m, "Disband them?");
-        SAY(m->info[0], "Your %s will be gone for good.", UNITS[g->units[p->selected].type].name);
+        SAY(m->info[0], "Your %s will be gone for good.", unit_of(g, &g->units[p->selected])->name);
         if (unit_cargo_count(g, p->selected)) SAY(m->info[1], "The %d aboard will drown.", unit_cargo_count(g, p->selected));
         SAY(m->foot, "A:disband  B:no");
         break;
@@ -1190,14 +1190,14 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_WARY && on_me) tell(p, "The %s are wary of your army.", who);
                 if (e->kind == EVENT_PEACE && (mine || on_me)) tell(p, "You are at peace with the %s.", player_name(g, mine ? e->other : e->who));
                 if (e->kind == EVENT_MET && (mine || on_me)) tell(p, "You meet the %s.", player_name(g, mine ? e->other : e->who));
-                if (e->kind == EVENT_FIGHT && on_me) tell(p, e->extra ? "%s beat your %s." : "%s fail against your %s.", who, e->foe == NOBODY ? "townsfolk" : UNITS[e->foe].name);
-                if (e->kind == EVENT_SHUT_OUT && on_me) tell(p, "%s land shuts: %s sent out.", who, UNITS[e->what].name);
-                if (e->kind == EVENT_SEIZED && on_me) tell(p, "The %s seize your %s.", who, UNITS[e->what].name);
-                if (e->kind == EVENT_SHOT && on_me && e->extra) tell(p, "%s destroy your %s.", who, e->foe == NOBODY ? "townsfolk" : UNITS[e->foe].name);
-                if (e->kind == EVENT_SHOT_DOWN && mine) tell(p, "You shoot down a %s!", UNITS[e->what].name);
-                if (e->kind == EVENT_SHOT_DOWN && on_me) tell(p, "%s shoot down your %s.", who, UNITS[e->what].name);
-                if (e->kind == EVENT_RANK && mine) tell(p, RANK_NEWS, UNITS[e->what].name, rank_name(e->extra), e->extra == RANK_ELITE ? ELITE_PERCENT : VETERAN_PERCENT);
-                if (e->kind == EVENT_BROKE && mine && !e->extra) tell(p, "No gold: %s disbanded.", UNITS[e->what].name);
+                if (e->kind == EVENT_FIGHT && on_me) tell(p, e->extra ? "%s beat your %s." : "%s fail against your %s.", who, e->foe == NOBODY ? "townsfolk" : unit_info(g, e->other, e->foe)->name);
+                if (e->kind == EVENT_SHUT_OUT && on_me) tell(p, "%s land shuts: %s sent out.", who, unit_info(g, e->other, e->what)->name);
+                if (e->kind == EVENT_SEIZED && on_me) tell(p, "The %s seize your %s.", who, unit_info(g, e->other, e->what)->name);
+                if (e->kind == EVENT_SHOT && on_me && e->extra) tell(p, "%s destroy your %s.", who, e->foe == NOBODY ? "townsfolk" : unit_info(g, e->other, e->foe)->name);
+                if (e->kind == EVENT_SHOT_DOWN && mine) tell(p, "You shoot down a %s!", unit_info(g, e->who, e->what)->name);
+                if (e->kind == EVENT_SHOT_DOWN && on_me) tell(p, "%s shoot down your %s.", who, unit_info(g, e->other, e->what)->name);
+                if (e->kind == EVENT_RANK && mine) tell(p, RANK_NEWS, unit_info(g, e->who, e->what)->name, rank_name(e->extra), e->extra == RANK_ELITE ? ELITE_PERCENT : VETERAN_PERCENT);
+                if (e->kind == EVENT_BROKE && mine && !e->extra) tell(p, "No gold: %s disbanded.", unit_info(g, e->who, e->what)->name);
                 if (e->kind == EVENT_BROKE && mine && e->extra) tell(p, "No gold: %s sold in %s.", BUILDINGS[e->what].name, city_name(g, e->foe));
                 if (e->kind == EVENT_FULL && mine) tell(p, "%s waits: too many units.", city_name(g, e->what));
                 if (e->kind == EVENT_FEW && mine) tell(p, "%s: Settlers wait for %d people.", city_name(g, e->what), SETTLER_CITY_MIN);
@@ -1205,14 +1205,14 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_GREAT && mine) tell(p, "A great person is born in %s!", city_name(g, e->what));
                 if (e->kind == EVENT_BEATEN && mine) tell(p, "Too late: %s gets %d gold.", city_name(g, e->foe), e->extra);
                 if (e->kind == EVENT_BUILT && !mine && ITEM_IS_WONDER(e->what)) {
-                    if (known) tell(p, "The %s build the %s!", who, item_name(e->what));
-                    else tell(p, "Someone has built the %s!", item_name(e->what));
+                    if (known) tell(p, "The %s build the %s!", who, item_name(g, e->who, e->what));
+                    else tell(p, "Someone has built the %s!", item_name(g, e->who, e->what));
                 }
                 if (e->kind == EVENT_BUILT && !mine && e->what == ITEM_BUILDING(B_LAUNCH)) {
                     if (known) tell(p, "%s has a Launch Site! (%s)", city_name(g, e->other), who);
                     else tell(p, "Someone has built a Launch Site!");
                 }
-                if (e->kind == EVENT_BUILT && !mine && ITEM_IS_PART(e->what)) tell(p, "%s: %s ready, %d of %d", known ? who : "Someone", item_name(e->what), space_count(g, e->who), SHIP_PARTS);
+                if (e->kind == EVENT_BUILT && !mine && ITEM_IS_PART(e->what)) tell(p, "%s: %s ready, %d of %d", known ? who : "Someone", item_name(g, e->who, e->what), space_count(g, e->who), SHIP_PARTS);
                 if (e->kind == EVENT_OFFICE && mine) tell(p, "Trade office in %s (%d of %d)", city_name(g, e->what), league_offices(g, e->who), league_needed(g, e->who));
                 if (e->kind == EVENT_OFFICE && on_me) tell(p, "%s office in %s: +%d gold", who, city_name(g, e->what), OFFICE_HOST_GOLD);
                 if (e->kind == EVENT_LEAGUE && mine) tell(p, "You lead the Trade League! Keep it %d turns.", league_turns(g, e->who));
@@ -1224,7 +1224,7 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_GOVERNMENT && mine) tell(p, "Your people now live under %s.", GOVERNMENT[e->what].name);
                 for (int i = 0; i < GOVERNMENTS && e->kind == EVENT_TECH && mine; i++)
                     if (GOVERNMENT[i].tech == e->what) tell(p, "You can now choose %s: see the menu", GOVERNMENT[i].name);
-                if (e->kind == EVENT_FIRST && mine) tell_first(p, e->what);
+                if (e->kind == EVENT_FIRST && mine) tell_first(p, g, e->what);
                 for (int good = GOOD_LATE; good < GOODS && e->kind == EVENT_TECH && mine; good++)
                     if (good_tech(good) == e->what) tell(p, "You can now see %s in the land.", good_name(good));
                 if (e->kind == EVENT_TECH && mine) SAY(p->learned, "Learned: %s", TECHNOLOGIES[e->what].name);
@@ -1233,7 +1233,7 @@ void player_news(Player *p, const Game *g)
                     if (player_capitals(g, e->who) == g->player_count - 1 && g->player_count > 2) tell(p, "The %s need one more capital to win!", who);
                     else if (!on_me) tell(p, "The %s take the capital %s.", who, city_name(g, e->what));
                 }
-                if (e->kind == EVENT_BUILT && mine) tell(p, "%s: %s ready", city_name(g, e->other), item_name(e->what));
+                if (e->kind == EVENT_BUILT && mine) tell(p, "%s: %s ready", city_name(g, e->other), item_name(g, e->who, e->what));
                 if (e->kind == EVENT_DESTROYED && !mine && known) tell(p, "The %s are no more.", who);
                 bool ally = e->other < MAX_PLAYERS && ties_allied(g, g->now, e->other);
                 if (e->kind == EVENT_WAR && !on_me && !mine && known) tell(p, ally ? "The %s attack your ally!" : "The %s attack the %s.", who, player_name(g, e->other));
@@ -1303,7 +1303,7 @@ const char *player_hint(const Player *p, const Game *g)
     case AIM_GO: return "A:move  B:cancel";
     case AIM_BOARD: return "A:go aboard  B:cancel";
     case AIM_LAND: return "A:land here  B:cancel";
-    case AIM_ATTACK: return is_flying(p, g) ? "A:strike  B:cancel" : UNITS[g->units[p->selected].type].range > 1 ? "A:shoot  B:cancel" : "A:attack  B:cancel";
+    case AIM_ATTACK: return is_flying(p, g) ? "A:strike  B:cancel" : unit_of(g, &g->units[p->selected])->range > 1 ? "A:shoot  B:cancel" : "A:attack  B:cancel";
     case AIM_LOOK: return "A:fly there and look  B:cancel";
     case AIM_FULL: return "No room for more planes  B:cancel";
     case AIM_FAR: return is_flying(p, g) ? "It flew already this turn  B:cancel" : "Too few moves for that  B:cancel";
@@ -1348,9 +1348,9 @@ void player_info(const Player *p, const Game *g, char *out, int size)
         return;
     }
     if (aim.kind == AIM_ATTACK) {
-        const UnitInfo *t = &UNITS[g->units[p->selected].type];
+        const UnitInfo *t = unit_of(g, &g->units[p->selected]);
         int foe = unit_soldier_at(g, aim.at), odds = combat_odds(g, p->selected, aim.at);
-        const char *name = foe >= 0 ? UNITS[g->units[foe].type].name : "the townsfolk";
+        const char *name = foe >= 0 ? unit_of(g, &g->units[foe])->name : "the townsfolk";
         int shooter, other = foe >= 0 ? g->units[foe].owner : g->cities[g->tiles[aim.at.y][aim.at.x].city].owner;
         bool guns = is_flying(p, g) && air_guns(g, other, aim.at, &shooter);
         if (t->range > 1) say_words(out, size, guns ? "%s at %s: %d of 10. They shoot back" : "%s at %s: about %d of 10 damage", t->name, name, (odds + 5) / 10);
@@ -1358,7 +1358,7 @@ void player_info(const Player *p, const Game *g, char *out, int size)
         else say_words(out, size, "%s against %s: %d%% to win", t->name, name, odds);
         return;
     }
-    static const char *DOING[] = {"", "  holding", "  building", "  road", "  automatic", "  resting", "  on the way", "  road to a city", "  building", "  off to trade", "  off to a wonder", "  building", "  railroad"};
+    static const char *DOING[] = {"", "  holding", "  building", "  road", "  automatic", "  resting", "  on the way", "  road to a city", "  building", "  off to trade", "  to a wonder", "  building", "  railroad"};
     Point at = p->focus.cursor;
     const Tile *t = &g->tiles[at.y][at.x];
     int unit = p->selected >= 0 && p->screen != SCREEN_GOTO ? p->selected : my_unit_at(g, at);
@@ -1367,28 +1367,28 @@ void player_info(const Player *p, const Game *g, char *out, int size)
     if (unit >= 0 && (p->selected >= 0 || !t->density || intruder)) {
         const Unit *u = &g->units[unit];
         Rank rank = unit_rank(u);
-        if (u->owner != g->now) say_words(out, size, "%s: %s%s  Health %d%s%s", player_name(g, u->owner), UNITS[u->type].name, squad_word(u), HEALTH - u->damage, rank ? "  " : "", rank ? rank_name(rank) : "");
+        if (u->owner != g->now) say_words(out, size, "%s: %s%s  Health %d%s%s", player_name(g, u->owner), unit_of(g, u)->name, squad_word(u), HEALTH - u->damage, rank ? "  " : "", rank ? rank_name(rank) : "");
         else if (u->type == U_WORKER && p->selected >= 0) {
             char gives[MENU_WIDTH + 2];
             const Tile *here = &g->tiles[u->at.y][u->at.x];
             yield_words(gives, sizeof gives, improve_yield(g, u->owner, here, false));
-            if (here->density && u->order == ORDER_FORTIFY) say_words(out, size, "%s  helping in town", UNITS[u->type].name);
-            else if (here->density) say_words(out, size, "%s  Moves %d  Can't build on houses", UNITS[u->type].name, u->moves);
-            else if (here->improved || here->fort) say_words(out, size, "%s  Moves %d", UNITS[u->type].name, u->moves);
-            else say_words(out, size, "%s  Moves %d  A %s: +%s", UNITS[u->type].name, u->moves, improve_name(here), gives);
+            if (here->density && u->order == ORDER_FORTIFY) say_words(out, size, "%s  helping in town", unit_of(g, u)->name);
+            else if (here->density) say_words(out, size, "%s  Moves %d  Can't build on houses", unit_of(g, u)->name, u->moves);
+            else if (here->improved || here->fort) say_words(out, size, "%s  Moves %d", unit_of(g, u)->name, u->moves);
+            else say_words(out, size, "%s  Moves %d  A %s: +%s", unit_of(g, u)->name, u->moves, improve_name(here), gives);
         }
-        else if (unit_is_civilian(u->type)) say_words(out, size, "%s  Moves %d%s", UNITS[u->type].name, u->moves, DOING[u->order]);
-        else if (unit_is_plane(u->type)) say_words(out, size, "%s  Health %d  %s%s", UNITS[u->type].name, HEALTH - u->damage, u->moves ? "Ready to fly" : "Flew this turn", DOING[u->order]);
-        else if ((unit_capacity(u->type) || u->type == U_CARRIER) && u->order == ORDER_NONE) say_words(out, size, "%s  Health %d  Moves %d  %d aboard", UNITS[u->type].name, HEALTH - u->damage, u->moves, unit_cargo_count(g, unit));
-        else if (unit_capacity(u->type) || u->type == U_CARRIER) say_words(out, size, "%s  Health %d  %d aboard%s", UNITS[u->type].name, HEALTH - u->damage, unit_cargo_count(g, unit), DOING[u->order]);
-        else if (rank && u->order == ORDER_NONE) say_words(out, size, "%s%s  Health %d  Moves %d  %s", UNITS[u->type].name, squad_word(u), HEALTH - u->damage, u->moves, rank_name(rank));
-        else say_words(out, size, "%s%s  Health %d  Moves %d%s", UNITS[u->type].name, squad_word(u), HEALTH - u->damage, u->moves, DOING[u->order]);
+        else if (unit_is_civilian(u->type)) say_words(out, size, "%s  Moves %d%s", unit_of(g, u)->name, u->moves, DOING[u->order]);
+        else if (unit_is_plane(u->type)) say_words(out, size, "%s  Health %d  %s%s", unit_of(g, u)->name, HEALTH - u->damage, u->moves ? "Ready to fly" : "Flew this turn", DOING[u->order]);
+        else if ((unit_capacity(u->type) || u->type == U_CARRIER) && u->order == ORDER_NONE) say_words(out, size, "%s  Health %d  Moves %d  %d aboard", unit_of(g, u)->name, HEALTH - u->damage, u->moves, unit_cargo_count(g, unit));
+        else if (unit_capacity(u->type) || u->type == U_CARRIER) say_words(out, size, "%s  Health %d  %d aboard%s", unit_of(g, u)->name, HEALTH - u->damage, unit_cargo_count(g, unit), DOING[u->order]);
+        else if (rank && u->order == ORDER_NONE) say_words(out, size, "%s%s  Health %d  Moves %d  %s", unit_of(g, u)->name, squad_word(u), HEALTH - u->damage, u->moves, rank_name(rank));
+        else say_words(out, size, "%s%s  Health %d  Moves %d%s", unit_of(g, u)->name, squad_word(u), HEALTH - u->damage, u->moves, DOING[u->order]);
     } else if ((t->seen >> g->now & 1) && t->density) {
         const City *c = &g->cities[t->city];
         if (c->owner != g->now) say_words(out, size, "%s  (%s)%s", city_name(g, t->city), player_name(g, c->owner), league_office(g, g->now, t->city) ? league_open(g, g->now, t->city) ? "  Your office" : "  Office shut" : "");
         else {
             int turns = c->item == ITEM_NONE || c->item == ITEM_WEALTH ? -1 : city_turns_to_make(g, t->city, c->item);
-            int n = snprintf(out, size, "%s %d: %s", city_name(g, t->city), c->population, c->item == ITEM_NONE ? "making nothing" : item_name(c->item));
+            int n = snprintf(out, size, "%s %d: %s", city_name(g, t->city), c->population, c->item == ITEM_NONE ? "making nothing" : item_name(g, c->owner, c->item));
             if (turns > 0 && n < size) snprintf(out + n, size - n, ", %d turn%s", turns, turns == 1 ? "" : "s");
         }
     } else if (!(t->seen >> g->now & 1)) say_words(out, size, "Unexplored");

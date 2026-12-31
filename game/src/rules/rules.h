@@ -565,6 +565,27 @@ typedef struct { uint8_t kind, amount; } Prize;         // amount: for a unit, i
     [K_CHIVALRY] = {PRIZE_UNIT, U_KNIGHT}, [K_PRINTING] = {PRIZE_UNIT, U_GREAT}, [K_STEAM] = {PRIZE_GOLD, 200} }
 
 extern const UnitInfo UNITS[];
+
+// Each people makes one kind of unit in its own way: better than the common kind in one clear way.
+// It is stored as the common kind, so whoever asks for its numbers goes through unit_info.
+typedef struct {
+    uint8_t type, more;             // more: of what is in no UnitInfo, see OWN_UNIT_TABLE
+    UnitInfo info;
+    const char *better;
+} OwnUnit;
+extern const OwnUnit OWN_UNIT[PEOPLES];
+#define CONVOY_MORE 40              // percent more gold for each trade
+#define HOMESTEAD_MORE 1            // people a new city starts with, on top of the first
+#define DIKE_MORE 1                 // turn less for a farm, a mine and the like
+#define OWN_UNIT_TABLE { \
+    [ASHFOLK]     = {U_HORSEMAN, 0, {8, 5, 6, 1, 30, K_RIDING, U_KNIGHT, "Wolf Riders"}, "Horsemen who go further"}, \
+    [TIDEWARDENS] = {U_CARAVAN, CONVOY_MORE, {0, 0, 3, 0, CARAVAN_COST, K_CURRENCY, U_CARAVAN, "Trade Convoy"}, "A faster Caravan that earns more"}, \
+    [OAKHOLDERS]  = {U_ARCHER, 0, {6, 7, 2, 2, 24, K_ARCHERY, U_ARCHER, "Longbows"}, "Archers who defend well"}, \
+    [STONEKIN]    = {U_CATAPULT, 0, {14, 3, 2, 2, 42, K_MATHEMATICS, U_CANNON, "Stone Hurler"}, "A Catapult that hits harder"}, \
+    [SUNFIELDERS] = {U_SETTLER, HOMESTEAD_MORE, {0, 0, SETTLER_MOVES, 0, 30, NO_TECH, U_SETTLER, "Homesteaders"}, "Settlers who found bigger cities"}, \
+    [FROSTMERE]   = {U_SPEARMAN, 0, {5, 10, 2, 1, 22, K_BRONZE, U_PIKEMAN, "Ice Guard"}, "Spearmen who defend harder"}, \
+    [REEDFOLK]    = {U_WORKER, DIKE_MORE, {0, 0, 2, 0, 20, NO_TECH, U_WORKER, "Dike Builders"}, "Workers who improve land faster"}, \
+    [DUSKMARCH]   = {U_KNIGHT, 0, {16, 10, 4, 1, 42, K_CHIVALRY, U_CAVALRY, "Dusk Riders"}, "Knights who cost much less"} }
 extern const BuildingInfo BUILDINGS[], WONDERS_OF_THE_WORLD[], SHIP[];
 extern const TechInfo TECHNOLOGIES[];
 

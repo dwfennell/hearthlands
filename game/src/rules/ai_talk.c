@@ -315,7 +315,7 @@ void ai_talk(Game *g)
     if (wars) { join_the_race(g); return; }
     int target = -1, most = 0, army = 0;
     WarCause why = CAUSE_NONE, cause;
-    for (int i = 0; i < g->unit_count; i++) if (ai_is_army(g, i)) army += UNITS[g->units[i].type].attack * unit_men(&g->units[i]);
+    for (int i = 0; i < g->unit_count; i++) if (ai_is_army(g, i)) army += unit_of(g, &g->units[i])->attack * unit_men(&g->units[i]);
     for (int o = 0; o < g->player_count; o++) {
         if (!g->players[o].alive || !war_allowed(g, me, o)) continue;
         int wish = wish_for_war(g, o, &cause);
