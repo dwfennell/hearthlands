@@ -281,10 +281,10 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 
 // Treaties.
 #ifndef ISLAND_INCOME
-#define ISLAND_INCOME {32, 62, 98}
+#define ISLAND_INCOME {24, 44, 72}
 #endif
 #ifndef CONTINENT_INCOME
-#define CONTINENT_INCOME {58, 84, 110}
+#define CONTINENT_INCOME {42, 62, 76}
 #endif
 #ifndef TECH_SCORE
 #define TECH_SCORE 16               // points for each discovery; 2 a person, 1 a tile

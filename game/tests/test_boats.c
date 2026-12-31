@@ -328,6 +328,7 @@ static void a_small_army_needs_few_boats(void)
     put(U_SWORDSMAN, 1, 17, 20);
     g.players[1].nature = STONEKIN;                     // six cities are enough for them
     g.players[1].gold = 0;
+    g.difficulty = 2;                                   // or it is too poor for even one
     for (int i = 0; i < 6; i++) g.cities[i].population = 6, g.cities[i].buildings |= 1 << B_GRANARY | 1 << B_TEMPLE | 1 << B_MONUMENT | 1 << B_WALLS;
     let_rival_move(1);
     int boats = 0;

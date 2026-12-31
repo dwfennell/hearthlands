@@ -303,6 +303,7 @@ static void an_army_at_the_border_makes_a_rival_wary(void)
 {
     int told = 0, near = 0, far = 0;
     camp_beside(4);
+    g.players[1].gold = 150;                    // it can pay for soldiers, here and below
     put(U_SCOUT, 1, 22, 20);                    // it only knows what it sees
     for (int turn = 0; turn < 15; turn++) {
         game_end_turn(&g);
@@ -310,6 +311,7 @@ static void an_army_at_the_border_makes_a_rival_wary(void)
     }
     near = soldiers_near(1, (Point){20, 20});
     camp_beside(14);
+    g.players[1].gold = 150;
     for (int turn = 0; turn < 15; turn++) {
         game_end_turn(&g);
         for (int i = 0; i < g.event_count; i++) CHECK(g.events[i].kind != EVENT_WARY);
