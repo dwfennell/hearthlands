@@ -13,6 +13,7 @@
 #define SITE_MIN 26                 // a site worth a settler
 #define SITE_SPACING 7              // rivals leave their cities room to spread
 #define TIGHT_SPACING 5             // what settlers make do with when nothing roomier is left
+#define TIGHT_MIN 16                // and how good such a place must be
 #define SHIP_ALARM 80              // how much more a rival wants to fight whoever has a launch site, or is about to win by land
 #define UNIT_STEPS 8                // most actions for one unit in one turn
 #define NEAR 4                      // tiles that count as gathered
@@ -46,6 +47,8 @@ typedef struct {
     int best_site, sites;
     Point room[MAX_CITIES];                 // where cities would fit beside each other, of those sites
     int rooms;
+    Point nook[MAX_CITIES];                 // and where more would, once those are gone
+    int nooks;
     PathField route;                        // to the target city, or to the rally point
     uint8_t post[MAX_UNITS];                // the city this unit guards, or NO_CITY
     uint8_t guards[MAX_CITIES];

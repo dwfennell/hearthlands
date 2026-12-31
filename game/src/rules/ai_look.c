@@ -123,7 +123,7 @@ static void add_apart(Point *places, int *count, Point at, int spacing)
 void ai_weigh_sites(const Game *g, int row)
 {
     if (row == 0) {
-        ai.best_site = ai.sites = ai.rooms = ai.far_sites = ai.far_worth = 0;
+        ai.best_site = ai.sites = ai.rooms = ai.nooks = ai.far_sites = ai.far_worth = 0;
         memset(ai.region_sites, 0, sizeof ai.region_sites);
     }
     int capital = player_capital(g, ai.player);
@@ -133,6 +133,7 @@ void ai_weigh_sites(const Game *g, int row)
             int worth = site_worth(g, x, y, &tight);
             ai.site[y][x] = tight ? -1 : worth;
             ai.tight[y][x] = tight ? worth : -1;
+            if (tight && worth >= TIGHT_MIN && ai.home[ai.region[y][x]]) add_apart(ai.nook, &ai.nooks, (Point){x, y}, TIGHT_SPACING);
             if (tight || worth < SITE_MIN) continue;
             int region = ai.region[y][x];
             if (ai.region_sites[region] < 255) ai.region_sites[region]++;
