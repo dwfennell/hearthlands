@@ -181,6 +181,12 @@ void players_meet(Game *g, int a, int b)
     event_add(g, (Event){.kind = EVENT_MET, .who = a, .other = b});
 }
 
+bool border_closed(const Game *g, int owner, int visitor)
+{
+    return owner != visitor && owner < g->player_count && visitor < g->player_count && g->players[owner].relation[visitor] == PEACE &&
+           tech_known(g, owner, BORDER_TECH) && !ties_welcome(g, owner, visitor);
+}
+
 bool war_allowed(const Game *g, int a, int b)
 {
     return a != b && g->players[a].relation[b] == PEACE && g->players[a].since[b] >= TRUCE_TURNS && !ties_allied(g, a, b);
@@ -203,24 +209,26 @@ void war_declare(Game *g, int a, int b, WarCause why)
     event_add(g, (Event){.kind = EVENT_WAR, .who = ally, .other = a, .extra = 1});
 }
 
-// Soldiers inside a city they may no longer enter walk out to the nearest free land.
-static void send_home(Game *g)
+// Soldiers inside a city, or anyone on land, that they may no longer enter walk out to the nearest free land.
+void units_leave_shut_land(Game *g)
 {
     for (int i = 0; i < g->unit_count; i++) {
         Unit *u = &g->units[i];
         const Tile *here = &g->tiles[u->at.y][u->at.x];
-        if (!u->active || !here->density) continue;
-        int owner = g->cities[here->city].owner, best = 1000;
+        if (!u->active || here->sea || unit_is_plane(u->type)) continue;
+        int owner = here->density ? g->cities[here->city].owner : u->owner;
+        bool shut = unit_shut_out(g, i, u->at);
+        if (!shut && (owner == u->owner || at_war(g, owner, u->owner))) continue;
         Point out = u->at;
-        if (owner == u->owner || at_war(g, owner, u->owner)) continue;
-        for (int y = 0; y < map_size; y++)
-            for (int x = 0; x < map_size; x++) {
-                Point to = {x, y};
-                int dx = abs(x - u->at.x), dy = abs(y - u->at.y), d = dx > dy ? dx : dy;
-                if (d >= best || g->tiles[y][x].density || !unit_move_cost(g, to) || unit_at(g, to) >= 0) continue;
-                best = d;
-                out = to;
-            }
+        // Rings around it, until one has room.
+        for (int d = 1; d < map_size && out.x == u->at.x && out.y == u->at.y; d++)
+            for (int y = u->at.y - d; y <= u->at.y + d; y++)
+                for (int x = u->at.x - d; x <= u->at.x + d; x += abs(y - u->at.y) == d ? 1 : 2 * d) {
+                    Point to = {x, y};
+                    if ((out.x != u->at.x || out.y != u->at.y) || !map_inside(x, y) || g->tiles[y][x].density || !unit_move_cost(g, to) || unit_at(g, to) >= 0 || unit_shut_out(g, i, to)) continue;
+                    out = to;
+                }
+        if (shut) event_add(g, (Event){.kind = EVENT_SHUT_OUT, .who = land_holder(g, u->at.x, u->at.y), .other = u->owner, .what = u->type, .from = u->at, .at = out});
         unit_place(g, i, out);
         u->order = ORDER_NONE;
     }
@@ -230,7 +238,7 @@ void peace_make(Game *g, int a, int b)
 {
     if (!at_war(g, a, b)) return;
     set_relation(g, a, b, PEACE);
-    send_home(g);
+    units_leave_shut_land(g);
     event_add(g, (Event){.kind = EVENT_PEACE, .who = a, .other = b});
 }
 

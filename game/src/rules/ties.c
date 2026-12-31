@@ -97,6 +97,14 @@ int ties_feeling(const Game *g, int player, int about)
     return f > MOST ? MOST : f < -MOST ? -MOST : f;
 }
 
+bool ties_welcome(const Game *g, int host, int guest)
+{
+    if (ties_allied(g, host, guest)) return true;
+    if (g->players[host].human && g->players[guest].human) return false;
+    int player = g->players[host].human ? guest : host, about = host + guest - player;      // only rivals have feelings
+    return liking(g, player, about) + warmth(g, player, about) + (same_enemy(g, player, about) ? SAME_ENEMY : 0) >= FRIENDLY_FROM;
+}
+
 Mood ties_mood(const Game *g, int player, int about)
 {
     int f = ties_feeling(g, player, about);

@@ -31,7 +31,8 @@ typedef enum {
     AIM_LOOK,                   // a plane, over that place
     AIM_FAR, AIM_PEACE, AIM_NO, // from here on it cannot
     AIM_PASS,                   // one of its own is there, so only past it
-    AIM_FULL                    // no room for another plane
+    AIM_FULL,                   // no room for another plane
+    AIM_BORDER                  // land that is closed to them
 } AimKind;
 typedef struct { uint8_t kind; Point at; } Aim;
 

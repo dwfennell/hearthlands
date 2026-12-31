@@ -115,7 +115,7 @@ int caravan_trips(const Game *g, int unit, Trip *out, int room)
         int gold = caravan_gold(g, unit, i), help = caravan_help(g, unit, i);
         if ((!gold && !help) || !caravan_knows(g, u->owner, i)) continue;
         bool sails = gold && caravan_sails(g, u->owner, u->at, i);
-        if (!looked) path_field(g, u->owner, &u->at, 1, TRIP_LIMIT, field);
+        if (!looked) path_trade(g, u->owner, &u->at, 1, TRIP_LIMIT, field);
         looked = true;
         int way = way_to(g, i, field);
         if (way == PATH_FAR && !sails) continue;

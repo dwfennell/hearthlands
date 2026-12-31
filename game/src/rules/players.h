@@ -20,6 +20,7 @@ int  tech_cost(const Game *g, int tech);
 int  tech_progress(const Game *g, int player);              // percent of what is being studied
 int  tech_turns(const Game *g, int player, int tech);       // until it is learned at this pace, or -1 if never
 void players_meet(Game *g, int a, int b);
+bool border_closed(const Game *g, int owner, int visitor);    // does its land keep them out?
 bool war_allowed(const Game *g, int a, int b);              // not during a truce
 int  player_capital(const Game *g, int player);         // the first city they founded, whoever holds it; or -1
 int  player_capitals(const Game *g, int player);        // how many capitals they hold

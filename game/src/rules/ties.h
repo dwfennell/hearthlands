@@ -24,6 +24,7 @@ bool ties_give(Game *g, int from, int to);
 
 int  ties_ally(const Game *g, int player);                      // or -1: nobody has more than one
 bool ties_allied(const Game *g, int a, int b);
+bool ties_welcome(const Game *g, int host, int guest);      // a friend or an ally, whatever armies stand where: may walk through
 bool ties_ally_allowed(const Game *g, int a, int b);            // at peace, neither has an ally, and neither has left the other before
 void ties_ally_make(Game *g, int a, int b);
 void ties_ally_end(Game *g, int by, int with);                  // a treaty follows

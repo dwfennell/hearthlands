@@ -228,6 +228,7 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 #endif
 #define FORT_TECH K_MASONRY
 #define CASTLE_TECH K_FEUDALISM
+#define BORDER_TECH K_FEUDALISM     // those who know it let nobody in at peace but friends, allies and caravans
 #define FORTIFY_PERCENT 40
 // Three of a kind side by side can join for good. They cost and count as much as before.
 #define SQUAD 3

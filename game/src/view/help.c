@@ -103,8 +103,8 @@ void help_page(HelpPage *p, const Game *g, int topic)
         break;
     case HELP_LEARNING:
         say(p, "Pick any idea, even far away. What it needs comes first.");
-        say(p, "Some have a prize for the first to learn them.");
         say(p, "Later ones show saltpeter, coal and oil in the land.");
+        say(p, "%s closes borders to all but friends and caravans.", TECHNOLOGIES[BORDER_TECH].name);
         say(p, "Some ideas bring new ways to rule. A change takes %d turns of unrest.", UNREST_TURNS);
         say(p, "Wonders, temples and libraries help great people be born.");
         break;

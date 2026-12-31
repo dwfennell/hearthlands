@@ -392,6 +392,7 @@ static Aim aim_at(const Game *g, int unit, Point to, bool near)
     if (!near && !(t->seen >> g->now & 1)) return (Aim){AIM_GO, to};
     int other = near || seen ? unit_at(g, to) : -1, owner = t->density ? g->cities[t->city].owner : other >= 0 ? g->units[other].owner : g->now;
     if (owner != g->now && !at_war(g, g->now, owner)) return (Aim){AIM_PEACE, to};
+    if (unit_shut_out(g, unit, to)) return (Aim){AIM_BORDER, to};
     if (!near && owner != g->now && !unit_is_civilian(u->type) && t->sea == boat &&
         (unit_soldier_at(g, to) >= 0 || (t->density && same(g->cities[t->city].center, to)))) return (Aim){AIM_ATTACK, to};
     if (boat && !t->sea) return (Aim){passenger_for(g, unit, to) >= 0 ? AIM_LAND : AIM_NO, to};
@@ -1108,6 +1109,7 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_PEACE && (mine || on_me)) tell(p, "You are at peace with the %s.", player_name(g, mine ? e->other : e->who));
                 if (e->kind == EVENT_MET && (mine || on_me)) tell(p, "You meet the %s.", player_name(g, mine ? e->other : e->who));
                 if (e->kind == EVENT_FIGHT && on_me) tell(p, e->extra ? "%s beat your %s." : "%s fail against your %s.", who, e->foe == NOBODY ? "townsfolk" : UNITS[e->foe].name);
+                if (e->kind == EVENT_SHUT_OUT && on_me) tell(p, "The %s close their land: %s sent out.", who, UNITS[e->what].name);
                 if (e->kind == EVENT_SEIZED && on_me) tell(p, "The %s seize your %s.", who, UNITS[e->what].name);
                 if (e->kind == EVENT_SHOT && on_me && e->extra) tell(p, "%s destroy your %s.", who, e->foe == NOBODY ? "townsfolk" : UNITS[e->foe].name);
                 if (e->kind == EVENT_SHOT_DOWN && mine) tell(p, "You shoot down a %s!", UNITS[e->what].name);
@@ -1211,6 +1213,7 @@ const char *player_hint(const Player *p, const Game *g)
     case AIM_NONE: break;
     case AIM_FAR: return "Too few moves for that  B:undo";
     case AIM_PEACE: return "At peace  B:undo";
+    case AIM_BORDER: return "Their border is closed  B:undo";
     case AIM_NO: return "They can't go there  B:undo";
     case AIM_PASS: return "Go on past them  B:undo";
     case AIM_ATTACK: return "A:walk up to them  B:undo";
@@ -1226,6 +1229,7 @@ const char *player_hint(const Player *p, const Game *g)
     case AIM_FULL: return "No room for more planes  B:cancel";
     case AIM_FAR: return is_flying(p, g) ? "It flew already this turn  B:cancel" : "Too few moves for that  B:cancel";
     case AIM_PEACE: return "At peace. L:menu to declare war";
+    case AIM_BORDER: return "Closed: only friends and caravans pass";
     case AIM_NO: return "They can't go there  B:cancel";
     case AIM_PASS: return "Go on past them  B:cancel";
     }
@@ -1312,6 +1316,7 @@ void player_info(const Player *p, const Game *g, char *out, int size)
     else if (t->hut) snprintf(out, size, "A village, with a gift for the first to come");
     else if (t->camp) snprintf(out, size, "Raiders come from here. Clear it for %d gold", CAMP_GOLD);
     else if (good_seen(g, g->now, t)) snprintf(out, size, "%s", good_help(good_seen(g, g->now, t)));
+    else if (border_closed(g, land_holder(g, at.x, at.y), g->now)) snprintf(out, size, "%s land: closed to all but caravans", player_name(g, land_holder(g, at.x, at.y)));
     else if (t->worked && t->city != NO_CITY) snprintf(out, size, "%s works this land", city_name(g, t->city));
     else snprintf(out, size, "%s", map_buildable(g, at.x, at.y) ? "Nobody works this land" : "");
 }

@@ -214,6 +214,59 @@ static void holding_the_land_wins(void)
     CHECK(g.win_kind == WIN_DOMINION && g.winner == 0);
 }
 
+// Their land is the rows from 26 to 34, all the way across.
+static int wall_of_land(void)
+{
+    world();
+    settle_at(0, 10, 20);
+    int theirs = settle_at(1, 30, 20);
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 26; x <= 34; x++) g.tiles[y][x].city = theirs;
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].seen = 3;
+    g.players[0].relation[1] = g.players[1].relation[0] = PEACE;
+    for (g.seed = 1; ties_feeling(&g, 1, 0) != 0; g.seed++) {}
+    return theirs;
+}
+
+static void borders_close(void)
+{
+    static PathField field;
+    wall_of_land();
+    int walker = put(U_SWORDSMAN, 0, 25, 24), trader = put(U_CARAVAN, 0, 25, 26);
+    Point in = {26, 24}, beyond = {40, 24};
+    CHECK(!border_closed(&g, 1, 0) && unit_can_step(&g, walker, in));       // until they know how
+    tech_learn(&g, 1, BORDER_TECH);
+    CHECK(border_closed(&g, 1, 0) && !border_closed(&g, 0, 1));
+    CHECK(!unit_can_step(&g, walker, in) && unit_shut_out(&g, walker, in) && unit_can_step(&g, walker, (Point){24, 24}));
+    CHECK(unit_can_step(&g, trader, (Point){26, 26}));                      // trade goes on
+    path_for(&g, walker, &beyond, 1, 60, field);
+    CHECK(field[24][25] == PATH_FAR);
+    path_for(&g, trader, &beyond, 1, 60, field);
+    CHECK(field[26][25] != PATH_FAR);
+    g.players[0].relation[1] = g.players[1].relation[0] = WAR;
+    CHECK(unit_can_step(&g, walker, in));
+    path_for(&g, walker, &beyond, 1, 60, field);
+    CHECK(field[24][25] != PATH_FAR);
+    g.players[0].relation[1] = g.players[1].relation[0] = PEACE;
+    ties_warm(&g, 1, 0, FRIENDLY_FROM);
+    CHECK(ties_mood(&g, 1, 0) == MOOD_FRIENDLY && unit_can_step(&g, walker, in));      // a friend is let in
+    ties_warm(&g, 1, 0, -FRIENDLY_FROM);
+    ties_ally_make(&g, 0, 1);
+    CHECK(unit_can_step(&g, walker, in));
+}
+
+static void strangers_are_shown_out(void)
+{
+    wall_of_land();
+    int walker = put(U_SWORDSMAN, 0, 28, 24), trader = put(U_CARAVAN, 0, 28, 26), own = put(U_WARRIOR, 1, 28, 28);
+    units_leave_shut_land(&g);
+    CHECK(g.units[walker].at.x == 28);
+    tech_learn(&g, 1, BORDER_TECH);
+    g.event_count = 0;
+    units_leave_shut_land(&g);
+    CHECK_MSG(g.units[walker].at.x == 25 && g.units[trader].at.x == 28 && g.units[own].at.x == 28, "at %d", g.units[walker].at.x);
+    CHECK(g.event_count == 1 && g.events[0].kind == EVENT_SHUT_OUT && g.events[0].who == 1 && g.events[0].other == 0);
+}
+
 static void houses_follow_what_is_known(void)
 {
     world();
@@ -364,6 +417,7 @@ static void a_quick_route_is_the_same_route(void)
             for (int city = 0; city < g.city_count; city += 3) {
                 Point goals[2] = {g.cities[city].center, g.cities[(city + 5) % g.city_count].center}, a = {-1, -1}, b = {-1, -1};
                 if (unit_is_boat(unit->type)) path_sea(&g, goals, 2, 60, full);
+                else if (unit->type == U_CARAVAN) path_trade(&g, unit->owner, goals, 2, 60, full);
                 else path_field(&g, unit->owner, goals, 2, 60, full);
                 path_for(&g, u, goals, 2, 60, quick);
                 bool way = path_next(&g, u, full, &a);
@@ -403,7 +457,7 @@ int main(void)
     RUN(city_makes_a_unit); RUN(settlers_take_people_along); RUN(needs_the_technology); RUN(buying_finishes_it);
     RUN(digging_improves_the_land); RUN(limits_pause_growth); RUN(trade_becomes_gold_and_science); RUN(a_temple_comes_later_and_brings_trade); RUN(what_a_turn_brings_is_known_before_it);
     RUN(every_technology_can_be_learned); RUN(playing_alone_still_has_an_end); RUN(broke_players_lose_soldiers);
-    RUN(paths_go_around); RUN(holding_the_land_wins); RUN(land_has_a_holder); RUN(houses_follow_what_is_known);
+    RUN(paths_go_around); RUN(holding_the_land_wins); RUN(land_has_a_holder); RUN(houses_follow_what_is_known); RUN(borders_close); RUN(strangers_are_shown_out);
     RUN(a_quick_route_is_the_same_route);
     RUN(a_search_in_pieces_finds_the_same_ways);
     return FINISH();

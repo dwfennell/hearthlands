@@ -22,6 +22,8 @@ void units_index(const Game *g);
 void units_index_end(void);
 bool units_indexed(const Game *g);
 void unit_place(Game *g, int unit, Point to);
+bool unit_shut_out(const Game *g, int unit, Point to);      // the land of someone at peace who has closed the border
+void units_leave_shut_land(Game *g);
 int  unit_soldier_at(const Game *g, Point at);
 int  unit_civilian_at(const Game *g, Point at);
 bool units_room(const Game *g, int player);      // below the limit for one player

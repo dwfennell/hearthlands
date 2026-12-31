@@ -11,6 +11,7 @@ typedef uint8_t PathField[MAP_MAX][MAP_MAX];
 // Moves from every tile to the nearest goal, for this player's units. Goals
 // themselves may be anywhere. Stops at `limit` moves.
 void path_field(const Game *g, int player, const Point *goals, int goal_count, int limit, PathField out);
+void path_trade(const Game *g, int player, const Point *goals, int goal_count, int limit, PathField out);     // for caravans, who pass closed borders
 void path_sea(const Game *g, const Point *goals, int goal_count, int limit, PathField out);      // for boats
 // The same for one unit, and quicker: it stops once it knows that unit's way, so
 // the field is only good for walking that unit with path_next.

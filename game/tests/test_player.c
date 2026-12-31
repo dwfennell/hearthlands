@@ -4,6 +4,7 @@
 #include "../src/rules/map.h"
 #include "../src/rules/players.h"
 #include "../src/rules/rules.h"
+#include "../src/rules/ties.h"
 #include "../src/rules/units.h"
 #include "../src/view/names.h"
 #include "../src/view/city_card.h"
@@ -149,6 +150,22 @@ static void soldiers_keep_their_direction(void)
     g.tiles[20][22].terrain = T_OCEAN;                      // but not into the sea
     player_news(&p, &g);
     CHECK(p.selected == 0 && player_aim(&p, &g).kind == AIM_NONE);
+}
+
+static void a_closed_border_says_so(void)
+{
+    meadow();
+    g.player_count = 2;
+    g.city_count = 1;
+    g.cities[0] = (City){.owner = 1, .center = {40, 20}};
+    g.players[0].relation[1] = g.players[1].relation[0] = PEACE;
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].seen = 1, g.tiles[y][x].city = x > 20 ? 0 : NO_CITY;
+    for (g.seed = 1; ties_welcome(&g, 1, 0); g.seed++) {}
+    tech_learn(&g, 1, BORDER_TECH);
+    press((Input){.dir = {1, 1}});
+    CHECK_MSG(player_aim(&p, &g).kind == AIM_BORDER && hint_has("Closed:"), "%d %s", player_aim(&p, &g).kind, player_hint(&p, &g));
+    press((Input){.a = true});
+    CHECK(g.units[0].at.x == 20);
 }
 
 static void blocked_settler_keeps_the_cursor(void)
@@ -1235,7 +1252,7 @@ int main(void)
     RUN(shots_and_meetings_are_told); RUN(the_defeated_still_see_the_ending); RUN(small_cities_cannot_pick_settlers);
     RUN(asks_before_attacking); RUN(start_does_nothing_in_a_menu); RUN(city_screen_sets_and_buys);
     RUN(warns_when_a_ship_is_near); RUN(peace_offers_wait_for_an_answer); RUN(long_walks_carry_on); RUN(several_steps_make_a_plan); RUN(a_rolling_thumb_makes_one_step); RUN(a_full_plan_takes_no_more); RUN(a_plan_stops_beside_an_enemy); RUN(a_city_says_what_it_made); RUN(settlers_that_wait_say_so); RUN(a_stray_press_does_not_choose); RUN(z_brings_the_cursor); RUN(the_pad_zooms_and_visits_cities); RUN(mashing_is_safe);
-    RUN(news_comes_two_lines_at_a_time); RUN(starts_ready_to_go); RUN(a_step_is_pointed_at_first); RUN(a_direction_with_a_counts_at_once); RUN(letting_go_of_a_diagonal_keeps_it); RUN(soldiers_keep_their_direction); RUN(a_walk_never_ends_in_a_fight); RUN(blocked_settler_keeps_the_cursor);
+    RUN(news_comes_two_lines_at_a_time); RUN(starts_ready_to_go); RUN(a_step_is_pointed_at_first); RUN(a_direction_with_a_counts_at_once); RUN(letting_go_of_a_diagonal_keeps_it); RUN(soldiers_keep_their_direction); RUN(a_walk_never_ends_in_a_fight); RUN(blocked_settler_keeps_the_cursor); RUN(a_closed_border_says_so);
     RUN(a_siege_is_explained); RUN(b_lets_go_and_a_picks_up); RUN(a_founds_a_city); RUN(too_close_says_so); RUN(r_goes_to_the_next_settler);
     RUN(r_asks_to_end_the_turn); RUN(the_question_must_be_seen); RUN(the_question_says_who_is_left); RUN(start_ends_the_turn_once); RUN(boxed_in_says_so); RUN(too_few_moves_says_so); RUN(backing_off_is_not_a_step); RUN(no_affordable_step_means_end_turn);
     RUN(a_plan_leads_past_our_own);

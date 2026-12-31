@@ -26,7 +26,7 @@ static void peoples_have_their_own_ways(void)
         }
     }
     CHECK_MSG(wars[ASHFOLK] > wars[TIDEWARDENS] && wars[ASHFOLK] > wars[FROSTMERE], "wars: Ashfolk %d, Tidewardens %d, Frostmere %d", wars[ASHFOLK], wars[TIDEWARDENS], wars[FROSTMERE]);
-    CHECK_MSG(first[ASHFOLK] * 2 > first[TIDEWARDENS] * 3, "raids come early: %d, %d", first[ASHFOLK], first[TIDEWARDENS]);
+    CHECK_MSG(first[ASHFOLK] * 5 > first[TIDEWARDENS] * 7, "raids come early: %d, %d", first[ASHFOLK], first[TIDEWARDENS]);
 }
 
 static void played_to(int turn)

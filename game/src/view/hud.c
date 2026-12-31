@@ -565,7 +565,7 @@ static void draw_book(const Menu *m, const Game *g)
     bottom_bar(BAR_TOP, 320, 0);
     text(MARGIN, BOTTOM_WORDS, STYLE_PLAIN, m->note);
     text(MARGIN, BOTTOM_WORDS + 11, STYLE_GOLD, m->foot);
-    if (m->screen != SCREEN_WORLD) text_right(BOTTOM_WORDS + 11, STYLE_FAINT, "Left, right: turn page");
+    if (!map) text_right(BOTTOM_WORDS + 11, STYLE_FAINT, "Left, right: turn page");
 }
 
 static void draw_menu(const Menu *m)

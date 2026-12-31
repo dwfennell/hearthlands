@@ -146,7 +146,7 @@ static void the_screens_name_it(void)
     tree_describe(&words, &g, K_MASONRY);
     CHECK(strstr(words.lines[2], "Forts: ") && strstr(words.lines[1], "Walls"));
     tree_describe(&words, &g, K_FEUDALISM);
-    CHECK(strstr(words.lines[2], "Castles: "));
+    CHECK(strstr(words.lines[2], "Castles, "));
     player_start(&p, &g);
     p.selected = put(U_WORKER, 0, 21, 20);
     p.focus.cursor = HERE;

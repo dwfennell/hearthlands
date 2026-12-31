@@ -7,6 +7,8 @@ cd "$(dirname "$0")/.."
 ref=${1:-HEAD} games=${2:-180} jobs=${3:-6}
 out=build/match; rm -rf $out; mkdir -p $out/old $out/runs
 for f in $(git ls-tree --name-only "$ref" src/rules/ | grep -E '/(ai(_[a-z]+)?|aim)\.[ch]$'); do git show "$ref:./$f" > $out/old/$(basename "$f"); done
+# Versions before 2026-12-30 declared war without a reason.
+sed -i "" -E "s/war_declare\(g, ([a-z]+), ([a-z]+)\)/war_declare(g, \1, \2, 0)/" $out/old/*.c
 flags="-std=gnu17 -O2 -w -Isrc -Isrc/rules"
 for f in $out/old/*.c; do /usr/bin/cc $flags -Dai_start=old_ai_start -Dai_step=old_ai_step -c "$f" -o "${f%.c}.o"; done
 # Hide everything else in the old ones, so that the two do not mix.

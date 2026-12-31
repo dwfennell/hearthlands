@@ -256,6 +256,7 @@ bool turn_step(Game *g, TurnWork *w)
         return next_index(w, g->player_count);
     case TURN_ROADS:
         roads_update(g);
+        units_leave_shut_land(g);
         clear_old_ruins(g);
         w->phase++;
         return true;

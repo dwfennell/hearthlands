@@ -9,7 +9,7 @@
 #include "../rules/units.h"
 #include "names.h"
 
-_Static_assert(SQUAD_TECH == CASTLE_TECH, "they share a line");
+_Static_assert(SQUAD_TECH == CASTLE_TECH && BORDER_TECH == CASTLE_TECH, "they share a line");
 #define SAY(where, ...) snprintf(where, sizeof where, __VA_ARGS__)
 
 // Each one stands to the right of what it needs, no box covers a line, and few lines cross. The third number is
@@ -115,7 +115,7 @@ void tree_describe(TreeText *out, const Game *g, int tech)
     if (tech == PORT_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Caravans sail from port to port");
     if (tech == RAIL_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Railroads: go %d times as far", RAIL_TIMES);
     if (tech == FORT_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Forts: from workers, +%d%% defense", FORT_PERCENT);
-    if (tech == CASTLE_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Castles: +%d%% defense. Squads of %d", CASTLE_PERCENT, SQUAD);      // one line, as there is no room for two
+    if (tech == CASTLE_TECH && n < TREE_LINES - 1) SAY(out->lines[n++], "Castles, squads, closed borders");      // one line, as there is no room for two
     for (unsigned i = 0; i < sizeof MORE / sizeof *MORE && n < TREE_LINES - 1; i++)
         if (MORE[i].tech == tech) SAY(out->lines[n++], "%s: +%d %s", MORE[i].what, MORE[i].amount, MORE[i].gives);
     for (int good = GOOD_LATE; good < GOODS && n < TREE_LINES - 1; good++)
