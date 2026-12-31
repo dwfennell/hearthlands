@@ -214,6 +214,18 @@ static void holding_the_land_wins(void)
     CHECK(g.win_kind == WIN_DOMINION && g.winner == 0);
 }
 
+static void houses_follow_what_is_known(void)
+{
+    world();
+    CHECK(tech_age(&g, 0) == 0);
+    tech_learn(&g, 0, K_INDUSTRY);                  // without the one before
+    CHECK(tech_age(&g, 0) == 0);
+    tech_learn(&g, 0, K_GUILDS);
+    CHECK(tech_age(&g, 0) == 2 && tech_age(&g, 1) == 0);
+    tech_learn(&g, 0, K_RADIO);
+    CHECK(tech_age(&g, 0) == AGES - 1);
+}
+
 static void land_has_a_holder(void)
 {
     world();
@@ -391,7 +403,7 @@ int main(void)
     RUN(city_makes_a_unit); RUN(settlers_take_people_along); RUN(needs_the_technology); RUN(buying_finishes_it);
     RUN(digging_improves_the_land); RUN(limits_pause_growth); RUN(trade_becomes_gold_and_science); RUN(a_temple_comes_later_and_brings_trade); RUN(what_a_turn_brings_is_known_before_it);
     RUN(every_technology_can_be_learned); RUN(playing_alone_still_has_an_end); RUN(broke_players_lose_soldiers);
-    RUN(paths_go_around); RUN(holding_the_land_wins); RUN(land_has_a_holder);
+    RUN(paths_go_around); RUN(holding_the_land_wins); RUN(land_has_a_holder); RUN(houses_follow_what_is_known);
     RUN(a_quick_route_is_the_same_route);
     RUN(a_search_in_pieces_finds_the_same_ways);
     return FINISH();

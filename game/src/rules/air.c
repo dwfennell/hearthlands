@@ -95,6 +95,18 @@ int air_guns(const Game *g, int player, Point at, int *shooter)
     return best;
 }
 
+int air_danger(const Game *g, int unit, Point at)
+{
+    const Unit *u = &g->units[unit];
+    const Tile *t = &g->tiles[at.y][at.x];
+    int foe = unit_soldier_at(g, at), shooter;
+    if (foe < 0 && !t->density) return 0;
+    int guns = air_guns(g, foe >= 0 ? g->units[foe].owner : g->cities[t->city].owner, at, &shooter);
+    if (!guns) return 0;
+    int hurt = guns * AIR_SHOT / (guns + UNITS[u->type].defense) + 1;
+    return u->damage + hurt < HEALTH ? hurt : HEALTH;
+}
+
 void air_shot_back(Game *g, int unit, int player, Point at)
 {
     int shooter, guns = air_guns(g, player, at, &shooter);

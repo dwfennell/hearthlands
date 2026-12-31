@@ -46,8 +46,8 @@ enum {
     SPR_GOOD = SPR_LUMBER + 2,                      // in front of what is built there
     SPR_WONDER = SPR_GOOD + GOODS - 1,
     SPR_LAUNCH = SPR_WONDER + WONDERS,              // empty, and with a ship on it
-    SPR_BUILDING = SPR_LAUNCH + 2,                  // 4 players x 3 densities x 4 variants
-    SPR_CAMP = SPR_BUILDING + MAX_PLAYERS * 12, SPR_VILLAGE,
+    SPR_BUILDING = SPR_LAUNCH + 2,                  // 4 ages x 4 players x 3 densities x 4 variants
+    SPR_CAMP = SPR_BUILDING + AGES * MAX_PLAYERS * 12, SPR_VILLAGE,
     SPR_UNIT,                                       // each type x 5: raiders have a color too, in front of buildings
     SPR_SMOKE = SPR_UNIT + UNIT_TYPES * SEATS,      // 4 steps
     SPR_CLASH = SPR_SMOKE + 4,
@@ -134,10 +134,12 @@ void map_view_init(void)
         {SPR_MINE, 0, 2, "mine"}, {SPR_LUMBER, 0, 2, "lumber"}, {SPR_GOOD, 0, GOODS - 1, "good"}, {SPR_WONDER, 0, WONDERS, "wonder"}, {SPR_LAUNCH, 0, 2, "launch"}, {SPR_SMOKE, 0, 4, "smoke"}};
     for (unsigned i = 0; i < sizeof ONE / sizeof *ONE; i++) prepare(ONE[i].sprite, load(ONE[i].name), 0);
     for (unsigned i = 0; i < sizeof SET / sizeof *SET; i++) load_set(SET[i].sprite, SET[i].name, SET[i].from, SET[i].to);
-    for (int i = 0; i < 12; i++) {
-        char name[16];
-        snprintf(name, sizeof name, "%s%d", DENSITY[i / 4], i % 4);
-        load_teams(SPR_BUILDING + i, 12, MAX_PLAYERS, name);
+    static const char *LOOK[AGES] = {"ancient_", "", "brick_", "modern_"};
+    for (int i = 0; i < AGES * 12; i++) {
+        char name[20];
+        int age = i / 12, size = i % 12 / 4;
+        snprintf(name, sizeof name, "%s%s%d", age || size ? LOOK[age] : "", DENSITY[size], i % 4);       // huts are the same in the first two
+        load_teams(SPR_BUILDING + age * MAX_PLAYERS * 12 + i % 12, 12, MAX_PLAYERS, name);
     }
     for (int i = 1; i < PATH_PIECES; i++) {
         char name[16];
@@ -263,6 +265,7 @@ static inline int ground_sprite(const Tile *t, int x, int y, int waves)
 
 static struct { Point at; uint16_t sprite; } wonders[WONDERS + MAX_PLAYERS];      // the ones that stand, and launch sites, for this picture
 static int wonder_count;
+static uint8_t looks[MAX_PLAYERS];                  // the age of each people's houses, for this picture
 
 static inline int object_sprite(const Game *g, const Tile *t, int x, int y, const BuildAnims *anims)
 {
@@ -271,7 +274,7 @@ static inline int object_sprite(const Game *g, const Tile *t, int x, int y, cons
         if (a->at.x == x && a->at.y == y && a->progress < 0.5f) return SPR_SCAFFOLD;
     }
     if (t->density) for (int i = 0; i < wonder_count; i++) if (wonders[i].at.x == x && wonders[i].at.y == y) return wonders[i].sprite;
-    if (t->density) return SPR_BUILDING + g->cities[t->city].owner * 12 + (t->density - 1) * 4 + variant(x, y);
+    if (t->density) return SPR_BUILDING + (looks[g->cities[t->city].owner % MAX_PLAYERS] * MAX_PLAYERS + g->cities[t->city].owner) * 12 + (t->density - 1) * 4 + variant(x, y);
     if (t->fort) return t->castle ? SPR_CASTLE : SPR_FORT;
     if (t->camp) return SPR_CAMP;
     if (t->hut) return SPR_VILLAGE;
@@ -598,6 +601,7 @@ void map_view_draw(const MapPicture *p)
     // can be grouped freely. What stands on it is noted, to be drawn row by row.
     wonder_count = 0;
     for (int w = 0; w < WONDERS; w++) if (wonder_spot(g, w, &wonders[wonder_count].at)) wonders[wonder_count++].sprite = SPR_WONDER + w;
+    for (int o = 0; o < g->player_count; o++) looks[o] = tech_age(g, o);
     for (int o = 0; o < g->player_count; o++) {
         int city = space_city(g, o);
         if (city >= 0) wonders[wonder_count].at = space_spot(g, city), wonders[wonder_count++].sprite = SPR_LAUNCH + (space_count(g, o) && !space_flying(g, o));
@@ -721,7 +725,7 @@ void map_view_draw(const MapPicture *p)
 
 void map_view_scene(int team, const uint8_t unit[2], bool coast, int x, int y)
 {
-    int town = SPR_BUILDING + team * 12 + 4, up = OBJECT_H - TILE_H;
+    int town = SPR_BUILDING + (MAX_PLAYERS + team) * 12 + 4, up = OBJECT_H - TILE_H;
     int sea = coast ? SPR_OCEAN : SPR_GRASS;
     const struct { int sprite, x, y; } GROUND[] = {{SPR_FIELD, 16, 16}, {SPR_GRASS, 48, 16}, {SPR_GRASS + 1, 0, 24}, {SPR_GRASS, 32, 24}, {sea, 64, 24}};
     rdpq_set_mode_copy(true);

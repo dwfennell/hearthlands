@@ -329,6 +329,149 @@ def dense(seed):
     return o.img
 
 
+# The same three sizes in other ages. A look keeps the people's color on its roofs, so that
+# whose city it is shows in every age.
+BRICK, GLASS, MUD = ("BRICK", "BRICK_DK"), ("STEEL", "STEEL_DK"), ("WALL_DK", "THATCH_DK")
+FOUR = [(0.06, 0.06), (0.53, 0.06), (0.06, 0.53), (0.53, 0.53)]
+
+
+def windows(o, u0, v1, wide, high, color, start=2, step=3):
+    """Rows of windows on the lit side of a building."""
+    for h in range(start, high - 1, step):
+        for k in range(1, 4):
+            o.draw.point([o.at(u0 + wide * k / 4, v1, h)], fill=PAL[color])
+
+
+def ancient_houses(seed):
+    """Boxes of dried mud with flat roofs, a few of them covered."""
+    o, rng = Obj(), random.Random(seed + 40)
+    o.pave("SAND_DK", 0.05)
+    covered = rng.randrange(4)
+    for i, (u, v) in enumerate(FOUR):
+        h = rng.choice([4, 5, 6])
+        if i == covered or rng.random() < 0.25:
+            o.house(u, v, u + 0.36, v + 0.36, h, 3, MUD, ROOF, rng.random() < 0.5)
+        else:
+            o.tower(u, v, u + 0.36, v + 0.36, h, MUD, "SAND")
+        o.dot("WOOD_DK", u + 0.18, v + 0.36, 1)
+    return o.img
+
+
+def ancient_dense(seed):
+    """Taller ones around a hall with columns."""
+    o, rng = Obj(), random.Random(seed + 50)
+    o.pave("SAND_DK")
+    hall = seed % 4
+    for i, (u, v) in enumerate(FOUR):
+        if i == hall:
+            o.house(u, v, u + 0.44, v + 0.40, 7, 4, ("SNOW", "STONE_DK"), ROOF, True)
+            for k in (0.08, 0.20, 0.32):
+                o.draw.line([o.at(u + k, v + 0.40, 1), o.at(u + k, v + 0.40, 6)], fill=PAL["STONE_DK"])
+            continue
+        h = rng.choice([6, 7, 9])
+        o.tower(u, v, u + 0.42, v + 0.40, h, MUD, "ROOF0" if rng.random() < 0.5 else "SAND")
+        for k in (0.12, 0.30):
+            o.dot("WOOD_DK", u + k, v + 0.40, 2)
+    return o.img
+
+
+def chimney(o, u, v, h, tall):
+    x, y = o.at(u, v, h)
+    o.draw.line([(x, y), (x, y - tall)], fill=PAL["BRICK_DK"])
+    o.draw.line([(x + 1, y), (x + 1, y - tall)], fill=PAL["BRICK"])
+
+
+def brick_huts(seed):
+    o, rng = Obj(), random.Random(seed + 60)
+    for i, (u, v) in enumerate(by_depth(rng.sample([(0.08, 0.10), (0.56, 0.14), (0.12, 0.58), (0.58, 0.58)], 3))):
+        o.house(u, v, u + 0.32, v + 0.28, 4, 3, BRICK if i != 1 else WALL, ROOF, rng.random() < 0.5)
+        chimney(o, u + 0.08, v + 0.10, 6, 2)
+    return o.img
+
+
+def brick_houses(seed):
+    """Rows of houses, each row under one roof."""
+    o, rng = Obj(), random.Random(seed + 70)
+    o.pave("STONE_DK", 0.04)
+    for v in (0.06, 0.54):
+        h = rng.choice([6, 7])
+        o.house(0.05, v, 0.95, v + 0.36, h, 3, BRICK if rng.random() < 0.7 else WALL, ROOF, True)
+        for k in range(6):
+            o.dot("CURSOR" if rng.random() < 0.3 else "INK", 0.12 + k * 0.15, v + 0.36, 3)
+        for k in (0.2, 0.7):
+            chimney(o, k + rng.random() * 0.1, v + 0.18, h + 2, 2)
+    return o.img
+
+
+def brick_dense(seed):
+    """Tall houses of brick, and a factory with its chimney."""
+    o, rng = Obj(), random.Random(seed + 80)
+    o.pave("STONE_DK")
+    works = seed % 4
+    for i, (u, v) in enumerate(FOUR):
+        u, v = u - 0.03, v - 0.03
+        if i == works:
+            for k in range(3):                      # a roof like the teeth of a saw
+                o.house(u + k * 0.15, v, u + k * 0.15 + 0.15, v + 0.44, 6, 3, BRICK, ROOF, False)
+            chimney(o, u + 0.06, v + 0.10, 6, 14)
+            continue
+        h = rng.choice([10, 11, 13])
+        wall = BRICK if rng.random() < 0.65 else STONE
+        o.house(u, v, u + 0.44, v + 0.44, h, 2, wall, ROOF, rng.random() < 0.5)
+        windows(o, u, v + 0.44, 0.44, h, "INK" if wall is STONE else "THATCH")
+    return o.img
+
+
+def modern_huts(seed):
+    """Low houses among lawns."""
+    o, rng = Obj(), random.Random(seed + 90)
+    for i, (u, v) in enumerate(by_depth(rng.sample([(0.08, 0.10), (0.54, 0.12), (0.10, 0.56), (0.56, 0.56)], 3))):
+        o.house(u, v, u + 0.34, v + 0.30, 3, 2, ("SNOW", "WALL_DK"), ROOF, i != 1)
+        o.dot("RIVER", u + 0.12, v + 0.30, 1)
+        o.dot("RIVER", u + 0.24, v + 0.30, 1)
+    return o.img
+
+
+def modern_houses(seed):
+    """Blocks of flats, no two the same height."""
+    o, rng = Obj(), random.Random(seed + 100)
+    o.pave("STONE_DK", 0.03)
+    for i, (u, v) in enumerate(FOUR):
+        h = rng.choice([5, 7, 9])
+        wall = [("SNOW", "WALL_DK"), STONE, BRICK][rng.randrange(3)]
+        o.tower(u, v, u + 0.38, v + 0.38, h, wall, ROOF[(i + seed) % 2])
+        windows(o, u, v + 0.38, 0.38, h, "RIVER" if wall is not BRICK else "THATCH")
+    return o.img
+
+
+def modern_dense(seed):
+    """Towers of steel and glass over the flats."""
+    o, rng = Obj(), random.Random(seed + 110)
+    o.pave("STONE_DK")
+    tall = [0, 1, 2, 0][seed % 4]
+    for i, (u, v) in enumerate(FOUR):
+        u, v = u - 0.03, v - 0.03
+        if i == tall or (seed == 3 and i == 3):
+            h = 12 if i != tall else 15 if i == 0 else 21             # the back corner has the least room above it
+            o.tower(u + 0.04, v + 0.04, u + 0.38, v + 0.38, h, GLASS, "ROOF0")
+            for row in range(2, h - 1, 2):
+                a, b = o.at(u + 0.06, v + 0.38, row), o.at(u + 0.36, v + 0.38, row)
+                o.draw.line([a, b], fill=PAL["RIVER"])
+            if i == tall:
+                x, y = o.at(u + 0.2, v + 0.2, h)
+                o.draw.line([(x, y), (x, y - 3)], fill=PAL["STEEL_DK"])
+            continue
+        h = rng.choice([9, 11, 14])
+        wall = STONE if rng.random() < 0.5 else ("SNOW", "WALL_DK")
+        o.tower(u, v, u + 0.44, v + 0.44, h, wall, ROOF[(i + seed) % 2])
+        windows(o, u, v + 0.44, 0.44, h, "RIVER", step=2)
+    return o.img
+
+
+AGES = [("ancient_", huts, ancient_houses, ancient_dense), ("", huts, houses, dense),
+        ("brick_", brick_huts, brick_houses, brick_dense), ("modern_", modern_huts, modern_houses, modern_dense)]
+
+
 def scaffold():
     o = Obj()
     o.pave("SAND_DK", 0.06)
@@ -1645,8 +1788,10 @@ def main():
         sprites[f"ocean{i}"] = ground(ocean(i))
         sprites[f"obj_forest{i}"], sprites[f"obj_hills{i}"] = forest(i), hills(i)
         sprites[f"smoke{i}"] = smoke(i)
-        sprites[f"huts{i}"], sprites[f"houses{i}"] = huts(i), houses(i)
-        sprites[f"dense{i}"] = dense(i)
+        for age, *sizes in AGES:
+            for size, make in zip(("huts", "houses", "dense"), sizes):
+                if age != "ancient_" or size != "huts":         # those are the same in the first two
+                    sprites[f"{age}{size}{i}"] = make(i)
     for i in range(6): sprites[f"good{i}"] = good(i)
     for i in range(3):
         sprites[f"obj_mountain{i}"] = mountain(i)

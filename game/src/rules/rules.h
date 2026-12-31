@@ -542,6 +542,10 @@ typedef struct { uint16_t cost; uint8_t needs[2]; const char *name; } TechInfo;
     [K_COMPUTERS]   = {760, {K_RADIO, NO_TECH}, "Computers"}, \
     [K_ROCKETRY]    = {780, {K_FLIGHT, K_RADIO}, "Rocketry"} }
 
+// Houses look different once their people know these.
+#define AGES 4
+#define AGE_TABLE {K_GUILDS, K_INDUSTRY, K_RADIO}
+
 // For the first of all to learn some of them: a unit, gold, or science toward the next.
 typedef enum { PRIZE_NONE, PRIZE_UNIT, PRIZE_GOLD, PRIZE_SCIENCE } PrizeKind;
 typedef struct { uint8_t kind, amount; } Prize;         // amount: for a unit, its type

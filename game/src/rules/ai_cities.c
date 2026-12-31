@@ -350,6 +350,9 @@ static int fleet_answer(int cities)
 #define IDLE_GOLD 100               // with this much and nothing left to build, a city makes soldiers
 #define PLANE_CITIES 2              // cities for each plane, and one more
 #define PLANE_WORTH 90
+#define CARRIER_LEAST 2             // planes, before a carrier is worth it
+#define CARRIERS_MOST 2
+#define CARRIER_WORTH 94
 #define IDLE_ARMY 70                // until there are so many
 int ai_pick_item(const Game *g, int city, bool soldiers)
 {
@@ -414,6 +417,8 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
         int fighters = count_making(g, c->owner, ITEM_UNIT(U_FIGHTER)), planes = fighters + count_making(g, c->owner, ITEM_UNIT(U_BOMBER));
         if (p->stance >= STANCE_PREPARE && ai.guards[city] && planes < 1 + cities / PLANE_CITIES && can_afford(g, c->owner) && air_count(g, c->center) < CITY_PLANES)
             OFFER(ITEM_UNIT(planes_feared(g, c->owner) && (ai.foe_planes ? fighters * 3 <= planes * 2 : fighters * 2 <= planes) ? U_FIGHTER : U_BOMBER), PLANE_WORTH);
+        int carriers = count_making(g, c->owner, ITEM_UNIT(U_CARRIER));
+        if (planes >= CARRIER_LEAST && carriers * CARRIER_ROOM < planes && carriers < CARRIERS_MOST && can_afford(g, c->owner) && ai_needs_carrier(g)) OFFER(ITEM_UNIT(U_CARRIER), CARRIER_WORTH);
         if (best_score < LEAST_WORTH && soldier != ITEM_NONE && p->gold > IDLE_GOLD && count < IDLE_ARMY) return soldier;
     }
 #undef OFFER

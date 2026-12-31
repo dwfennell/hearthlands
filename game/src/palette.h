@@ -59,6 +59,8 @@
 #define PAL_TEAM4_DK   0x2C2830
 #define PAL_SKIN       0xE0AE82
 #define PAL_SKIN_DK    0xB07E58
+#define PAL_BRICK      0xA05444
+#define PAL_BRICK_DK   0x70382E
 #define PAL_STEEL      0xC4CBD2
 #define PAL_STEEL_DK   0x7C8791
 #define PAL_HORSE      0x9C6B45

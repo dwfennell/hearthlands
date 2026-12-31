@@ -58,8 +58,9 @@ static bool run_plane(Game *g, int unit)
     if (ai_find_attack(g, unit, &at)) { air_fly(g, unit, at); return false; }
     if (p->target_city >= g->city_count || mine(g, p->target_city)) return false;
     front = g->cities[p->target_city].center;
+    if (ai_needs_carrier(g) && (g->tiles[u->at.y][u->at.x].sea ? far(u->at, front) > UNITS[u->type].range : ai_board_carrier(g, unit))) return false;
     int best = -1, nearest = far(u->at, front);
-    if (nearest <= UNITS[u->type].range) { if (at_war(g, ai.player, g->cities[p->target_city].owner)) air_fly(g, unit, front); return false; }
+    if (nearest <= UNITS[u->type].range) { if (air_trip(g, unit, front) == AIR_LOOK) air_fly(g, unit, front); return false; }
     for (int i = 0; i < g->city_count; i++) {
         if (!mine(g, i) || far(g->cities[i].center, front) >= nearest || air_trip(g, unit, g->cities[i].center) != AIR_LAND) continue;
         nearest = far(g->cities[i].center, front), best = i;

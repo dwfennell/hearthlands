@@ -1,5 +1,6 @@
 #include "world.h"
 #include "../src/rules/air.h"
+#include "../src/rules/ai_parts.h"
 
 static int home;
 
@@ -154,8 +155,79 @@ static void the_broadcast_keeps_goodwill(void)
     CHECK(ties_feeling(&g, 1, 0) == before - 1);
 }
 
+static void rival_thinks(void) { ai_start(&g, 1); while (ai_step(&g)) {} }
+static void rival_turn(void) { units_see(&g); rival_thinks(); }
+
+// Two that it could strike: one is worth more, but there are guns around it.
+static void rivals_keep_planes_from_guns(void)
+{
+    for (int hurt = 0; hurt < 2; hurt++) {
+        world();
+        settle_at(1, 20, 20);
+        int town = settle_at(0, 26, 20), in = put(U_WARRIOR, 0, 26, 20), out = put(U_WARRIOR, 0, 20, 26), plane = put(U_BOMBER, 1, 20, 20);
+        g.cities[town].buildings |= 1 << B_FLAK;
+        if (hurt) { unit_remove(&g, out); g.units[plane].damage = PLANE_HURT - 1; }
+        units_see(&g);
+        unit_reveal(&g, 1, (Point){26, 20}, 1);
+        unit_reveal(&g, 1, (Point){20, 26}, 1);
+        rival_thinks();
+        CHECK_MSG(g.units[plane].active && !g.units[in].damage && (hurt || !g.units[out].active || g.units[out].damage), "case %d: plane %d, damage %d and %d", hurt, g.units[plane].active, g.units[in].damage, g.units[out].damage);
+    }
+}
+
+// The enemy is over the sea, further than a plane flies from any city.
+static int over_the_sea(bool carrier)
+{
+    world();
+    g.world = WORLD_ISLANDS;
+    g.turn = 130;
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++)
+        if ((x >= 16 && x <= 34) || !x || !y || x == MAP_SIZE - 1 || y == MAP_SIZE - 1) g.tiles[y][x].terrain = T_OCEAN;
+    map_mark_sea(&g);
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].seen = 3;
+    int port = settle_at(1, 15, 20);
+    settle_at(0, 35, 20);
+    g.players[1].techs = g.players[1].late_techs = 0xFFFFFFFF;
+    g.players[1].techs &= ~(K_ROCKETRY < 32 ? 1u << K_ROCKETRY % 32 : 0);
+    g.players[1].late_techs &= ~(K_ROCKETRY < 32 ? 0 : 1u << K_ROCKETRY % 32);
+    g.players[1].target_city = 1;
+    g.players[1].marching = 1;
+    put(U_RIFLEMAN, 1, 15, 20);
+    for (int i = 0; i < 3; i++) put(U_BOMBER, 1, 15, 20);
+    int boat = put(U_TRANSPORT, 1, 16, 20);
+    for (int n = 0; n < TRANSPORT_ROOM; n++) put(U_RIFLEMAN, 1, 16, 20);
+    g.units[boat].order = ORDER_GOTO;
+    return carrier ? put(U_CARRIER, 1, 16, 21) : port;
+}
+
+static void carriers_bring_planes_to_the_war(void)
+{
+    int ship = over_the_sea(true), most = 0, near = 99;
+    for (int turn = 0; turn < 10 && g.units[ship].active && g.cities[1].owner == 0; turn++) {
+        rival_turn();
+        int count = unit_cargo_count(&g, ship), dx = 35 - g.units[ship].at.x, dy = abs(20 - g.units[ship].at.y), away = dx > dy ? dx : dy;
+        if (count > most) most = count;
+        if (count && away < near && g.cities[1].owner == 0) near = away;
+        units_refresh(&g);
+    }
+    CHECK_MSG(most >= 2 && near <= AIR_REACH && near > 2, "%d planes, %d tiles from the city", most, near);
+}
+
+static void planes_ask_for_a_carrier(void)
+{
+    int port = over_the_sea(false);
+    g.tiles[20][15].improved = 0;
+    g.cities[port].buildings = 0xFFFF & ~(1u << B_LAUNCH);
+    for (int i = 0; i < 4; i++) put(U_WORKER, 1, 5 + i, 20);
+    for (int i = 0; i < 3; i++) put(U_BATTLESHIP, 1, 17, 22 + i);
+    for (int i = 0; i < 3; i++) put(U_TRANSPORT, 1, 17, 25 + i);
+    rival_turn();
+    CHECK_MSG(g.cities[port].item == ITEM_UNIT(U_CARRIER), "it makes %s", item_name(g.cities[port].item));
+}
+
 int main(void)
 {
+    RUN(rivals_keep_planes_from_guns); RUN(carriers_bring_planes_to_the_war); RUN(planes_ask_for_a_carrier);
     RUN(planes_strike_and_come_back); RUN(planes_never_take_a_city); RUN(planes_look_around); RUN(planes_move_between_bases);
     RUN(guns_and_fighters_shoot_back); RUN(a_carrier_takes_planes_to_sea); RUN(planes_need_somewhere_to_land);
     RUN(peace_keeps_them_away); RUN(cities_make_planes_at_the_center); RUN(modern_boats); RUN(the_broadcast_keeps_goodwill);

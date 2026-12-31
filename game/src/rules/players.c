@@ -98,6 +98,14 @@ bool tech_available(const Game *g, int player, int tech)
     return tech_known(g, player, t->needs[0]) && tech_known(g, player, t->needs[1]);
 }
 
+int tech_age(const Game *g, int player)
+{
+    static const uint8_t OPENS[AGES - 1] = AGE_TABLE;
+    int age = 0;
+    while (age < AGES - 1 && tech_known(g, player, OPENS[age])) age++;
+    return age;
+}
+
 int tech_cost(const Game *g, int tech) 
 {
     (void)g;

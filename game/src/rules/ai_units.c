@@ -1,5 +1,6 @@
 // Settlers, scouts and soldiers, one at a time.
 #include "ai_parts.h"
+#include "air.h"
 
 #include <string.h>
 #include "city.h"
@@ -159,6 +160,11 @@ bool ai_find_attack(const Game *g, int unit, Point *out)
                 int hurt = soldier >= 0 ? g->units[soldier].damage : g->cities[t->city].damage;
                 if (soldier < 0 && hurt >= HEALTH - 1) continue;        // nothing left to shoot at
                 score = prize + odds * 2;
+                if (unit_is_plane(u->type)) {
+                    int risk = air_danger(g, unit, at);
+                    score -= UNITS[u->type].cost * risk / HEALTH;
+                    if (risk == HEALTH) continue;
+                }
             } else {
                 int nerve = 45 + nature_of(g, ai.player)->war * 2;
                 // Together they wear a city down, even if the first of them fall.

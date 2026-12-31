@@ -15,6 +15,7 @@ bool tech_known(const Game *g, int player, int tech);       // true for NO_TECH
 void tech_learn(Game *g, int player, int tech);
 int  tech_count(const Game *g, int player);
 bool tech_available(const Game *g, int player, int tech);
+int  tech_age(const Game *g, int player);                    // 0 to AGES - 1: what its houses look like
 int  tech_cost(const Game *g, int tech);
 int  tech_progress(const Game *g, int player);              // percent of what is being studied
 int  tech_turns(const Game *g, int player, int tech);       // until it is learned at this pace, or -1 if never

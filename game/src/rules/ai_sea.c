@@ -1,5 +1,6 @@
 // Crossing the sea: which boats go where, who rides, and what warships do.
 #include "ai_parts.h"
+#include "air.h"
 
 #include <string.h>
 #include "known.h"
@@ -263,6 +264,8 @@ bool ai_run_galley(Game *g, int unit)
     return u->moves;                                // out of the way of the next boat
 }
 
+#define CARRIER_HURT 4              // with this much damage it goes home
+#define CARRIER_STANDS 6            // tiles from the town that its planes strike
 #define STAND_OFF 2                 // moves that warships stay away from the landing, which is for the others
 static bool stand_off(Game *g, int unit, PathField field)
 {
@@ -288,8 +291,41 @@ static bool stand_off(Game *g, int unit, PathField field)
     return most > here && unit_move(g, unit, out.x - u->at.x, out.y - u->at.y);
 }
 
+bool ai_needs_carrier(const Game *g)
+{
+    const Player_State *p = &g->players[ai.player];
+    if (p->stance != STANCE_ATTACK || p->target_city >= g->city_count) return false;
+    // Also once the army is ashore: it still wants its planes.
+    if (!ai.overseas && ai.home[region_at(g->cities[p->target_city].center)]) return false;
+    for (int i = 0; i < g->city_count; i++) if (mine(g, i) && far(g->cities[i].center, g->cities[p->target_city].center) <= AIR_REACH) return false;
+    return true;
+}
+
+bool ai_board_carrier(Game *g, int plane)
+{
+    for (int i = 0; i < g->unit_count; i++) {
+        const Unit *u = &g->units[i];
+        if (!u->active || u->owner != ai.player || u->type != U_CARRIER || u->damage >= CARRIER_HURT || air_trip(g, plane, u->at) != AIR_LAND) continue;
+        air_fly(g, plane, u->at);
+        return true;
+    }
+    return false;
+}
+
+// It waits for planes where the army goes on board, and sails with the fleet until they can reach the town.
+static bool run_carrier(Game *g, int unit)
+{
+    const Unit *u = &g->units[unit];
+    const Player_State *p = &g->players[ai.player];
+    if (u->damage >= CARRIER_HURT || !ai_needs_carrier(g)) return ai_walk(g, unit, ai.dock);
+    if (!unit_cargo_count(g, unit)) return ai_walk(g, unit, ai.pickup);
+    if (!p->marching || far(u->at, g->cities[p->target_city].center) <= CARRIER_STANDS) return false;
+    return sail(g, unit, ai.landing);
+}
+
 bool ai_run_warship(Game *g, int unit)
 {
+    if (g->units[unit].type == U_CARRIER) return run_carrier(g, unit);
     static PathField field;
     static Point goals[MAX_UNITS];
     const Unit *u = &g->units[unit];

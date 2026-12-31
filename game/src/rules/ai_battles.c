@@ -1,5 +1,6 @@
 // Several who can reach the same enemy attack it together.
 #include "ai_parts.h"
+#include "air.h"
 
 #include "battle.h"
 #include "wild.h"
@@ -8,6 +9,7 @@
 #define PLACES 12                   // most battles in one turn
 #define TAKE_PRIZE 90               // for taking a city, and
 #define TAKE_PEOPLE 3               // for each of its people
+#define PLANE_RISKS 5               // damage; for more than this it joins no battle, unless the army is at the gate
 #define TRIES 1200                  // attacks worked out in one turn, and then everybody fights as they like
 
 static struct {
@@ -108,6 +110,7 @@ static void gather_for(const Game *g, Point at, int prize)
             const Unit *u = &g->units[i];
             Point to;
             if (!may_fight(g, i) || (UNITS[u->type].range > 1) != !round || far(u->at, at) >= UNITS[u->type].range + u->moves) continue;
+            if (unit_is_plane(u->type) && air_danger(g, i, at) > (ai.charge ? HEALTH - 1 : PLANE_RISKS)) continue;
             bool there = combat_can_attack(g, i, at);
             if (there ? round == 2 || !ai_safe_to_leave(g, i, at) : round == 1 || !ai_is_army(g, i) || ai_holds_city(g, i) || (!step_beside(g, i, at, &to) && !on_the_way(g, i))) continue;
             if (round == 2 && room-- <= 0) return;
