@@ -10,6 +10,13 @@ const char *player_name(const Game *g, int player)
     return player == g->now ? "You" : people_name(g, player);
 }
 
+const char *traits_words(int people)
+{
+    static char words[32];
+    snprintf(words, sizeof words, "%s, %s", TRAIT[PEOPLE[people].traits[0]].name, TRAIT[PEOPLE[people].traits[1]].name);
+    return words;
+}
+
 const char *people_name(const Game *g, int player) { return PEOPLE[g->players[player].nature % PEOPLES].name; }
 
 const char *city_name(const Game *g, int city)

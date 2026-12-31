@@ -4,13 +4,8 @@
 
 #include "types.h"
 
-// What a people is known for.
-typedef enum { RAIDS, TRADES, LEARNS, BUILDS, SPREADS, HOLDS, GROWS, WAITS } Habit;
-typedef struct {
-    uint8_t war, expand, science;           // 0 to 10
-    uint8_t habit;                          // a Habit
-} Nature;
-// How each people thinks. What it is good at is in rules.h.
+// How much each people cares for these, from 0 to 10. Their traits are in rules.h.
+typedef struct { uint8_t war, expand, science; } Nature;
 extern Nature NATURE[PEOPLES];              // not const, so the simulator can tune it
 
 void ai_start(Game *g, int player);
@@ -19,6 +14,7 @@ int  ai_phase(void);                         // what the next step is about, for
 bool ai_step(Game *g);                      // one small piece of work; false when finished
 int  ai_pick_item(const Game *g, int city, bool soldiers);  // also runs the human's automatic cities
 int  ai_pick_tech(const Game *g, int player);
+void ai_workers_start(void);                // at the start of a turn
 void ai_worker(Game *g, int unit);          // also runs the human's automatic workers
 void ai_scout(Game *g, int unit);           // and automatic scouts
 bool ai_accepts_peace(const Game *g, int player, int from);     // for nothing

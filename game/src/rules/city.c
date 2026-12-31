@@ -45,7 +45,7 @@ void city_lose(City *c, BuildingType b)
 
 int city_store_size(const Game *g, const City *c)
 {
-    int percent = 100 - (city_has(c, B_HOSPITAL) ? HOSPITAL_GROWTH : 0) - player_bonus(g, c->owner, BONUS_GROWTH);
+    int percent = 100 - (city_has(c, B_HOSPITAL) ? HOSPITAL_GROWTH : 0) - player_trait(g, c->owner, FERTILE);
     return (STORE_BASE + c->population * STORE_PERCENT / 100) * percent / 100;
 }
 
@@ -548,8 +548,8 @@ int city_item_cost(const Game *g, int city, int item)
 {
     if (ITEM_IS_UNIT(item)) {
         int cost = UNITS[item - 1].cost, good = unit_needs(item - 1);
-        if (item == ITEM_UNIT(U_SETTLER) || item == ITEM_UNIT(U_WORKER)) return cost * (100 - player_bonus(g, g->cities[city].owner, BONUS_SETTLING)) / 100;
-        if (unit_is_soldier(item - 1)) cost = cost * (100 - player_bonus(g, g->cities[city].owner, BONUS_ARMY)) / 100;
+        if (item == ITEM_UNIT(U_SETTLER) || item == ITEM_UNIT(U_WORKER)) return cost * (100 - player_trait(g, g->cities[city].owner, PIONEERING)) / 100;
+        if (unit_is_soldier(item - 1)) cost = cost * (100 - player_trait(g, g->cities[city].owner, DISCIPLINED)) / 100;
         return good && player_holds(g, g->cities[city].owner, good) ? cost * (100 - GOODS_SAVE) / 100 : cost;
     }
     if (ITEM_IS_WONDER(item)) return WONDERS_OF_THE_WORLD[WONDER_OF(item)].cost;
@@ -619,7 +619,7 @@ bool city_can_make(const Game *g, int city, int item)
 int city_production(const Game *g, const City *c)
 {
     int percent = 100 + (city_has(c, B_WORKSHOP) ? WORKSHOP_PERCENT : 0) + (city_has(c, B_FACTORY) ? FACTORY_PERCENT : 0) +
-                  (city_has(c, B_POWER) ? POWER_PERCENT : 0) + player_bonus(g, c->owner, BONUS_PRODUCTION) +
+                  (city_has(c, B_POWER) ? POWER_PERCENT : 0) + player_trait(g, c->owner, INDUSTRIOUS) +
                   government_percent(g, c->owner, EFFECT_PRODUCTION) +
                   (wonder_holder(g, W_FOUNDRY) == c->owner ? FOUNDRY_PERCENT : 0) + (wonder_holder(g, W_DAM) == c->owner ? DAM_PERCENT : 0);
     int made = c->production * percent / 100;

@@ -392,12 +392,12 @@ void menu_rivals(Menu *m, const Game *g)
     if (g->player_count < 2) SAY(m->info[1], "You have the land to yourself.");
     menu_move(m, 0);
     int p = menu_value(m);
-    if (g->players[g->now].people) SAY(m->note, "You: %s.", PEOPLE[g->players[g->now].people - 1].good_at);
+    if (g->players[g->now].people) SAY(m->note, "You: %s.", traits_words(g->players[g->now].people - 1));
     if (p >= 0) {
         m->team = p;
-        if (g->players[p].people) SAY(m->note, "%s. %s.", GOVERNMENT[government_of(g, p)].name, PEOPLE[g->players[p].people - 1].good_at);
+        if (g->players[p].people) SAY(m->note, "%s. %s.", GOVERNMENT[government_of(g, p)].name, traits_words(g->players[p].people - 1));
         if (g->players[p].people && !g->players[p].human) {
-            SAY(m->about[0], "%s.", PEOPLE[g->players[p].people - 1].way);
+            SAY(m->about[0], "%s.", TRAIT[PEOPLE[g->players[p].people - 1].traits[0]].way);
             if (g->players[p].wary >> g->now & 1) SAY(m->about[1], "They are wary of your army.");
         }
         const char *hope = hope_words(g, p);

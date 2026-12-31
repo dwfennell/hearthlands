@@ -210,6 +210,7 @@ void turn_start(Game *g, TurnWork *w)
     *w = (TurnWork){0};
     g->change_count = 0;
     g->event_count = 0;
+    ai_workers_start();
 }
 
 static bool next_index(TurnWork *w, int count)

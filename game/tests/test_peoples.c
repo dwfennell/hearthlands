@@ -21,10 +21,10 @@ static void merchants_and_scholars_earn_more(void)
     money(&gold, &science);
     g.players[0].people = 1 + TIDEWARDENS;
     money(&more, &learned);
-    CHECK(more == gold + 50 * PEOPLE[TIDEWARDENS].amount / 100 && learned == science);
+    CHECK(more == gold + 50 * TRAIT[MERCHANT].amount / 100 && learned == science);
     g.players[0].people = 1 + OAKHOLDERS;
     money(&more, &learned);
-    CHECK(more == gold && learned == science + 50 * PEOPLE[OAKHOLDERS].amount / 100);
+    CHECK(more == gold && learned == science + 50 * TRAIT[SCHOLARLY].amount / 100);
 }
 
 static void fighters_hit_or_hold_harder(void)
@@ -44,8 +44,8 @@ static void builders_and_settlers_get_more_done(void)
     world();
     int c = settle_at(0, 20, 20);
     g.cities[c].production = 100;
-    CHECK(WITH(STONEKIN, city_production(&g, &g.cities[c])) == city_production(&g, &g.cities[c]) + PEOPLE[STONEKIN].amount);
-    int less = 100 - PEOPLE[SUNFIELDERS].amount;
+    CHECK(WITH(STONEKIN, city_production(&g, &g.cities[c])) == city_production(&g, &g.cities[c]) + TRAIT[INDUSTRIOUS].amount);
+    int less = 100 - TRAIT[PIONEERING].amount;
     CHECK(WITH(SUNFIELDERS, city_item_cost(&g, c, ITEM_UNIT(U_SETTLER))) == UNITS[U_SETTLER].cost * less / 100 && less < 100);
     CHECK(WITH(SUNFIELDERS, city_item_cost(&g, c, ITEM_UNIT(U_WORKER))) == UNITS[U_WORKER].cost * less / 100);
     CHECK(WITH(SUNFIELDERS, city_item_cost(&g, c, ITEM_UNIT(U_WARRIOR))) == UNITS[U_WARRIOR].cost);
@@ -55,21 +55,37 @@ static void the_new_ones_grow_or_arm_for_less(void)
 {
     world();
     int c = settle_at(0, 20, 20), need = city_store_size(&g, &g.cities[c]);
-    CHECK(WITH(REEDFOLK, city_store_size(&g, &g.cities[c])) == need * (100 - PEOPLE[REEDFOLK].amount) / 100);
+    CHECK(WITH(REEDFOLK, city_store_size(&g, &g.cities[c])) == need * (100 - TRAIT[FERTILE].amount) / 100);
     CHECK(WITH(DUSKMARCH, city_store_size(&g, &g.cities[c])) == need);
-    int less = 100 - PEOPLE[DUSKMARCH].amount;
+    int less = 100 - TRAIT[DISCIPLINED].amount;
     CHECK(WITH(DUSKMARCH, city_item_cost(&g, c, ITEM_UNIT(U_SPEARMAN))) == UNITS[U_SPEARMAN].cost * less / 100 && less < 100);
     CHECK(WITH(DUSKMARCH, city_item_cost(&g, c, ITEM_UNIT(U_SETTLER))) == UNITS[U_SETTLER].cost && WITH(DUSKMARCH, city_item_cost(&g, c, ITEM_UNIT(U_GALLEY))) == UNITS[U_GALLEY].cost);
 }
 
-static void each_people_is_good_at_something(void)
+// Every trait leads one people and is the second of another, so none is left out and no two peoples are alike.
+static void each_people_has_two_traits(void)
 {
-    int kinds = 0;
+    int first = 0, second = 0;
     for (int i = 0; i < PEOPLES; i++) {
-        CHECK(PEOPLE[i].amount > 0 && PEOPLE[i].bonus != BONUS_NONE && strlen(PEOPLE[i].good_at) > 0);
-        kinds |= 1 << PEOPLE[i].bonus;
+        const uint8_t *has = PEOPLE[i].traits;
+        CHECK(has[0] < TRAITS && has[1] < TRAITS && has[0] != has[1]);
+        first |= 1 << has[0], second |= 1 << has[1];
+        for (int k = 0; k < i; k++) CHECK((1 << has[0] | 1 << has[1]) != (1 << PEOPLE[k].traits[0] | 1 << PEOPLE[k].traits[1]));
     }
-    CHECK(__builtin_popcount(kinds) == PEOPLES);
+    CHECK(first == (1 << TRAITS) - 1);
+    CHECK_MSG(second == (1 << TRAITS) - 1, "second traits: %x", second);
+    for (int i = 0; i < TRAITS; i++) CHECK(TRAIT[i].amount > 0 && strlen(TRAIT[i].good_at) > 0 && strlen(TRAIT[i].way) > 0);
+}
+
+static void both_traits_count_and_no_others(void)
+{
+    world();
+    for (int i = 0; i < PEOPLES; i++)
+        for (int t = 0; t < TRAITS; t++) {
+            bool has = PEOPLE[i].traits[0] == t || PEOPLE[i].traits[1] == t;
+            CHECK(WITH(i, player_trait(&g, 0, t)) == (has ? TRAIT[t].amount : 0));
+        }
+    CHECK(player_trait(&g, 0, FIERCE) == 0);                // nobody in particular, as in games from before peoples
 }
 
 static void players_get_the_peoples_they_chose(void)
@@ -110,7 +126,7 @@ static void cities_are_named_after_their_people(void)
 
 int main(void)
 {
-    RUN(each_people_is_good_at_something); RUN(merchants_and_scholars_earn_more); RUN(fighters_hit_or_hold_harder);
+    RUN(each_people_has_two_traits); RUN(both_traits_count_and_no_others); RUN(merchants_and_scholars_earn_more); RUN(fighters_hit_or_hold_harder);
     RUN(builders_and_settlers_get_more_done); RUN(the_new_ones_grow_or_arm_for_less); RUN(players_get_the_peoples_they_chose); RUN(the_map_stays_the_same);
     RUN(cities_are_named_after_their_people);
     return FINISH();

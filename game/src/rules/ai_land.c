@@ -257,6 +257,9 @@ static struct {
     struct { Point at; int16_t unit; } list[UNIT_LIMIT];
 } claims;
 
+// The same turn can be played twice, from a save.
+void ai_workers_start(void) { claims.count = 0; }
+
 static bool claimed(int unit, Point at)
 {
     for (int i = 0; i < claims.count; i++) if (claims.list[i].unit != unit && claims.list[i].at.x == at.x && claims.list[i].at.y == at.y) return true;

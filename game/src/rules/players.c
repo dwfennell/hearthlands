@@ -17,6 +17,7 @@ const BuildingInfo BUILDINGS[] = BUILDING_TABLE;
 const BuildingInfo WONDERS_OF_THE_WORLD[] = WONDER_TABLE;
 const BuildingInfo SHIP[] = SHIP_TABLE;
 const TechInfo TECHNOLOGIES[] = TECH_TABLE;
+const TraitInfo TRAIT[TRAITS] = TRAIT_TABLE;
 const PeopleInfo PEOPLE[PEOPLES] = PEOPLE_TABLE;
 
 int players_dominion(const Game *g)
@@ -280,11 +281,12 @@ void peace_buy(Game *g, int buyer, int seller, int gold)
 
 // --- Peoples ---
 
-int player_bonus(const Game *g, int player, int bonus)
+int player_trait(const Game *g, int player, int trait)
 {
     int people = g->players[player].people;
-    if (!people || people > PEOPLES || PEOPLE[people - 1].bonus != bonus) return 0;
-    return PEOPLE[people - 1].amount;
+    if (!people || people > PEOPLES) return 0;
+    const uint8_t *has = PEOPLE[people - 1].traits;
+    return has[0] == trait || has[1] == trait ? TRAIT[trait].amount : 0;
 }
 
 // --- Wonders ---
@@ -406,8 +408,8 @@ void player_count_income(Game *g, int player)
     }
     gold = gold * (100 + (wonder_holder(g, W_BAZAAR) == player ? BAZAAR_PERCENT : 0) + government_percent(g, player, EFFECT_GOLD)) / 100;
     science = science * (100 + (wonder_holder(g, W_LIBRARY) == player ? GREAT_LIBRARY_PERCENT : 0) + government_percent(g, player, EFFECT_SCIENCE)) / 100;
-    p->gold_rate = gold / 100 * (100 + player_bonus(g, player, BONUS_GOLD)) / 100 - upkeep(g, player) + league_income(g, player);
-    p->science_rate = (science + 50) / 100 * (100 + player_bonus(g, player, BONUS_SCIENCE)) / 100;
+    p->gold_rate = gold / 100 * (100 + player_trait(g, player, MERCHANT)) / 100 - upkeep(g, player) + league_income(g, player);
+    p->science_rate = (science + 50) / 100 * (100 + player_trait(g, player, SCHOLARLY)) / 100;
 }
 
 void player_take_turn(Game *g, int player)

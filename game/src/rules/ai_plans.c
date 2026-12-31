@@ -59,14 +59,14 @@ static int government_worth(const Game *g, int player, int government)
            t->percent[EFFECT_FIGHT] * soldiers * fight - (unpaid > 0 ? unpaid * 100 : 0);
 }
 
-// The ways each people likes to live, when little speaks against it: at first, and in the modern age.
-static const uint8_t FAVORITE[PEOPLES][2] = {
-    [ASHFOLK] = {GOV_MONARCHY, GOV_FASCISM}, [TIDEWARDENS] = {GOV_REPUBLIC, GOV_DEMOCRACY}, [OAKHOLDERS] = {GOV_REPUBLIC, GOV_DEMOCRACY},
-    [STONEKIN] = {GOV_COUNCIL, GOV_COMMUNISM}, [SUNFIELDERS] = {GOV_COUNCIL, GOV_COMMUNISM}, [FROSTMERE] = {GOV_MONARCHY, GOV_FASCISM},
-    [REEDFOLK] = {GOV_REPUBLIC, GOV_DEMOCRACY}, [DUSKMARCH] = {GOV_MONARCHY, GOV_COMMUNISM}};
+// The ways a people likes to live, by the trait it leads with, when little speaks against it: at first, and in the modern age.
+static const uint8_t FAVORITE[TRAITS][2] = {
+    [FIERCE] = {GOV_MONARCHY, GOV_FASCISM}, [MERCHANT] = {GOV_REPUBLIC, GOV_DEMOCRACY}, [SCHOLARLY] = {GOV_REPUBLIC, GOV_DEMOCRACY},
+    [INDUSTRIOUS] = {GOV_COUNCIL, GOV_COMMUNISM}, [PIONEERING] = {GOV_COUNCIL, GOV_COMMUNISM}, [STEADFAST] = {GOV_MONARCHY, GOV_FASCISM},
+    [FERTILE] = {GOV_REPUBLIC, GOV_DEMOCRACY}, [DISCIPLINED] = {GOV_MONARCHY, GOV_COMMUNISM}};
 static int favor(const Game *g, int player, int government)
 {
-    const uint8_t *liked = FAVORITE[g->players[player].nature];
+    const uint8_t *liked = FAVORITE[lead_trait(g, player)];
     return government == liked[1] ? FAVOR_LATE : government == liked[0] ? FAVOR : 0;
 }
 
@@ -194,7 +194,7 @@ static bool outnumbered(const Game *g, int front, int total)
 }
 
 // Hold until enough of the army has gathered, then go together.
-bool ai_raiding(const Game *g) { return habit(g, ai.player, RAIDS); }
+bool ai_raiding(const Game *g) { return habit(g, ai.player, FIERCE); }
 
 void ai_set_out(Game *g)
 {

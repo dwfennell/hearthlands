@@ -158,19 +158,32 @@
 #define FREE_UNITS 2                // for each city, before upkeep
 #define START_GOLD 30
 
-// What each people is good at, whoever plays them. The amount is a percentage.
-typedef enum { BONUS_NONE, BONUS_ATTACK, BONUS_GOLD, BONUS_SETTLING, BONUS_PRODUCTION, BONUS_SCIENCE, BONUS_DEFENSE, BONUS_GROWTH, BONUS_ARMY } Bonus;
-typedef struct { const char *name; uint8_t bonus, amount; const char *good_at, *way; } PeopleInfo;       // way: how they play as rivals; see Habit
+// What a people can be good at, whoever plays them. The amount is a percentage.
+typedef enum { FIERCE, MERCHANT, SCHOLARLY, INDUSTRIOUS, PIONEERING, STEADFAST, FERTILE, DISCIPLINED, TRAITS } Trait;
+typedef struct { const char *name; uint8_t amount; const char *good_at, *way; } TraitInfo;     // way: how rivals play who lead with it
+extern const TraitInfo TRAIT[TRAITS];
+#define TRAIT_TABLE { \
+    [FIERCE]      = {"Fierce", 7, "Soldiers attack harder", "Raids early, and burns houses"}, \
+    [MERCHANT]    = {"Merchant", 10, "Cities earn more gold", "Would rather trade than fight"}, \
+    [SCHOLARLY]   = {"Scholarly", 20, "Cities learn faster", "Races to learn everything"}, \
+    [INDUSTRIOUS] = {"Industrious", 13, "Cities make things faster", "A few tall cities, and wonders"}, \
+    [PIONEERING]  = {"Pioneering", 9, "Settlers and workers cost less", "Settles every open place"}, \
+    [STEADFAST]   = {"Steadfast", 20, "Soldiers defend harder", "Slow to anger, slow to forgive"}, \
+    [FERTILE]     = {"Fertile", 10, "Cities need less food to grow", "A few big cities, all well fed"}, \
+    [DISCIPLINED] = {"Disciplined", 13, "Soldiers cost less to make", "Waits, then takes from the weak"} }
+
+// Each people has two. The first is also what they are known for, and how they play as rivals.
+typedef struct { const char *name; uint8_t traits[2]; } PeopleInfo;
 extern const PeopleInfo PEOPLE[PEOPLES];
 #define PEOPLE_TABLE { \
-    [ASHFOLK]     = {"Ashfolk", BONUS_ATTACK, 10, "Soldiers attack harder", "Raids early, and burns houses"}, \
-    [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 15, "Cities earn more gold", "Would rather trade than fight"}, \
-    [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 30, "Cities learn faster", "Races to learn everything"}, \
-    [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 20, "Cities make things faster", "A few tall cities, and wonders"}, \
-    [SUNFIELDERS] = {"Sunfielders", BONUS_SETTLING, 13, "Settlers and workers cost less", "Settles every open place"}, \
-    [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 30, "Soldiers defend harder", "Slow to anger, slow to forgive"}, \
-    [REEDFOLK]    = {"Reedfolk", BONUS_GROWTH, 15, "Cities need less food to grow", "A few big cities, all well fed"}, \
-    [DUSKMARCH]   = {"Duskmarch", BONUS_ARMY, 20, "Soldiers cost less to make", "Waits, then takes from the weak"} }
+    [ASHFOLK]     = {"Ashfolk", {FIERCE, INDUSTRIOUS}}, \
+    [TIDEWARDENS] = {"Tidewardens", {MERCHANT, PIONEERING}}, \
+    [OAKHOLDERS]  = {"Oakholders", {SCHOLARLY, STEADFAST}}, \
+    [STONEKIN]    = {"Stonekin", {INDUSTRIOUS, MERCHANT}}, \
+    [SUNFIELDERS] = {"Sunfielders", {PIONEERING, FERTILE}}, \
+    [FROSTMERE]   = {"Frostmere", {STEADFAST, DISCIPLINED}}, \
+    [REEDFOLK]    = {"Reedfolk", {FERTILE, SCHOLARLY}}, \
+    [DUSKMARCH]   = {"Duskmarch", {DISCIPLINED, FIERCE}} }
 
 // Governments, in percent.
 #ifndef MONARCHY_FIGHT

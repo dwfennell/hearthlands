@@ -15,11 +15,11 @@
 Ai ai;
 
 // Three numbers that say how much a people cares for war, room and learning, and one
-// habit that everybody can come to know it by. Tuned over many games to be about even.
+// trait that it leads with (see rules.h). Tuned over many games to be about even.
 Nature NATURE[PEOPLES] = {
-    [ASHFOLK] = {5, 7, 10, RAIDS}, [TIDEWARDENS] = {3, 6, 3, TRADES}, [OAKHOLDERS] = {4, 8, 5, LEARNS},
-    [STONEKIN] = {4, 8, 5, BUILDS}, [SUNFIELDERS] = {5, 9, 8, SPREADS}, [FROSTMERE] = {5, 8, 8, HOLDS},
-    [REEDFOLK] = {3, 6, 5, GROWS}, [DUSKMARCH] = {6, 8, 7, WAITS},
+    [ASHFOLK] = {5, 7, 10}, [TIDEWARDENS] = {3, 6, 3}, [OAKHOLDERS] = {4, 8, 5},
+    [STONEKIN] = {4, 8, 5}, [SUNFIELDERS] = {5, 9, 8}, [FROSTMERE] = {5, 8, 8},
+    [REEDFOLK] = {3, 6, 5}, [DUSKMARCH] = {6, 8, 7},
 };
 
 // A wonder if one is under way there, or else learning. Captured ones have to be brought home.

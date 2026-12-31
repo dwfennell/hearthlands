@@ -6,6 +6,7 @@
 
 const char *player_name(const Game *g, int player);       // "You" for whoever is at the controller
 const char *people_name(const Game *g, int player);
+const char *traits_words(int people);       // "Fierce, Industrious"; good until the next call
 const char *city_name(const Game *g, int city);
 const char *terrain_name(const Tile *t);
 void yield_words(char *out, int size, Yield y);     // "2 food 1 trade"

@@ -143,12 +143,12 @@ static int wish_for_war(const Game *g, int other, WarCause *why)
     int fierce = nature_of(g, me)->war * 6;
     if (by_sea) fierce = (fierce * SEA_TEMPER + 30 * (100 - SEA_TEMPER)) / 100;
     int temper = 0;
-    if (habit(g, me, RAIDS)) temper = raids_early(g, me) && !by_sea ? RAID_WISH : 0;                 // strike before anyone is ready
-    if (habit(g, me, TRADES)) temper = -TRADE_PEACE;
-    if (habit(g, me, SPREADS)) temper = ai.sites ? 0 : SPREAD_WISH;                          // no more room of its own
-    if (habit(g, me, HOLDS)) temper = -HOLD_PEACE;
-    if (habit(g, me, GROWS)) temper = -GROW_PEACE;
-    if (habit(g, me, WAITS)) temper = ratio >= PREY_AT ? PREY_WISH : -WAIT_PEACE;                  // the ratio picks the weakest
+    if (habit(g, me, FIERCE)) temper = raids_early(g, me) && !by_sea ? RAID_WISH : 0;                 // strike before anyone is ready
+    if (habit(g, me, MERCHANT)) temper = -TRADE_PEACE;
+    if (habit(g, me, PIONEERING)) temper = ai.sites ? 0 : SPREAD_WISH;                          // no more room of its own
+    if (habit(g, me, STEADFAST)) temper = -HOLD_PEACE;
+    if (habit(g, me, FERTILE)) temper = -GROW_PEACE;
+    if (habit(g, me, DISCIPLINED)) temper = ratio >= PREY_AT ? PREY_WISH : -WAIT_PEACE;                  // the ratio picks the weakest
     if (!league_near(g, other)) temper += AIM_WAR[g->players[me].aim];       // its own plans can wait
     int parts[CAUSES] = {
         [CAUSE_BORDER] = (border < BORDER_MOST ? border : BORDER_MOST) * BORDER_WISH, [CAUSE_ROOM] = ai.sites ? 0 : ROOM_WISH,
@@ -173,8 +173,8 @@ static int peace_lacks(const Game *g, int player, int from)
     int vain = p->marching > MARCH_LONG && p->target_city != NO_CITY && g->cities[p->target_city].owner == from ? VAIN : 0;       // getting nowhere
     int tired = vain + p->since[from] * (g->world == WORLD_ISLANDS ? SEA_TIRED : 200) / 100, eager = nature_of(g, player)->war * 6;
     if (g->world == WORLD_ISLANDS) eager = (eager * SEA_TEMPER + 30 * (100 - SEA_TEMPER)) / 100;
-    if (habit(g, player, TRADES)) tired += 40;
-    if (habit(g, player, HOLDS)) eager += GRUDGE;
+    if (habit(g, player, MERCHANT)) tired += 40;
+    if (habit(g, player, STEADFAST)) eager += GRUDGE;
     if (race_elsewhere(g, player, from)) tired += MAKE_UP;
     if (!league_near(g, from)) eager += AIM_EAGER[p->aim % WAYS];
     // Peace would open the offices again that win it the League.
@@ -288,7 +288,7 @@ static void keep_friends(Game *g)
 static bool ask_for_gold(Game *g, int target)
 {
     const Player_State *p = &g->players[ai.player];
-    if (!g->players[target].human || habit(g, ai.player, RAIDS) || p->patience || ai_race_alarm(g, target) || offices_to_shut(g, ai.player, target)) return false;
+    if (!g->players[target].human || habit(g, ai.player, FIERCE) || p->patience || ai_race_alarm(g, target) || offices_to_shut(g, ai.player, target)) return false;
     if (!ties_demand_price(g, target)) return false;
     ties_demand(g, ai.player, target);
     return true;
@@ -327,13 +327,13 @@ void ai_talk(Game *g)
     ai.eyed = target;
     int ready = player_strength(g, me) * 100 / (player_strength(g, target) + 10);
     int enough = g->world == WORLD_ISLANDS || (g->world == WORLD_CONTINENTS && !ai_within_walking(g, target)) ? SEA_READY : 110;
-    if (habit(g, me, RAIDS)) enough -= 25;
-    if (habit(g, me, WAITS)) enough = PREY_AT;
+    if (habit(g, me, FIERCE)) enough -= 25;
+    if (habit(g, me, DISCIPLINED)) enough = PREY_AT;
     if (g->players[target].human && p->patience) enough += STRONG_ENOUGH;
     if (ai_race_alarm(g, target)) enough = STOP_READY;
     if (offices_to_shut(g, me, target)) enough = 0;
     if (most >= ASK_WISH && ready >= ASK_READY && ask_for_gold(g, target)) return;
     if (enough && !ai_race_alarm(g, target) && !ai_within_walking(g, target) && army < weakest_city(g, target) * FIRST_WAVE) return;     // the first wave is not there yet
-    if (most < 60 || ready < enough || player_strength(g, me) < (habit(g, me, RAIDS) ? 25 : 40)) return;
+    if (most < 60 || ready < enough || player_strength(g, me) < (habit(g, me, FIERCE) ? 25 : 40)) return;
     war_declare(g, me, target, why);
 }

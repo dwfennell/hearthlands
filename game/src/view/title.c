@@ -64,6 +64,10 @@ static void write_about(Title *t)
         bool rival = seat >= t->humans;
         SAY(m->about[0], rival ? "Who this rival is." : t->humans == 1 ? "Who you lead." : "Who player %d leads.", seat + 1);
         SAY(m->about[1], rival && t->people[seat] == ANYONE ? "You will find out when you meet." : "No two players lead the same people.");
+        if (t->people[seat] < PEOPLES) for (int i = 0; i < 2; i++) {
+            const TraitInfo *trait = &TRAIT[PEOPLE[t->people[seat]].traits[i]];
+            SAY(m->about[i], "%s: %s.", trait->name, trait->good_at);
+        }
     }
     switch (line) {
     case LINE_START:

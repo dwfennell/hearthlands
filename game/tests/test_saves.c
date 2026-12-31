@@ -74,6 +74,23 @@ static void a_loaded_game_goes_on_the_same(void)
     }
 }
 
+// Playing one turn again, as after loading, must not depend on what was thought the first time.
+static void a_turn_played_twice_is_the_same(void)
+{
+    static Game before, once;
+    for (int world = 0; world < WORLDS; world++) {
+        a_game(&g, 9, 60, world);
+        for (int i = 0; i < 20; i++) {
+            before = g;
+            game_end_turn(&g);
+            once = g;
+            g = before;
+            game_end_turn(&g);
+            CHECK(memcmp(&g, &once, offsetof(Game, units)) == 0 && memcmp(g.units, once.units, g.unit_count * sizeof(Unit)) == 0);
+        }
+    }
+}
+
 static void slots_are_apart(void)
 {
     empty();
@@ -383,7 +400,7 @@ int main(void)
     RUN(a_deleted_game_stays_gone); RUN(deleting_cut_short_does_no_harm);
     RUN(saves_that_fail_are_noticed);
     RUN(saves_from_before_governments_open); RUN(governments_and_late_wonders_are_kept);
-    RUN(records_can_grow); RUN(a_loaded_game_goes_on_the_same); RUN(settings_are_kept_beside_the_games); RUN(slots_are_apart); RUN(a_save_cut_short_does_no_harm);
+    RUN(records_can_grow); RUN(a_loaded_game_goes_on_the_same); RUN(a_turn_played_twice_is_the_same); RUN(settings_are_kept_beside_the_games); RUN(slots_are_apart); RUN(a_save_cut_short_does_no_harm);
     RUN(a_game_from_before_slots_becomes_the_first); RUN(damaged_saves_are_refused);
     RUN(a_game_that_does_not_fit_keeps_the_last_save); RUN(long_games_fit); RUN(old_blocks_are_moved_without_loss);
     return FINISH();

@@ -66,7 +66,7 @@ static int best_soldier(const Game *g, int city, bool attack, bool siege)
         int holds = t->defense, takes = t->attack;
         holds = holds * (100 + ai.held_more[u]) / 100, takes = takes * 100 / (100 + ai.met_more[u]);
         int power = attack ? takes * 3 + holds + (t->moves > 2 ? 3 + ai.catch_worth : 0) : holds * 3 + takes;
-        if (habit(g, g->cities[city].owner, RAIDS) && attack && t->moves > 2) power += RIDERS;
+        if (habit(g, g->cities[city].owner, FIERCE) && attack && t->moves > 2) power += RIDERS;
         int score = power * 100 / (city_item_cost(g, city, ITEM_UNIT(u)) + 20);
         score = score * (40 + power) / 40;          // strong beats many
         if (score > best_score) { best_score = score; best = ITEM_UNIT(u); }
@@ -78,7 +78,7 @@ static int best_soldier(const Game *g, int city, bool attack, bool siege)
 static int guns_wanted(const Game *g, int player)
 {
     const Player_State *p = &g->players[player];
-    int share = habit(g, player, BUILDS) ? GUNS_BUILDS : habit(g, player, RAIDS) ? GUNS_RAIDS : GUNS;
+    int share = habit(g, player, INDUSTRIOUS) ? GUNS_BUILDS : habit(g, player, FIERCE) ? GUNS_RAIDS : GUNS;
     if (p->target_city == NO_CITY || p->stance != STANCE_ATTACK) return share;
     int best = 1, defense = center_defense(g, p->target_city);
     for (int u = U_WARRIOR; u < UNIT_TYPES; u++) if (unit_is_soldier(u) && UNITS[u].range < 2 && UNITS[u].attack > best && tech_known(g, player, UNITS[u].tech)) best = UNITS[u].attack;
@@ -172,7 +172,7 @@ static bool can_afford(const Game *g, int player)
 bool ai_wants_tall(const Game *g, int city)
 {
     const City *c = &g->cities[city];
-    return (habit(g, c->owner, BUILDS) || c->tiles >= WIDE_ENOUGH) && (c->tall ? c->food > 0 : c->food > 2);
+    return (habit(g, c->owner, INDUSTRIOUS) || c->tiles >= WIDE_ENOUGH) && (c->tall ? c->food > 0 : c->food > 2);
 }
 
 // How many of its owner's cities make more than this one, and are not at work on the ship already.
@@ -256,11 +256,11 @@ static int plain_worth(const Game *g, int city, int b)
 static int building_worth(const Game *g, int city, int b)
 {
     int owner = g->cities[city].owner, worth = plain_worth(g, city, b);
-    if (habit(g, owner, TRADES) && (b == B_MARKET || b == B_BANK || b == B_EXCHANGE)) worth += 25;
-    if (habit(g, owner, LEARNS) && (b == B_LIBRARY || b == B_UNIVERSITY || b == B_LAB)) worth += 8;
-    if (habit(g, owner, GROWS) && (b == B_GRANARY || b == B_TEMPLE || b == B_MONUMENT || b == B_AQUEDUCT || b == B_HOSPITAL)) worth += GROW_WORTH;
-    if (habit(g, owner, BUILDS) && (b == B_WORKSHOP || b == B_FACTORY || b == B_POWER || b == B_WALLS || b == B_MONUMENT || b == B_TEMPLE)) worth += 15;
-    if (habit(g, owner, HOLDS) && b == B_WALLS) worth += HOLD_WALLS;
+    if (habit(g, owner, MERCHANT) && (b == B_MARKET || b == B_BANK || b == B_EXCHANGE)) worth += 25;
+    if (habit(g, owner, SCHOLARLY) && (b == B_LIBRARY || b == B_UNIVERSITY || b == B_LAB)) worth += 8;
+    if (habit(g, owner, FERTILE) && (b == B_GRANARY || b == B_TEMPLE || b == B_MONUMENT || b == B_AQUEDUCT || b == B_HOSPITAL)) worth += GROW_WORTH;
+    if (habit(g, owner, INDUSTRIOUS) && (b == B_WORKSHOP || b == B_FACTORY || b == B_POWER || b == B_WALLS || b == B_MONUMENT || b == B_TEMPLE)) worth += 15;
+    if (habit(g, owner, STEADFAST) && b == B_WALLS) worth += HOLD_WALLS;
     return worth;
 }
 
@@ -270,10 +270,10 @@ static int wonder_worth(const Game *g, int city, int wonder)
     const City *c = &g->cities[city];
     const Nature *n = nature_of(g, c->owner);
     if (c->production < 6) return 0;
-    int at_once = habit(g, c->owner, BUILDS) ? 2 : 1;
+    int at_once = habit(g, c->owner, INDUSTRIOUS) ? 2 : 1;
     for (int i = 0; i < g->city_count; i++)
         if (g->cities[i].owner == c->owner && i != city && ((ITEM_IS_WONDER(g->cities[i].item) && --at_once <= 0) || (g->cities[i].production > c->production && !wonder_in(g, i)))) return 0;
-    int worth = WONDER_WORTH + (habit(g, c->owner, BUILDS) ? 14 : 0);
+    int worth = WONDER_WORTH + (habit(g, c->owner, INDUSTRIOUS) ? 14 : 0);
     switch ((Wonder)wonder) {
     case W_WALL: return worth - n->war;
     case W_LIGHTHOUSE: return g->world != WORLD_LAND ? worth : worth - 25;
@@ -293,7 +293,7 @@ static int wonder_worth(const Game *g, int city, int wonder)
     case W_CANAL: return g->world != WORLD_LAND ? worth : worth - 35;
     case W_DAM: return worth + n->expand;
     case W_BROADCAST: return worth - 20;
-    case W_EXHIBITION: return worth - 10 + (habit(g, c->owner, TRADES) ? 20 : 0);
+    case W_EXHIBITION: return worth - 10 + (habit(g, c->owner, MERCHANT) ? 20 : 0);
     case W_TELESCOPE: return worth + 10;
     case WONDERS: break;
     }
@@ -342,8 +342,8 @@ static int caravan_worth(const Game *g, int city)
         new_offices += !mine(g, i) && !league_office(g, ai.player, i);
         if (pays > gold) gold = pays;
     }
-    if (league && new_offices > others && league_offices(g, ai.player) + others < league_needed(g, ai.player) + 1 + league_needed(g, ai.player) / 4) return OFFICE_SCORE + (habit(g, ai.player, TRADES) ? 15 : 0) + (aims(g, ai.player, WAY_LEAGUE) ? 15 : 0);
-    return others > player_cities(g, ai.player) / (habit(g, ai.player, TRADES) ? 2 : 4) ? 0 : gold * CARAVAN_TRADE / 10 + (habit(g, ai.player, TRADES) ? 15 : 0);
+    if (league && new_offices > others && league_offices(g, ai.player) + others < league_needed(g, ai.player) + 1 + league_needed(g, ai.player) / 4) return OFFICE_SCORE + (habit(g, ai.player, MERCHANT) ? 15 : 0) + (aims(g, ai.player, WAY_LEAGUE) ? 15 : 0);
+    return others > player_cities(g, ai.player) / (habit(g, ai.player, MERCHANT) ? 2 : 4) ? 0 : gold * CARAVAN_TRADE / 10 + (habit(g, ai.player, MERCHANT) ? 15 : 0);
 }
 
 // One more warship for each two enemy boats in sight, as far as its cities can bear.
@@ -384,7 +384,7 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
             OFFER(ITEM_UNIT(U_DESTROYER), WANT_WARSHIP + 6 + urge);
             OFFER(ITEM_UNIT(U_BATTLESHIP), WANT_WARSHIP + 8 + urge);
         }
-        bool few = (habit(g, c->owner, BUILDS) || habit(g, c->owner, GROWS)) && cities >= FEW_CITIES, room = ai.sites || (ai.far_sites && galleys);
+        bool few = (habit(g, c->owner, INDUSTRIOUS) || habit(g, c->owner, FERTILE)) && cities >= FEW_CITIES, room = ai.sites || (ai.far_sites && galleys);
         int fit = ai.rooms + (ai.far_sites && galleys ? SETTLERS : 0), most = SETTLERS + (ai.sites && g->world != WORLD_ISLANDS ? cities / 3 : 0);
         room = room && !few;
         if (room && settlers < (fit < most ? fit : most) && c->population >= SETTLER_CITY_MIN - 1 && !danger && !ai.worry[city] && !ai_forgets(g, c->owner, SLIP_SETTLE, city))
@@ -401,7 +401,7 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
                    p->stance == STANCE_DEFEND ? WANT_ARMY_DEFEND : WANT_ARMY_PEACE + n->war * 3 + (raids_early(g, c->owner) ? RAID_ARMY : 0);
         push -= army * (p->stance == STANCE_ATTACK || p->stance == STANCE_PREPARE ? 3 : 10);
         push += ai_riches(g, c->owner) + AIM_ARMY[p->aim];
-        if (habit(g, c->owner, WAITS) && p->stance <= STANCE_PREPARE) push += WAIT_ARMY;
+        if (habit(g, c->owner, DISCIPLINED) && p->stance <= STANCE_PREPARE) push += WAIT_ARMY;
         if (ai.outarmed) push += KEEP_UP;
         if (!can_afford(g, c->owner)) push -= 60;
         int soldier = best_soldier(g, city, p->stance != STANCE_DEFEND, siege);

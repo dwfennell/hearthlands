@@ -81,7 +81,7 @@ WinWay aim_pick(const Game *g, int player)
     int16_t f[FACTS];
     int turns[WAYS];
     aim_facts(g, player, f);
-    const Nature *n = &NATURE[g->players[player].nature % PEOPLES];
+    int lead = PEOPLE[g->players[player].nature % PEOPLES].traits[0];
     int need = players_dominion(g) * 10 - f[FACT_LAND], pace = f[FACT_LAND] * 10 / (g->turn + 1) + 1;       // tenths of a thousandth each turn
     turns[WAY_NONE] = NEVER * 2;
     turns[WAY_LAND] = need <= 0 ? 0 : need * 10 / pace;
@@ -92,8 +92,8 @@ WinWay aim_pick(const Game *g, int player)
     turns[WAY_SPACE] = turns[WAY_SPACE] * 3 / 2;
     turns[WAY_LEAGUE] = turns[WAY_LEAGUE] * 3 / 2;
     // What a people likes seems much nearer, so that they do not all want the same.
-    static const uint8_t LIKES[] = {[RAIDS] = WAY_CONQUEST, [TRADES] = WAY_LEAGUE, [LEARNS] = WAY_SPACE, [BUILDS] = WAY_SPACE, [SPREADS] = WAY_LAND, [HOLDS] = WAY_LAND, [GROWS] = WAY_LEAGUE, [WAITS] = WAY_CONQUEST};
-    turns[LIKES[n->habit]] = turns[LIKES[n->habit]] / 3;
+    static const uint8_t LIKES[] = {[FIERCE] = WAY_CONQUEST, [MERCHANT] = WAY_LEAGUE, [SCHOLARLY] = WAY_SPACE, [INDUSTRIOUS] = WAY_SPACE, [PIONEERING] = WAY_LAND, [STEADFAST] = WAY_LAND, [FERTILE] = WAY_LEAGUE, [DISCIPLINED] = WAY_CONQUEST};
+    turns[LIKES[lead]] = turns[LIKES[lead]] / 3;
     int best = WAY_LAND;
     for (int a = WAY_LAND; a < WAYS; a++) if (turns[a] < turns[best]) best = a;
     return best;

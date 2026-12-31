@@ -14,10 +14,12 @@
 
 static inline const Nature *nature_of(const Game *g, int player) { return &NATURE[g->players[player].nature % PEOPLES]; }
 static inline bool aims(const Game *g, int player, WinWay a) { return g->players[player].aim == a; }
-static inline bool habit(const Game *g, int player, Habit h) { return nature_of(g, player)->habit == h; }
+// The trait a rival leads with decides how it plays.
+static inline Trait lead_trait(const Game *g, int player) { return PEOPLE[g->players[player].nature % PEOPLES].traits[0]; }
+static inline bool habit(const Game *g, int player, Trait t) { return lead_trait(g, player) == t; }
 // On Gentle, rivals make war without the last of their cunning.
 static inline bool gentle(const Game *g) { return !g->difficulty; }
-static inline bool raids_early(const Game *g, int player) { return habit(g, player, RAIDS) && g->turn < RAID_UNTIL; }
+static inline bool raids_early(const Game *g, int player) { return habit(g, player, FIERCE) && g->turn < RAID_UNTIL; }
 
 // Units move in rounds: those who shoot, so the others find the enemy hurt, and then the
 // others. On a march, soldiers who found their own people in the way try again, twice.

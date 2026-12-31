@@ -59,7 +59,7 @@ int combat_worn(int full, int damage)
 int combat_attack_full(const Game *g, int unit, Point at)
 {
     const Unit *u = &g->units[unit];
-    int bonus = 100 + unit_rank_percent(u) + (u->squad ? SQUAD_PERCENT : 0) + player_bonus(g, u->owner, BONUS_ATTACK) +
+    int bonus = 100 + unit_rank_percent(u) + (u->squad ? SQUAD_PERCENT : 0) + player_trait(g, u->owner, FIERCE) +
                 government_percent(g, u->owner, EFFECT_FIGHT) +
                 (wonder_holder(g, W_ARCH) == u->owner ? ARCH_PERCENT : 0);
     if (is_siege(u->type) && (combat_center_at(g, at) >= 0 || g->tiles[at.y][at.x].fort)) bonus += SIEGE_PERCENT;
@@ -99,7 +99,7 @@ int combat_defense_full(const Game *g, int attacker_type, Point at, int soldier)
         base = UNITS[u->type].defense;
         if (t->density && g->cities[t->city].owner == u->owner) bonus += HOUSES_PERCENT;
         if (u->order == ORDER_FORTIFY && !unit_is_boat(u->type)) bonus += FORTIFY_PERCENT;
-        bonus += unit_rank_percent(u) + (u->squad ? SQUAD_PERCENT : 0) + player_bonus(g, u->owner, BONUS_DEFENSE) + government_percent(g, u->owner, EFFECT_FIGHT);
+        bonus += unit_rank_percent(u) + (u->squad ? SQUAD_PERCENT : 0) + player_trait(g, u->owner, STEADFAST) + government_percent(g, u->owner, EFFECT_FIGHT);
         bonus += combat_against(attacker_type, u->type);
     } else if (center >= 0) base = militia(g, &g->cities[center]);
     else return 0;
