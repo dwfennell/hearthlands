@@ -44,6 +44,7 @@ static int waters_off(const Game *g, bool (*fits)(const Game *, Point), Point *o
 
 static bool open_ground(const Game *g, Point p) { return !g->tiles[p.y][p.x].density && unit_soldier_at(g, p) < 0 && path_open(g, ai.player, p.x, p.y); }
 static bool own_street(const Game *g, Point p) { const Tile *t = &g->tiles[p.y][p.x]; return t->density && mine(g, t->city); }
+static bool free_street(const Game *g, Point p) { return own_street(g, p) && unit_soldier_at(g, p) < 0; }
 static bool near_rally(const Game *g, Point p) { return ai.home[region_at(p)] && far(p, g->players[ai.player].rally) <= 3 && ai.gather[p.y][p.x] != PATH_FAR; }
 static bool near_far_site(const Game *g, Point p) { return region_at(p) == region_at(ai.far_site) && far(p, ai.far_site) <= 4 && open_ground(g, p); }
 static bool on_far_land(const Game *g, Point p) { return region_at(p) == region_at(ai.far_site) && open_ground(g, p); }
@@ -99,7 +100,11 @@ void ai_plan_sea(const Game *g, int part)
             }
         ai_seek(g, false, goals, count, 60, &ai.board);
         break;
-    case 2: count = waters_off(g, own_street, goals), ai_seek_at_sea(g, goals, count, &ai.dock); break;
+    case 2:                                         // home, where there is room to get off
+        count = waters_off(g, free_street, goals);
+        if (!count) count = waters_off(g, own_street, goals);
+        ai_seek_at_sea(g, goals, count, &ai.dock);
+        break;
     case 3:                                         // to whoever waits for a galley
         list_passengers(g);
         count = war || !passenger_count ? 0 : waters_off(g, lone_passenger, goals);
@@ -117,6 +122,14 @@ void ai_plan_sea(const Game *g, int part)
         ai_seek_at_sea(g, goals, count, &ai.shore);
         break;
     }
+}
+
+static bool beside_home(const Game *g, Point p)
+{
+    for (int y = p.y - 1; y <= p.y + 1; y++)
+        for (int x = p.x - 1; x <= p.x + 1; x++)
+            if (map_inside(x, y) && ai.home[region_at((Point){x, y})] && unit_soldier_at(g, (Point){x, y}) < 0 && path_open(g, ai.player, x, y)) return true;
+    return false;
 }
 
 // Goes to a waiting galley and gets on.
@@ -258,7 +271,9 @@ bool ai_run_galley(Game *g, int unit)
     }
     uint8_t (*way)[MAP_MAX] = settling ? ai.shore : war ? ai.landing : ai.dock;
     if (way[u->at.y][u->at.x] && sail(g, unit, way)) return u->moves;
-    if (way[u->at.y][u->at.x] > 1 && !(war && !settling && ai.round >= ROUND_AGAIN && shore_will_do(g, u->at))) return false;
+    // The best places are taken: in a war another will do after a while, and at home any shore.
+    bool other = settling ? false : war ? ai.round >= ROUND_AGAIN && shore_will_do(g, u->at) : beside_home(g, u->at);
+    if (way[u->at.y][u->at.x] > 1 && !other) return false;
     if (unload(g, unit, settling)) return false;
     u->order = ORDER_NONE;
     return u->moves;                                // out of the way of the next boat

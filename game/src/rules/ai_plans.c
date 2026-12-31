@@ -170,6 +170,7 @@ static int at_the_gates(const Game *g)
     return front;
 }
 
+#define WAIT_FOR 10                 // tiles from the shore: no boat waits for those further away
 // An army that goes by sea sets out once it is aboard, or the boats are full.
 static void set_sail(Game *g)
 {
@@ -184,7 +185,7 @@ static void set_sail(Game *g)
         int strength = UNITS[u->type].attack * unit_men(u) * (HEALTH - u->damage / 2) / HEALTH;
         if (unit_aboard(g, i)) aboard += strength;
         else if (region_at(u->at) == there) landed += strength;
-        else if (ai_is_army(g, i) && u->damage < 5 && ai.home[region_at(u->at)] && region_at(u->at) == region_at(p->rally)) ai.to_come++;
+        else if (ai_is_army(g, i) && u->damage < 5 && ai.home[region_at(u->at)] && region_at(u->at) == region_at(p->rally) && far(u->at, p->rally) <= WAIT_FOR) ai.to_come++;
     }
     int need = center_defense(g, p->target_city) * FIRST_WAVE;
     if (need < 24) need = 24;
