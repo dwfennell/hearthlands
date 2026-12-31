@@ -10,6 +10,16 @@
 #define OVERRUN 15                  // times a city's defense near it, and the army stays home
 #define CAPITAL_PRIZE 17            // how much more a capital is worth attacking
 
+#define AT_IT 20                    // how much more a city is worth attacking where most of the army is already,
+#define AT_IT_REACH 5
+#define AT_IT_FULL 3                // that is, so many times its defense
+static int army_at(const Game *g, int city)
+{
+    int near = 0, full = (center_defense(g, city) + 1) * AT_IT_FULL;
+    for (int i = 0; i < g->unit_count; i++) if (ai_is_army(g, i) && far(g->units[i].at, g->cities[city].center) <= AT_IT_REACH) near += UNITS[g->units[i].type].attack * unit_men(&g->units[i]);
+    return near > full ? AT_IT : near * AT_IT / full;
+}
+
 // The enemy city that is worth the most for the least trouble.
 static int choose_target(const Game *g)
 {
@@ -25,7 +35,7 @@ static int choose_target(const Game *g)
             if (mine(g, j) && far(g->cities[j].center, c->center) < gap) gap = far(g->cities[j].center, c->center);
         if (by_sea) gap = gap / 2 + 6;
         int score = c->population + 10 - gap * 3 - center_defense(g, i) * 2 + (i == g->players[ai.player].target_city ? 12 : 0)
-                    + (ai_is_capital(g, i) ? aims(g, ai.player, WAY_CONQUEST) ? CAPITAL_PRIZE * 2 : CAPITAL_PRIZE : 0) + (aims(g, ai.player, WAY_LAND) ? c->tiles / 4 : 0) + (city_has(c, B_LAUNCH) ? SHIP_ALARM : 0);
+                    + (ai_is_capital(g, i) ? aims(g, ai.player, WAY_CONQUEST) ? CAPITAL_PRIZE * 2 : CAPITAL_PRIZE : 0) + (aims(g, ai.player, WAY_LAND) ? c->tiles / 4 : 0) + (city_has(c, B_LAUNCH) ? SHIP_ALARM : 0) + army_at(g, i);
         if (i == g->players[ai.player].target_city && g->players[ai.player].marching > MARCH_LONG) score -= 40;       // try another
         if (score > best_score) { best_score = score; best = i; }
     }
@@ -232,7 +242,7 @@ void ai_set_out(Game *g)
     if (p->target_city == NO_CITY) { p->marching = 0; return; }
     // It counts the turns it has been on the way, to know when to give up.
     if (p->marching) p->marching = total * 3 < need || p->marching > MARCH_LONG + 10 ? 0 : p->marching + 1;
-    else if (gathered >= need) p->marching = 1;
+    else if (gathered >= need || (!gentle(g) && ai_ahead(g, p->target_city))) p->marching = 1;
     // Those in front wait for the others, just out of reach.
     int front = at_the_gates(g);
     ai.charge = p->marching && front * 100 >= need * FRONT_ENOUGH;
@@ -259,6 +269,16 @@ void ai_find_route(Game *g)
     ai_seek(g, false, houses, count, 120, &ai.route);
 }
 
+#define QUIET 8                     // tiles without a stranger's city
+// In a war, cities that nobody is near can do without a guard: the army needs everyone.
+static bool quiet_city(const Game *g, int city)
+{
+    Point c = g->cities[city].center;
+    if (gentle(g) || g->players[ai.player].stance != STANCE_ATTACK || ai.danger[c.y][c.x] || ai.worry[city] || city_has(&g->cities[city], B_LAUNCH)) return false;
+    for (int i = 0; i < g->city_count; i++) if (!mine(g, i) && knows(g, ai.player, g->cities[i].center) && far(g->cities[i].center, c) <= QUIET) return false;
+    return true;
+}
+
 // One guard for each city near strangers, more where there is danger.
 void ai_assign_guards(const Game *g)
 {
@@ -267,6 +287,7 @@ void ai_assign_guards(const Game *g)
     for (int round = 0; round < 3; round++)
         for (int i = 0; i < g->city_count; i++) {
             Point c = g->cities[i].center;
+            if (mine(g, i) && !round && quiet_city(g, i)) { ai.guards[i]++; continue; }        // so that it does not ask for one
             if (!mine(g, i) || (round == 2 && !city_has(&g->cities[i], B_LAUNCH) && ai.worry[i] <= center_defense(g, i) * 2)) continue;
             if (round && !ai.worry[i] && !city_has(&g->cities[i], B_LAUNCH) && ai.danger[c.y][c.x] <= (ai_is_capital(g, i) ? 0 : center_defense(g, i))) continue;      // two for a capital in danger
             int best = NO_UNIT, best_score = -1000;
