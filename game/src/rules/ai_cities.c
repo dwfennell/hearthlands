@@ -16,7 +16,6 @@
 #define WAIT_ARMY 10                // how much more it wants soldiers in peace
 #define TALL_ENOUGH 9
 #define SETTLERS 4                  // under way at once, at the least, where there is land for them
-#define CITIES_FULL (MAX_CITIES - 8)        // in the world: from here on, nobody squeezes in another
 #define ROOM_MORE 2                 // than the cities that would fit well: some settle for less
 #define HOLD_WALLS 20
 #define FEW_CITIES 6                // enough for the builders, and more on a large map
@@ -434,7 +433,6 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
         }
         bool few = (habit(g, c->owner, BUILDS) || habit(g, c->owner, GROWS)) && cities >= (map_size > MAP_SIZE ? FEW_CITIES_LARGE : FEW_CITIES), room = ai.sites || (ai.far_sites && galleys);
         int fit = ai.rooms + ROOM_MORE + (ai.far_sites && galleys ? SETTLERS : 0), most = SETTLERS + (ai.sites && g->world != WORLD_ISLANDS ? cities / 3 : 0);
-        if (!room && g->city_count < CITIES_FULL) room = ai.nooks, fit = ai.nooks, most = SETTLERS;
         room = room && !few;
         if (room && settlers < (fit < most ? fit : most) && c->population >= SETTLER_CITY_MIN - 1 && !danger && !ai.worry[city])
             OFFER(ITEM_UNIT(U_SETTLER), 78 + n->expand * 2 + (p->aim == WAY_LAND ? 8 : 0) + (cities < 3 ? 15 : 0));

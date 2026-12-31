@@ -676,19 +676,6 @@ static void workers_give_a_city_what_it_lacks(void)
     }
 }
 
-// Once no roomy place is left, a rival settles between its cities.
-static void leftover_land_is_settled(void)
-{
-    world();
-    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) if (x < 14 || x > 26 || y < 14 || y > 26) g.tiles[y][x].terrain = T_OCEAN, g.tiles[y][x].sea = 1;
-    settle_at(1, 20, 20);
-    settle_at(0, 40, 40);
-    g.players[1].nature = SUNFIELDERS;
-    unit_reveal(&g, 1, (Point){20, 20}, 7);
-    for (int i = 0; i < 60; i++) game_end_turn(&g);
-    CHECK_MSG(player_cities(&g, 1) >= 4, "%d cities", player_cities(&g, 1));
-}
-
 static void settlers_like_hills_among_the_grass(void)
 {
     world();
@@ -705,7 +692,7 @@ static void settlers_like_hills_among_the_grass(void)
 
 int main(void)
 {
-    RUN(fears_are_not_passed_on); RUN(gold_for_arms_is_kept); RUN(cities_make_what_pays_back); RUN(gold_goes_where_it_saves_most); RUN(workers_give_a_city_what_it_lacks); RUN(leftover_land_is_settled); RUN(settlers_like_hills_among_the_grass); RUN(rivals_answer_what_they_see); RUN(guards_in_danger_get_better_arms); RUN(arms_go_where_they_matter);
+    RUN(fears_are_not_passed_on); RUN(gold_for_arms_is_kept); RUN(cities_make_what_pays_back); RUN(gold_goes_where_it_saves_most); RUN(workers_give_a_city_what_it_lacks); RUN(settlers_like_hills_among_the_grass); RUN(rivals_answer_what_they_see); RUN(guards_in_danger_get_better_arms); RUN(arms_go_where_they_matter);
     RUN(engines_go_where_the_walls_are); RUN(a_fleet_is_answered_with_warships);
     RUN(riders_raid_a_city_that_is_too_strong); RUN(a_few_in_front_of_many_go_back);
     RUN(an_army_does_not_get_stuck_behind_itself);

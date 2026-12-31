@@ -8,6 +8,7 @@
 
 #define SITE_REACH 40               // moves that settlers would walk
 #define SITE_LOOK 5                 // and how many further they look each time
+#define TIGHT_MIN 16                // and how good such a place must be
 #define SEARCHERS 6                 // most soldiers of one player that look for an enemy
 #define FRONT_WAIT 5
 
