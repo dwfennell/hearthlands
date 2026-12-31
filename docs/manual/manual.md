@@ -24,10 +24,10 @@ In Posterity you lead one people from their first huts to the age of flight. You
 
 # How to win
 
-There are five ways to win. Rivals can win too.
+Five ways to win. Rivals can win too.
 
 ## Dominion
-Hold enough of all the land: {DOM_LAND}% of one land and {DOM_CONTINENTS}% of continents, or {DOM_LAND_LARGE}% and {DOM_CONTINENTS_LARGE}% of large ones. Among islands it is {DOM_ISLANDS}%, or {DOM_ISLANDS_LARGE}% when they are large. Houses count, and so does the land your people work.
+Hold enough of all the land: {DOM_LAND}% of one land and {DOM_CONTINENTS}% of continents, or {DOM_LAND_LARGE}% and {DOM_CONTINENTS_LARGE}% of large ones. Among islands it is {DOM_ISLANDS}%, or {DOM_ISLANDS_LARGE}% when they are large. Houses and worked land count. Hold it for {DOMINION_TURNS} turns in all, and you win. Others worry before that.
 
 ## Conquest
 Hold every capital, your own included: the first city of each people, with a star by its name.
@@ -52,7 +52,7 @@ If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each pe
 | **R** | Next idle city, then next unit that needs orders, then *Next turn?* Press again to end the turn |
 | **Z** | Soldiers dig in, others wait. Nobody selected: brings the cursor |
 | **C buttons** | Look around the map |
-| **L** | Opens the menu: your realm, cities, rivals, wonders and help |
+| **L** | Opens the menu: your realm, the world, cities, rivals, wonders and help |
 | **START** | Ends the turn at once, at any time |
 
 ## In a city
@@ -92,7 +92,7 @@ Choose **New game**. Left and right change a line, and START begins.
 
 ## The menu
 
-Press L to open it. Left and right turn its pages. **Realm** has what you learn, where trade goes, how you rule, and *Save and leave*. **Cities**, **Rivals**, **Wonders** and **Rule** each have a page, and **Help** has the best of this book.
+Press L to open it. Left and right turn its pages. **Realm** has what you learn, where trade goes, how you rule, and *Save and leave*. **World** is a map of all you have seen. **Cities**, **Rivals**, **Wonders** and **Rule** each have a page, and **Help** has the best of this book.
 
 ![Help on every part of the game](help.png)
 
@@ -112,7 +112,7 @@ Press L to open it. Left and right turn its pages. **Realm** has what you learn,
 
 # The land
 
-**A city's size**, beside its name, is how many people live there. They work the land around their houses. Each works one tile, and eats 1 food. They walk up to {FIELD_RANGE} tiles from the nearest house. Between two cities, the nearer houses decide.
+**A city's size**, beside its name, is how many people live there. They work the land around their houses. Each works one tile, and eats 1 food. They walk up to {FIELD_RANGE} tiles from the nearest house. Colored lines show whose land is whose.
 
 Put the cursor on a tile to see which city works it or could.
 
@@ -147,16 +147,16 @@ Work the tile, or put a soldier in a fort on it, and it is yours.
 
 # How cities grow
 
-{sprites huts0:Huts houses0:Houses dense0:Town}
+{sprites huts0:Huts houses0:Houses dense0:Town brick_dense1:Industry modern_dense1:Radio}
 
-Food that nobody eats is stored. When there is enough, someone new moves in and the city builds.
+Spare food is stored. When there is enough, someone moves in and the city builds.
 
 - **Out**: new houses go on new land. You hold more land, and reach more of it.
-- **Up**: houses grow taller on the land you have. Your farms stay where they are.
+- **Up**: houses grow taller on the land you have. Your farms stay where they are. {AGE1}, {AGE2} and {AGE3} bring new looks.
 
-On the city screen, **white outlines** show the land its people work, **gold plus signs** show where new houses can go, and **gold arrows** show houses that can go up. Pick one with the C buttons.
+On the city screen, **white outlines** show the land its people work, **gold plus signs** where new houses can go, and **gold arrows** houses that can go up. Pick one with C.
 
-The city goes on the same way, up or out, until you pick again. A house can go up once two of its sides are built up.
+The city goes on that way until you pick again. A house can go up once two of its sides are built up.
 
 **Rivers, resources and improved land** are built on last, unless you pick them.
 
@@ -328,11 +328,26 @@ There is one of each in the world, and one to a city. They work for whoever hold
 
 {table wonders}
 
-# Great people
+# Great people and borders
 
 Temples, monuments, libraries and universities each earn 1 renown a turn, and wonders {WONDER_RENOWN}. At {GREAT_FIRST} renown a great person is born. Each one after that needs {GREAT_STEP} more than the last.
 
 Bring them to one of your cities. They can do one great thing, once: **study**, **build** or **trade**. The later in the game, the more it is worth. They cannot work on the parts of a ship.
+
+## Closed borders
+
+Colored lines on the map show whose land is whose. At first anyone at peace may cross them. Once a people knows {BORDER_TECH}, its land is closed: strangers are sent out, and nobody comes in.
+
+- **Friends and allies** may walk through.
+- **Caravans** always may.
+- **At sea**, the water right beside a people's houses is theirs too, once they also know {PORT_TECH}. Boats of strangers stay out of it.
+- **In a war** no border holds.
+
+It works both ways. Learn {BORDER_TECH}, and nobody can walk an army up to your cities in peace, or settlers past them.
+
+## Why there are wars
+
+Rivals fight for a reason, and the letter that declares the war says which: cities too close together, room to grow, an old grudge, your weakness, or your success. Leaders remember the worst and the best that you did to them, and tell you when you talk.
 
 # Caravans
 
@@ -352,9 +367,9 @@ You are at peace with everyone you meet. For {TRUCE_TURNS} turns after that, or 
 **Rivals** in the menu tells who is stronger, how they feel and, from turn {AIM_SHOWS}, how each hopes to win. Press A to talk to one:
 
 - **Give a gift.** They like you more for a while, up to a point.
-- **Alliance.** Someone friendly may agree. They fight whoever attacks you, until you are about to win. One ally each.
+- **Alliance.** Someone friendly may agree. They fight whoever attacks you, until you are about to win. One ally each, and never one you left before.
 - **Make peace.** Those tired of the war ask nothing. Others name a price, which falls as the war goes on.
-- **Ask to join a war.** They may, if they have none of their own and you are strong together.
+- **Ask to join a war.** They may, if you are strong together.
 - **Declare war.** On anyone, once the treaty has run out.
 
 **Feelings** run from hostile to friendly, and differ in every game. Gifts and a shared enemy help. Attacks, refusals, an army near their cities, or a new city less than {CROWD_TILES} tiles from theirs all hurt, and so does being close to winning. *Someone friendly never attacks you.*

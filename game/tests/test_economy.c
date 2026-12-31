@@ -267,6 +267,40 @@ static void strangers_are_shown_out(void)
     CHECK(g.event_count == 1 && g.events[0].kind == EVENT_SHUT_OUT && g.events[0].who == 1 && g.events[0].other == 0);
 }
 
+// Who sails also owns the water beside their houses, and boats at peace stay out of it.
+static void water_beside_houses_is_theirs(void)
+{
+    static PathField field;
+    world();
+    int theirs = settle_at(1, 30, 20);
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x <= 27; x++) g.tiles[y][x] = (Tile){.terrain = T_OCEAN, .sea = 1, .city = NO_CITY, .seen = 3};
+    g.tiles[20][28].density = 1;
+    g.tiles[20][28].city = theirs;
+    g.players[0].relation[1] = g.players[1].relation[0] = PEACE;
+    for (g.seed = 1; ties_feeling(&g, 1, 0) != 0; g.seed++) {}
+    int boat = put(U_GALLEY, 0, 26, 20), aboard = put(U_SWORDSMAN, 0, 26, 20);
+    Point in = {27, 20}, far = {27, 30};
+    tech_learn(&g, 1, BORDER_TECH);
+    CHECK(land_holder(&g, 27, 20) == NOBODY && unit_can_step(&g, boat, in));
+    tech_learn(&g, 1, PORT_TECH);
+    CHECK(land_holder(&g, 27, 20) == 1 && land_holder(&g, 26, 20) == NOBODY);
+    CHECK(!unit_can_step(&g, boat, in) && !unit_can_step(&g, boat, (Point){27, 21}) && unit_can_step(&g, boat, (Point){25, 20}));
+    path_for(&g, boat, &far, 1, 60, field);
+    CHECK(field[20][26] != PATH_FAR);                                       // around it
+    unit_place(&g, boat, in), unit_place(&g, aboard, in);
+    units_leave_shut_land(&g);
+    CHECK_MSG(g.units[boat].at.x == 26 && g.units[aboard].at.x == 26 && g.units[aboard].at.y == g.units[boat].at.y, "boat at %d, aboard at %d", g.units[boat].at.x, g.units[aboard].at.x);
+    players_count_land(&g);
+    int counted = g.players[1].land;
+    g.players[1].late_techs = g.players[1].techs = 0;
+    players_count_land(&g);
+    CHECK(counted == g.players[1].land);                                    // it wins nobody anything
+    unit_place(&g, boat, (Point){26, 20}), unit_place(&g, aboard, (Point){26, 20});
+    tech_learn(&g, 1, BORDER_TECH), tech_learn(&g, 1, PORT_TECH);
+    g.players[0].relation[1] = g.players[1].relation[0] = WAR;
+    CHECK(unit_can_step(&g, boat, in));
+}
+
 static void houses_follow_what_is_known(void)
 {
     world();
@@ -416,7 +450,7 @@ static void a_quick_route_is_the_same_route(void)
             if (!unit->active) continue;
             for (int city = 0; city < g.city_count; city += 3) {
                 Point goals[2] = {g.cities[city].center, g.cities[(city + 5) % g.city_count].center}, a = {-1, -1}, b = {-1, -1};
-                if (unit_is_boat(unit->type)) path_sea(&g, goals, 2, 60, full);
+                if (unit_is_boat(unit->type)) path_sea(&g, unit->owner, goals, 2, 60, full);
                 else if (unit->type == U_CARAVAN) path_trade(&g, unit->owner, goals, 2, 60, full);
                 else path_field(&g, unit->owner, goals, 2, 60, full);
                 path_for(&g, u, goals, 2, 60, quick);
@@ -457,7 +491,7 @@ int main(void)
     RUN(city_makes_a_unit); RUN(settlers_take_people_along); RUN(needs_the_technology); RUN(buying_finishes_it);
     RUN(digging_improves_the_land); RUN(limits_pause_growth); RUN(trade_becomes_gold_and_science); RUN(a_temple_comes_later_and_brings_trade); RUN(what_a_turn_brings_is_known_before_it);
     RUN(every_technology_can_be_learned); RUN(playing_alone_still_has_an_end); RUN(broke_players_lose_soldiers);
-    RUN(paths_go_around); RUN(holding_the_land_wins); RUN(land_has_a_holder); RUN(houses_follow_what_is_known); RUN(borders_close); RUN(strangers_are_shown_out);
+    RUN(paths_go_around); RUN(holding_the_land_wins); RUN(land_has_a_holder); RUN(houses_follow_what_is_known); RUN(borders_close); RUN(strangers_are_shown_out); RUN(water_beside_houses_is_theirs);
     RUN(a_quick_route_is_the_same_route);
     RUN(a_search_in_pieces_finds_the_same_ways);
     return FINISH();

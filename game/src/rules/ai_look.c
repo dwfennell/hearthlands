@@ -144,7 +144,7 @@ bool ai_sails(const Unit *u) { return u->order == ORDER_GOTO; }     // a rival's
 // Starts on a field that covers the whole map; ai_step goes on with it.
 void ai_seek(const Game *g, bool sea, const Point *goals, int count, int limit, PathField *out)
 {
-    path_begin(g, sea ? 0 : ai.player, sea, goals, count, limit);
+    path_begin(g, ai.player, sea, goals, count, limit);
     ai.seeking = out;
 }
 

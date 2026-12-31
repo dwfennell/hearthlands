@@ -25,6 +25,9 @@ SummerCart64.
   Fighters, flak guns and warships shoot back. Destroyers, transports and battleships take over the sea.
 - **Cities for the modern age.** Power plants run on coal or oil, hospitals help cities grow and heal
   soldiers, and stock exchanges and research labs crown what banks and universities began.
+- **Borders** you can see. Once a people knows Feudalism, its land is closed to all but friends, allies
+  and caravans while there is peace. With Navigation the water beside its houses is closed too.
+- **Cities that age.** Thatched huts give way to brick and factory chimneys, then to concrete and glass.
 - **Forts and castles** to hold a pass or a border, built by workers.
 - **Wheat, horses and iron** worth settling for: more food, or cheaper soldiers. Later ideas
   show saltpeter, coal and oil that were in the land all along.
@@ -46,7 +49,8 @@ SummerCart64.
   to win, builds what beats the armies it sees, and thinks a battle through before it attacks.
   Each likes some peoples more than others: win them over with gifts, make an ally, pay off a
   threat or call its bluff. Stonekin bring many siege engines, Ashfolk ride in early, and the
-  Duskmarch wait until they are strong, then come for the weakest.
+  Duskmarch wait until they are strong, then come for the weakest. They go to war for a reason, say so
+  in a letter, and remember what you did to them. Their planes keep clear of your guns and fly from carriers.
 - **One land, two continents or islands, usual or large.** Galleys carry four units and galleons six; war galleys,
   frigates and ironclads hunt them. Every map number makes a different world.
 - **Up to four players on one console.** Take turns with one controller or one each,
@@ -62,7 +66,7 @@ There are five ways to win:
 
 | Victory | How |
 |---|---|
-| Dominion | Hold enough of all the land: 58% of one land or 54% of continents, 46% and 43% when they are large, 45% among islands, 34% among large islands |
+| Dominion | Hold enough of all the land: 58% of one land, 56% of continents or 52% of islands, and 40%, 40% and 37% when they are large. Keep it for 5 turns |
 | Conquest | Hold every people's first city, your own included |
 | Space race | Build a launch site and the three parts of a ship, then hold that city for the 10 turns it travels, while everyone comes to stop you |
 | Trade League | Learn Economics and keep trade offices open in half of all foreign cities for 10 turns. Caravans open them, and war shuts them |

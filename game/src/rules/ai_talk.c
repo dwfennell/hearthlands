@@ -63,14 +63,20 @@ static bool offices_to_shut(const Game *g, int player, int other)
     return false;
 }
 
-// Whoever has a launch site, or holds enough land already, is about to win.
-static int race_to_stop(const Game *g, int other) { return space_city(g, other) >= 0 || dominion_holds(g, other) ? SHIP_ALARM : 0; }
+// Whoever has a launch site, or almost enough land, is about to win. The closer to that land, the more it matters.
+#define LAND_ALARM_FROM 85          // percent of what it takes
+int ai_race_alarm(const Game *g, int other)
+{
+    if (space_city(g, other) >= 0 || dominion_holds(g, other)) return SHIP_ALARM;
+    int part = g->land ? g->players[other].land * 10000 / (g->land * players_dominion(g)) : 0;
+    return part > LAND_ALARM_FROM ? SHIP_ALARM * (part - LAND_ALARM_FROM) / (100 - LAND_ALARM_FROM) : 0;
+}
 
 // Someone besides these two has one, which matters more than their quarrel.
 static bool race_elsewhere(const Game *g, int player, int from)
 {
-    if (race_to_stop(g, from) || race_to_stop(g, player)) return false;
-    for (int o = 0; o < g->player_count; o++) if (o != player && o != from && race_to_stop(g, o)) return true;
+    if (ai_race_alarm(g, from) || ai_race_alarm(g, player)) return false;
+    for (int o = 0; o < g->player_count; o++) if (o != player && o != from && ai_race_alarm(g, o)) return true;
     return false;
 }
 
@@ -150,7 +156,7 @@ static int wish_for_war(const Game *g, int other, WarCause *why)
     int gap = gap_between(g, me, other, &border);
     static const uint8_t GRACE[] = GRACE_TURNS;
     if (g->players[other].human && g->turn < GRACE[g->difficulty % 3]) return NO_WAR;
-    int greed = ambition(g, me, other), feeling = ties_feeling(g, me, other), alarm = race_to_stop(g, other);
+    int greed = ambition(g, me, other), feeling = ties_feeling(g, me, other), alarm = ai_race_alarm(g, other);
     if (feeling >= FRIENDLY_FROM) return NO_WAR;
     if (tech_known(g, me, LEAGUE_TECH) && league_offices(g, me) * 3 >= league_needed(g, me) * 2 && !alarm && g->players[me].league >= g->players[other].league) return NO_WAR;      // it wins in peace
     bool by_sea = !ai_within_walking(g, other), shut = offices_to_shut(g, me, other);
@@ -220,7 +226,7 @@ int ai_peace_price(const Game *g, int player, int from)
 {
     if (!at_war(g, player, from)) return PEACE_NEVER;
     if (ai_accepts_peace(g, player, from)) return 0;
-    if (menace(g, from) >= TOO_CLOSE || race_to_stop(g, from)) return PEACE_NEVER;
+    if (menace(g, from) >= TOO_CLOSE || ai_race_alarm(g, from)) return PEACE_NEVER;
     int lacks = peace_lacks(g, player, from), fresh = PEACE_SOONEST - g->players[player].since[from];
     if (lacks < 0) lacks = 0;
     if (fresh > 0) lacks += fresh * PRICE_FRESH;
@@ -292,9 +298,9 @@ static void join_the_race(Game *g)
 {
     int me = ai.player;
     WarCause why;
-    for (int o = 0; o < g->player_count; o++) if (o != me && g->players[o].alive && at_war(g, me, o) && race_to_stop(g, o)) return;
+    for (int o = 0; o < g->player_count; o++) if (o != me && g->players[o].alive && at_war(g, me, o) && ai_race_alarm(g, o)) return;
     for (int o = 0; o < g->player_count; o++)
-        if (g->players[o].alive && war_allowed(g, me, o) && (race_to_stop(g, o) || offices_to_shut(g, me, o)) && wish_for_war(g, o, &why) >= 60) { war_declare(g, me, o, why); return; }
+        if (g->players[o].alive && war_allowed(g, me, o) && (ai_race_alarm(g, o) || offices_to_shut(g, me, o)) && wish_for_war(g, o, &why) >= 60) { war_declare(g, me, o, why); return; }
 }
 
 // Would it be, or stay, the ally of someone?
@@ -326,7 +332,7 @@ static void keep_friends(Game *g)
 static bool ask_for_gold(Game *g, int target)
 {
     const Player_State *p = &g->players[ai.player];
-    if (!g->players[target].human || habit(g, ai.player, RAIDS) || p->patience || race_to_stop(g, target) || offices_to_shut(g, ai.player, target)) return false;
+    if (!g->players[target].human || habit(g, ai.player, RAIDS) || p->patience || ai_race_alarm(g, target) || offices_to_shut(g, ai.player, target)) return false;
     if (!ties_demand_price(g, target)) return false;
     ties_demand(g, ai.player, target);
     return true;
@@ -368,10 +374,10 @@ void ai_talk(Game *g)
     if (habit(g, me, RAIDS)) enough -= 25;
     if (habit(g, me, WAITS)) enough = PREY_AT;
     if (g->players[target].human && p->patience) enough += STRONG_ENOUGH;
-    if (race_to_stop(g, target)) enough = STOP_READY;
+    if (ai_race_alarm(g, target)) enough = STOP_READY;
     if (offices_to_shut(g, me, target)) enough = 0;
     if (most >= ASK_WISH && ready >= ASK_READY && ask_for_gold(g, target)) return;
-    if (enough && !race_to_stop(g, target) && !ai_within_walking(g, target) && army < weakest_city(g, target) * FIRST_WAVE) return;     // the first wave is not there yet
+    if (enough && !ai_race_alarm(g, target) && !ai_within_walking(g, target) && army < weakest_city(g, target) * FIRST_WAVE) return;     // the first wave is not there yet
     if (most < 60 || ready < enough || player_strength(g, me) < (habit(g, me, RAIDS) ? 25 : 40)) return;
     war_declare(g, me, target, why);
 }

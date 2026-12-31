@@ -60,7 +60,7 @@ static int look_up(const Game *g, bool sea, int n)
 {
     static const uint8_t COST[] = {[T_COAST] = 1, [T_GRASS] = 1, [T_PLAINS] = 1, [T_FOREST] = 2, [T_HILLS] = 2, [T_MOUNTAIN] = 0};
     const Tile *t = &g->tiles[n / WIDE - 1][n % WIDE - 1];
-    if (shut && !sea) {
+    if (shut) {
         int holder = land_holder(g, n % WIDE - 1, n / WIDE - 1);
         if (holder < MAX_PLAYERS && shut >> holder & 1) return enter[n] = 0;
     }
@@ -197,9 +197,9 @@ void path_trade(const Game *g, int player, const Point *goals, int goal_count, i
     fill(g, player, false, true, goals, goal_count, limit, NULL, out);
 }
 
-void path_sea(const Game *g, const Point *goals, int goal_count, int limit, PathField out)
+void path_sea(const Game *g, int player, const Point *goals, int goal_count, int limit, PathField out)
 {
-    fill(g, 0, true, true, goals, goal_count, limit, NULL, out);
+    fill(g, player, true, false, goals, goal_count, limit, NULL, out);
 }
 
 void path_for(const Game *g, int unit, const Point *goals, int goal_count, int limit, PathField out)

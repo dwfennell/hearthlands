@@ -1,3 +1,4 @@
+#include "../src/rules/ai_parts.h"
 #include "../src/rules/aim.h"
 #include "../src/rules/game.h"
 #include "../src/rules/players.h"
@@ -60,6 +61,21 @@ static void a_plan_suits_the_position(void)
     CHECK_MSG(aim_pick(&g, 2) == WAY_LAND, "%d", aim_pick(&g, 2));
 }
 
+// The others do not wait until someone has enough land.
+static void alarm_grows_with_the_land(void)
+{
+    played_to(AIM_FROM + 5);
+    int bar = g.land * players_dominion(&g) / 100, last = 0;
+    g.players[2].land = bar * 80 / 100;
+    CHECK(!ai_race_alarm(&g, 2));
+    for (int part = 88; part <= 100; part += 4) {
+        g.players[2].land = bar * part / 100 + (part == 100);
+        CHECK_MSG(ai_race_alarm(&g, 2) > last, "%d%%: %d", part, ai_race_alarm(&g, 2));
+        last = ai_race_alarm(&g, 2);
+    }
+    CHECK(last == SHIP_ALARM);
+}
+
 // It does not change its mind every turn, and nothing left to count is no trouble.
 static void a_plan_lasts_and_survives_ruin(void)
 {
@@ -84,7 +100,7 @@ static void a_plan_lasts_and_survives_ruin(void)
 
 int main(void)
 {
-    RUN(a_plan_suits_the_position); RUN(a_plan_lasts_and_survives_ruin);
+    RUN(a_plan_suits_the_position); RUN(alarm_grows_with_the_land); RUN(a_plan_lasts_and_survives_ruin);
     RUN(peoples_have_their_own_ways);
     return FINISH();
 }

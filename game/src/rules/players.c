@@ -43,8 +43,23 @@ static int counted_for(const Game *g, int x, int y)
     return city == NO_CITY ? NOBODY : g->cities[city].owner;
 }
 
+// The water beside the houses of one people alone, once they sail.
+static int waters_of(const Game *g, int x, int y)
+{
+    int owner = NOBODY;
+    for (int v = -1; v <= 1; v++)
+        for (int u = -1; u <= 1; u++) {
+            if (!map_inside(x + u, y + v) || !g->tiles[y + v][x + u].density) continue;
+            int who = g->cities[g->tiles[y + v][x + u].city].owner;
+            if (owner != NOBODY && owner != who) return NOBODY;
+            owner = who;
+        }
+    return owner != NOBODY && tech_known(g, owner, PORT_TECH) ? owner : NOBODY;
+}
+
 int land_holder(const Game *g, int x, int y)
 {
+    if (map_inside(x, y) && g->tiles[y][x].sea) return waters_of(g, x, y);
     int own = counted_for(g, x, y);
     if (own != NOBODY || !map_buildable(g, x, y)) return own;
     const int beside[] = {counted_for(g, x + 1, y), counted_for(g, x - 1, y), counted_for(g, x, y + 1), counted_for(g, x, y - 1)};
@@ -215,7 +230,8 @@ void units_leave_shut_land(Game *g)
     for (int i = 0; i < g->unit_count; i++) {
         Unit *u = &g->units[i];
         const Tile *here = &g->tiles[u->at.y][u->at.x];
-        if (!u->active || here->sea || unit_is_plane(u->type)) continue;
+        bool boat = unit_is_boat(u->type);
+        if (!u->active || here->sea != boat || unit_is_plane(u->type)) continue;
         int owner = here->density ? g->cities[here->city].owner : u->owner;
         bool shut = unit_shut_out(g, i, u->at);
         if (!shut && (owner == u->owner || at_war(g, owner, u->owner))) continue;
@@ -225,10 +241,14 @@ void units_leave_shut_land(Game *g)
             for (int y = u->at.y - d; y <= u->at.y + d; y++)
                 for (int x = u->at.x - d; x <= u->at.x + d; x += abs(y - u->at.y) == d ? 1 : 2 * d) {
                     Point to = {x, y};
-                    if ((out.x != u->at.x || out.y != u->at.y) || !map_inside(x, y) || g->tiles[y][x].density || !unit_move_cost(g, to) || unit_at(g, to) >= 0 || unit_shut_out(g, i, to)) continue;
+                    if ((out.x != u->at.x || out.y != u->at.y) || !map_inside(x, y) || g->tiles[y][x].density || (boat ? !g->tiles[y][x].sea : !unit_move_cost(g, to)) || unit_at(g, to) >= 0 || unit_shut_out(g, i, to)) continue;
                     out = to;
                 }
         if (shut) event_add(g, (Event){.kind = EVENT_SHUT_OUT, .who = land_holder(g, u->at.x, u->at.y), .other = u->owner, .what = u->type, .from = u->at, .at = out});
+        for (int c = unit_cargo(g, i, -1), next; c >= 0; c = next) {
+            next = unit_cargo(g, i, c);
+            unit_place(g, c, out);
+        }
         unit_place(g, i, out);
         u->order = ORDER_NONE;
     }

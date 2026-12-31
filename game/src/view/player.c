@@ -1316,7 +1316,7 @@ void player_info(const Player *p, const Game *g, char *out, int size)
     else if (t->hut) snprintf(out, size, "A village, with a gift for the first to come");
     else if (t->camp) snprintf(out, size, "Raiders come from here. Clear it for %d gold", CAMP_GOLD);
     else if (good_seen(g, g->now, t)) snprintf(out, size, "%s", good_help(good_seen(g, g->now, t)));
-    else if (border_closed(g, land_holder(g, at.x, at.y), g->now)) snprintf(out, size, "%s land: closed to all but caravans", player_name(g, land_holder(g, at.x, at.y)));
+    else if (border_closed(g, land_holder(g, at.x, at.y), g->now)) snprintf(out, size, t->sea ? "%s waters: closed to boats" : "%s land: closed to all but caravans", player_name(g, land_holder(g, at.x, at.y)));
     else if (t->worked && t->city != NO_CITY) snprintf(out, size, "%s works this land", city_name(g, t->city));
     else snprintf(out, size, "%s", map_buildable(g, at.x, at.y) ? "Nobody works this land" : "");
 }

@@ -104,6 +104,7 @@ void ai_look(const Game *g);
 void ai_look_at_lands(const Game *g);
 void ai_weigh_sites(const Game *g, int row);
 bool ai_sails(const Unit *u);
+int  ai_race_alarm(const Game *g, int other);               // 0, or how much they are to be stopped from winning
 void ai_seek(const Game *g, bool sea, const Point *goals, int count, int limit, PathField *out);
 void ai_seek_at_sea(const Game *g, const Point *goals, int count, PathField *out);
 

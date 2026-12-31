@@ -252,6 +252,7 @@ def main():
         seen = subprocess.run(run + ["--dump-dom", file.as_uri()], capture_output=True, text=True, timeout=90).stdout
         long = [(t, float(o), float(w)) for t, o, w in re.findall(r'data-title="([^"]*)" data-over="([-\d.]+)" data-wide="([-\d.]+)"', seen)]
         if len(long) != count - 1: stop("Chrome could not lay out the pages")
+        if "--room" in sys.argv: print(*(f"{-o:.2f} {t}" for t, o, _ in long), sep="\n")
         for title, over, wide in long:
             if over > 0: print(f"  Too long by {over:.2f} inches: {html.unescape(title)}")
             if wide > 0: print(f"  Too wide by {wide:.2f} inches: {html.unescape(title)}")

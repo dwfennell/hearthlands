@@ -247,7 +247,7 @@ static bool gate_open(const Game *g, const Unit *u, Point to)
 bool unit_shut_out(const Game *g, int unit, Point to)
 {
     const Unit *u = &g->units[unit];
-    if (u->type == U_CARAVAN || unit_is_boat(u->type) || u->owner >= MAX_PLAYERS || g->tiles[to.y][to.x].sea) return false;
+    if (u->type == U_CARAVAN || u->owner >= MAX_PLAYERS || (g->tiles[to.y][to.x].sea && !unit_is_boat(u->type))) return false;
     int holder = land_holder(g, to.x, to.y);
     return holder != u->owner && border_closed(g, holder, u->owner);
 }
@@ -259,7 +259,7 @@ bool unit_can_step(const Game *g, int unit, Point to)
     const Tile *t = &g->tiles[to.y][to.x];
     if (t->sea) {
         int boat = unit_soldier_at(g, to);
-        if (unit_is_boat(u->type)) return boat < 0;
+        if (unit_is_boat(u->type)) return boat < 0 && !unit_shut_out(g, unit, to);
         return boat >= 0 && g->units[boat].owner == u->owner && unit_cargo_count(g, boat) < unit_capacity(g->units[boat].type);
     }
     bool civilian = unit_is_civilian(u->type);
