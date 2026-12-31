@@ -474,7 +474,7 @@ static void rivals_use_the_new_boats(void)
             galleys += u->active && u->type == U_GALLEY && tech_known(&g, u->owner, K_STEAM);
         }
     }
-    CHECK_MSG(galleons >= 12 && galleys * 4 <= galleons, "%d galleons, %d ironclads, %d old galleys", galleons, ironclads, galleys);
+    CHECK_MSG(galleons >= 12 && ironclads >= 6 && galleys * 4 <= galleons, "%d galleons, %d ironclads, %d old galleys", galleons, ironclads, galleys);
 }
 
 // An empty colony over the water is no place to gather for a war on this side of it.

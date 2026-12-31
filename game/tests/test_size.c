@@ -17,7 +17,7 @@ static void begin(Game *to, int seed, int world, int size)
 static void large_maps_are_as_good(void)
 {
     for (int seed = 1; seed <= 60; seed++) {
-        begin(&g, seed, seed & 1, MAP_LARGE);
+        begin(&g, seed, seed % WORLDS, MAP_LARGE);
         CHECK(map_size == MAP_LARGE);
         int land = 0, outer = 0, rivers = 0;
         Point homes[4];

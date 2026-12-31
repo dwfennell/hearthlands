@@ -6,7 +6,7 @@
 static void check_world(int seed)
 {
     int people[MAX_CITIES] = {0}, tiles[MAX_CITIES] = {0};
-    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) {
+    for (int y = 0; y < map_size; y++) for (int x = 0; x < map_size; x++) {
         const Tile *t = &g.tiles[y][x];
         CHECK(t->city == NO_CITY || t->city < g.city_count);
         if (!t->density) continue;
@@ -68,6 +68,16 @@ static void island_games_are_sound_too(void)
         game_setup_world(&g, seed, 2 + seed % 3, 1, WORLD_ISLANDS);
         g.players[0].human = 0;
         while (g.turn < 200 && !g.win_kind) { game_end_turn(&g); if (g.turn % 3 == 0) check_world(seed); }
+    }
+}
+
+static void so_are_continents_and_large_worlds(void)
+{
+    for (int kind = 0; kind < 4; kind++) {
+        game_setup_with(&g, &(GameSetup){.seed = 21 + kind, .players = 4, .difficulty = 1, .world = kind ? kind - 1 : WORLD_CONTINENTS, .people = {ANYONE, ANYONE, ANYONE, ANYONE}, .humans = 1, .size = kind ? MAP_LARGE : 0});
+        g.players[0].human = 0;
+        while (!g.win_kind) { game_end_turn(&g); if (g.turn % 5 == 0) check_world(kind); }
+        CHECK(g.turn > 60);
     }
 }
 
@@ -625,7 +635,7 @@ int main(void)
     RUN(settlers_with_no_room_go_home);
     RUN(only_a_few_go_looking_for_an_enemy);
     RUN(people_get_a_grace_period);
-    RUN(rivals_play_sound_games); RUN(island_games_are_sound_too); RUN(rivals_defend_and_take_open_cities); RUN(automatic_workers_keep_going);
+    RUN(rivals_play_sound_games); RUN(island_games_are_sound_too); RUN(so_are_continents_and_large_worlds); RUN(rivals_defend_and_take_open_cities); RUN(automatic_workers_keep_going);
     RUN(workers_do_not_all_go_to_the_same_place); RUN(settlers_do_not_share_a_site); RUN(rivals_choose_what_to_build); RUN(guards_stay_when_more_enemies_are_near); RUN(same_seed_same_game); RUN(the_road_list_is_the_road); RUN(the_edge_of_the_known_world);
     return FINISH();
 }

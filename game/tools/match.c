@@ -1,10 +1,11 @@
 // The rivals as they are now against an older version of them, two and two. Built by match.sh.
-// Usage: match world first-seed games
+// Usage: match world first-seed games, with the worlds numbered as in worlds.h
 #include <stdio.h>
 #include <stdlib.h>
 #include "rules/ai.h"
 #include "rules/game.h"
 #include "rules/players.h"
+#include "worlds.h"
 
 void old_ai_start(Game *g, int player);
 bool old_ai_step(Game *g);
@@ -24,7 +25,7 @@ int main(int argc, char **argv)
     if (argc < 4) return 1;
     int world = atoi(argv[1]), first = atoi(argv[2]), games = atoi(argv[3]), turns = 0, wins[2][WIN_LEAGUE + 1] = {{0}};
     for (int seed = first; seed < first + games; seed++) {
-        game_setup_with(&g, &(GameSetup){.seed = seed, .players = 4, .difficulty = 1, .world = world, .people = {ANYONE, ANYONE, ANYONE, ANYONE}});
+        game_setup_with(&g, &(GameSetup){.seed = seed, .players = 4, .difficulty = 1, .world = tool_world(world), .size = tool_size(world), .people = {ANYONE, ANYONE, ANYONE, ANYONE}});
         g.players[0].human = 0;
         old_seats = SEATINGS[seed % 6];
         while (!g.win_kind) game_end_turn(&g);

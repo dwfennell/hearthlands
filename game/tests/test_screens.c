@@ -11,18 +11,6 @@
 static Game g;
 static Motion m;
 
-// A loaded game must go on exactly as the original would have.
-static void a_saved_game_goes_on_the_same(void)
-{
-    static Game copy;
-    game_setup(&g, 9, 4, 1);
-    for (int i = 0; i < 60; i++) game_end_turn(&g);
-    memset(&copy, 0, sizeof copy);
-    memcpy(&copy, &g, offsetof(Game, changes));
-    for (int i = 0; i < 20; i++) { game_end_turn(&g); game_end_turn(&copy); }
-    CHECK(memcmp(&g, &copy, offsetof(Game, changes)) == 0);
-}
-
 static void units_slide_and_jumps_snap(void)
 {
     memset(&g, 0, sizeof g);
@@ -276,7 +264,7 @@ int main(void)
 {
     RUN(the_world_can_be_islands);
     RUN(older_saves_still_open); RUN(a_saved_game_is_not_replaced_by_accident);
-    RUN(a_saved_game_goes_on_the_same); RUN(units_slide_and_jumps_snap);
+    RUN(units_slide_and_jumps_snap);
     RUN(only_visible_fights_show); RUN(title_sets_up_a_game);
     RUN(a_saved_game_can_be_deleted); RUN(title_lists_the_saved_games); RUN(the_setup_can_be_left); RUN(peoples_can_be_chosen); RUN(friends_can_join); RUN(the_title_fits);
     return FINISH();

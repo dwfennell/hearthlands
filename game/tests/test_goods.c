@@ -8,7 +8,7 @@ static void goods_lie_on_land_that_suits_them(void)
 {
     for (int map = 1; map <= 40; map++) {
         int count[GOODS] = {0};
-        game_setup_world(&g, map, 4, 1, map & 1);
+        game_setup_world(&g, map, 4, 1, map % WORLDS);
         for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) {
             const Tile *t = &g.tiles[y][x];
             count[t->good]++;

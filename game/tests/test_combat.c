@@ -83,6 +83,48 @@ static void a_city_falls_when_its_center_does(void)
     CHECK(g.tiles[20][20].density && g.players[1].alive);
 }
 
+static Tile *tile(int x, int y) { return &g.tiles[y][x]; }
+
+// What the city lost to whoever took it, beside its people.
+static void taking_a_city_brings_gold_and_breaks_its_walls(void)
+{
+    world();
+    int city = settle_at(1, 20, 20);
+    settle_at(1, 40, 40);
+    g.cities[city].buildings |= 1 << B_WALLS;
+    g.cities[city].damage = HEALTH - 1;
+    g.players[0].gold = 10, g.players[1].gold = 90;
+    for (int i = 0; i < 40 && g.cities[city].owner == 1; i++) {
+        int a = put(U_TANK, 0, 0, 0);
+        g.units[a].at = (Point){21, 20};
+        units_see(&g);
+        combat_attack(&g, a, (Point){20, 20});
+        g.units[a].active = g.cities[city].owner == 0;
+    }
+    CHECK(g.cities[city].owner == 0 && !city_has(&g.cities[city], B_WALLS));
+    CHECK_MSG(g.players[0].gold == 40 && g.players[1].gold == 60, "%d and %d", g.players[0].gold, g.players[1].gold);
+}
+
+static void every_defense_bonus_counts(void)
+{
+    world();
+    int u = put(U_SPEARMAN, 1, 20, 20), base = UNITS[U_SPEARMAN].defense;
+    const Point at = {20, 20};
+    #define STRENGTH() combat_defense_full(&g, U_WARRIOR, at, u)
+    #define BONUS(percent) CHECK_MSG(STRENGTH() == plain + base * (percent), "%d, plain %d", STRENGTH(), plain)
+    int plain = STRENGTH();
+    CHECK(plain >= base * 100);
+    g.units[u].order = ORDER_FORTIFY; BONUS(FORTIFY_PERCENT); g.units[u].order = ORDER_NONE;
+    g.units[u].squad = 1; BONUS(SQUAD_PERCENT); g.units[u].squad = 0;
+    tile(20, 20)->river = 1; BONUS(RIVER_PERCENT); tile(20, 20)->river = 0;
+    tile(20, 20)->terrain = T_HILLS; BONUS(COVER_PERCENT); tile(20, 20)->terrain = T_GRASS;
+    tile(20, 20)->fort = 1; BONUS(FORT_PERCENT); tile(20, 20)->fort = 0;
+    int mine = settle_at(1, 30, 30), theirs = settle_at(0, 40, 40);
+    tile(20, 20)->density = 1;
+    tile(20, 20)->city = mine; BONUS(HOUSES_PERCENT);
+    tile(20, 20)->city = theirs; BONUS(0);                  // not behind the houses of others
+}
+
 static void shooting_never_takes_a_city(void)
 {
     world();
@@ -293,6 +335,7 @@ int main(void)
     RUN(winning_makes_veterans); RUN(defenders_and_archers_learn_too); RUN(a_barracks_is_a_head_start); RUN(warriors_can_become_swordsmen);
     RUN(odds_match_what_happens); RUN(winner_steps_forward_and_loser_dies); RUN(cover_and_spears_help);
     RUN(no_fighting_at_peace); RUN(archers_shoot_from_two_away_unhurt); RUN(a_city_falls_when_its_center_does);
+    RUN(taking_a_city_brings_gold_and_breaks_its_walls); RUN(every_defense_bonus_counts);
     RUN(shooting_never_takes_a_city); RUN(enemies_burn_outer_houses); RUN(workers_change_sides); RUN(losing_the_last_city_ends_a_player);
     RUN(townsfolk_have_the_arms_their_people_know); RUN(artillery_breaks_cities);
     RUN(three_of_a_kind_form_a_squad); RUN(a_squad_costs_as_much_as_three); RUN(a_squad_is_worth_about_three);

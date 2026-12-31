@@ -16,7 +16,7 @@ static void camps_and_villages_are_out_of_the_way(void)
     for (int map = 1; map <= 30; map++) {
         Point homes[4];
         int camps = 0, huts = 0;
-        game_setup_world(&g, map, 4, 1, map & 1);
+        game_setup_world(&g, map, 4, 1, map % WORLDS);
         for (int i = 0; i < g.unit_count; i++) if (g.units[i].type == U_SCOUT) homes[g.units[i].owner] = g.units[i].at;
         for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) {
             const Tile *t = tile(x, y);
@@ -64,6 +64,20 @@ static void clearing_a_camp_pays(void)
     CHECK(raiders() == 0);
 }
 
+static void raiders_among_the_houses_burn_them(void)
+{
+    world();
+    int c = settle_at(0, 24, 20);
+    crowd(c, 8);
+    Point house = {0, 0};
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) if (tile(x, y)->density && (x != 24 || y != 20)) house = (Point){x, y};
+    CHECK(house.x > 0);
+    put(U_WARRIOR, WILD, house.x, house.y);
+    int people = g.cities[c].population, gold = g.players[0].gold;
+    combat_burn(&g);
+    CHECK(g.cities[c].population == people - 1 && g.players[0].gold == gold - PLUNDER_GOLD);
+}
+
 static void raiders_come_and_burn_but_never_keep_a_city(void)
 {
     world();
@@ -74,7 +88,7 @@ static void raiders_come_and_burn_but_never_keep_a_city(void)
     const Unit *u = &g.units[g.unit_count - 1];
     CHECK(!u->active || abs(u->at.x - 24) <= 4);
     int people = g.cities[c].population, gold = g.players[0].gold;
-    CHECK(people <= 8);
+    CHECK_MSG(people < 8, "%d", people);                      // they came and did harm
     int brute = put(U_CAVALRY, WILD, 25, 21);
     g.cities[c].damage = 8;
     g.units[brute].at = (Point){25, 20};
@@ -213,7 +227,7 @@ static void the_screens_tell(void)
 int main(void)
 {
     RUN(camps_and_villages_are_out_of_the_way); RUN(everyone_is_their_enemy); RUN(camps_send_raiders_once_the_peace_is_over);
-    RUN(clearing_a_camp_pays); RUN(raiders_come_and_burn_but_never_keep_a_city); RUN(a_village_gives_something_once);
+    RUN(clearing_a_camp_pays); RUN(raiders_among_the_houses_burn_them); RUN(raiders_come_and_burn_but_never_keep_a_city); RUN(a_village_gives_something_once);
     RUN(raiders_get_no_gifts_and_no_workers); RUN(houses_go_around_them); RUN(rivals_find_villages_and_clear_camps);
     RUN(nobody_meets_or_beats_the_game_as_a_raider); RUN(raiders_in_town_are_named); RUN(the_screens_tell);
     return FINISH();

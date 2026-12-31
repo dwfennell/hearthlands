@@ -48,6 +48,25 @@ static void planes_look_around(void)
     CHECK((g.tiles[14][14].visible & 1) && (g.tiles[12][12].seen & 1) && g.units[fighter].at.x == 20 && !g.units[fighter].moves);
 }
 
+static void ships_and_tired_fighters_shoot_as_well_as_they_can(void)
+{
+    static const struct { uint8_t type; int guns; } SHIPS[] = {{U_DESTROYER, DESTROYER_GUNS}, {U_BATTLESHIP, SHIP_GUNS}, {U_CARRIER, SHIP_GUNS}, {U_FRIGATE, 0}};
+    int shooter;
+    for (int i = 0; i < 4; i++) {
+        airfield();
+        sea(30, 40);
+        int ship = put(SHIPS[i].type, 1, 35, 20);
+        CHECK_MSG(air_guns(&g, 1, (Point){35, 20}, &shooter) == SHIPS[i].guns, "%s", UNITS[SHIPS[i].type].name);
+        CHECK(shooter == (SHIPS[i].guns ? ship : -1));
+    }
+    airfield();
+    int fighter = put(U_FIGHTER, 0, 20, 20), whole = air_guns(&g, 0, (Point){20, 20}, &shooter);
+    CHECK(shooter == fighter);
+    g.units[fighter].damage = 5;
+    int hurt = air_guns(&g, 0, (Point){20, 20}, &shooter);
+    CHECK_MSG(hurt > 0 && hurt < whole, "%d, whole %d", hurt, whole);
+}
+
 static void planes_move_between_bases(void)
 {
     airfield();
@@ -228,7 +247,7 @@ static void planes_ask_for_a_carrier(void)
 int main(void)
 {
     RUN(rivals_keep_planes_from_guns); RUN(carriers_bring_planes_to_the_war); RUN(planes_ask_for_a_carrier);
-    RUN(planes_strike_and_come_back); RUN(planes_never_take_a_city); RUN(planes_look_around); RUN(planes_move_between_bases);
+    RUN(planes_strike_and_come_back); RUN(planes_never_take_a_city); RUN(planes_look_around); RUN(ships_and_tired_fighters_shoot_as_well_as_they_can); RUN(planes_move_between_bases);
     RUN(guns_and_fighters_shoot_back); RUN(a_carrier_takes_planes_to_sea); RUN(planes_need_somewhere_to_land);
     RUN(peace_keeps_them_away); RUN(cities_make_planes_at_the_center); RUN(modern_boats); RUN(the_broadcast_keeps_goodwill);
     return FINISH();

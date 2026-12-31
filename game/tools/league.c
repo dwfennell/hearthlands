@@ -1,4 +1,5 @@
 // Rivals play each other on the Mac, for balancing. Usage: league [games] [first seed] [players] [world: see below]
+#include "worlds.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,10 +28,9 @@ int main(int argc, char **argv)
     static int stood[WONDERS], theirs[WONDERS];
     static long made[256], shots, fights, won, captures, wars, peaces, broke, dead, won_by[UNIT_TYPES], fought_by[UNIT_TYPES];
     static int forts[20000], castles[20000];
-    int big = 0, tech_turn[TECHS] = {0}, tech_count[TECHS] = {0};
+    int big = 0, tech_turn[TECHS] = {0}, learned[TECHS] = {0};
     for (int n = 0; n < games; n++) {
-        // world: 0 one land, 1 islands, 2 and 3 the same but large, 4 continents, 5 large continents
-        game_setup_with(&g, &(GameSetup){first + n, players, 1, world > 3 ? WORLD_CONTINENTS : world % 2, {ANYONE, ANYONE, ANYONE, ANYONE}, 1, world == 2 || world == 3 || world == 5 ? MAP_LARGE : 0});
+        game_setup_with(&g, &(GameSetup){first + n, players, 1, tool_world(world), {ANYONE, ANYONE, ANYONE, ANYONE}, 1, tool_size(world)});
         map_regions(&g, true, land);
         g.players[0].human = 0;
         while (!g.win_kind) {
@@ -53,7 +53,7 @@ int main(int argc, char **argv)
                 changes += e->kind == EVENT_GOVERNMENT;
                 sacked += e->kind == EVENT_SACKED;
                 if (e->kind == EVENT_CARAVAN) { if (e->foe == NOBODY) trades++, trade_gold += e->extra; else helps++; }
-                if (e->kind == EVENT_TECH) { tech_turn[e->what] += g.turn; tech_count[e->what]++; }
+                if (e->kind == EVENT_TECH) { tech_turn[e->what] += g.turn; learned[e->what]++; }
             }
             if (g.turn % 50 == 0) {
                 int c = g.turn / 50 - 1, most = 0;
@@ -63,7 +63,7 @@ int main(int argc, char **argv)
                     for (int i = 0; i < g.city_count; i++) if (g.cities[i].owner == p) folk += g.cities[i].population;
                     cities[c][count[c]] = player_cities(&g, p);
                     people[c][count[c]] = folk;
-                    tech[c][count[c]++] = __builtin_popcount(g.players[p].techs);
+                    tech[c][count[c]++] = tech_count(&g, p);
                     if (g.players[p].land * 100 / g.land > most) most = g.players[p].land * 100 / g.land;
                 }
                 share[c][n] = most;
@@ -114,7 +114,7 @@ int main(int argc, char **argv)
         if (ITEM_IS_UNIT(i) && fought_by[i - 1]) printf("(%ld%%)", 100 * won_by[i - 1] / fought_by[i - 1]);
     }
     printf("\nlearned on turn:");
-    for (int t = 0; t < TECHS; t++) printf("  %s %d", TECHNOLOGIES[t].name, tech_count[t] ? tech_turn[t] / tech_count[t] : 0);
+    for (int t = 0; t < TECHS; t++) printf("  %s %d", TECHNOLOGIES[t].name, learned[t] ? tech_turn[t] / learned[t] : 0);
     printf("\n");
     return 0;
 }

@@ -65,8 +65,9 @@ static void half_of_all_foreign_cities(void)
 {
     ready();
     CHECK(league_needed(&g, 0) == LEAGUE_LEAST);
-    settle_at(1, 40, 40), settle_at(1, 48, 40);
-    CHECK(league_needed(&g, 0) == ((LEAGUE_LEAST * 2 + 2) * LEAGUE_PERCENT + 99) / 100);
+    settle_at(1, 38, 40);                                           // eleven: half of them and rounded up
+    CHECK(g.city_count == LEAGUE_LEAST * 2 + 2);
+    CHECK(league_needed(&g, 0) == ((LEAGUE_LEAST * 2 + 1) * LEAGUE_PERCENT + 99) / 100 && league_needed(&g, 0) > LEAGUE_LEAST);
     g.city_count = 4;
     CHECK(league_needed(&g, 0) == LEAGUE_LEAST);                    // not for the last few cities of a beaten rival
 }
@@ -188,8 +189,21 @@ static void everyone_can_see_it_coming(void)
     CHECK_MSG(p.news_count == 1 && strstr(p.news[0], "Trade League"), "%s", p.news[0]);
 }
 
+static uint8_t memory[SAVE_SPACE];
+static void from_memory(void *to, uint32_t at, uint32_t n) { memcpy(to, memory + at, n); }
+static void to_memory(const void *from, uint32_t at, uint32_t n) { memcpy(memory + at, from, n); }
+
 static void saves_keep_offices(void)
 {
+    static Slots s;
+    static Game back;
+    ready();
+    offices(LEAGUE_LEAST);
+    league_take_turn(&g, 0);
+    g.players[1].holds = 3;
+    slots_open(&s, (SaveMemory){from_memory, to_memory}, &back);
+    CHECK(slots_write(&s, 0, &g) && slots_read(&s, 0, &back));
+    CHECK(league_offices(&back, 0) == LEAGUE_LEAST && g.players[0].league > 0 && back.players[0].league == g.players[0].league && back.players[1].holds == 3);
     CHECK(sizeof(City) <= 64 && offsetof(City, offices) >= offsetof(City, late_buildings) + 2 && offsetof(Player_State, league) >= 58);        // at the end, where old saves have nothing
 }
 
