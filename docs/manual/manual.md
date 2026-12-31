@@ -242,6 +242,8 @@ Choose anything you like, even far away. The game shows what to learn first. Som
 
 {table boats}
 
+**Frigates, ironclads and battleships shell the shore** from two tiles away: cities, and soldiers even in forts. They wear a city down for the soldiers who land. Rivals do this to you, too.
+
 Walk onto a galley or galleon to board it. To land, point the boat at the shore and press A. Boarding and landing take the rest of the turn. A galley has room for {GALLEY_ROOM} units, a galleon for {GALLEON_ROOM} and a transport for {TRANSPORT_ROOM}. If it sinks, everyone aboard is lost. **Beside one of your cities**, boats can become newer ones for gold: galleys become galleons, then transports. War galleys become frigates, ironclads and at last battleships.
 
 # Planes and helpers

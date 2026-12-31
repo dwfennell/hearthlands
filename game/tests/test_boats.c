@@ -256,6 +256,25 @@ static void warships_keep_off_the_landing(void)
     CHECK_MSG(g.units[w].at.x < 24, "still at %d,%d", g.units[w].at.x, g.units[w].at.y);
 }
 
+// In a war with no fleet to meet and no landing to cover, guns go to a town on the shore.
+static void idle_guns_shell_the_coast(void)
+{
+    channel();
+    settle_at(1, 19, 36);
+    settle_at(0, 26, 12);
+    everyone(K_SAILING);
+    everything_is_known();
+    int w = put(U_FRIGATE, 1, 22, 34);
+    bool hit = false;
+    for (int turn = 0; turn < 8; turn++) {
+        g.event_count = 0;
+        let_rival_move(1);
+        for (int i = 0; i < g.event_count; i++) hit |= g.events[i].kind == EVENT_SHOT && g.events[i].what == U_FRIGATE && g.events[i].at.y == 12;
+        units_refresh(&g);
+    }
+    CHECK_MSG(hit, "at %d,%d", g.units[w].at.x, g.units[w].at.y);
+}
+
 // Engines cannot take a city, however many there are: others have to come after them.
 static void engines_abroad_get_company(void)
 {
@@ -461,7 +480,7 @@ int main(void)
 {
     RUN(galleons_take_over_from_galleys); RUN(warships_are_refitted_in_port); RUN(ironclads_rule_the_late_sea); RUN(rivals_use_the_new_boats);
     RUN(a_loaded_galley_is_never_let_go_for_gold); RUN(boarding_ends_standing_orders); RUN(a_long_walk_can_start_aboard);
-    RUN(a_war_at_home_needs_no_boats); RUN(a_convoy_keeps_moving); RUN(warships_keep_off_the_landing); RUN(engines_abroad_get_company); RUN(a_small_army_needs_few_boats); RUN(an_army_gathers_before_it_sails);
+    RUN(a_war_at_home_needs_no_boats); RUN(a_convoy_keeps_moving); RUN(warships_keep_off_the_landing); RUN(idle_guns_shell_the_coast); RUN(engines_abroad_get_company); RUN(a_small_army_needs_few_boats); RUN(an_army_gathers_before_it_sails);
     RUN(rivals_earn_less_among_islands); RUN(half_of_them_share_each_continent);
     RUN(the_army_at_home_is_not_forgotten);
     RUN(boats_keep_to_the_sea); RUN(a_galley_carries_units_across); RUN(a_galley_has_room_for_four); RUN(passengers_go_down_with_the_boat);

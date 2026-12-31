@@ -323,6 +323,30 @@ static bool run_carrier(Game *g, int unit)
     return sail(g, unit, ai.landing);
 }
 
+// With nothing else to do in a war, guns go and shell the nearest town on a shore.
+#define RAID_FAR 40
+#define RAID_SPOTS 4                // places to shoot from that it looks at, for each town
+typedef enum { RAID_NONE, RAID_THERE, RAID_SAILED } Raid;
+static Raid raid_coast(Game *g, int unit, PathField field)
+{
+    static Point goals[MAX_CITIES * RAID_SPOTS];
+    const Unit *u = &g->units[unit];
+    int reach = UNITS[u->type].range, count = 0;
+    for (int i = 0; i < g->city_count; i++) {
+        Point c = g->cities[i].center;
+        if (!at_war(g, ai.player, g->cities[i].owner) || !knows(g, ai.player, c)) continue;
+        if (g->cities[i].damage >= HEALTH - 1 && unit_soldier_at(g, c) < 0) continue;       // guns can do no more there
+        if (far(u->at, c) <= reach) return RAID_THERE;
+        int left = RAID_SPOTS;
+        for (int y = c.y - reach; y <= c.y + reach; y++)
+            for (int x = c.x - reach; x <= c.x + reach && left; x++)
+                if (map_inside(x, y) && g->tiles[y][x].sea && unit_soldier_at(g, (Point){x, y}) < 0) goals[count++] = (Point){x, y}, left--;
+    }
+    if (!count) return RAID_NONE;
+    path_for(g, unit, goals, count, RAID_FAR, field);
+    return ai_walk(g, unit, field) ? RAID_SAILED : RAID_NONE;
+}
+
 bool ai_run_warship(Game *g, int unit)
 {
     if (g->units[unit].type == U_CARRIER) return run_carrier(g, unit);
@@ -344,5 +368,7 @@ bool ai_run_warship(Game *g, int unit)
         if (ai_walk(g, unit, field)) return true;
     }
     if (g->players[ai.player].marching && ai.overseas) return stand_off(g, unit, ai.landing);
+    Raid raid = UNITS[u->type].range > 1 ? raid_coast(g, unit, field) : RAID_NONE;
+    if (raid) return raid == RAID_SAILED;
     return ai_walk(g, unit, ai.dock);
 }
