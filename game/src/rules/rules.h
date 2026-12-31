@@ -164,9 +164,9 @@ typedef struct { const char *name; uint8_t amount; const char *good_at, *way; } 
 extern const TraitInfo TRAIT[TRAITS];
 #define TRAIT_TABLE { \
     [FIERCE]      = {"Fierce", 7, "Soldiers attack harder", "Raids early, and burns houses"}, \
-    [MERCHANT]    = {"Merchant", 10, "Cities earn more gold", "Would rather trade than fight"}, \
+    [MERCHANT]    = {"Merchant", 15, "Cities earn more gold", "Would rather trade than fight"}, \
     [SCHOLARLY]   = {"Scholarly", 20, "Cities learn faster", "Races to learn everything"}, \
-    [INDUSTRIOUS] = {"Industrious", 13, "Cities make things faster", "A few tall cities, and wonders"}, \
+    [INDUSTRIOUS] = {"Industrious", 16, "Cities make things faster", "A few tall cities, and wonders"}, \
     [PIONEERING]  = {"Pioneering", 9, "Settlers and workers cost less", "Settles every open place"}, \
     [STEADFAST]   = {"Steadfast", 20, "Soldiers defend harder", "Slow to anger, slow to forgive"}, \
     [FERTILE]     = {"Fertile", 10, "Cities need less food to grow", "A few big cities, all well fed"}, \

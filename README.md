@@ -62,7 +62,8 @@ SummerCart64.
 - **Up or out.** Pick where each city grows: over new land, or taller on what it has.
   A marker shows where the next houses go, and you can move it. People work the land around
   them, or make things in town when there is none left. Covered farms move further out.
-- **Eight peoples, each good at something**, from harder attacks to faster learning.
+- **Eight peoples with two traits each**, from a list of eight: Fierce soldiers attack harder,
+  Scholarly cities learn faster, and so on. The first trait also decides how they play as rivals.
 - **Three save slots**, saved after every turn. Z on the title screen deletes a saved game.
 
 There are five ways to win:
@@ -80,7 +81,7 @@ There are five ways to win:
 | ![Red cities grown together among fields, mines and castles, with their sizes and what they make](docs/demo/shots/rise.png) | ![A teal army gathers near the red border, and the news warns of cities without walls](docs/demo/shots/war.png) |
 | ![An island full of fields and houses, with surf along its shore](docs/demo/shots/sea.png) | ![The city screen, with units and buildings to make](docs/demo/shots/city.png) |
 | ![A great person in a long robe stands in Winterwell, under a yellow arrow](docs/demo/shots/great.png) | ![Two stone castles beside red Nightfall, facing teal soldiers](docs/demo/shots/fort.png) |
-| ![The title screen, with gold letters and a cartridge sticker](docs/demo/shots/title.png) | ![The setup screen, with the leader of the Duskmarch, what they are good at, and some of their units](docs/demo/shots/setup.png) |
+| ![The title screen, with gold letters and a cartridge sticker](docs/demo/shots/title.png) | ![The setup screen, with the leader of the Ashfolk, their two traits and what those do, and some of their units](docs/demo/shots/setup.png) |
 | ![The orders of a unit of warriors: a portrait, strength, health, experience, and what they can become](docs/demo/shots/soldier.png) | ![The orders of a caravan, and the cities it can trade with](docs/demo/shots/caravan.png) |
 
 ## Play it

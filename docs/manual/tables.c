@@ -10,6 +10,7 @@
 static const UnitInfo units[] = UNIT_TABLE;
 static const BuildingInfo buildings[] = BUILDING_TABLE, wonders[] = WONDER_TABLE, ship[] = SHIP_TABLE;
 static const TechInfo techs[] = TECH_TABLE;
+static const TraitInfo traits[] = TRAIT_TABLE;
 static const PeopleInfo peoples[] = PEOPLE_TABLE;
 static const GovernmentInfo governments[] = GOVERNMENT_TABLE;
 static const Yield land[] = YIELD_TABLE, better[] = IMPROVE_TABLE, center = YIELD_CENTER, river = YIELD_RIVER;
@@ -49,7 +50,9 @@ int main(void)
         printf("\", \"needs\": [\"%s\", \"%s\"]}", tech(techs[i].needs[0]), tech(techs[i].needs[1]));
     }
     printf("],\n\"peoples\": [");
-    for (int i = 0; i < COUNT(peoples); i++) printf("%s{\"name\": \"%s\", \"amount\": %d, \"good_at\": \"%s\", \"way\": \"%s\"}", i ? ", " : "", peoples[i].name, peoples[i].amount, peoples[i].good_at, peoples[i].way);
+    for (int i = 0; i < COUNT(peoples); i++) printf("%s{\"name\": \"%s\", \"traits\": [\"%s\", \"%s\"], \"way\": \"%s\"}", i ? ", " : "", peoples[i].name, traits[peoples[i].traits[0]].name, traits[peoples[i].traits[1]].name, traits[peoples[i].traits[0]].way);
+    printf("],\n\"traits\": [");
+    for (int i = 0; i < COUNT(traits); i++) printf("%s{\"name\": \"%s\", \"amount\": %d, \"good_at\": \"%s\"}", i ? ", " : "", traits[i].name, traits[i].amount, traits[i].good_at);
     printf("],\n\"governments\": [");
     for (int i = 0; i < COUNT(governments); i++) printf("%s{\"name\": \"%s\", \"tech\": \"%s\", \"good\": \"%s\", \"bad\": \"%s\"}", i ? ", " : "", governments[i].name, tech(governments[i].tech), governments[i].good, governments[i].bad);
     printf("],\n\"land\": [");

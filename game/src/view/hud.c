@@ -991,8 +991,9 @@ static void draw_setup(const Title *t)
         small(beside, y + 24, STYLE_SOFT, LEADERS[who].title);
         small(beside, y + 34, STYLE_PLAIN, LEADERS[who].name);
     }
-    wrapped(x - 2, y + PORTRAIT_SIZE + 13, STYLE_PLAIN, known ? traits_words(who) : "Whoever comes along", 20, 2);
-    wrapped(x - 2, y + PORTRAIT_SIZE + 32, STYLE_SOFT, known ? TRAIT[PEOPLE[who].traits[0]].way : "", 20, 2);
+    if (!known) wrapped(x - 2, y + PORTRAIT_SIZE + 13, STYLE_PLAIN, "Whoever comes along", 20, 2);
+    else for (int i = 0; i < 2; i++) small(x - 2, y + PORTRAIT_SIZE + 13 + i * 9, STYLE_GOLD, TRAIT[PEOPLE[who].traits[i]].name);
+    wrapped(x - 2, y + PORTRAIT_SIZE + 34, STYLE_SOFT, known ? TRAIT[PEOPLE[who].traits[0]].way : "", 20, 2);
     box(SETUP_LEFT + 8, ABOUT_TOP - 4, SETUP_RIGHT - 8, ABOUT_TOP - 3, PAL_STONE_DK);
     text(SETUP_LEFT + PAD, ABOUT_TOP + 10, STYLE_PLAIN, m->about[0]);
     text(SETUP_LEFT + PAD, ABOUT_TOP + 21, STYLE_PLAIN, m->about[1]);

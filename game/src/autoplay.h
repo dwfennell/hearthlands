@@ -111,7 +111,7 @@ static const AutoStep AUTO_STEPS[] = {
 #define PLAY {0.3f, "close", .b = true}, {0.2f, "play", .robot = 1, .mash = true}
 static const AutoStep AUTO_STEPS[] = {
     {12, "title", .shot = true},
-    {3, "setup", .shot = true},
+    {3, "choose"}, DOWN, DOWN, DOWN, {0.6f, "setup", .shot = true},
     {2, "begin", .start = true},
     {1.5f, "robot", .robot = 1, .mash = true},
 #ifdef AUTO_MENUS                       // "MENUS=1" as well: only the menu

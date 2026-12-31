@@ -4,7 +4,7 @@ The words of the Posterity manual. Edit this file, then run: python3 docs/manual
 # Heading          starts a new page
 {LAST_TURN}        a number from game/src/rules/rules.h (see tables.c for the names)
 {table soldiers}   a table made from the rules: soldiers, helpers, boats, planes, buildings, buildings-modern,
-                   wonders, techs-early, techs-late, techs-modern, peoples, governments, land
+                   wonders, techs-early, techs-late, techs-modern, peoples, traits, governments, land
 {sprites a b c}    a row of pictures from game/assets
 {contents}         the list of pages
 {screen}           the picture of the screen with numbers on it
@@ -85,7 +85,7 @@ A turn asks by itself: what to study, idle cities, units, then *Next turn?* L ha
 Choose **New game**. Left and right change a line, and START begins.
 
 - **Players** and **Rivals**: up to four in all.
-- **You lead**: the card shows their leader and what they are good at. See *Peoples*.
+- **You lead**: the card shows their leader and their two traits, and the lines below say what those do. See *Peoples*.
 - **Difficulty**: Gentle, Fair or Hard. Rivals earn what you would. They blunder often on Gentle, less on Fair, never on Hard. None attack you before turn {GRACE0} on Gentle, {GRACE1} on Fair and {GRACE2} on Hard.
 - **World**: one land, two continents or islands, in the usual size or large.
 - **Map**: every number is a different world. Press A for a surprise.
@@ -306,11 +306,17 @@ Everyone has {HEALTH} health. The two sides trade blows until one is gone. A hur
 
 # Peoples
 
-Every people is good at one thing, and as rivals each has its own way of playing.
+Every people has two traits. The first is what they are best known for, and it decides how they play as rivals.
 
 {table peoples}
 
-Nobody has to play the way their people do. But a strength used early goes a long way.
+## Traits
+
+A trait does the same for everyone who has it, whoever plays them.
+
+{table traits}
+
+Nobody has to play the way their people do. But a trait used early goes a long way.
 
 # Governments
 
