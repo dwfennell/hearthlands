@@ -7,6 +7,7 @@
 #include "../n64/colors.h"
 #include "../n64/drawlist.h"
 #include "../palette.h"
+#include "borders.h"
 #include "../rules/map.h"
 #include "../rules/players.h"
 #include "../rules/rules.h"
@@ -21,8 +22,8 @@
 #define PATH_PIECES 16
 #define MAX_ROWS 40                                 // on screen
 #define MAX_CELLS (MAX_ROWS * 13)
-// The most there can be: ground, shore or river, road and its way over a corner, fog, mark, good and object on every tile, and every unit.
-#define MAX_DRAWS (MAX_CELLS * 8 + MAX_UNITS + 48)
+// The most there can be: ground, shore or river, road and its way over a corner, border, fog, mark, good and object on every tile, and every unit.
+#define MAX_DRAWS (MAX_CELLS * 9 + MAX_UNITS + 48)
 #define VARIANTS 4
 
 enum {
@@ -35,7 +36,8 @@ enum {
     SPR_FOG_EDGE = SPR_ROAD + PATH_PIECES,          // 16, by sides nobody has seen
     SPR_RAIL = SPR_FOG_EDGE + PATH_PIECES,          // 16, by connected sides
     SPR_ROAD_ACROSS = SPR_RAIL + PATH_PIECES, SPR_ROAD_DOWN, SPR_RAIL_ACROSS, SPR_RAIL_DOWN,       // from corner to corner
-    SPR_CURSOR, SPR_CURSOR_HOLDING,
+    SPR_BORDER,                                     // 4 players x 16, by sides
+    SPR_CURSOR = SPR_BORDER + MAX_PLAYERS * PATH_PIECES, SPR_CURSOR_HOLDING,
     SPR_MARK_WORKED, SPR_MARK_TO_DO, SPR_SHADE, SPR_PLUS = SPR_SHADE + 2, SPR_RISE,
     SPR_GROUND_END,
     SPR_SCAFFOLD = SPR_GROUND_END, SPR_RUINS, SPR_FARM, SPR_FISHERY, SPR_FORT, SPR_CASTLE, SPR_POST,
@@ -137,6 +139,11 @@ void map_view_init(void)
         snprintf(name, sizeof name, "%s%d", DENSITY[i / 4], i % 4);
         load_teams(SPR_BUILDING + i, 12, MAX_PLAYERS, name);
     }
+    for (int i = 1; i < PATH_PIECES; i++) {
+        char name[16];
+        snprintf(name, sizeof name, "border%d", i);
+        load_teams(SPR_BORDER + i, PATH_PIECES, MAX_PLAYERS, name);
+    }
     for (int i = 0; i < UNIT_TYPES; i++) load_teams(SPR_UNIT + i * SEATS, 1, SEATS, UNIT[i]);
 }
 
@@ -237,6 +244,7 @@ void map_view_new_map(const Game *g)
 {
     for (int y = 0; y < map_size; y++)
         for (int x = 0; x < map_size; x++) shores[y][x] = is_land(&g->tiles[y][x]) ? 0 : path_mask(g, x, y, is_land);
+    borders_all(g);
 }
 
 // So that neighbors rarely look the same.
@@ -594,6 +602,7 @@ void map_view_draw(const MapPicture *p)
         int city = space_city(g, o);
         if (city >= 0) wonders[wonder_count].at = space_spot(g, city), wonders[wonder_count++].sprite = SPR_LAUNCH + (space_count(g, o) && !space_flying(g, o));
     }
+    if (!p->no_borders) borders_some(g);
     static int16_t objects[MAX_ROWS + 1];           // where each row's start
     static struct { int16_t x, y; } chimneys[24];
     int waves = (int)(p->motion->time * 1.6f), chimney_count = 0;
@@ -623,6 +632,7 @@ void map_view_draw(const MapPicture *p)
                 if (road_over_corner(g, x, y, 1)) add(tracks_over_corner(g, x, y, 1) ? SPR_RAIL_DOWN : SPR_ROAD_DOWN, sx, sy + TILE_H / 2, dim);
                 if (road_over_corner(g, x, y, -1)) add(tracks_over_corner(g, x, y, -1) ? SPR_RAIL_ACROSS : SPR_ROAD_ACROSS, sx + TILE_W / 2, sy, dim);
             }
+            if (!p->no_borders && border_at(x, y)) add(SPR_BORDER + border_owner(x, y) * PATH_PIECES + border_at(x, y), sx, sy, dim);
             int hidden = (x == map_size - 1 || !(t[1].seen & eye)) | (x == 0 || !(t[-1].seen & eye)) << 1 |
                          (y == map_size - 1 || !(t[MAP_MAX].seen & eye)) << 2 | (y == 0 || !(t[-MAP_MAX].seen & eye)) << 3;
             if (hidden) add(SPR_FOG_EDGE + hidden, sx, sy, false);

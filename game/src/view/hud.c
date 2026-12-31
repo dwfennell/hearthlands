@@ -11,6 +11,7 @@
 #include "rival_card.h"
 #include "unit_card.h"
 #include "../n64/portraits.h"
+#include "world_map.h"
 #include "../n64/replay.h"
 #include "../rules/players.h"
 #include "../palette.h"
@@ -473,6 +474,67 @@ static void draw_help(const Menu *m, const Game *g)
     }
 }
 
+// --- The page with the world ---
+
+#define WORLD_LEFT ((320 - WORLD_MAP_W) / 2)
+#define WORLD_TOP (BOOK_PAGE + 11)
+static struct { uint8_t dots[WORLD_MAP_H][WORLD_MAP_W / 2] __attribute__((aligned(16))); uint16_t colors[16] __attribute__((aligned(16))); bool ready, shown; } world;
+
+// The picture is made when the page opens: nothing in it moves while it is open.
+static void draw_world(const Menu *m, const Game *g)
+{
+    if (!world.ready) {
+        world_map_paint(g, world.dots);
+        data_cache_hit_writeback(world.dots, sizeof world.dots);
+    }
+    world.ready = world.shown = true;
+    for (int i = 0; i < m->count; i++) {                        // one in each corner, where the slanted world leaves room
+        const char *percent = strchr(m->lines[i].text, '\t');
+        char name[MENU_WIDTH + 2];
+        snprintf(name, sizeof name, "%.*s", (int)(percent - m->lines[i].text), m->lines[i].text);
+        int player = m->lines[i].value, y = i < 2 ? BOOK_PAGE + 14 : BOOK_END - 17;
+        bool right = i % 2;
+        int x = right ? BOOK_RIGHT - 15 : BOOK_LEFT + 10;
+        box(x, y - 7, x + 5, y + 10, PAL_INK);
+        box(x + 1, y - 6, x + 4, y + 9, team(TEAM, player));
+        small(right ? x - 4 - small_width(name) : x + 9, y, STYLE_PLAIN, name);
+        small(right ? x - 4 - small_width(percent + 1) : x + 9, y + SMALL_LINE, STYLE_SOFT, percent + 1);
+    }
+}
+
+// On top of the page: the picture, and a frame around what the big map shows.
+static void show_world(Camera cam)
+{
+    if (!world.shown) { world.ready = false; return; }
+    if (!world.colors[DOT_CITY]) {
+        static const uint32_t DOTS_PAL[DOTS] = {[DOT_LAND + T_OCEAN] = PAL_OCEAN, [DOT_LAND + T_COAST] = PAL_SAND, [DOT_LAND + T_GRASS] = PAL_GRASS, [DOT_LAND + T_PLAINS] = PAL_PLAINS,
+            [DOT_LAND + T_FOREST] = PAL_FOREST, [DOT_LAND + T_HILLS] = PAL_HILL, [DOT_LAND + T_MOUNTAIN] = PAL_ROCK, [DOT_TEAM] = PAL_TEAM0, PAL_TEAM1, PAL_TEAM2, PAL_TEAM3,
+            [DOT_CITY] = PAL_SNOW, [DOT_CAPITAL] = PAL_MARK, [DOT_INK] = PAL_INK};
+        for (int i = 1; i < DOTS; i++) world.colors[i] = color_to_packed16(RGB(DOTS_PAL[i]));
+        data_cache_hit_writeback(world.colors, sizeof world.colors);
+    }
+    surface_t picture = surface_make_linear(world.dots, FMT_CI4, WORLD_MAP_W, WORLD_MAP_H);
+    rdpq_set_mode_standard();
+    rdpq_mode_tlut(TLUT_RGBA16);
+    rdpq_mode_alphacompare(1);
+    rdpq_tex_upload_tlut(world.colors, 0, 16);
+    rdpq_tex_blit(&picture, WORLD_LEFT, WORLD_TOP, NULL);
+    rdpq_mode_tlut(TLUT_NONE);
+    int x, y, half = cam.close ? 10 : 20, high = cam.close ? 7 : 14;
+    world_map_place(cam.x, cam.y, &x, &y);
+    int x0 = WORLD_LEFT + x - half, x1 = x0 + 2 * half, y0 = WORLD_TOP + y - high, y1 = y0 + 2 * high;
+    if (x0 < BOOK_LEFT + 4) x0 = BOOK_LEFT + 4;
+    if (x1 > BOOK_RIGHT - 4) x1 = BOOK_RIGHT - 4;
+    if (y0 < BOOK_PAGE + 2) y0 = BOOK_PAGE + 2;
+    if (y1 > BOOK_END - 4) y1 = BOOK_END - 4;
+    rdpq_set_mode_fill(RGB(PAL_CURSOR));
+    rdpq_fill_rectangle(x0, y0, x1, y0 + 1);
+    rdpq_fill_rectangle(x0, y1 - 1, x1, y1);
+    rdpq_fill_rectangle(x0, y0, x0 + 1, y1);
+    rdpq_fill_rectangle(x1 - 1, y0, x1, y1);
+    world.shown = false;
+}
+
 static void draw_book(const Menu *m, const Game *g)
 {
     bool help = m->tab == BOOK_TABS;
@@ -484,11 +546,12 @@ static void draw_book(const Menu *m, const Game *g)
         box(x, y + 3, BOOK_RIGHT - 10, y + 4, PAL_STONE_DK);
         y += 8;
     }
-    bool rivals = m->tab == RIVALS_TAB;
+    bool rivals = m->tab == RIVALS_TAB, map = m->tab == WORLD_TAB;
     int line = rivals ? RIVAL_HIGH : LINE;
     if (rivals) draw_rivals(m, g, y);
+    else if (map) draw_world(m, g);
     else if (m->count) chosen_line(BOOK_LEFT + 6, y + (m->at - m->top) * LINE - 1, right);
-    for (int i = m->top; !rivals && i < m->count && i < m->top + MENU_ROWS; i++) list_line(m, i, x, y + (i - m->top) * LINE + 8);
+    for (int i = m->top; !rivals && !map && i < m->count && i < m->top + MENU_ROWS; i++) list_line(m, i, x, y + (i - m->top) * LINE + 8);
     if (m->top > 0) text(right - 9, y + 8, STYLE_FAINT, "^");
     if (m->top + MENU_ROWS < m->count) text(right - 9, y + (MENU_ROWS - 1) * LINE + 8, STYLE_FAINT, "v");
     if (m->about[0][0]) {
@@ -942,5 +1005,6 @@ void hud_draw(const Game *shown, const Player *p, const Game *now, Camera cam, c
         if (faces[i].type == FACE_LEADER) portrait_leader(faces[i].team, faces[i].x, faces[i].y);
         else portrait_unit(faces[i].type, faces[i].team, faces[i].x, faces[i].y);
     }
+    show_world(cam);
     if (drawing.tech >= 0) portrait_tech(drawing.tech, drawing.x, drawing.y);
 }

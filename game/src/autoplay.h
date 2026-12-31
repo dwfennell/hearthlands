@@ -94,7 +94,7 @@ static const AutoStep AUTO_STEPS[] = {
 #define DOWN {0.2f, "down", .dir = {0, 1}}, {0.08f, "stop"}
 // With "MENUS=1", talks to the first two rivals on the way, and hears what they say.
 #ifdef AUTO_MENUS
-#define TO_RIVALS {0.5f, "menu", .l = true}, {0.4f, "still"}, RIGHT, {0.3f, "still"}, RIGHT, {0.4f, "still"}
+#define TO_RIVALS {0.5f, "menu", .l = true}, {0.4f, "still"}, RIGHT, {0.3f, "still"}, RIGHT, {0.3f, "still"}, RIGHT, {0.4f, "still"}
 #define TALKS {0.3f, "talk", .a = true}, {0.8f, "talk-1", .shot = true}, {0.4f, "say", .a = true}, {0.8f, "answer-1", .shot = true}, {0.4f, "close", .b = true}, {0.4f, "close", .b = true}, {0.4f, "close", .b = true}, \
     TO_RIVALS, DOWN, {0.6f, "rival-list-2", .shot = true}, {0.4f, "talk", .a = true}, {0.8f, "talk-2", .shot = true}, {0.4f, "say", .a = true}, {0.8f, "answer-2", .shot = true}, {0.4f, "close", .b = true}, {0.4f, "close", .b = true}, {0.4f, "close", .b = true}, \
     TO_RIVALS, DOWN, DOWN, {0.4f, "talk", .a = true}, {0.8f, "talk-3", .shot = true}, {0.4f, "say", .a = true}, {0.8f, "answer-3", .shot = true}, {0.4f, "close", .b = true}, {0.4f, "close", .b = true}, {0.4f, "close", .b = true}, \
@@ -103,7 +103,7 @@ static const AutoStep AUTO_STEPS[] = {
 #define TALKS
 #endif
 // Through every page of the menu, from the first.
-#define PAGES RIGHT, {0.6f, "city-list", .shot = true}, {0.4f, "still"}, RIGHT, {0.6f, "rival-list", .shot = true}, {0.4f, "still"}, TALKS \
+#define PAGES RIGHT, {0.6f, "world", .shot = true}, {0.4f, "still"}, RIGHT, {0.6f, "city-list", .shot = true}, {0.4f, "still"}, RIGHT, {0.6f, "rival-list", .shot = true}, {0.4f, "still"}, TALKS \
     RIGHT, {0.6f, "wonder-list", .shot = true}, {0.4f, "still"}, RIGHT, {0.6f, "rule", .shot = true}, {0.4f, "still"}, RIGHT, {0.6f, "help", .shot = true}, {0.4f, "still"}, \
     DOWN, {0.6f, "help-winning", .shot = true}, {0.4f, "still"}, DOWN, DOWN, DOWN, {0.6f, "help-land", .shot = true}, {0.4f, "still"}, \
     DOWN, DOWN, DOWN, DOWN, DOWN, {0.6f, "help-buttons", .shot = true}

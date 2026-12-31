@@ -13,6 +13,9 @@ int  ties_feeling(const Game *g, int player, int about);        // what a rival 
 Mood ties_mood(const Game *g, int player, int about);
 const char *ties_reason(const Game *g, int player, int about);  // what matters most in it, as a sentence
 void ties_warm(Game *g, int player, int about, int by);         // something was done that they will remember for a while
+void ties_remember(Game *g, int player, int about, Deed what);  // for good, or until something worse, or something else long after
+Deed ties_deed(const Game *g, int player, int about);
+int  ties_deed_turn(const Game *g, int player, int about);     // about when
 void ties_fade(Game *g, int player);                            // each turn
 
 int  ties_gift_price(const Game *g, int from, int to);
@@ -21,7 +24,7 @@ bool ties_give(Game *g, int from, int to);
 
 int  ties_ally(const Game *g, int player);                      // or -1: nobody has more than one
 bool ties_allied(const Game *g, int a, int b);
-bool ties_ally_allowed(const Game *g, int a, int b);            // at peace, and neither has an ally
+bool ties_ally_allowed(const Game *g, int a, int b);            // at peace, neither has an ally, and neither has left the other before
 void ties_ally_make(Game *g, int a, int b);
 void ties_ally_end(Game *g, int by, int with);                  // a treaty follows
 

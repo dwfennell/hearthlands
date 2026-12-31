@@ -5,6 +5,10 @@
 #include "rules.h"
 
 int  players_dominion(const Game *g);                       // percent of the land that wins
+bool dominion_holds(const Game *g, int player);             // enough land, now
+int  dominion_turns(const Game *g, int player);             // left to hold it before that wins
+void dominion_take_turn(Game *g);                           // once a round, after the land is counted
+int  land_holder(const Game *g, int x, int y);              // whose land it is, or NOBODY; also gaps inside it that do not count
 bool at_war(const Game *g, int a, int b);
 void event_add(Game *g, Event e);
 bool tech_known(const Game *g, int player, int tech);       // true for NO_TECH
@@ -18,7 +22,7 @@ void players_meet(Game *g, int a, int b);
 bool war_allowed(const Game *g, int a, int b);              // not during a truce
 int  player_capital(const Game *g, int player);         // the first city they founded, whoever holds it; or -1
 int  player_capitals(const Game *g, int player);        // how many capitals they hold
-void war_declare(Game *g, int a, int b);
+void war_declare(Game *g, int a, int b, WarCause why);
 void peace_make(Game *g, int a, int b);
 void peace_buy(Game *g, int buyer, int seller, int gold);    // if the buyer has it
 int  income_percent(const Game *g, int player);             // less or more for rivals

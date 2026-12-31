@@ -137,6 +137,10 @@ typedef enum { FOCUS_BALANCED, FOCUS_GOLD, FOCUS_SCIENCE } Focus_Kind;
 typedef enum { STANCE_EXPAND, STANCE_BUILD, STANCE_PREPARE, STANCE_ATTACK, STANCE_DEFEND } Stance;
 typedef enum { WAY_NONE, WAY_LAND, WAY_CONQUEST, WAY_SPACE, WAY_LEAGUE, WAYS } WinWay;        // the win a rival is after; see aim.h
 
+// From the kindest to the worst. New ones cannot be added: there are three bits.
+typedef enum { DEED_NONE, DEED_GIFT, DEED_HELP, DEED_CROWD, DEED_REFUSED, DEED_WAR, DEED_CITY, DEED_LEFT } Deed;
+#define DEED_TURNS 8
+
 typedef struct {
     uint8_t alive, human, nature, focus;        // nature: which temperament a rival has
     int16_t gold, science;
@@ -163,7 +167,9 @@ typedef struct {
     uint32_t late_techs;                        // those past the first 32
     uint8_t ship, flight;                       // parts that are ready, as bits; 1 + turns until it arrives, or 0. See space.c
     uint8_t league;                             // turns it has led the Trade League
-    uint8_t aim;                                // a WinWay
+    // In this order the plan is where a whole byte had it, on the N64.
+    uint8_t holds : 4, aim : 4;                 // turns it has held the land that wins; a WinWay
+    struct { uint8_t what : 3, when : 5; } deed[MAX_PLAYERS];      // what it remembers of others for good: a Deed; its turn / DEED_TURNS
 } Player_State;
 
 typedef enum { CHANGE_BUILD, CHANGE_SHRINK, CHANGE_ROAD, CHANGE_FARM, CHANGE_RAIL } ChangeKind;
@@ -190,11 +196,14 @@ typedef enum {
     EVENT_OFFICE,                   // someone's trade office opens: other = whose city, what = the city
     EVENT_LEAGUE                    // someone leads the Trade League for the first time
 } EventKind;
-// War: extra = 1 if it only stands by its ally.
+// War: extra = 1 if it only stands by its ally, what = a WarCause.
 // Fights: who = attacker, other = defender, what = attacking unit type, extra = 1 if it won,
 // foe = defending unit type, or NOBODY for a militia.
 // Out of money: what = the unit let go, or with extra = 1 the building sold, in city foe.
 typedef struct { uint8_t kind, who, other, what, extra, foe; Point from, at; } Event;
+
+// Why a rival declares war: what weighed most.
+typedef enum { CAUSE_NONE, CAUSE_BORDER, CAUSE_ROOM, CAUSE_GRUDGE, CAUSE_WEAK, CAUSE_FEAR, CAUSE_CAPITALS, CAUSES } WarCause;
 
 typedef enum { WIN_NONE, WIN_DOMINION, WIN_CONQUEST, WIN_EXHIBITION, WIN_SCORE, WIN_SPACE, WIN_LEAGUE } WinKind;
 

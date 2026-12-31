@@ -20,6 +20,25 @@ int rival_wars(const Game *g, int player)
     return wars;
 }
 
+bool memory_words(const Game *g, int player, char *out, int size)
+{
+    static const char *SAYS[] = {[DEED_GIFT] = "Your gift around turn %d was kind.", [DEED_HELP] = "You fought beside us around turn %d.",
+        [DEED_CROWD] = "You settled too near around turn %d.", [DEED_REFUSED] = "You sent us away around turn %d.", [DEED_WAR] = "You attacked us around turn %d.",
+        [DEED_CITY] = "You took our city around turn %d.", [DEED_LEFT] = "You left our alliance around turn %d."};
+    int deed = ties_deed(g, player, g->now), turn = ties_deed_turn(g, player, g->now);
+    if (deed == DEED_NONE || g->players[player].human) return false;
+    snprintf(out, size, SAYS[deed], turn ? turn : 1);
+    return true;
+}
+
+const char *cause_words(int cause)
+{
+    static const char *SAYS[CAUSES] = {[CAUSE_BORDER] = "Your cities stand too close to ours.", [CAUSE_ROOM] = "Our people need more land. We will take yours.",
+        [CAUSE_GRUDGE] = "We have endured you long enough.", [CAUSE_WEAK] = "You are weak. Your cities are ours to take.",
+        [CAUSE_FEAR] = "You will not win this world while we can fight.", [CAUSE_CAPITALS] = "One capital after another. Now it is yours."};
+    return cause > CAUSE_NONE && cause < CAUSES ? SAYS[cause] : "The time for talk is over.";
+}
+
 bool ship_words(const Game *g, int player, char *out, int size)
 {
     int city = space_city(g, player), turns = space_turns(g, player);

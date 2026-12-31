@@ -49,7 +49,7 @@ void help_page(HelpPage *p, const Game *g, int topic)
         say(p, "Visit villages first: each has a gift.");
         break;
     case HELP_WINNING:
-        say(p, "Dominion: %d%% of the land.", players_dominion(g));
+        say(p, "Dominion: %d%% of the land for %d turns.", players_dominion(g), DOMINION_TURNS);
         say(p, "Conquest: every capital (*).");
         say(p, "Space: a Launch Site and %d parts. Hold that city %d turns!", SHIP_PARTS, SHIP_TURNS);
         say(p, "Trade League: with %s, offices in half of all foreign cities for %d turns. Caravans open them.", TECHNOLOGIES[LEAGUE_TECH].name, LEAGUE_TURNS);

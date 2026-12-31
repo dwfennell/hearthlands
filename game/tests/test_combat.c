@@ -47,10 +47,10 @@ static void no_fighting_at_peace(void)
     g.players[0].relation[1] = g.players[1].relation[0] = PEACE;
     CHECK(!combat_can_attack(&g, a, (Point){21, 20}) && !unit_move(&g, a, 1, 0));
     g.players[0].since[1] = 3;
-    war_declare(&g, 0, 1);
+    war_declare(&g, 0, 1, CAUSE_NONE);
     CHECK(!at_war(&g, 0, 1));                   // the truce still holds
     g.players[0].since[1] = TRUCE_TURNS;
-    war_declare(&g, 0, 1);
+    war_declare(&g, 0, 1, CAUSE_NONE);
     CHECK(at_war(&g, 0, 1) && at_war(&g, 1, 0) && combat_can_attack(&g, a, (Point){21, 20}));
 }
 

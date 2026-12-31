@@ -25,6 +25,7 @@
 #include "../rules/rules.h"
 #include "../rules/space.h"
 #include "../rules/ties.h"
+#include "rival_card.h"
 #include "../rules/units.h"
 
 #define SAY(where, ...) snprintf(where, sizeof where, __VA_ARGS__)
@@ -78,7 +79,7 @@ static void move_on(Player *p, const Game *g) { p->moving_on = g->players[g->now
 
 // The menu is a book: one screen for each tab, in this order.
 static const struct { uint8_t screen; const char *name; } BOOK[BOOK_TABS] = {
-    {SCREEN_GAME, "Realm"}, {SCREEN_CITIES, "Cities"}, {SCREEN_RIVALS, "Rivals"}, {SCREEN_WONDERS, "Wonders"}, {SCREEN_GOVERNMENT, "Rule"}, {SCREEN_HELP, "Help"}};
+    {SCREEN_GAME, "Realm"}, {SCREEN_WORLD, "World"}, {SCREEN_CITIES, "Cities"}, {SCREEN_RIVALS, "Rivals"}, {SCREEN_WONDERS, "Wonders"}, {SCREEN_GOVERNMENT, "Rule"}, {SCREEN_HELP, "Help"}};
 
 const char *book_tab(int tab) { return BOOK[tab].name; }
 
@@ -134,7 +135,7 @@ static const char *next_hint(const Player *p, const Game *g)
 
 void player_start(Player *p, const Game *g)
 {
-    *p = (Player){.selected = -1, .offer = -1};
+    *p = (Player){.selected = -1, .offer = -1, .war_from = -1};
     if (next_city(p, g) >= 0) move_on(p, g);
     int unit = unit_next_waiting(g, -1);
     if (unit >= 0) {
@@ -602,6 +603,7 @@ static void update_menu(Player *p, Game *g)
     case SCREEN_CITY: menu_city(m, g, p->city); break;
     case SCREEN_RESEARCH: menu_research(m, g, p->learned); break;
     case SCREEN_GAME: menu_game(m, g); break;
+    case SCREEN_WORLD: menu_world(m, g); break;
     case SCREEN_RIVALS: menu_rivals(m, g); break;
     case SCREEN_TALK: menu_talk(m, g, p->talk); break;
     case SCREEN_CITIES: menu_cities(m, g); break;
@@ -656,7 +658,7 @@ static void talk_join(Player *p, Game *g, int other, int foe)
         [JOIN_WEAK] = "The %s are too strong for us both.", [JOIN_NO] = "We have no quarrel with the %s."};
     char title[MENU_WIDTH + 2], text[MENU_WIDTH + 2];
     JoinAnswer answer = ai_joins_war(g, other, g->now, foe);
-    if (answer == JOIN_YES) war_declare(g, other, foe);
+    if (answer == JOIN_YES) war_declare(g, other, foe, CAUSE_NONE);
     SAY(title, "The %s answer", player_name(g, other));
     SAY(text, SAYS[answer], player_name(g, foe));
     write_letter(p, -1, title, text);
@@ -695,7 +697,7 @@ static void talk(Player *p, Game *g, int value)
     else if (value == TALK_ALLY || value == TALK_LEAVE) talk_ally(p, g, other, value == TALK_LEAVE);
     else if (value == TALK_WAR && war_allowed(g, g->now, other)) {
         char text[MENU_WIDTH + 2];
-        war_declare(g, g->now, other);
+        war_declare(g, g->now, other, CAUSE_NONE);
         SAY(text, "You are now at war with the %s.", player_name(g, other));
         write_letter(p, -1, "War!", text);
         p->speaker = other;
@@ -717,6 +719,10 @@ static void choose(Player *p, Game *g)
         if (value < 0) break;
         g->players[g->now].researching = tree_start(g, g->now, value);
         p->learned[0] = 0;
+        p->screen = SCREEN_MAP;
+        break;
+    case SCREEN_WORLD:                                      // to where the C-buttons have moved the view
+        focus_move(&p->focus, (Point){p->focus.cam.x + 0.5f, p->focus.cam.y + 0.5f});
         p->screen = SCREEN_MAP;
         break;
     case SCREEN_RIVALS: if (value >= 0) { p->talk = value; open_screen(p, SCREEN_TALK); } break;
@@ -772,7 +778,10 @@ static void back(Player *p, Game *g)
         menu_rivals(&p->menu, g);
         for (int i = 0; i < p->menu.count; i++) if (p->menu.lines[i].value == p->talk) p->menu.at = i;
     }
-    else p->screen = SCREEN_MAP;
+    else {
+        if (p->screen == SCREEN_WORLD) p->focus.panned = false;
+        p->screen = SCREEN_MAP;
+    }
 }
 
 // Things that need an answer, one at a time, whenever the map is showing.
@@ -784,6 +793,18 @@ static void raise_matters(Player *p, Game *g)
         p->fallen = true;
         write_letter(p, -1, "Your last city has fallen", "Watch the others, or leave: L opens the menu.");
         return;
+    }
+    if (p->war_from >= 0) {
+        char title[MENU_WIDTH + 2], text[MENU_WIDTH + 2];
+        int o = p->war_from;
+        p->war_from = -1;
+        if (at_war(g, g->now, o)) {
+            SAY(title, "The %s declare war!", player_name(g, o));
+            if (p->war_why != CAUSE_GRUDGE || ties_deed(g, o, g->now) < DEED_CROWD || !memory_words(g, o, text, sizeof text)) SAY(text, "%s", cause_words(p->war_why));
+            write_letter(p, -1, title, text);
+            p->speaker = o;
+            return;
+        }
     }
     for (int o = 0; o < g->player_count; o++)
         if ((g->players[o].offers >> g->now & 1) && g->players[o].alive) {
@@ -1057,6 +1078,12 @@ void player_news(Player *p, const Game *g)
             if (o == g->now) tell(p, "Your Trade League wins in %d turn%s.", left, left == 1 ? "" : "s");
             else tell(p, "%s Trade League: %d turn%s left!", g->players[g->now].relation[o] == UNMET ? "A stranger's" : player_name(g, o), left, left == 1 ? "" : "s");
         }
+        left = dominion_turns(g, o);
+        if (dominion_holds(g, o)) {
+            if (o == g->now) tell(p, "Hold your land %d more turn%s to win!", left, left == 1 ? "" : "s");
+            else if (g->players[g->now].relation[o] == UNMET) tell(p, "A stranger wins by land in %d turn%s!", left, left == 1 ? "" : "s");
+            else tell(p, "%s win by land in %d turn%s!", player_name(g, o), left, left == 1 ? "" : "s");
+        }
         left = space_turns(g, o);
         if (left < 1 || left > SHIP_NEAR) continue;
         if (o == g->now) tell(p, "Your ship arrives in %d turn%s.", left, left == 1 ? "" : "s");
@@ -1073,7 +1100,8 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_CAPTURE && on_me) tell(p, "The %s take %s!", who, city_name(g, e->what));
                 if (e->kind == EVENT_SACKED && on_me) tell(p, "Raiders sack %s: %d gold lost!", city_name(g, e->what), e->extra);
                 if (mine) tell_find(p, g, e);
-                if (e->kind == EVENT_WAR && on_me) tell(p, e->extra ? "The %s stand by their ally against you!" : "The %s declare war on you!", who);
+                if (e->kind == EVENT_WAR && on_me && !e->extra && !g->players[e->who].human) p->war_from = e->who, p->war_why = e->what;
+                else if (e->kind == EVENT_WAR && on_me) tell(p, e->extra ? "The %s stand by their ally against you!" : "The %s declare war on you!", who);
                 if (e->kind == EVENT_ALLIED && (mine || on_me)) tell(p, "The %s are your allies.", player_name(g, mine ? e->other : e->who));
                 if (e->kind == EVENT_ALLY_LEFT && on_me) tell(p, "The %s end the alliance!", who);
                 if (e->kind == EVENT_WARY && on_me) tell(p, "The %s are wary of your army.", who);

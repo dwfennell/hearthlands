@@ -1,4 +1,5 @@
 #include "world.h"
+#include "../src/view/borders.h"
 
 static void city_makes_a_unit(void)
 {
@@ -199,10 +200,36 @@ static void holding_the_land_wins(void)
     settle_at(1, 40, 40);
     g.land = 10;
     players_count_land(&g);
-    g.players[0].land = 6;
-    g.players[1].land = 1;
-    players_check_win(&g);
+    // One turn after another, with a pause: the count goes on where it was.
+    for (int turn = 0; turn <= DOMINION_TURNS; turn++) {
+        CHECK_MSG(g.win_kind == WIN_NONE, "won on turn %d", turn);
+        g.players[0].land = 5;
+        dominion_take_turn(&g);
+        CHECK(!dominion_holds(&g, 0) && dominion_turns(&g, 0) == DOMINION_TURNS + 1 - turn);
+        g.players[0].land = 6;
+        g.players[1].land = 1;
+        dominion_take_turn(&g);
+        players_check_win(&g);
+    }
     CHECK(g.win_kind == WIN_DOMINION && g.winner == 0);
+}
+
+static void land_has_a_holder(void)
+{
+    world();
+    int mine = settle_at(0, 20, 20), theirs = settle_at(1, 30, 20);
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].city = NO_CITY;
+    for (int y = 18; y <= 22; y++) for (int x = 18; x <= 22; x++) g.tiles[y][x].city = mine;
+    g.tiles[20][23].city = theirs;
+    g.tiles[21][21].city = NO_CITY;                 // a gap inside
+    CHECK(land_holder(&g, 18, 18) == 0 && land_holder(&g, 23, 20) == 1 && land_holder(&g, 21, 21) == 0);
+    CHECK(land_holder(&g, 24, 20) == NOBODY && land_holder(&g, 23, 19) == NOBODY && land_holder(&g, -1, 0) == NOBODY);
+    borders_all(&g);
+    CHECK(border_at(18, 18) == (2 | 8) && border_owner(18, 18) == 0 && !border_at(20, 20) && !border_at(20, 19));
+    CHECK(border_at(22, 20) == 1 && border_at(23, 20) == 15 && border_owner(23, 20) == 1 && !border_at(40, 40));
+    g.tiles[20][23].city = NO_CITY;
+    for (int i = 0; i < MAP_SIZE; i++) borders_some(&g);
+    CHECK(!border_at(23, 20));
 }
 
 static void no_player_can_use_up_all_the_units(void)
@@ -364,7 +391,7 @@ int main(void)
     RUN(city_makes_a_unit); RUN(settlers_take_people_along); RUN(needs_the_technology); RUN(buying_finishes_it);
     RUN(digging_improves_the_land); RUN(limits_pause_growth); RUN(trade_becomes_gold_and_science); RUN(a_temple_comes_later_and_brings_trade); RUN(what_a_turn_brings_is_known_before_it);
     RUN(every_technology_can_be_learned); RUN(playing_alone_still_has_an_end); RUN(broke_players_lose_soldiers);
-    RUN(paths_go_around); RUN(holding_the_land_wins);
+    RUN(paths_go_around); RUN(holding_the_land_wins); RUN(land_has_a_holder);
     RUN(a_quick_route_is_the_same_route);
     RUN(a_search_in_pieces_finds_the_same_ways);
     return FINISH();

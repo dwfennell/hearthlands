@@ -8,6 +8,7 @@
 #include "players.h"
 #include "rules.h"
 #include "space.h"
+#include "ties.h"
 #include "units.h"
 
 int combat_center_at(const Game *g, Point at)
@@ -153,6 +154,7 @@ static void city_capture(Game *g, int city, int by)
     City *c = &g->cities[city];
     int from = c->owner;
     event_add(g, (Event){.kind = EVENT_CAPTURE, .who = by, .other = from, .what = city, .at = c->center});
+    ties_remember(g, from, by, DEED_CITY);
     int loot = g->players[from].gold / (player_cities(g, from) + 1);
     g->players[from].gold -= loot;
     g->players[by].gold += loot;

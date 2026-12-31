@@ -164,6 +164,73 @@ static void feels(int about_you)
     CHECK(ties_feeling(&g, 1, 0) == about_you);
 }
 
+// What was done to them is said again when you talk, and an alliance that you left does not come back.
+static void leaders_remember(void)
+{
+    feels(5);
+    g.players[0].gold = 5000;
+    talk_to(1);
+    CHECK(!p.menu.note[0] && ties_deed(&g, 1, 0) == DEED_NONE);
+    ties_give(&g, 0, 1);
+    press((Input){0});
+    CHECK_MSG(strstr(p.menu.note, "gift around turn 64"), "%s", p.menu.note);
+    ties_ally_make(&g, 0, 1);
+    g.turn = 80;
+    ties_ally_end(&g, 0, 1);
+    ties_give(&g, 0, 1);                                        // soon after, and it changes nothing
+    for (int i = 0; i < 16; i++) ties_warm(&g, 1, 0, 1);        // friends once more
+    press((Input){0});
+    int line = line_with("Alliance");
+    CHECK(strstr(p.menu.note, "left our alliance around turn 80") && line >= 0 && !p.menu.lines[line].on && strstr(p.menu.lines[line].text, "never again"));
+    CHECK(!ai_accepts_ally(&g, 1, 0));
+    CHECK((int)strlen(p.menu.note) <= TALK_WIDTH + 1);
+    g.turn = 80 + 45;                                           // much later, a newer thing takes its place
+    war_declare(&g, 2, 1, CAUSE_NONE);
+    war_declare(&g, 0, 2, CAUSE_NONE);
+    CHECK(ties_deed(&g, 1, 0) == DEED_HELP && ties_deed(&g, 2, 0) == DEED_WAR && ties_deed_turn(&g, 1, 0) == 128);
+}
+
+// A rival that goes to war says why, once, with its picture.
+static void war_comes_with_a_reason(void)
+{
+    feels(-3);
+    war_declare(&g, 1, 0, CAUSE_BORDER);
+    player_news(&p, &g);
+    press((Input){0});
+    CHECK_MSG(p.screen == SCREEN_LETTER && p.speaker == 1 && strstr(p.letter[0], "declare war") && strstr(p.letter[1], "too close"), "%s", p.letter[1]);
+    press((Input){.a = true});
+    CHECK(p.war_from < 0 && at_war(&g, 0, 1));
+    feels(-3);
+    ties_remember(&g, 1, 0, DEED_CITY);
+    war_declare(&g, 1, 0, CAUSE_GRUDGE);
+    player_news(&p, &g);
+    press((Input){0});
+    CHECK_MSG(strstr(p.letter[1], "took our city around turn 64"), "%s", p.letter[1]);
+}
+
+// Rivals want a war with those at their border, not because the game is old.
+static void borders_make_wars(void)
+{
+    int wars[3] = {0};
+    for (int kind = 0; kind < 3; kind++)                        // far off, late in the game, and all along the border
+        for (int people = 0; people < PEOPLES * 4; people++) {
+            three(0, 8, 0);
+            int feeling = people / PEOPLES;
+            g.players[0].relation[2] = g.players[2].relation[0] = PEACE;
+            g.players[1].nature = people % PEOPLES;
+            g.turn = kind == 1 ? 180 : 40;
+            g.players[0].human = 0;
+            for (int i = 0; i < 4 && kind == 2; i++) settle_at(0, 11 + i * 4, 26);
+            for (int i = 0; i < 5; i++) put(U_SWORDSMAN, 0, 4 + i, 40), put(U_SWORDSMAN, 2, 24 + i, 40);
+            for (int i = 0; i < g.city_count; i++) g.players[g.cities[i].owner].gold = 0;
+            g.players[1].aim = WAY_NONE;
+            for (int o = 0; o < 3; o += 2) while (ties_feeling(&g, 1, o) != feeling) ties_warm(&g, 1, o, ties_feeling(&g, 1, o) < feeling ? 1 : -1);
+            game_end_turn(&g);
+            wars[kind] += at_war(&g, 1, 0) || at_war(&g, 1, 2);
+        }
+    CHECK_MSG(wars[1] <= wars[0] + 2 && wars[2] > wars[0], "%d early, %d late, %d at a border", wars[0], wars[1], wars[2]);
+}
+
 static void gifts_win_friends(void)
 {
     feels(1);
@@ -191,11 +258,11 @@ static void allies_stand_together(void)
     feels(FRIENDLY_FROM);
     ties_ally_make(&g, 0, 1);
     CHECK(!ties_ally_allowed(&g, 1, 2) && !ties_ally_allowed(&g, 2, 0));           // one is enough
-    war_declare(&g, 2, 0);
+    war_declare(&g, 2, 0, CAUSE_NONE);
     CHECK(at_war(&g, 2, 0) && at_war(&g, 1, 2) && !at_war(&g, 0, 1));
     feels(FRIENDLY_FROM);
     ties_ally_make(&g, 0, 1);
-    war_declare(&g, 2, 1);                                      // you decide for yourself
+    war_declare(&g, 2, 1, CAUSE_NONE);                                      // you decide for yourself
     CHECK(at_war(&g, 2, 1) && !at_war(&g, 0, 2));
     talk_to(1);
     choose_line("End the alliance");
@@ -505,7 +572,7 @@ int main(void)
     RUN(who_is_losing_takes_peace_for_nothing); RUN(a_friend_joins_a_war); RUN(friends_have_reasons_to_refuse); RUN(words_fit_in_the_talk); RUN(one_war_at_a_time);
     RUN(only_asks_what_makes_sense); RUN(asking_is_free); RUN(a_rival_has_a_card);
     RUN(rivals_drop_a_quarrel_to_stop_a_ship); RUN(a_long_peace_does_not_last);
-    RUN(gifts_win_friends); RUN(allies_stand_together); RUN(friends_never_attack); RUN(gold_or_war); RUN(a_captured_capital_keeps_its_star); RUN(raiders_do_not_ask); RUN(a_league_leader_is_not_asked_for_gold); RUN(no_war_against_a_friend); RUN(a_gift_that_changes_nothing_is_not_taken); RUN(settling_too_close_annoys); RUN(the_warning_fits);
+    RUN(gifts_win_friends); RUN(leaders_remember); RUN(war_comes_with_a_reason); RUN(borders_make_wars); RUN(allies_stand_together); RUN(friends_never_attack); RUN(gold_or_war); RUN(a_captured_capital_keeps_its_star); RUN(raiders_do_not_ask); RUN(a_league_leader_is_not_asked_for_gold); RUN(no_war_against_a_friend); RUN(a_gift_that_changes_nothing_is_not_taken); RUN(settling_too_close_annoys); RUN(the_warning_fits);
     RUN(a_rival_may_offer_an_alliance); RUN(feelings_differ_and_fade);
     return FINISH();
 }

@@ -19,6 +19,8 @@ typedef struct {
 } RivalCard;
 
 void rival_card(const Game *g, int player, RivalCard *out);
+bool memory_words(const Game *g, int player, char *out, int size);     // what they remember of the one at the controller; false if nothing
+const char *cause_words(int cause);                 // why they go to war with you, a WarCause
 bool ship_words(const Game *g, int player, char *out, int size);       // false with no launch site
 bool league_words(const Game *g, int player, char *out, int size);     // false with no office
 const char *hope_words(const Game *g, int player);     // what a rival seems to be after, or NULL

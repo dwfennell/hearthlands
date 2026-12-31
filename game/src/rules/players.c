@@ -25,6 +25,37 @@ int players_dominion(const Game *g)
     return PERCENT[g->world % WORLDS][g->size > MAP_SIZE];
 }
 
+bool dominion_holds(const Game *g, int player)
+{
+    return g->player_count > 1 && g->land && g->players[player].alive && g->players[player].land * 100 >= g->land * players_dominion(g);
+}
+
+int dominion_turns(const Game *g, int player) { return DOMINION_TURNS + 1 - g->players[player].holds; }
+
+void dominion_take_turn(Game *g)
+{
+    for (int p = 0; p < g->player_count; p++) if (dominion_holds(g, p) && dominion_turns(g, p) > 0) g->players[p].holds++;
+}
+
+static int counted_for(const Game *g, int x, int y)
+{
+    int city = map_inside(x, y) ? g->tiles[y][x].city : NO_CITY;
+    return city == NO_CITY ? NOBODY : g->cities[city].owner;
+}
+
+int land_holder(const Game *g, int x, int y)
+{
+    int own = counted_for(g, x, y);
+    if (own != NOBODY || !map_buildable(g, x, y)) return own;
+    const int beside[] = {counted_for(g, x + 1, y), counted_for(g, x - 1, y), counted_for(g, x, y + 1), counted_for(g, x, y - 1)};
+    for (int i = 0; i < 2; i++) {
+        int same = 0;
+        for (int k = 0; k < 4; k++) same += beside[k] == beside[i];
+        if (beside[i] != NOBODY && same >= 3) return beside[i];
+    }
+    return NOBODY;
+}
+
 bool at_war(const Game *g, int a, int b)
 {
     if (a == WILD || b == WILD) return a != b && a != NOBODY && b != NOBODY;
@@ -147,12 +178,14 @@ bool war_allowed(const Game *g, int a, int b)
     return a != b && g->players[a].relation[b] == PEACE && g->players[a].since[b] >= TRUCE_TURNS && !ties_allied(g, a, b);
 }
 
-void war_declare(Game *g, int a, int b)
+void war_declare(Game *g, int a, int b, WarCause why)
 {
     if (!war_allowed(g, a, b)) return;
     set_relation(g, a, b, WAR);
     ties_warm(g, b, a, -WAR_GRUDGE);
-    event_add(g, (Event){.kind = EVENT_WAR, .who = a, .other = b});
+    ties_remember(g, b, a, DEED_WAR);
+    for (int o = 0; o < g->player_count; o++) if (o != a && at_war(g, o, b)) ties_remember(g, o, a, DEED_HELP);
+    event_add(g, (Event){.kind = EVENT_WAR, .who = a, .other = b, .what = why});
     // A rival stands by its ally. A person decides for themselves.
     int ally = ties_ally(g, b);
     if (ally < 0) return;
@@ -473,6 +506,6 @@ void players_check_win(Game *g)
     for (int p = 0; p < g->player_count && !alone; p++)
         if (g->players[p].alive && player_capitals(g, p) == capitals) win(g, p, WIN_CONQUEST);
     for (int p = 0; p < g->player_count && !alone; p++)
-        if (g->players[p].alive && g->players[p].land * 100 >= g->land * players_dominion(g)) win(g, p, WIN_DOMINION);
+        if (g->players[p].alive && !dominion_turns(g, p)) win(g, p, WIN_DOMINION);
     if (g->turn >= LAST_TURN && best >= 0) win(g, best, WIN_SCORE);
 }

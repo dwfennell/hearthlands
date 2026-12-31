@@ -274,6 +274,7 @@ bool turn_step(Game *g, TurnWork *w)
         if (!w->ready) { units_see(g); w->ready = true; return true; }
         players_count_land(g);
         players_check_alive(g);
+        dominion_take_turn(g);
         players_check_win(g);
         new_round(g);
         g->turn++;

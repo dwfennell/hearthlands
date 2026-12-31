@@ -1,3 +1,4 @@
+#include "world_map.h"
 #include "menu.h"
 
 #include <stdarg.h>
@@ -332,6 +333,21 @@ void menu_research(Menu *m, const Game *g, const char *news)
     else SAY(m->foot, "A:start with %s  B:back", TECHNOLOGIES[first].name);
 }
 
+// --- The world ---
+
+// A line for each people that is known: their land. hud.c puts them in the corners.
+void menu_world(Menu *m, const Game *g)
+{
+    menu_clear(m, "World");
+    for (int p = 0; p < g->player_count; p++) {
+        if (!g->players[p].alive || (p != g->now && g->players[g->now].relation[p] == UNMET)) continue;
+        menu_add(m, p, true, "%s\t%d%%", player_name(g, p), g->players[p].land * 100 / (g->land ? g->land : 1));
+    }
+    menu_move(m, 0);
+    SAY(m->note, "You have seen %d%% of the world.", world_map_seen(g));
+    SAY(m->foot, "C:look  A:go there  B:close");
+}
+
 // --- Other players ---
 
 void menu_rivals(Menu *m, const Game *g)
@@ -339,7 +355,9 @@ void menu_rivals(Menu *m, const Game *g)
     menu_clear(m, "Rivals");
     m->column = 13;
     int mine = player_strength(g, g->now) + 10;
-    if (g->player_count > 1) SAY(m->info[0], "You hold %d%% of the land. %d%% wins.", g->players[g->now].land * 100 / (g->land ? g->land : 1), players_dominion(g));
+    int turns = dominion_turns(g, g->now), land = g->players[g->now].land * 100 / (g->land ? g->land : 1);
+    if (dominion_holds(g, g->now)) SAY(m->info[0], "You hold %d%% of the land. %d turn%s to win.", land, turns, turns == 1 ? "" : "s");
+    else if (g->player_count > 1) SAY(m->info[0], "You hold %d%% of the land. %d%% wins.", land, players_dominion(g));
     if (g->player_count > 1) SAY(m->info[1], "You hold %d of %d capitals. All of them wins.", player_capitals(g, g->now), g->player_count);
     char ship[MENU_WIDTH + 2];
     if (ship_words(g, g->now, ship, sizeof ship)) SAY(m->info[1], "Your ship: %s", ship);
@@ -371,6 +389,8 @@ void menu_rivals(Menu *m, const Game *g)
             SAY(m->about[1], "Their ship: %s", ship);
         } else if (tech_known(g, p, LEAGUE_TECH) && league_words(g, p, ship, sizeof ship)) SAY(m->about[1], "Trade League: %s", ship);
         if (league_leads(g, p) && league_words(g, p, ship, sizeof ship)) SAY(m->about[1], "Trade League: %s", ship);
+        int left = dominion_turns(g, p);
+        if (dominion_holds(g, p)) SAY(m->about[1], "They win by land in %d turn%s!", left, left == 1 ? "" : "s");
         if (hope) SAY(m->about[m->about[1][0] ? 2 : 1], "%s", hope);
         SAY(m->foot, "A:talk  B:close");
     } else SAY(m->foot, "B:close");
@@ -414,14 +434,15 @@ void menu_talk(Menu *m, const Game *g, int other)
             else menu_add(m, TALK_GIFT, me->gold >= price, "Give a gift\t%d gold", price);
             if (!ties_allied(g, g->now, other)) {
                 int mine = ties_ally(g, g->now), theirs = ties_ally(g, other);
-                bool friendly = ties_mood(g, other, g->now) == MOOD_FRIENDLY;
-                menu_add(m, TALK_ALLY, mine < 0 && theirs < 0 && friendly, "Alliance\t%s", mine >= 0 ? "you have an ally" : theirs >= 0 ? "they have an ally" : friendly ? "they are willing" : "if they are friendly");
+                bool friendly = ties_mood(g, other, g->now) == MOOD_FRIENDLY, left = ties_deed(g, other, g->now) == DEED_LEFT || ties_deed(g, g->now, other) == DEED_LEFT;
+                menu_add(m, TALK_ALLY, mine < 0 && theirs < 0 && friendly && !left, "Alliance\t%s", left ? "never again" : mine >= 0 ? "you have an ally" : theirs >= 0 ? "they have an ally" : friendly ? "they are willing" : "if they are friendly");
             }
         }
         if (ties_allied(g, g->now, other)) menu_add(m, TALK_LEAVE, true, "End the alliance");
         else if (left > 0) menu_add(m, TALK_WAR, false, "Declare war\tin %d turn%s", left, left == 1 ? "" : "s");
         else menu_add(m, TALK_WAR, true, "Declare war");
     }
+    if (!m->note[0]) memory_words(g, other, m->note, sizeof m->note);
     menu_move(m, 0);
     SAY(m->foot, menu_value(m) >= 0 ? "A:choose  B:back" : "B:back");
 }

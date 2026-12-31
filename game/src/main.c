@@ -207,7 +207,7 @@ static void title_screen(void)
 
         surface_t *frame = display_get();
         rdpq_attach(frame, NULL);
-        map_view_draw(&(MapPicture){.game = &game, .motion = &motion, .cam = cam, .selected = -1, .hide_cursor = true});
+        map_view_draw(&(MapPicture){.game = &game, .motion = &motion, .cam = cam, .selected = -1, .hide_cursor = true, .no_borders = true});
         hud_draw_title(&title);
         show_frame(frame);
     }

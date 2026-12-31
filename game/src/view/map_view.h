@@ -19,6 +19,7 @@ typedef struct {
     Point aim;                      // where the chosen unit would go,
     const Point *way;               // the places it would go through, the last of them being the aim,
     int way_count, way_today;       // and how many it can reach this turn
+    bool no_borders;                // between peoples
     uint8_t aim_look;               // and what that would be: an AimLook
     int planning;                   // 1 + the city whose marker to show, or 0
 } MapPicture;

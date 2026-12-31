@@ -68,7 +68,7 @@ int ties_crowds(const Game *g, int founder, Point at)
 void ties_founded(Game *g, int founder, Point at)
 {
     int who = ties_crowds(g, founder, at);
-    for (int o = 0; o < g->player_count; o++) if (who >> o & 1) ties_warm(g, o, founder, -CROWD_GRUDGE);
+    for (int o = 0; o < g->player_count; o++) if (who >> o & 1) ties_warm(g, o, founder, -CROWD_GRUDGE), ties_remember(g, o, founder, DEED_CROWD);
 }
 
 // Does a city that `about` founded stand too close to an older one of theirs?
@@ -118,6 +118,19 @@ const char *ties_reason(const Game *g, int player, int about)
 
 void ties_warm(Game *g, int player, int about, int by) { set_warmth(g, player, about, warmth(g, player, about) + by); }
 
+Deed ties_deed(const Game *g, int player, int about) { return about < MAX_PLAYERS ? g->players[player].deed[about].what : DEED_NONE; }
+int  ties_deed_turn(const Game *g, int player, int about) { return g->players[player].deed[about].when * DEED_TURNS; }
+
+#define DEED_FRESH 40               // turns in which only something worse takes its place
+void ties_remember(Game *g, int player, int about, Deed what)
+{
+    if (player >= MAX_PLAYERS || about >= MAX_PLAYERS || player == about) return;
+    if (what < ties_deed(g, player, about) && g->turn < ties_deed_turn(g, player, about) + DEED_FRESH) return;
+    int when = (g->turn + DEED_TURNS / 2) / DEED_TURNS;
+    g->players[player].deed[about].what = what;
+    g->players[player].deed[about].when = when > 31 ? 31 : when;
+}
+
 void ties_fade(Game *g, int player)
 {
     if (g->turn % FADE_TURNS) return;
@@ -153,6 +166,7 @@ bool ties_give(Game *g, int from, int to)
     if (g->players[from].gold < price || g->players[from].relation[to] != PEACE) return false;
     pay(g, from, to, price);
     ties_warm(g, to, from, PRESENT_WARMTH);
+    ties_remember(g, to, from, DEED_GIFT);
     return true;
 }
 
@@ -168,7 +182,7 @@ bool ties_allied(const Game *g, int a, int b) { return a < MAX_PLAYERS && b < MA
 
 bool ties_ally_allowed(const Game *g, int a, int b)
 {
-    return a != b && g->players[a].relation[b] == PEACE && ties_ally(g, a) < 0 && ties_ally(g, b) < 0;
+    return a != b && g->players[a].relation[b] == PEACE && ties_ally(g, a) < 0 && ties_ally(g, b) < 0 && ties_deed(g, a, b) != DEED_LEFT && ties_deed(g, b, a) != DEED_LEFT;
 }
 
 static void set_allied(Game *g, int a, int b, bool on)
@@ -192,6 +206,7 @@ void ties_ally_end(Game *g, int by, int with)
     set_allied(g, by, with, false);
     g->players[by].since[with] = g->players[with].since[by] = 0;
     ties_warm(g, with, by, -LEFT_GRUDGE);
+    ties_remember(g, with, by, DEED_LEFT);
     event_add(g, (Event){.kind = EVENT_ALLY_LEFT, .who = by, .other = with});
 }
 
@@ -217,6 +232,7 @@ void ties_demand_answer(Game *g, int rival, int person, bool pays)
         ties_warm(g, rival, person, 1);
     } else {
         ties_warm(g, rival, person, -REFUSED_GRUDGE);
+        ties_remember(g, rival, person, DEED_REFUSED);
         g->players[rival].patience = PATIENCE_TURNS;
     }
 }

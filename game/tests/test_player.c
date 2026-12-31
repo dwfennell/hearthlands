@@ -10,6 +10,7 @@
 #include "../src/view/player.h"
 #include "../src/view/unit_card.h"
 #include "../src/view/settings.h"
+#include "../src/view/world_map.h"
 #include "check.h"
 
 static Game g;
@@ -968,10 +969,48 @@ static void a_busy_city_does_not_ask(void)
     CHECK(p.screen == SCREEN_MAP && p.selected == -1 && player_asks(&p));
 }
 
+static int dot_at(uint8_t dots[WORLD_MAP_H][WORLD_MAP_W / 2], int x, int y)
+{
+    int left, top;
+    world_map_place(x, y, &left, &top);
+    return dots[top][left / 2] & 15;
+}
+
+// The page shows only what was seen, and C and A go to another place from there.
+static void the_world_has_a_page(void)
+{
+    static uint8_t dots[WORLD_MAP_H][WORLD_MAP_W / 2];
+    meadow();
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].seen = 0;
+    world_map_paint(&g, dots);
+    CHECK(dot_at(dots, 10, 10) == DOT_NONE && world_map_seen(&g) == 0);
+    for (int y = 0; y < MAP_SIZE / 2; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].seen = 1;
+    g.units[0].at = (Point){12, 12};
+    int home = unit_found(&g, 0);
+    p.selected = -1;
+    world_map_paint(&g, dots);
+    CHECK(home >= 0 && dot_at(dots, 12, 12) == DOT_CAPITAL && dot_at(dots, 4, 5) == DOT_LAND + g.tiles[5][4].terrain);
+    CHECK(dot_at(dots, 4, 40) == DOT_NONE && world_map_seen(&g) == 50);
+    CHECK(dot_at(dots, 0, 0) != DOT_NONE && dot_at(dots, MAP_SIZE - 1, 0) != DOT_NONE);
+    press((Input){.l = true});
+    press((Input){.dir = {1, 0}});
+    press((Input){0});
+    CHECK(p.screen == SCREEN_WORLD && p.menu.tab == WORLD_TAB && strstr(p.menu.note, "50%"));
+    Point before = p.focus.cursor;
+    for (int i = 0; i < 60; i++) press((Input){.pan = {0, 1}});
+    press((Input){.b = true});
+    CHECK(p.screen == SCREEN_MAP && p.focus.cursor.x == before.x && !p.focus.panned);
+    p.screen = SCREEN_WORLD;
+    p.focus.panned = true;
+    p.focus.cam = (Camera){20.2f, 7.9f};
+    press((Input){.a = true});
+    CHECK(p.screen == SCREEN_MAP && p.focus.cursor.x == 20 && p.focus.cursor.y == 8);
+}
+
 // L opens a book. Sideways turns its pages, round and round, and B or L closes it from any of them.
 static void the_menu_is_a_book(void)
 {
-    static const int PAGES[] = {SCREEN_CITIES, SCREEN_RIVALS, SCREEN_WONDERS, SCREEN_GOVERNMENT, SCREEN_HELP, SCREEN_GAME};
+    static const int PAGES[] = {SCREEN_WORLD, SCREEN_CITIES, SCREEN_RIVALS, SCREEN_WONDERS, SCREEN_GOVERNMENT, SCREEN_HELP, SCREEN_GAME};
     meadow();
     press((Input){.l = true});
     CHECK(p.screen == SCREEN_GAME && p.menu.tab == 1);
@@ -1189,7 +1228,7 @@ int main(void)
 {
     RUN(a_plane_points_anywhere_near); RUN(held_units_can_be_called); RUN(shot_down_planes_are_told);
     RUN(orders_fit_their_panel); RUN(upgrades_say_what_they_need); RUN(ranks_are_told);
-    RUN(the_menu_is_a_book); RUN(the_tree_goes_back_to_the_book);
+    RUN(the_menu_is_a_book); RUN(the_world_has_a_page); RUN(the_tree_goes_back_to_the_book);
     RUN(the_next_unit_comes_by_itself); RUN(orders_bring_the_next_unit_too); RUN(picking_yourself_comes_first); RUN(a_new_turn_starts_with_someone); RUN(a_busy_city_does_not_ask); RUN(cities_come_before_units); RUN(the_menu_turns_it_off);
     RUN(r_visits_everyone); RUN(r_visits_idle_cities_too); RUN(start_ends_early); RUN(capitals_are_told); RUN(rivals_are_described); RUN(disbanding_a_boat_mentions_who_is_aboard); RUN(walking_onto_a_boat_boards_it); RUN(pushing_at_the_shore_lands_them); RUN(passengers_can_be_picked_from_the_menu); RUN(hold_lasts_and_wait_does_not); RUN(only_r_moves_on);
     RUN(a_seized_unit_is_let_go); RUN(refusing_peace_lasts_a_while); RUN(disbanding_asks_first);

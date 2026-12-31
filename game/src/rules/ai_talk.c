@@ -17,16 +17,24 @@
 #define PREY_AT 150                 // percent of the other's strength
 #define PREY_WISH 35
 
+#define BORDER_TILES 8              // cities this close share a border
 // The least distance between two players' cities, among those `a` knows about.
-static int gap_between(const Game *g, int a, int b)
+// shared: how many of the other's lie at the border, or NULL.
+static int gap_between(const Game *g, int a, int b, int *shared)
 {
-    int best = map_size;
-    for (int i = 0; i < g->city_count; i++)
-        for (int j = 0; j < g->city_count; j++) {
-            if (g->cities[i].owner != a || g->cities[j].owner != b || !knows(g, a, g->cities[j].center)) continue;
+    int best = map_size, count = 0;
+    for (int j = 0; j < g->city_count; j++) {
+        if (g->cities[j].owner != b || !knows(g, a, g->cities[j].center)) continue;
+        int least = map_size;
+        for (int i = 0; i < g->city_count; i++) {
+            if (g->cities[i].owner != a) continue;
             int d = far(g->cities[i].center, g->cities[j].center);
-            if (d < best) best = d;
+            if (d < least) least = d;
         }
+        count += least <= BORDER_TILES;
+        if (least < best) best = least;
+    }
+    if (shared) *shared = count;
     return best;
 }
 
@@ -55,8 +63,8 @@ static bool offices_to_shut(const Game *g, int player, int other)
     return false;
 }
 
-// Whoever has a launch site is about to win.
-static int race_to_stop(const Game *g, int other) { return space_city(g, other) >= 0 ? SHIP_ALARM : 0; }
+// Whoever has a launch site, or holds enough land already, is about to win.
+static int race_to_stop(const Game *g, int other) { return space_city(g, other) >= 0 || dominion_holds(g, other) ? SHIP_ALARM : 0; }
 
 // Someone besides these two has one, which matters more than their quarrel.
 static bool race_elsewhere(const Game *g, int player, int from)
@@ -125,10 +133,21 @@ static const int8_t AIM_WAR[WAYS] = {[WAY_LAND] = 20, [WAY_CONQUEST] = 25, [WAY_
 static const int8_t AIM_EAGER[WAYS] = {[WAY_LAND] = 10, [WAY_CONQUEST] = 20, [WAY_SPACE] = -15, [WAY_LEAGUE] = -30};
 #define SEA_TEMPER 60               // percent of a people's temper that shows in wars over the sea
 #define NO_WAR -1000                // not for any reason
-static int wish_for_war(const Game *g, int other)
+#define BORDER_WISH 5               // for each city of theirs at the border
+#define BORDER_MOST 5
+#define ROOM_WISH 20                // once there is nowhere left to settle
+// What it remembers for good. Its feelings fade; this does not.
+static int old_scores(const Game *g, int player, int about)
 {
-    int me = ai.player, mine_now = player_strength(g, me), theirs = player_strength(g, other) + 10;
-    int gap = gap_between(g, me, other);
+    static const int8_t WISH[] = {[DEED_HELP] = -10, [DEED_WAR] = 5, [DEED_CITY] = 15, [DEED_LEFT] = 10};
+    return WISH[ties_deed(g, player, about)];
+}
+
+// why: what weighs most in it, or NULL.
+static int wish_for_war(const Game *g, int other, WarCause *why)
+{
+    int me = ai.player, mine_now = player_strength(g, me), theirs = player_strength(g, other) + 10, border;
+    int gap = gap_between(g, me, other, &border);
     static const uint8_t GRACE[] = GRACE_TURNS;
     if (g->players[other].human && g->turn < GRACE[g->difficulty % 3]) return NO_WAR;
     int greed = ambition(g, me, other), feeling = ties_feeling(g, me, other), alarm = race_to_stop(g, other);
@@ -151,7 +170,18 @@ static int wish_for_war(const Game *g, int other)
     if (habit(g, me, GROWS)) temper = -GROW_PEACE;
     if (habit(g, me, WAITS)) temper = ratio >= PREY_AT ? PREY_WISH : -WAIT_PEACE;                  // the ratio picks the weakest
     if (!league_near(g, other)) temper += AIM_WAR[g->players[me].aim];       // its own plans can wait
-    return (feeling < COOL_BELOW ? restless(g, me) : 0) - feeling * FEELING_WISH + temper + fierce + ai_riches(g, me) * RICH_WAR / 100 + (ai.sites ? 0 : 20) + (ratio - 100) / 3 - gap + g->turn / 5 + menace(g, other) + alarm + greed;
+    int parts[CAUSES] = {
+        [CAUSE_BORDER] = (border < BORDER_MOST ? border : BORDER_MOST) * BORDER_WISH, [CAUSE_ROOM] = ai.sites ? 0 : ROOM_WISH,
+        [CAUSE_GRUDGE] = old_scores(g, me, other) - feeling * FEELING_WISH, [CAUSE_WEAK] = (ratio - 100) / 3,
+        [CAUSE_FEAR] = menace(g, other) + alarm, [CAUSE_CAPITALS] = greed};
+    int wish = (feeling < COOL_BELOW ? restless(g, me) : 0) + temper + fierce + ai_riches(g, me) * RICH_WAR / 100 - gap;
+    WarCause most = CAUSE_BORDER;
+    for (int i = CAUSE_BORDER; i < CAUSES; i++) {
+        wish += parts[i];
+        if (parts[i] > parts[most]) most = i;
+    }
+    if (why) *why = shut ? CAUSE_FEAR : most;
+    return wish;
 }
 
 // Wars over the sea take longer to get going.
@@ -210,11 +240,11 @@ JoinAnswer ai_joins_war(const Game *g, int player, int from, int against)
     ai.player = player;
     ai.sites = 1;                                           // as if it had room of its own
     ai_look_at_lands(g);
-    if (gap_between(g, player, against) >= map_size || (!ai_within_walking(g, against) && !ai_can_sail(g))) return JOIN_FAR;
+    if (gap_between(g, player, against, NULL) >= map_size || (!ai_within_walking(g, against) && !ai_can_sail(g))) return JOIN_FAR;
     int both = player_strength(g, player) + player_strength(g, from);
     if (both * 100 < (player_strength(g, against) + 10) * JOIN_READY) return JOIN_WEAK;
     if (ties_allied(g, player, from)) return JOIN_YES;
-    return wish_for_war(g, against) + ties_feeling(g, player, from) * FEELING_WISH >= JOIN_WISH ? JOIN_YES : JOIN_NO;
+    return wish_for_war(g, against, NULL) + ties_feeling(g, player, from) * FEELING_WISH >= JOIN_WISH ? JOIN_YES : JOIN_NO;
 }
 
 // The least defense among the cities of theirs that it knows.
@@ -252,7 +282,7 @@ static void compare_armies(const Game *g)
     int me = ai.player, mine_now = player_strength(g, me);
     ai.outarmed = false;
     for (int o = 0; o < g->player_count; o++)
-        if (o != me && g->players[o].alive && g->players[me].relation[o] != UNMET && gap_between(g, me, o) <= 18)
+        if (o != me && g->players[o].alive && g->players[me].relation[o] != UNMET && gap_between(g, me, o, NULL) <= 18)
             ai.outarmed |= mine_now * 100 < player_strength(g, o) * KEEP_UP_FROM;
 }
 
@@ -261,9 +291,10 @@ static void compare_armies(const Game *g)
 static void join_the_race(Game *g)
 {
     int me = ai.player;
+    WarCause why;
     for (int o = 0; o < g->player_count; o++) if (o != me && g->players[o].alive && at_war(g, me, o) && race_to_stop(g, o)) return;
     for (int o = 0; o < g->player_count; o++)
-        if (g->players[o].alive && war_allowed(g, me, o) && (race_to_stop(g, o) || offices_to_shut(g, me, o)) && wish_for_war(g, o) >= 60) { war_declare(g, me, o); return; }
+        if (g->players[o].alive && war_allowed(g, me, o) && (race_to_stop(g, o) || offices_to_shut(g, me, o)) && wish_for_war(g, o, &why) >= 60) { war_declare(g, me, o, why); return; }
 }
 
 // Would it be, or stay, the ally of someone?
@@ -321,12 +352,13 @@ void ai_talk(Game *g)
     }
     if (wars) { join_the_race(g); return; }
     int target = -1, most = 0, army = 0;
+    WarCause why = CAUSE_NONE, cause;
     for (int i = 0; i < g->unit_count; i++) if (ai_is_army(g, i)) army += UNITS[g->units[i].type].attack * unit_men(&g->units[i]);
     for (int o = 0; o < g->player_count; o++) {
         if (!g->players[o].alive || !war_allowed(g, me, o)) continue;
-        int wish = wish_for_war(g, o);
+        int wish = wish_for_war(g, o, &cause);
         wish += easy_prey(g, o, army);
-        if (wish > most) { most = wish; target = o; }
+        if (wish > most) { most = wish; target = o; why = cause; }
     }
     if (target < 0 || most < 40) return;
     p->stance = STANCE_PREPARE;
@@ -341,5 +373,5 @@ void ai_talk(Game *g)
     if (most >= ASK_WISH && ready >= ASK_READY && ask_for_gold(g, target)) return;
     if (enough && !race_to_stop(g, target) && !ai_within_walking(g, target) && army < weakest_city(g, target) * FIRST_WAVE) return;     // the first wave is not there yet
     if (most < 60 || ready < enough || player_strength(g, me) < (habit(g, me, RAIDS) ? 25 : 40)) return;
-    war_declare(g, me, target);
+    war_declare(g, me, target, why);
 }

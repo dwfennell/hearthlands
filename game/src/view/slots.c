@@ -15,7 +15,7 @@
 
 _Static_assert(SLOTS * SLOT_COPIES * SLOT_BLOCK <= SAVE_SPACE, "the slots do not fit in the save memory");
 _Static_assert(sizeof(SlotHeader) == 32 && sizeof(SlotHeader) % 16 == 0, "copies must start on even addresses");
-_Static_assert(sizeof(Player_State) == 60, "games saved on cartridges could not be opened any more");
+_Static_assert(sizeof(Player_State) == 64, "games saved on cartridges could not be opened any more");
 _Static_assert(sizeof(Player_State) <= PACK_RECORD && sizeof(City) <= PACK_RECORD && sizeof(Tile) <= PACK_RECORD
                && sizeof(Unit) <= PACK_RECORD && offsetof(Game, players) <= PACK_RECORD, "a record is too big to pack");
 

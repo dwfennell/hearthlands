@@ -112,6 +112,10 @@ FOG_EDGE = [(0.10, "FOG"), (0.26, lambda x, y: "FOG" if (x + y) % 2 == 0 else No
             (0.42, lambda x, y: "FOG" if x % 2 == 0 and (x // 2 + y) % 2 == 0 else None)]
 
 
+# A people's land ends here: a thin line in its color, just inside.
+BORDER = [(0.045, None), (0.115, "TEAM0"), (0.165, lambda x, y: "TEAM0_DK" if (x + y) % 2 == 0 else None)]
+
+
 # Which way each river or road bit runs: +x, -x, +y, -y. Must match map_view.c.
 SIDES = [(1, 0.5), (0, 0.5), (0.5, 1), (0.5, 0)]
 
@@ -1633,6 +1637,7 @@ def main():
         sprites[f"rail{mask}"] = ground(tracks(mask))
         if mask:
             sprites[f"shore{mask}"] = ground(edge(mask, SHORE, 0.10, 5))
+            sprites[f"border{mask}"] = ground(edge(mask, BORDER))
             sprites[f"fog_edge{mask}"] = ground(edge(mask, FOG_EDGE, 0.12, 9))
     sprites["road_across"], sprites["road_down"] = link(True), link(False)
     sprites["rail_across"], sprites["rail_down"] = rail_link(True), rail_link(False)

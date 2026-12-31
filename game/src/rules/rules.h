@@ -309,6 +309,9 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 #ifndef DOMINION_TABLE
 #define DOMINION_TABLE {[WORLD_LAND] = {58, 46}, [WORLD_ISLANDS] = {45, 34}, [WORLD_CONTINENTS] = {54, 43}}
 #endif
+#ifndef DOMINION_TURNS
+#define DOMINION_TURNS 5            // to hold it, in all
+#endif
 // The Trade League: open offices in this many of all foreign cities, for this many turns.
 #define LEAGUE_TECH K_ECONOMICS
 #define LEAGUE_NEAR 3               // turns in the lead before the others act
