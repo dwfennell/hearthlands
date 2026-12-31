@@ -166,7 +166,7 @@ extern const PeopleInfo PEOPLE[PEOPLES];
     [ASHFOLK]     = {"Ashfolk", BONUS_ATTACK, 10, "Soldiers attack harder", "Raids early, and burns houses"}, \
     [TIDEWARDENS] = {"Tidewardens", BONUS_GOLD, 15, "Cities earn more gold", "Would rather trade than fight"}, \
     [OAKHOLDERS]  = {"Oakholders", BONUS_SCIENCE, 30, "Cities learn faster", "Races to learn everything"}, \
-    [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 13, "Cities make things faster", "A few tall cities, and wonders"}, \
+    [STONEKIN]    = {"Stonekin", BONUS_PRODUCTION, 20, "Cities make things faster", "A few tall cities, and wonders"}, \
     [SUNFIELDERS] = {"Sunfielders", BONUS_SETTLING, 13, "Settlers and workers cost less", "Settles every open place"}, \
     [FROSTMERE]   = {"Frostmere", BONUS_DEFENSE, 30, "Soldiers defend harder", "Slow to anger, slow to forgive"}, \
     [REEDFOLK]    = {"Reedfolk", BONUS_GROWTH, 15, "Cities need less food to grow", "A few big cities, all well fed"}, \

@@ -18,7 +18,7 @@ Ai ai;
 // habit that everybody can come to know it by. Tuned over many games to be about even.
 Nature NATURE[PEOPLES] = {
     [ASHFOLK] = {5, 7, 10, RAIDS}, [TIDEWARDENS] = {3, 6, 3, TRADES}, [OAKHOLDERS] = {4, 8, 5, LEARNS},
-    [STONEKIN] = {4, 7, 9, BUILDS}, [SUNFIELDERS] = {5, 9, 8, SPREADS}, [FROSTMERE] = {5, 8, 8, HOLDS},
+    [STONEKIN] = {4, 8, 5, BUILDS}, [SUNFIELDERS] = {5, 9, 8, SPREADS}, [FROSTMERE] = {5, 8, 8, HOLDS},
     [REEDFOLK] = {3, 6, 5, GROWS}, [DUSKMARCH] = {6, 8, 7, WAITS},
 };
 
