@@ -8,15 +8,12 @@
 #include "league.h"
 #include "space.h"
 
-#define LATE_TURN 58                // from here on every people thinks of trade abroad
 #define WIDE_ENOUGH 17              // tiles before a rival's city is told to build up
 #define RAID_ARMY 11                // wish for soldiers in peace, until then
 #define RIDERS 14
 #define GROW_WORTH 15               // more for all that makes room for people
 #define WAIT_ARMY 6                // how much more it wants soldiers in peace
-#define TALL_ENOUGH 12
 #define SETTLERS 4                  // under way at once, at the least, where there is land for them
-#define ROOM_MORE 2                 // than the cities that would fit well: some settle for less
 #define HOLD_WALLS 20
 #define FEW_CITIES 6                // enough for the builders, and more on a large map
 #define FEW_CITIES_LARGE 10
@@ -69,8 +66,8 @@ void ai_weigh_foes(const Game *g)
         ai.held_more[u] = held / (attack + FEW_SEEN);
         ai.met_more[u] = met / (defense + FEW_SEEN);
     }
-    ai.catch_worth = CATCH_GUNS * guns / (all + 4);
     ai.rider_share = riders * 100 / (attack + FEW_SEEN);
+    ai.catch_worth = CATCH_GUNS * guns / (all + 4);
 }
 
 // The best soldier this player can make: for holding, or for taking.
@@ -93,8 +90,7 @@ static int best_soldier(const Game *g, int city, bool attack, bool siege)
     return best;
 }
 
-#define RIDERS_MANY 25              // percent of what it sees that rides, before an army takes spears along
-#define ESCORT_ONE_IN 4             // of its soldiers
+#define RIDERS_MANY 25              // percent of what it sees that rides, before one in four of an army takes spears
 #define HARD_CITY 180               // the target's defense, in percent of what its best soldier attacks with
 #define SOFT_CITY 80
 // Percent of its soldiers that should shoot: more against a city that is held well, fewer for one that is nearly open.
@@ -157,8 +153,8 @@ static void take_stock(const Game *g, int player, Stock *s)
     for (int t = 0; t < UNIT_TYPES; t++) {
         if (!unit_is_soldier(t)) continue;
         s->soldiers += s->men[t];
-        if (UNITS[t].range > 1) s->shooters += s->men[t];
         if (combat_against(U_HORSEMAN, t)) s->spears += s->men[t];
+        if (UNITS[t].range > 1) s->shooters += s->men[t];
     }
 }
 
@@ -195,7 +191,7 @@ static bool can_afford(const Game *g, int player)
 bool ai_wants_tall(const Game *g, int city)
 {
     const City *c = &g->cities[city];
-    return c->tiles >= (habit(g, c->owner, BUILDS) ? TALL_ENOUGH : WIDE_ENOUGH) && (c->tall ? c->food > 0 : c->food > 2);
+    return (habit(g, c->owner, BUILDS) || c->tiles >= WIDE_ENOUGH) && (c->tall ? c->food > 0 : c->food > 2);
 }
 
 #define SHIP_WORTH 151              // more than anything but a guard for a city in danger
@@ -223,7 +219,6 @@ static int part_worth(const Game *g, int city)
 #define MAKES 20                    // what each production is worth: that much gold buys it
 #define LEARNS_BASE 16              // science is worth this and how much a people cares for it,
 #define LEARNS_PART 14              // in so many parts of a gold
-#define RENOWN 5
 #define UPKEEP(building) (BUILDINGS[building].upkeep * 10)
 #define GROWS_AHEAD 16                    // turns ahead that it looks at how a city grows
 
@@ -247,12 +242,12 @@ static int building_gain(const Game *g, int city, int b)
     switch ((BuildingType)b) {
     case B_GRANARY: return (coming < left ? coming : left) * PERSON / 200 - UPKEEP(b);
     case B_HOSPITAL: return (coming / 3 < left ? coming / 3 : left) * PERSON / 200 - UPKEEP(b);
-    case B_TEMPLE: return room_gain(CONTENT_TEMPLE + TEMPLE_TRADE < to_dry ? CONTENT_TEMPLE + TEMPLE_TRADE : to_dry, held) + TEMPLE_TRADE * 12 + RENOWN - UPKEEP(b);
-    case B_MONUMENT: return room_gain(CONTENT_LANDMARK < to_dry ? CONTENT_LANDMARK : to_dry, held) + RENOWN;
+    case B_TEMPLE: return room_gain(CONTENT_TEMPLE + TEMPLE_TRADE < to_dry ? CONTENT_TEMPLE + TEMPLE_TRADE : to_dry, held) + TEMPLE_TRADE * 12 - UPKEEP(b);
+    case B_MONUMENT: return room_gain(CONTENT_LANDMARK < to_dry ? CONTENT_LANDMARK : to_dry, held);
     case B_WALLS: return room_gain(CONTENT_LANDMARK < to_dry ? CONTENT_LANDMARK : to_dry, held);
     case B_AQUEDUCT: return content > DRY_POPULATION ? room_gain(content - DRY_POPULATION, held) - UPKEEP(b) : 0;
-    case B_LIBRARY: return science * LIBRARY_PERCENT / 100 + RENOWN - UPKEEP(b);
-    case B_UNIVERSITY: return science * UNIVERSITY_PERCENT / 100 + RENOWN - UPKEEP(b);
+    case B_LIBRARY: return science * LIBRARY_PERCENT / 100 - UPKEEP(b);
+    case B_UNIVERSITY: return science * UNIVERSITY_PERCENT / 100 - UPKEEP(b);
     case B_LAB: return science * LAB_PERCENT / 100 - UPKEEP(b);
     case B_MARKET: return gold * MARKET_PERCENT / 100;
     case B_BANK: return gold * BANK_PERCENT / 100;
@@ -271,16 +266,14 @@ static int pays_back(const Game *g, int city, int b)
     return worth > 0 ? worth : 0;
 }
 
-#define SEEN_PLANES 15              // more for guns against planes that it has seen
-#define WALLS_LEAST 16
 static int plain_worth(const Game *g, int city, int b)
 {
     const City *c = &g->cities[city];
     int pays = pays_back(g, city, b);
     switch ((BuildingType)b) {
-    case B_WALLS: return (pays > WALLS_LEAST ? pays : WALLS_LEAST) + (ai.player == c->owner && ai.threatened == city ? 20 : 0) + (ai.player == c->owner && ai.worry[city] ? 30 : 0);
+    case B_WALLS: return pays + (ai.player == c->owner && ai.threatened == city ? 20 : 0) + (ai.player == c->owner && ai.worry[city] ? 30 : 0);
     case B_BARRACKS: return c->production >= 6 ? 14 + nature_of(g, c->owner)->war * 3 : 5;
-    case B_FLAK: return (planes_feared(g, c->owner) ? 50 + c->population : 8) + (ai.player == c->owner && ai.foe_planes ? SEEN_PLANES : 0);
+    case B_FLAK: return (planes_feared(g, c->owner) ? 50 + c->population : 8);
     case B_LAUNCH: return stronger_makers(g, city) ? 0 : SHIP_WORTH;
     default: return pays;
     }
@@ -334,7 +327,6 @@ static int wonder_worth(const Game *g, int city, int wonder)
     return 0;
 }
 
-#define FLEET 8                     // most galleys at once
 #define FLEET_LEAST 2               // for a war, and enough for all soldiers who may leave
 #define FLEET_MOST 4                // and one more for each two cities
 #define ESCORTS 50                  // warships for each hundred galleys, and one more
@@ -345,7 +337,7 @@ static int galleys_wanted(const Game *g, const Player_State *p, int cities)
     if (sea_war) {
         int best = tech_known(g, ai.player, UNITS[U_TRANSPORT].tech) ? TRANSPORT_ROOM : tech_known(g, ai.player, UNITS[U_GALLEON].tech) ? GALLEON_ROOM : GALLEY_ROOM;
         int boats = FLEET_LEAST + ai.travelers / best, most = cities / 2 + FLEET_MOST;
-        return boats > most ? most > FLEET ? FLEET : most : boats > FLEET ? FLEET : boats;
+        return boats > most ? most : boats;
     }
     return ai.far_sites || (g->world != WORLD_LAND && g->turn < 120);          // to settle, or to find someone
 }
@@ -353,7 +345,6 @@ static int galleys_wanted(const Game *g, const Player_State *p, int cities)
 #define CARAVAN_HELP 41             // against the scores in ai_pick_item, when there is a wonder to help with
 #define CARAVAN_TRADE 2             // for each ten gold it would bring
 #define OFFICE_SCORE 144             // while it still needs offices for the Trade League
-#define CARAVAN_LEAST 39            // gold; for less, a city has better things to do
 // Only one city makes a wonder at a time, and the others can send it what they make.
 static int caravan_worth(const Game *g, int city)
 {
@@ -365,7 +356,7 @@ static int caravan_worth(const Game *g, int city)
         if (g->units[i].order == ORDER_SUPPLY) going++;
         else others++;
     }
-    bool league = (tech_known(g, ai.player, LEAGUE_TECH) || g->turn > LATE_TURN || aims(g, ai.player, WAY_LEAGUE)) && !ai_forgets(g, ai.player, SLIP_PLAN, 0);
+    bool league = !ai_forgets(g, ai.player, SLIP_PLAN, 0);
     int new_offices = 0;
     for (int i = 0; i < g->city_count; i++) {
         const City *o = &g->cities[i];
@@ -378,7 +369,7 @@ static int caravan_worth(const Game *g, int city)
         if (pays > gold) gold = pays;
     }
     if (league && new_offices > others && league_offices(g, ai.player) + others < league_needed(g, ai.player) + 1 + league_needed(g, ai.player) / 4) return OFFICE_SCORE + (habit(g, ai.player, TRADES) ? 15 : 0) + (aims(g, ai.player, WAY_LEAGUE) ? 15 : 0);
-    return others > player_cities(g, ai.player) / (habit(g, ai.player, TRADES) ? 2 : 4) || gold < CARAVAN_LEAST ? 0 : gold * CARAVAN_TRADE / 10 + (habit(g, ai.player, TRADES) ? 15 : 0);
+    return others > player_cities(g, ai.player) / (habit(g, ai.player, TRADES) ? 2 : 4) ? 0 : gold * CARAVAN_TRADE / 10 + (habit(g, ai.player, TRADES) ? 15 : 0);
 }
 
 #define FLEET_URGE 7                // how much more it wants them for each enemy boat in sight, up to four
@@ -391,14 +382,12 @@ static int fleet_answer(int cities)
 #define LEAST_WORTH 12              // below this, a city saves up instead
 #define TEAMS_MOST 16               // of workers: one to help in each city, one more,
 #define CHORES 6                    // and one for each so many tiles that are worth improving
-#define SPARE_GOLD 15               // kept when it buys something
 #define IDLE_GOLD 127               // with this much and nothing left to build, a city makes soldiers
 #define PLANE_CITIES 2              // cities for each plane, and one more
 #define PLANE_WORTH 120
 #define CARRIER_LEAST 2             // planes, before a carrier is worth it
 #define CARRIERS_MOST 2
 #define CARRIER_WORTH 94
-#define IDLE_ARMY 100                // until there are so many
 int ai_pick_item(const Game *g, int city, bool soldiers)
 {
     const City *c = &g->cities[city];
@@ -432,7 +421,7 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
             OFFER(ITEM_UNIT(U_BATTLESHIP), 88 + urge);
         }
         bool few = (habit(g, c->owner, BUILDS) || habit(g, c->owner, GROWS)) && cities >= (map_size > MAP_SIZE ? FEW_CITIES_LARGE : FEW_CITIES), room = ai.sites || (ai.far_sites && galleys);
-        int fit = ai.rooms + ROOM_MORE + (ai.far_sites && galleys ? SETTLERS : 0), most = SETTLERS + (ai.sites && g->world != WORLD_ISLANDS ? cities / 3 : 0);
+        int fit = ai.rooms + (ai.far_sites && galleys ? SETTLERS : 0), most = SETTLERS + (ai.sites && g->world != WORLD_ISLANDS ? cities / 3 : 0);
         room = room && !few;
         if (room && settlers < (fit < most ? fit : most) && c->population >= SETTLER_CITY_MIN - 1 && !danger && !ai.worry[city] && !ai_forgets(g, c->owner, SLIP_SETTLE, city))
             OFFER(ITEM_UNIT(U_SETTLER), 78 + n->expand * 2 + (p->aim == WAY_LAND ? 8 : 0) + (cities < 3 ? 15 : 0));
@@ -452,7 +441,7 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
         if (ai.outarmed) push += KEEP_UP;
         if (!can_afford(g, c->owner)) push -= 60;
         int soldier = best_soldier(g, city, p->stance != STANCE_DEFEND, siege);
-        if ((!siege || soldier == ITEM_NONE) && ai.rider_share >= RIDERS_MANY && have.spears * ESCORT_ONE_IN < count) soldier = best_soldier(g, city, false, false);
+        if ((!siege || soldier == ITEM_NONE) && ai.rider_share >= RIDERS_MANY && have.spears * 4 < count) soldier = best_soldier(g, city, false, false);
         if (soldier == ITEM_NONE) soldier = best_soldier(g, city, true, false);
         OFFER(soldier, push);
         // Planes go with an army; alone they win nothing.
@@ -461,7 +450,7 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
             OFFER(ITEM_UNIT(planes_feared(g, c->owner) && (ai.foe_planes ? fighters * 3 <= planes * 2 : fighters * 2 <= planes) ? U_FIGHTER : U_BOMBER), PLANE_WORTH);
         int carriers = have.of[U_CARRIER];
         if (planes >= CARRIER_LEAST && carriers * CARRIER_ROOM < planes && carriers < CARRIERS_MOST && can_afford(g, c->owner) && ai_needs_carrier(g)) OFFER(ITEM_UNIT(U_CARRIER), CARRIER_WORTH);
-        if (best_score < LEAST_WORTH && soldier != ITEM_NONE && p->gold > IDLE_GOLD && count < IDLE_ARMY) return soldier;
+        if (best_score < LEAST_WORTH && soldier != ITEM_NONE && p->gold > IDLE_GOLD) return soldier;
     }
 #undef OFFER
     return best_score >= LEAST_WORTH ? best : ITEM_WEALTH;
@@ -480,24 +469,16 @@ void ai_run_city(Game *g, int city)
 
 // --- Spending gold ---
 
-#define HURRY_SETTLERS 100          // against the worth of a building
-#define HURRY_WORKERS 90
-#define HURRY_WONDER 60
+#define HURRY 70                    // against the worth of a building
+#define PAY_AHEAD 10                // turns that it keeps gold for when it loses some each turn
 #define HURRY_DANGER 200
-#define HURRY_ARMY 90               // where they are needed, or for a war
-#define HURRY_IDLE 30
-#define HURRY_TURNS 20              // more than this is all the same
 // How much it wants to have now what this city makes.
 static int hurry(const Game *g, int city)
 {
     const City *c = &g->cities[city];
     if (ITEM_IS_BUILDING(c->item)) return building_worth(g, city, BUILDING_OF(c->item));
-    if (ITEM_IS_WONDER(c->item)) return HURRY_WONDER;
-    if (c->item == ITEM_UNIT(U_SETTLER)) return HURRY_SETTLERS;
-    if (c->item == ITEM_UNIT(U_WORKER)) return HURRY_WORKERS;
     if (c->item == ITEM_UNIT(U_CARAVAN)) return 0;          // that would cost more than it brings
-    if (ai.danger[c->center.y][c->center.x] > 0) return HURRY_DANGER;
-    return ai.worry[city] || !ai.guards[city] || g->players[c->owner].stance >= STANCE_PREPARE ? HURRY_ARMY : HURRY_IDLE;
+    return ITEM_IS_UNIT(c->item) && (ai.danger[c->center.y][c->center.x] > 0 || ai.worry[city]) ? HURRY_DANGER : HURRY;
 }
 
 // Gold goes where it saves the most turns of what matters most, not to whichever city comes first.
@@ -513,10 +494,10 @@ void ai_buy(Game *g)
             int cost = mine(g, i) ? city_buy_cost(g, i) : 0;
             if (!cost || cost > p->gold) continue;
             bool danger = ai.danger[c->center.y][c->center.x] > 0;
-            int spare = danger ? 0 : ai.saving + (ai.worry[i] && habit(g, c->owner, TRADES) ? 0 : SPARE_GOLD);      // saving: for better arms, where they matter
+            int spare = danger ? 0 : ai.saving + (p->gold_rate < 0 ? -p->gold_rate * PAY_AHEAD : 0);      // for better arms, and to pay the soldiers
             int turns = city_turns_to_make(g, i, c->item);
             if (p->gold - cost < spare || turns < 2 || (danger && !ITEM_IS_UNIT(c->item))) continue;
-            int score = hurry(g, i) * (turns < HURRY_TURNS ? turns : HURRY_TURNS) * 100 / cost;
+            int score = hurry(g, i) * turns * 100 / cost;
             if (score > best_score) best_score = score, best = i;
         }
         if (best != NO_CITY) city_buy(g, best);

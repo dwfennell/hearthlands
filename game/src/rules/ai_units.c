@@ -8,7 +8,6 @@
 
 #define SITE_REACH 32               // moves that settlers would walk
 #define SITE_LOOK 5                 // and how many further they look each time
-#define TIGHT_MIN 16                // and how good such a place must be
 #define SEARCHERS 6                 // most soldiers of one player that look for an enemy
 #define FRONT_WAIT 3
 
@@ -39,8 +38,8 @@ static bool best_site(const Game *g, Point from, Point *out)
         for (int x = 0; x < map_size; x++) {
             bool tight = ai.site[y][x] < 0;
             int worth = tight ? ai.tight[y][x] : ai.site[y][x];
-            if (worth < (tight ? TIGHT_MIN : 0) || ai.danger[y][x]) continue;
-            int score = worth * 2 - (tight || worth < SITE_MIN ? 40 : 0);       // for one right here
+            if (worth <= 0 || ai.danger[y][x]) continue;
+            int score = worth * 2 - (tight ? 40 : 0);       // for one right here
             if (score > most) most = score;
             open[count].at = (Point){x, y};
             open[count].score = score;
@@ -224,7 +223,6 @@ static bool find_mates(Game *g, int unit)
 }
 
 #define RAID_LOOK 5                 // tiles from its middle
-#define RAID_RISK 26                // most enemy strength in reach of a place to raid
 // Riders sit down on the fields of a city that is too strong for now: nobody works there, and somebody may come out.
 static bool raid_fields(Game *g, int unit, bool *moved)
 {
@@ -239,7 +237,7 @@ static bool raid_fields(Game *g, int unit, bool *moved)
             const Tile *t = &g->tiles[y][x];
             if (t->density || t->city == NO_CITY || !(t->worked || unit_civilian_at(g, at) >= 0) || g->cities[t->city].owner != c->owner) continue;
             int there = unit_soldier_at(g, at);
-            if (ai.danger[y][x] > RAID_RISK || (there >= 0 && there != unit)) continue;
+            if (there >= 0 && there != unit) continue;
             goals[count++] = at;
         }
     if (!count) return false;

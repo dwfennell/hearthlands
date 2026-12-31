@@ -134,7 +134,7 @@ void ai_weigh_sites(const Game *g, int row)
             int worth = site_worth(g, x, y, &tight);
             ai.site[y][x] = tight ? -1 : worth;
             ai.tight[y][x] = tight ? worth : -1;
-            if (tight || worth < SITE_MIN) continue;
+            if (tight || worth <= 0) continue;
             int region = ai.region[y][x];
             if (ai.region_sites[region] < 255) ai.region_sites[region]++;
             if (!ai.home[region]) {

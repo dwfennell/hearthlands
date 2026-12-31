@@ -166,7 +166,6 @@ bool ai_man_fort(Game *g, int unit)
 
 // --- What improving a tile is worth ---
 
-#define FED 2                       // a city with less spare food than this is hungry
 #define WORTH_MAKE 5
 #define WORTH_TRADE 4
 #define WORTH_FOOD 4                // it makes the city grow,
@@ -178,7 +177,7 @@ bool ai_man_fort(Game *g, int unit)
 
 static int food_worth(const Game *g, const City *c)
 {
-    return c->food < FED ? WORTH_FOOD_HUNGRY : city_limit(g, c) != LIMIT_NONE ? WORTH_FOOD_FULL : WORTH_FOOD;
+    return c->food <= 0 ? WORTH_FOOD_HUNGRY : city_limit(g, c) != LIMIT_NONE ? WORTH_FOOD_FULL : WORTH_FOOD;
 }
 
 static int yield_worth(Yield y, int food) { return y.food * food + y.production * WORTH_MAKE + y.trade * WORTH_TRADE; }

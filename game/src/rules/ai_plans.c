@@ -10,14 +10,16 @@
 #define OVERRUN 15                  // times a city's defense near it, and the army stays home
 #define CAPITAL_PRIZE 17            // how much more a capital is worth attacking
 
-#define AT_IT 20                    // how much more a city is worth attacking where most of the army is already,
-#define AT_IT_REACH 5
-#define AT_IT_FULL 3                // that is, so many times its defense
-static int army_at(const Game *g, int city)
+#define AT_IT 20                    // how much more a city is worth attacking for an army that stands before it, and could take it
+#define FRONT_REACH 9
+// The strength of those who stand before a city.
+static int at_the_gates(const Game *g, int city, int reach)
 {
-    int near = 0, full = (center_defense(g, city) + 1) * AT_IT_FULL;
-    for (int i = 0; i < g->unit_count; i++) if (ai_is_army(g, i) && far(g->units[i].at, g->cities[city].center) <= AT_IT_REACH) near += UNITS[g->units[i].type].attack * unit_men(&g->units[i]);
-    return near > full ? AT_IT : near * AT_IT / full;
+    Point t = g->cities[city].center;
+    int front = 0;
+    for (int i = 0; i < g->unit_count; i++)
+        if (ai_is_army(g, i) && far(g->units[i].at, t) <= reach && region_at(g->units[i].at) == region_at(t)) front += UNITS[g->units[i].type].attack * unit_men(&g->units[i]) * (HEALTH - g->units[i].damage / 2) / HEALTH;
+    return front;
 }
 
 // The enemy city that is worth the most for the least trouble.
@@ -35,7 +37,7 @@ static int choose_target(const Game *g)
             if (mine(g, j) && far(g->cities[j].center, c->center) < gap) gap = far(g->cities[j].center, c->center);
         if (by_sea) gap = gap / 2 + 6;
         int score = c->population + 10 - gap * 3 - center_defense(g, i) * 2 + (i == g->players[ai.player].target_city ? 12 : 0)
-                    + (ai_is_capital(g, i) ? aims(g, ai.player, WAY_CONQUEST) ? CAPITAL_PRIZE * 2 : CAPITAL_PRIZE : 0) + (aims(g, ai.player, WAY_LAND) ? c->tiles / 4 : 0) + (city_has(c, B_LAUNCH) ? SHIP_ALARM : 0) + army_at(g, i);
+                    + (ai_is_capital(g, i) ? aims(g, ai.player, WAY_CONQUEST) ? CAPITAL_PRIZE * 2 : CAPITAL_PRIZE : 0) + (aims(g, ai.player, WAY_LAND) ? c->tiles / 4 : 0) + (city_has(c, B_LAUNCH) ? SHIP_ALARM : 0) + (at_the_gates(g, i, NEAR) > center_defense(g, i) ? AT_IT : 0);
         if (i == g->players[ai.player].target_city && g->players[ai.player].marching > MARCH_LONG) score -= 40;       // try another
         if (score > best_score) { best_score = score; best = i; }
     }
@@ -168,19 +170,7 @@ void ai_plan(Game *g)
 }
 
 #define MARCH_WITH 150              // percent of a city's defense that it gathers before it goes
-#define FRONT_REACH 9
 #define FRONT_ENOUGH 62
-// The strength of those who stand before the target.
-static int at_the_gates(const Game *g)
-{
-    Point t = g->cities[g->players[ai.player].target_city].center;
-    int front = 0;
-    for (int i = 0; i < g->unit_count; i++)
-        if (ai_is_army(g, i) && far(g->units[i].at, t) <= FRONT_REACH && region_at(g->units[i].at) == region_at(t)) front += UNITS[g->units[i].type].attack * unit_men(&g->units[i]) * (HEALTH - g->units[i].damage / 2) / HEALTH;
-    return front;
-}
-
-#define WAIT_FOR 7                  // tiles from the shore: no boat waits for those further away
 // An army that goes by sea sets out once it is aboard, or the boats are full.
 static void set_sail(Game *g)
 {
@@ -195,20 +185,19 @@ static void set_sail(Game *g)
         int strength = UNITS[u->type].attack * unit_men(u) * (HEALTH - u->damage / 2) / HEALTH;
         if (unit_aboard(g, i)) aboard += strength;
         else if (region_at(u->at) == there) landed += strength;
-        else if (ai_is_army(g, i) && u->damage < 5 && ai.home[region_at(u->at)] && region_at(u->at) == region_at(p->rally) && far(u->at, p->rally) <= WAIT_FOR) ai.to_come++;
+        else if (ai_is_army(g, i) && u->damage < 5 && ai.home[region_at(u->at)] && region_at(u->at) == region_at(p->rally)) ai.to_come++;
     }
     int need = center_defense(g, p->target_city) * FIRST_WAVE;
     if (need < 24) need = 24;
     if (p->marching && !landed && !sailing) p->marching = 0;        // that wave is gone: the next one gathers first
     if (!p->marching && aboard && (aboard >= need || (boats && !room))) p->marching = 1;
     ai.last_boat = !ai.to_come && aboard + landed >= need;
-    ai.charge = landed && at_the_gates(g) * 100 >= center_defense(g, p->target_city) * MARCH_WITH / 100 * FRONT_ENOUGH;
+    ai.charge = landed && at_the_gates(g, p->target_city, FRONT_REACH) * 100 >= center_defense(g, p->target_city) * MARCH_WITH / 100 * FRONT_ENOUGH;
 }
 
 #define FIELD_REACH 4               // tiles around the target where its soldiers count
-#define FIELD_TWICE 200             // percent of those in front that are too many for them,
-#define FIELD_ALL 67                // when they are also this much of the whole army
-// Too few came through to a target with an army around it: back to the rally point, and together next time.
+// Do those around the target have twice the strength of those in front, and more than the whole army? Then back to
+// the rally point, and together next time.
 static bool outnumbered(const Game *g, int front, int total)
 {
     Point goal = g->cities[g->players[ai.player].target_city].center;
@@ -218,7 +207,7 @@ static bool outnumbered(const Game *g, int front, int total)
         if (u->active && at_war(g, ai.player, u->owner) && unit_is_soldier(u->type) && far(u->at, goal) && far(u->at, goal) <= FIELD_REACH && sees(g, u->at) && !unit_aboard(g, i))
             field += UNITS[u->type].attack * unit_men(u) * (HEALTH - u->damage / 2) / HEALTH;
     }
-    return field * 100 > front * FIELD_TWICE && field * 100 > total * FIELD_ALL;
+    return field > front * 2 && field > total;
 }
 
 // Hold until enough of the army has gathered, then go together.
@@ -244,7 +233,7 @@ void ai_set_out(Game *g)
     if (p->marching) p->marching = total * 3 < need || p->marching > MARCH_LONG + 10 ? 0 : p->marching + 1;
     else if (gathered >= need || (!gentle(g) && ai_ahead(g, p->target_city))) p->marching = 1;
     // Those in front wait for the others, just out of reach.
-    int front = at_the_gates(g);
+    int front = at_the_gates(g, p->target_city, FRONT_REACH);
     ai.charge = p->marching && front * 100 >= need * FRONT_ENOUGH;
     if (p->marching > 2 && !ai.charge && front && outnumbered(g, front, total)) p->marching = 0;
 }

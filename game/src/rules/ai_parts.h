@@ -10,7 +10,6 @@
 #include "units.h"
 
 #define SITE_ROWS 6                 // rows of city sites weighed in one step
-#define SITE_MIN 26                 // a site worth a settler
 #define SITE_SPACING 7              // rivals leave their cities room to spread
 #define TIGHT_SPACING 5             // what settlers make do with when nothing roomier is left
 #define SHIP_ALARM 107             // how much more a rival wants to fight whoever has a launch site, or is about to win by land

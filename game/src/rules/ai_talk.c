@@ -111,7 +111,6 @@ bool ai_within_walking(const Game *g, int other)
 #define SEA_REACH 36
 // Gold with nothing left to buy tempts a ruler to raise an army: 0 to 40.
 #define RICH_FROM 250
-#define RICH_WAR 100                // percent of that which adds to the wish for war
 int ai_riches(const Game *g, int player)
 {
     int over = (g->players[player].gold - RICH_FROM) / 15;
@@ -180,7 +179,7 @@ static int wish_for_war(const Game *g, int other, WarCause *why)
         [CAUSE_BORDER] = (border < BORDER_MOST ? border : BORDER_MOST) * BORDER_WISH, [CAUSE_ROOM] = ai.sites ? 0 : ROOM_WISH,
         [CAUSE_GRUDGE] = old_scores(g, me, other) - feeling * FEELING_WISH, [CAUSE_WEAK] = (ratio - 100) / 3,
         [CAUSE_FEAR] = menace(g, other) + alarm, [CAUSE_CAPITALS] = greed};
-    int wish = (feeling < COOL_BELOW ? restless(g, me) : 0) + temper + fierce + ai_riches(g, me) * RICH_WAR / 100 - gap;
+    int wish = (feeling < COOL_BELOW ? restless(g, me) : 0) + temper + fierce + ai_riches(g, me) - gap;
     WarCause most = CAUSE_BORDER;
     for (int i = CAUSE_BORDER; i < CAUSES; i++) {
         wish += parts[i];

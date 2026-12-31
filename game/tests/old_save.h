@@ -8,6 +8,7 @@
 static inline void before_all_that(Game *g)
 {
     memset(g->wonders, 0, sizeof g->wonders);
+    for (int i = 0; i < MAX_CITIES; i++) memset((uint8_t *)&g->cities[i] + OLD_CITY, 0, sizeof(City) - OLD_CITY);
     memset(g->late_wonders, 0, sizeof g->late_wonders);
     for (int p = 0; p < MAX_PLAYERS; p++) g->players[p].goods = g->players[p].greats = g->players[p].renown = g->players[p].government = g->players[p].becoming = g->players[p].changing = g->players[p].wary = g->players[p].aim = 0;
     for (int p = 0; p < MAX_PLAYERS; p++) { memset(g->players[p].warmth, 0, sizeof g->players[p].warmth); memset(g->players[p].deed, 0, sizeof g->players[p].deed); g->players[p].offers &= 15; }

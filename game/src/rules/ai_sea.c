@@ -74,7 +74,6 @@ static bool lone_passenger(const Game *g, Point p)
 }
 
 #define BOATLOAD 3                  // soldiers worth a crossing, once the first wave has gone
-#define WAITS_NEAR 6                // tiles from the rally point where a boat waits for the army
 // The fields for boats and passengers, one in each step.
 void ai_plan_sea(const Game *g, int part)
 {
@@ -96,7 +95,7 @@ void ai_plan_sea(const Game *g, int part)
                 int aboard = unit_cargo_count(g, i), left = unit_capacity(u->type) - aboard;
                 if (!left || (aboard > 0) == empty) continue;
                 goals[count++] = u->at;
-                if (far(u->at, p->rally) <= WAITS_NEAR) room += left;
+                room += left;
             }
         ai_seek(g, false, goals, count, 60, &ai.board);
         break;
@@ -225,13 +224,12 @@ bool ai_explore_sea(Game *g, int unit)
     return ai_go_look(g, unit, goals, count, 120, false);
 }
 
-#define LANDING_FAR 13              // moves from the target that will do when the best places are taken
 // Is there land beside this water that an army could march from?
 static bool shore_will_do(const Game *g, Point p)
 {
     for (int y = p.y - 1; y <= p.y + 1; y++)
         for (int x = p.x - 1; x <= p.x + 1; x++)
-            if (map_inside(x, y) && !g->tiles[y][x].sea && ai.route[y][x] <= LANDING_FAR * PATH_MOVE && open_ground(g, (Point){x, y})) return true;
+            if (map_inside(x, y) && !g->tiles[y][x].sea && ai.route[y][x] != PATH_FAR && open_ground(g, (Point){x, y})) return true;
     return false;
 }
 
@@ -279,7 +277,6 @@ bool ai_run_galley(Game *g, int unit)
     return u->moves;                                // out of the way of the next boat
 }
 
-#define CARRIER_HURT 4              // with this much damage it goes home
 #define CARRIER_STANDS 6            // tiles from the town that its planes strike
 #define STAND_OFF 2                 // moves that warships stay away from the landing, which is for the others
 static bool stand_off(Game *g, int unit, PathField field)
@@ -320,7 +317,7 @@ bool ai_board_carrier(Game *g, int plane)
 {
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
-        if (!u->active || u->owner != ai.player || u->type != U_CARRIER || u->damage >= CARRIER_HURT || air_trip(g, plane, u->at) != AIR_LAND) continue;
+        if (!u->active || u->owner != ai.player || u->type != U_CARRIER || air_trip(g, plane, u->at) != AIR_LAND) continue;
         air_fly(g, plane, u->at);
         return true;
     }
@@ -332,7 +329,7 @@ static bool run_carrier(Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
     const Player_State *p = &g->players[ai.player];
-    if (u->damage >= CARRIER_HURT || !ai_needs_carrier(g)) return ai_walk(g, unit, ai.dock);
+    if (!ai_needs_carrier(g)) return ai_walk(g, unit, ai.dock);
     if (!unit_cargo_count(g, unit)) return ai_walk(g, unit, ai.pickup);
     if (!p->marching || far(u->at, g->cities[p->target_city].center) <= CARRIER_STANDS) return false;
     return sail(g, unit, ai.landing);
