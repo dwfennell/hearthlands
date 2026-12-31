@@ -378,7 +378,10 @@ static void draw_bar(int x, int y, int left)
 static void draw_rank(int x, int y, Rank rank)
 {
     rdpq_set_fill_color(RGBA32(20, 18, 16, 255));
-    fill(x - 1, y - rank * 3, x + 6, y + 2);
+    int peak = y - rank * 3;                        // cut to the shape of the chevron, to hide less
+    fill(x + 1, peak, x + 4, peak + 1);
+    fill(x, peak + 1, x + 5, peak + 2);
+    fill(x - 1, peak + 2, x + 6, y + 2);
     rdpq_set_fill_color(RGBA32(PAL_CURSOR >> 16 & 255, PAL_CURSOR >> 8 & 255, PAL_CURSOR & 255, 255));
     for (int i = 0; i < (int)rank; i++) {
         int top = y - 1 - i * 3;
