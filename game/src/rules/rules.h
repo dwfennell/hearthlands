@@ -284,7 +284,7 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 #define ISLAND_INCOME {32, 62, 98}
 #endif
 #ifndef CONTINENT_INCOME
-#define CONTINENT_INCOME {58, 92, 120}
+#define CONTINENT_INCOME {58, 84, 110}
 #endif
 #ifndef TECH_SCORE
 #define TECH_SCORE 16               // points for each discovery; 2 a person, 1 a tile
@@ -308,7 +308,7 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 // Percent of the land that wins, by world: the usual size, and large. It is harder to hold
 // much of a land that is wide, or that lies across the sea.
 #ifndef DOMINION_TABLE
-#define DOMINION_TABLE {[WORLD_LAND] = {58, 40}, [WORLD_ISLANDS] = {52, 37}, [WORLD_CONTINENTS] = {56, 40}}
+#define DOMINION_TABLE {[WORLD_LAND] = {58, 40}, [WORLD_ISLANDS] = {52, 40}, [WORLD_CONTINENTS] = {56, 42}}
 #endif
 #ifndef DOMINION_TURNS
 #define DOMINION_TURNS 5            // to hold it, in all
