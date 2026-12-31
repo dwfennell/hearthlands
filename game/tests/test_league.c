@@ -61,6 +61,22 @@ static void offices_pay_both_sides_in_peace(void)
     CHECK(league_offices(&g, 0) == 3);                              // they open again
 }
 
+// Only the first of several caravans opens the office, so the next looks elsewhere.
+static void two_caravans_are_not_promised_one_office(void)
+{
+    Trip trips[4];
+    ready();
+    int first = put(U_CARAVAN, 0, 6, 9), second = put(U_CARAVAN, 0, 7, 9);
+    g.units[first].home = g.units[second].home = 1 + home;
+    CHECK(caravan_trips(&g, second, trips, 4) && trips[0].office);
+    int best = trips[0].city;
+    g.units[first].order = ORDER_TRADE;
+    g.units[first].goal = g.cities[best].center;
+    int count = caravan_trips(&g, second, trips, 4);
+    CHECK(count > 1 && trips[0].office && trips[0].city != best);
+    for (int i = 0; i < count; i++) if (trips[i].city == best) CHECK(!trips[i].office);
+}
+
 static void half_of_all_foreign_cities(void)
 {
     ready();
@@ -209,7 +225,7 @@ static void saves_keep_offices(void)
 
 int main(void)
 {
-    RUN(the_first_caravan_opens_an_office); RUN(offices_pay_both_sides_in_peace); RUN(half_of_all_foreign_cities); RUN(keeping_them_long_enough_wins);
+    RUN(the_first_caravan_opens_an_office); RUN(offices_pay_both_sides_in_peace); RUN(two_caravans_are_not_promised_one_office); RUN(half_of_all_foreign_cities); RUN(keeping_them_long_enough_wins);
     RUN(others_act_before_it_is_too_late); RUN(it_takes_economics); RUN(whoever_takes_a_city_shuts_its_offices); RUN(caravans_sail_between_ports); RUN(everyone_can_see_it_coming); RUN(saves_keep_offices);
     return FINISH();
 }

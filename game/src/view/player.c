@@ -190,7 +190,8 @@ static void open_city(Player *p, const Game *g, int city)
     menu_city(&p->menu, g, city);
     int row = 0;
     while (row < p->menu.count - 1 && !p->menu.lines[row].on) row++;                // the first that can be made
-    for (int i = 0; i < p->menu.count; i++) if (p->menu.lines[i].value == g->cities[city].item) row = i;
+    int item = g->cities[city].item == ITEM_NONE ? ai_pick_item(g, city, false) : g->cities[city].item;             // or what it would choose by itself
+    for (int i = 0; i < p->menu.count; i++) if (p->menu.lines[i].value == item && p->menu.lines[i].on) row = i;
     menu_move(&p->menu, row);
 }
 
@@ -312,7 +313,7 @@ static void attack(Player *p, Game *g, Point at)
         const char *foe = e->foe == NOBODY ? "townsfolk" : UNITS[e->foe].name;
         if (e->kind == EVENT_FIGHT) tell(p, e->extra ? "Your %s beat the %s!" : "Your %s fell to the %s.", UNITS[e->what].name, foe);
         if (e->foe != NOBODY && e->extra && townsfolk_left(g, at)) tell(p, "Now beat the townsfolk to take %s.", city_name(g, g->tiles[at.y][at.x].city));
-        if (e->kind == EVENT_SHOT) tell(p, e->extra ? "Your %s destroy the %s!" : "Your %s hit the %s.", UNITS[e->what].name, foe);
+        if (e->kind == EVENT_SHOT) tell(p, e->extra ? "Your %s destroyed the %s!" : "Your %s hit the %s.", UNITS[e->what].name, foe);
         if (e->kind == EVENT_SHOT_DOWN) tell(p, "They shoot your %s down!", UNITS[e->what].name);
         if (e->kind == EVENT_CAPTURE) tell(p, "%s is yours!", city_name(g, e->what));
         if (e->kind == EVENT_RANK) tell(p, RANK_NEWS, UNITS[e->what].name, rank_name(e->extra), e->extra == RANK_ELITE ? ELITE_PERCENT : VETERAN_PERCENT);
@@ -798,6 +799,29 @@ static void back(Player *p, Game *g)
     }
 }
 
+// Someone else is about to win. That is too much for a line of news that may be missed, so
+// each kind comes once as a letter, while something can still be done.
+enum { WARNED_NEAR = 1, WARNED_LAND = 2, WARNED_LEAGUE = 4, WARNED_SHIP = 8 };
+static bool warn_of_a_win(Player *p, const Game *g)
+{
+    for (int o = 0; o < g->player_count && g->win_kind == WIN_NONE; o++) {
+        int kind = dominion_holds(g, o) ? WARNED_LAND : space_flying(g, o) ? WARNED_SHIP : league_leads(g, o) ? WARNED_LEAGUE : 0;
+        if (o == g->now || !g->players[o].alive || !kind || p->warned[o] & kind) continue;
+        bool known = g->players[g->now].relation[o] != UNMET;
+        char title[MENU_WIDTH + 2], text[MENU_WIDTH + 2];
+        int turns = kind == WARNED_LAND ? dominion_turns(g, o) : kind == WARNED_SHIP ? space_turns(g, o) : league_turns(g, o);
+        p->warned[o] |= kind;
+        SAY(title, "%s will win in %d turn%s!", known ? player_name(g, o) : "A stranger", turns, turns == 1 ? "" : "s");
+        if (kind == WARNED_LAND) SAY(text, "By land: they hold %d%%. Take some from them.", g->players[o].land * 100 / (g->land ? g->land : 1));
+        else if (kind == WARNED_SHIP) SAY(text, "Their ship has left. Take %s!", city_name(g, space_city(g, o)));
+        else SAY(text, "By trade. A war with them shuts their offices.");
+        write_letter(p, -1, title, text);
+        if (known) p->speaker = o;
+        return true;
+    }
+    return false;
+}
+
 // Things that need an answer, one at a time, whenever the map is showing.
 static void raise_matters(Player *p, Game *g)
 {
@@ -820,6 +844,7 @@ static void raise_matters(Player *p, Game *g)
             return;
         }
     }
+    if (warn_of_a_win(p, g)) return;
     for (int o = 0; o < g->player_count; o++)
         if ((g->players[o].offers >> g->now & 1) && g->players[o].alive) {
             char title[MENU_WIDTH + 2];
@@ -1091,6 +1116,31 @@ void player_hear(Player *p, const Game *g, int player)
     }
 }
 
+#define LAND_NEAR 10                // percent of the land short of a win, when it is worth a word
+#define ENEMY_NEAR 3                // tiles from the middle of a city
+// Enemies in sight of a city, once until they have gone, and anyone who will soon win by land.
+static void tell_of_enemies(Player *p, const Game *g)
+{
+    uint64_t near = 0;
+    for (int i = 0; i < g->unit_count; i++) {
+        const Unit *u = &g->units[i];
+        if (!u->active || u->owner >= g->player_count || !at_war(g, g->now, u->owner) || !unit_is_soldier(u->type) || !(g->tiles[u->at.y][u->at.x].visible >> g->now & 1)) continue;
+        for (int c = 0; c < g->city_count; c++) {
+            Point m = g->cities[c].center;
+            if (g->cities[c].owner != g->now || near >> c & 1 || abs(m.x - u->at.x) > ENEMY_NEAR || abs(m.y - u->at.y) > ENEMY_NEAR) continue;
+            near |= 1ull << c;
+            if (!(p->alarmed >> c & 1)) tell(p, "%s near %s%s", player_name(g, u->owner), city_name(g, c), city_has(&g->cities[c], B_WALLS) ? "!" : ": no Walls!");
+        }
+    }
+    p->alarmed = near;
+    for (int o = 0; o < g->player_count && g->win_kind == WIN_NONE; o++) {
+        int bar = players_dominion(g), part = g->players[o].land * 100 / (g->land ? g->land : 1);
+        if (o == g->now || p->warned[o] & WARNED_NEAR || g->players[g->now].relation[o] == UNMET || part < bar - LAND_NEAR || dominion_holds(g, o)) continue;
+        p->warned[o] |= WARNED_NEAR;
+        tell(p, "%s hold %d%% of the land. %d%% wins.", player_name(g, o), part, bar);
+    }
+}
+
 #define SHIP_NEAR 3                 // turns before it arrives, when everyone is told again
 void player_news(Player *p, const Game *g)
 {
@@ -1121,6 +1171,7 @@ void player_news(Player *p, const Game *g)
         if (o == g->now) tell(p, "Your ship arrives in %d turn%s.", left, left == 1 ? "" : "s");
         else tell(p, "%s ship: %d turn%s left! Take %s!", g->players[g->now].relation[o] == UNMET ? "A stranger's" : player_name(g, o), left, left == 1 ? "" : "s", city_name(g, space_city(g, o)));
     }
+    tell_of_enemies(p, g);
     // What touches the player most comes first.
     for (int pass = 0; pass < 2; pass++)
         for (int i = 0; i < p->heard_count; i++) {
@@ -1170,7 +1221,7 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_LAUNCH && !mine) tell(p, "%s ship has left: %d turns to go!", known ? who : "A stranger's", space_turns(g, e->who));
                 if (e->kind == EVENT_SHIP_LOST && mine) tell(p, "Your ship is lost with its launch site!");
                 if (e->kind == EVENT_SHIP_LOST && !mine) tell(p, "%s ship is lost!", known ? who : "A stranger's");
-                if (e->kind == EVENT_GOVERNMENT && mine) tell(p, "Your people are a %s now.", GOVERNMENT[e->what].name);
+                if (e->kind == EVENT_GOVERNMENT && mine) tell(p, "Your people now live under %s.", GOVERNMENT[e->what].name);
                 for (int i = 0; i < GOVERNMENTS && e->kind == EVENT_TECH && mine; i++)
                     if (GOVERNMENT[i].tech == e->what) tell(p, "You can now choose %s: see the menu", GOVERNMENT[i].name);
                 if (e->kind == EVENT_FIRST && mine) tell_first(p, e->what);

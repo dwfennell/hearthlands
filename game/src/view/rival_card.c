@@ -53,6 +53,7 @@ bool league_words(const Game *g, int player, char *out, int size)
     int offices = league_offices(g, player), turns = league_turns(g, player);
     if (!offices) return false;
     if (league_leads(g, player)) say_words(out, size, "%d offices, wins in %d turn%s", offices, turns, turns == 1 ? "" : "s");
+    else if (offices >= league_needed(g, player)) say_words(out, size, "%d offices, needs %s", offices, TECHNOLOGIES[LEAGUE_TECH].name);
     else say_words(out, size, "%d of %d offices", offices, league_needed(g, player));
     return true;
 }
