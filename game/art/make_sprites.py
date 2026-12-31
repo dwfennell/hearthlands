@@ -699,74 +699,89 @@ yytTy....
 ttTT..W..
 .sS...hW.
 .sS..h.W.
-yyWsshhW.
-yyWW.h.W.
-yyWW..hW.
+ttTsshhW.
+ttTT.h.W.
+ttTT..hW.
 .yW...W..
 .w.W.W...
 .w.W.....""",
     "spearman": """
 ......h..
-......h..
+.....hhH.
+......W..
+......W..
 .hH...W..
 hhHH..W..
 .sS...W..
-ttTTT.W..
+.ttT..W..
+tttTTsW..
 tltTTsW..
-tltTT.W..
-ttTTT.W..
+tttTT.W..
 .tTT..W..
 .w.W..W..""",
     "swordsman": """
-.hH...h..
+.tt......
+ttTT..h..
 hhHH..h..
 .sS...h..
-.sS..Ch..
-ttTTT.h..
-tlTThsW..
-tlTTH.W..
-ttTTH....
-.tTH.....
+.sS...h..
+tttTTChC.
+tltTTsW..
+tltTT....
+tltTT....
+tttTT....
 .H.H.....
 .W.W.....""",
     "pikeman": """
 ......h..
 .....hhH.
 ......W..
-.yyyy.W..
+......W..
+......W..
+......W..
+.hhH..W..
 hhhHHHW..
 .sS...W..
-hhHH..W..
+ttTTT.W..
 ttTTssW..
 ttTT..W..
 hhHH..W..
 .t.T..W..
 .W.W..W..""",
     "musketeer": """
-.kk...h..
-kkkkk.h..
-.sS...W..
-.sS..WW..
-ttTT.W...
-tlTTsW...
-tlTTsW...
-ttTTW....
-.l.L.....
-.l.L.....
-.k.k.....""",
+.kk.......
+kkkkk.....
+.sS.......
+.sS.......
+ttlTsWhhhh
+ttTlWW....
+tlTT......
+ttTT......
+.l.L......
+.l.L......
+.k.k......""",
     "rifleman": """
 ......h..
 .tTT..h..
 ttTTT.h..
-kkkk..W..
 .sS...W..
 WttT.WW..
-WttTTsW..
-WttTT.W..
-.kkkk.W..
-.l.L.....
-.l.L.....
+WtTTsW...
+WttTW....
+.kkkk....
+.yLL.....
+.L.L.....
+.L.L.....
 .k.k.....""",
+    "kneeling": """
+.tTT......
+ttTTT.....
+.sS.....hh
+WttTsWWh..
+WtTTWW....
+WttT......
+.LLyL.....
+kk.kk.....""",
     "scout": """
 ..tT....w
 .ttTT...w
@@ -849,8 +864,8 @@ ttTT
 .cC...ttTT..W...
 cccC..ttTTsW....
 cc.cC.tTTW......
-.c.ccccTTccC....
-...cccccTTccC...
+.c.cccttTTcC....
+...cccttTTTcC...
 ...cccccccCCCc..
 ...cc.....CC.C..
 ...c.c...C.C..C.
@@ -890,16 +905,16 @@ hh.hHtlTTsW.....
 .......kk.......
 ......kkkk....h.
 .......sS....h..
-.cC...ttTT..h...
-cccC..tlTTsh....
-cc.cC.tlTT.y....
-.c.cccctTTcC....
-...ccccyTTccC...
-...cccccccCCCc..
-...cc.....CC.C..
-...c.c...C.C..C.
-...c.c...C.C....
-..C..C...C.C....""",
+.lL...ttTT..h...
+lllL..tlTTsh....
+ll.lL.tlTT.y....
+.l.lllltTTlL....
+...llllyTTllL...
+...lllllllLLLl..
+...ll.....LL.L..
+...l.l...L.L..L.
+...l.l...L.L....
+..L..L...L.L....""",
 }
 
 
@@ -940,7 +955,14 @@ def squad(name, team, spots):
     return o.img
 
 
-FOOT = [(16, 20), (8, 24), (22, 25), (14, 28)]
+# Each kind of soldier stands in its own way, because at this size the outline of the group
+# tells more than what one of them holds.
+ARC = [(16, 20), (7, 24), (23, 26)]
+BAND = [(17, 21), (7, 24), (20, 28)]                    # loose
+WALL_OF = [(23, 22), (15, 25), (7, 28)]                 # shields side by side
+WEDGE = [(9, 21), (23, 22), (15, 28)]
+BLOCK = [(15, 21), (9, 25), (20, 27)]                   # tight, under tall pikes
+LINE = [(7, 20), (13, 24), (19, 28)]                    # all with a clear shot
 PAIR = [(18, 21), (12, 28)]
 
 
@@ -994,6 +1016,15 @@ def great(team):
     return outlined(o.img)
 
 
+def rifleman(team):
+    """Two on their feet and one on a knee, aiming."""
+    o = Obj()
+    paint(o.img, "rifleman", 20, 22, team)
+    paint(o.img, "rifleman", 9, 24, team)
+    paint(o.img, "kneeling", 18, 28, team)
+    return o.img
+
+
 def catapult(team):
     o = Obj()
     o.poly("SHADOW", (0.15, 0.2), (0.95, 0.2), (0.95, 0.8), (0.15, 0.8))
@@ -1005,6 +1036,9 @@ def catapult(team):
         o.draw.line([o.at(0.75, v, 5), o.at(0.55, v, 14)], fill=PAL["WOOD"])
     o.draw.line([o.at(0.55, 0.32, 14), o.at(0.55, 0.64, 14)], fill=PAL["THATCH"], width=2)
     o.draw.line([o.at(0.75, 0.5, 5), o.at(0.2, 0.5, 18)], fill=PAL["THATCH"], width=2)
+    x, y = o.at(0.62, 0.5, 11)
+    o.draw.polygon([(x, y), (x + 5, y + 1), (x + 5, y + 5), (x, y + 4)], fill=PAL[f"TEAM{team}"])       # their cloth, over the frame
+    o.draw.line([(x + 5, y + 1), (x + 5, y + 5)], fill=PAL[f"TEAM{team}_DK"])
     x, y = o.at(0.2, 0.5, 19)
     o.draw.ellipse([x - 2, y - 2, x + 2, y + 1], fill=PAL["STONE"])
     o.draw.line([(x, y + 1), (x + 2, y + 1)], fill=PAL["STONE_DK"])
@@ -1019,7 +1053,8 @@ def cannon(team):
     o = Obj()
     o.poly("SHADOW", (0.2, 0.25), (0.95, 0.25), (0.95, 0.75), (0.2, 0.75))
     wheel(o, 0.55, 0.28, 4, 4)
-    o.draw.line([o.at(0.95, 0.5, 1), o.at(0.5, 0.5, 6)], fill=PAL["WOOD_DK"], width=3)
+    o.draw.line([o.at(0.95, 0.5, 1), o.at(0.5, 0.5, 6)], fill=PAL[f"TEAM{team}_DK"], width=3)
+    o.draw.line([(o.at(0.8, 0.5, 2)[0], o.at(0.8, 0.5, 2)[1] - 1), o.at(0.45, 0.5, 7)], fill=PAL[f"TEAM{team}"], width=2)     # a painted carriage
     a, b = o.at(0.72, 0.5, 7), o.at(0.2, 0.5, 5)
     o.draw.line([a, b], fill=PAL["STEEL_DK"], width=4)
     o.draw.line([(a[0], a[1] - 1), (b[0], b[1] - 1)], fill=PAL["STEEL"], width=2)
@@ -1091,6 +1126,7 @@ def frigate(team):
          [(3, 11), (5, 16), (21, 23), (29, 21), (25, 29), (19, 30), (7, 25), (4, 20)],
          [(3, 11), (5, 16), (21, 23), (29, 21)])
     o.draw.line([(5, 19), (20, 26)], fill=PAL["WALL"], width=2)
+    o.draw.line([(5, 21), (20, 28)], fill=PAL[f"TEAM{team}"])
     for x in range(7, 20, 4):
         o.draw.rectangle([x, 19 + (x - 5) * 7 // 15, x + 1, 20 + (x - 5) * 7 // 15], fill=PAL["INK"])
     for mast, top in (10, 3), (20, 6):
@@ -1320,14 +1356,14 @@ def bomber(team):
 
 UNIT_SPRITES = {
     "settler": settler, "worker": lambda t: squad("worker", t, PAIR + [(23, 26)]),
-    "scout": scout, "warrior": lambda t: squad("warrior", t, FOOT),
-    "archer": lambda t: squad("archer", t, FOOT[:3]), "spearman": lambda t: squad("spearman", t, FOOT),
-    "horseman": lambda t: squad("horseman", t, PAIR), "swordsman": lambda t: squad("swordsman", t, FOOT),
-    "catapult": catapult, "pikeman": lambda t: squad("pikeman", t, FOOT),
-    "knight": lambda t: squad("knight", t, PAIR), "musketeer": lambda t: squad("musketeer", t, FOOT),
+    "scout": scout, "warrior": lambda t: squad("warrior", t, BAND),
+    "archer": lambda t: squad("archer", t, ARC), "spearman": lambda t: squad("spearman", t, WALL_OF),
+    "horseman": lambda t: squad("horseman", t, PAIR), "swordsman": lambda t: squad("swordsman", t, WEDGE),
+    "catapult": catapult, "pikeman": lambda t: squad("pikeman", t, BLOCK),
+    "knight": lambda t: squad("knight", t, PAIR), "musketeer": lambda t: squad("musketeer", t, LINE),
     "cannon": cannon, "cavalry": lambda t: squad("cavalry", t, PAIR),
     "great": great, "galley": galley, "war_galley": war_galley, "frigate": frigate, "galleon": galleon, "ironclad": ironclad,
-    "caravan": caravan, "rifleman": lambda t: squad("rifleman", t, FOOT), "tank": tank, "artillery": artillery,
+    "caravan": caravan, "rifleman": rifleman, "tank": tank, "artillery": artillery,
     "fighter": fighter, "bomber": bomber, "transport": transport, "destroyer": destroyer, "battleship": battleship, "carrier": carrier,
 }
 
