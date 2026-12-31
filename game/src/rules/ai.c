@@ -129,7 +129,7 @@ static bool one_step(Game *g)
         ai.index += SITE_ROWS;
         if (ai.index >= map_size) next_phase();
         return true;
-    case AI_PLAN: ai_plan(g); ai_weigh_foes(g); ai_save_for_arms(g); next_phase(); return true;
+    case AI_PLAN: ai_plan(g); ai_weigh_foes(g); ai_save_for_arms(g); ai_list_idle_land(g, ai.player); next_phase(); return true;
     case AI_ROUTE:
         if (ai.seeking) {
             if (path_continue(PATH_PIECE, *ai.seeking)) ai.seeking = NULL;
@@ -142,7 +142,7 @@ static bool one_step(Game *g)
         return true;
     case AI_CITIES:
         while (ai.index < g->city_count && !mine(g, ai.index)) ai.index++;
-        if (ai.index >= g->city_count) { next_phase(); return true; }
+        if (ai.index >= g->city_count) { ai_buy(g); next_phase(); return true; }
         city_set_tall(g, ai.index, ai_wants_tall(g, ai.index));
         ai_run_city(g, ai.index++);
         return true;

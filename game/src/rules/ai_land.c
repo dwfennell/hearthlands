@@ -164,105 +164,103 @@ bool ai_man_fort(Game *g, int unit)
     return ai_walk(g, unit, field);
 }
 
-#define FED 5                       // spare food that is enough to trade instead
+// --- What improving a tile is worth ---
 
-// A trading post rather than a farm or a mine: on rivers, unless the city is short of food,
-// and where more food could not make it grow.
-static bool wants_post(const Game *g, const Tile *t)
+#define FED 2                       // a city with less spare food than this is hungry
+#define WORTH_MAKE 5
+#define WORTH_TRADE 4
+#define WORTH_FOOD 4                // it makes the city grow,
+#define WORTH_FOOD_HUNGRY 8
+#define WORTH_FOOD_FULL 1           // unless it is as big as it may be
+#define WORK_FAR 3                  // what each tile of walking takes off
+#define WORK_AROUND 9               // the most that is added for more to do beside it
+#define WORK_REACH 40               // moves that it would walk
+
+static int food_worth(const Game *g, const City *c)
 {
-    const City *c = &g->cities[t->city];
-    bool farm = t->terrain == T_GRASS || t->terrain == T_PLAINS;
-    return land_takes_post(t->terrain) && ((t->river && c->food >= FED) || (farm && city_limit(g, c) != LIMIT_NONE));
+    return c->food < FED ? WORTH_FOOD_HUNGRY : city_limit(g, c) != LIMIT_NONE ? WORTH_FOOD_FULL : WORTH_FOOD;
 }
 
-// Worked land with no farm, mine or fort yet.
-static bool wants_work(const Game *g, int player, int x, int y)
+static int yield_worth(Yield y, int food) { return y.food * food + y.production * WORTH_MAKE + y.trade * WORTH_TRADE; }
+static int yield_total(Yield y) { return y.food + y.production + y.trade; }
+
+// What the better of the two adds here: a trading post, or else a farm or a mine.
+static Yield best_use(const Game *g, int player, const Tile *t, int food, bool *post)
 {
-    const Tile *t = &g->tiles[y][x];
-    return t->worked && !(t->improved || t->fort) && g->cities[t->city].owner == player && !city_middle(&g->cities[t->city], x, y);
+    Yield use = improve_yield(g, player, t, false);
+    *post = false;
+    if (!land_takes_post(t->terrain)) return use;
+    Yield trade = improve_yield(g, player, t, true);
+    *post = yield_worth(trade, food) > yield_worth(use, food);
+    return *post ? trade : use;
 }
 
-#define WORK_FARM 7
-#define WORK_WOOD 15
-#define WORK_MINE 12
-#define WORK_FAR 6                  // what each tile of walking takes off
-#define WORK_NEAR 7                 // tiles further than this score less than 0, whatever they gain
-
-#define WORK_LOOK 3                 // moves further to look each time
-
-// Land that somebody works and nobody has improved, listed once for all the workers of a turn.
-// Whose it is can change under way, so wants_work has the last word.
+// Land that is worth improving, listed once for all the workers of a turn: what somebody works, and
+// what they would rather work once it is improved. Whose it is can change under way.
 static Point idle_land[MAP_MAX * MAP_MAX];
+static uint8_t gain_at[MAP_MAX][MAP_MAX];
 static int idle_count;
 static unsigned idle_as_of;         // workers_times when it was
+static int idle_for;                // and for which player
+
+static bool wants_work(const Game *g, int x, int y)
+{
+    const Tile *t = &g->tiles[y][x];
+    return gain_at[y][x] && !(t->improved || t->fort || t->density);
+}
+
+static void list_around(const Game *g, int city)
+{
+    const City *c = &g->cities[city];
+    int food = food_worth(g, c), least = 0, least_worth = 0;
+    int x0 = c->low.x - FIELD_RANGE, x1 = c->high.x + FIELD_RANGE, y0 = c->low.y - FIELD_RANGE, y1 = c->high.y + FIELD_RANGE;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 >= map_size) x1 = map_size - 1;
+    if (y1 >= map_size) y1 = map_size - 1;
+    // The poorest land they work now is what they would leave for something better.
+    for (int y = y0; y <= y1; y++)
+        for (int x = x0; x <= x1; x++) {
+            const Tile *t = &g->tiles[y][x];
+            if (!t->worked || t->density || t->city != city) continue;
+            Yield y_ = tile_yield(g, c->owner, t);
+            if (!least || yield_total(y_) < least) least = yield_total(y_), least_worth = yield_worth(y_, food);
+        }
+    for (int y = y0; y <= y1; y++)
+        for (int x = x0; x <= x1; x++) {
+            const Tile *t = &g->tiles[y][x];
+            bool post;
+            if (t->density || t->improved || t->fort || t->hut || t->camp || t->terrain == T_MOUNTAIN || (t->worked && t->city != city) || !map_buildable(g, x, y) || city_middle(c, x, y)) continue;
+            Yield more = best_use(g, c->owner, t, food, &post);
+            int gain = yield_worth(more, food);
+            if (!t->worked) {
+                Yield now = tile_yield(g, c->owner, t);
+                if (!least || yield_total(now) + yield_total(more) <= least) continue;
+                gain += yield_worth(now, food) - least_worth;
+                if (gain <= 0 || city_reaching(g, x, y) != city) continue;
+            }
+            gain_at[y][x] = gain > 100 ? 100 : gain;
+            idle_land[idle_count++] = (Point){x, y};
+        }
+}
 
 void ai_list_idle_land(const Game *g, int player)
 {
+    if (idle_as_of == workers_times() && idle_for == player) return;
     idle_count = 0;
     idle_as_of = workers_times();
-    for (int y = 0; y < map_size; y++)
-        for (int x = 0; x < map_size; x++) {
-            const Tile *t = &g->tiles[y][x];
-            if (t->worked && !(t->improved || t->fort) && g->cities[t->city].owner == player) idle_land[idle_count++] = (Point){x, y};
-        }
+    idle_for = player;
+    memset(gain_at, 0, sizeof gain_at);
+    for (int i = 0; i < g->city_count; i++) if (g->cities[i].owner == player) list_around(g, i);
+    ai.chores = idle_count;
 }
 
-static const uint8_t WORK_GAIN[] = {[T_GRASS] = WORK_FARM, [T_PLAINS] = WORK_FARM, [T_FOREST] = WORK_WOOD, [T_HILLS] = WORK_MINE, [T_MOUNTAIN] = 0};
-#define WORK_HUNGRY 6               // more for a farm where food is short
-#define WORK_EXTRA (9 + WORK_HUNGRY)        // the most that is added to the gain, with 9 for more to do around it
-
-static int work_worth(const Game *g, int player, Point at, int away)
+// More to do beside it.
+static int work_around(const Game *g, Point at)
 {
-    const Tile *t = &g->tiles[at.y][at.x];
-    int score = WORK_GAIN[t->terrain] - away * WORK_FAR / PATH_MOVE;
-    for (int v = -1; v <= 1; v++) for (int w = -1; w <= 1; w++) score += map_inside(at.x + w, at.y + v) && wants_work(g, player, at.x + w, at.y + v);     // more to do beside it
-    return score + (g->cities[t->city].food < 2 && (t->terrain == T_GRASS || t->terrain == T_PLAINS) ? WORK_HUNGRY : 0);
-}
-
-static int most_worth(const Game *g, Point at, int away) { return WORK_GAIN[g->tiles[at.y][at.x].terrain] + WORK_EXTRA - away * WORK_FAR / PATH_MOVE; }
-
-static int8_t gains[MAP_MAX * MAP_MAX];     // what each is worth without the walk, once best_within has had to know
-#define GAIN_UNKNOWN -128
-
-static int worth_at(const Game *g, int player, const Point *open, int i, int away)
-{
-    if (gains[i] == GAIN_UNKNOWN) gains[i] = work_worth(g, player, open[i], 0);
-    return gains[i] - away * WORK_FAR / PATH_MOVE;
-}
-
-// The tile that gains the most for the walk, among those no further than `reach`. It looks a
-// little further at a time, and stops when nothing out there could be worth more.
-static bool best_within(const Game *g, int unit, const Point *open, int count, int reach, int least, Point *out)
-{
-    const Unit *u = &g->units[unit];
-    int best = least - 1, winner = count, seen = -1;
-    memset(gains, GAIN_UNKNOWN, count);
-    path_begin(g, u->owner, false, &u->at, 1, reach);
-    for (int look = WORK_LOOK; ; look += WORK_LOOK) {
-        int edge = look < reach ? look * PATH_MOVE : PATH_FAR - 1;
-        bool more = false;                          // something further away could still be worth as much
-        path_reach(look);
-        for (int i = 0; i < count; i++) {
-            int away = path_away(open[i]);
-            if (away <= seen) continue;
-            if (away > edge) {
-                int least_away = far(u->at, open[i]);           // a step costs half a move or more
-                if (least_away <= edge) least_away = edge + 1;
-                if (!more && least_away <= reach * PATH_MOVE && most_worth(g, open[i], least_away) >= best) more = worth_at(g, u->owner, open, i, least_away) >= best;
-                continue;
-            }
-            if (most_worth(g, open[i], away) < best) continue;
-            int score = worth_at(g, u->owner, open, i, away);
-            // What takes long to find out is only asked about a tile that would win.
-            if (score < best || score < least || (score == best && i > winner) || unit_civilian_at(g, open[i]) >= 0 || ai_enemy_near(g, u->owner, open[i], 2)) continue;
-            best = score;
-            winner = i;
-        }
-        seen = edge;
-        if (look >= reach || !more) break;
-    }
-    if (winner < count) *out = open[winner];
-    return winner < count;
+    int score = 0;
+    for (int v = -1; v <= 1; v++) for (int w = -1; w <= 1; w++) score += map_inside(at.x + w, at.y + v) && wants_work(g, at.x + w, at.y + v);
+    return score;
 }
 
 // Which tile each worker is on its way to this turn, so that they do not all walk to the same one.
@@ -288,27 +286,39 @@ static void claim(int unit, Point at)
     claims.list[i].unit = unit;
 }
 
-static bool best_work(const Game *g, int unit, Point *out)
+#define WORK_TRIES 3                // places it looks for a way to, before it gives up for this turn
+// Sets out for the tile that gains the most for the walk, as the crow flies: a search from the worker
+// to all of them would take much longer, and is seldom of another mind.
+static bool go_improve(Game *g, int unit)
 {
-    static Point open[MAP_MAX * MAP_MAX];
     const Unit *u = &g->units[unit];
-    int count = 0;
-    bool near = false;
-    if (idle_as_of != workers_times()) ai_list_idle_land(g, u->owner);       // a city was founded or taken
+    ai_list_idle_land(g, u->owner);                 // again, if a city was founded or taken
     if (claims.turn != g->turn || claims.player != u->owner || claims.seed != g->seed) {
         claims.turn = g->turn;
         claims.player = u->owner;
         claims.seed = g->seed;
         claims.count = 0;
     }
-    for (int i = 0; i < idle_count; i++) {
-        Point at = idle_land[i];
-        if (!wants_work(g, u->owner, at.x, at.y) || claimed(unit, at)) continue;
-        near = near || (far(u->at, at) <= WORK_NEAR / 2 && unit_civilian_at(g, at) < 0);
-        open[count++] = at;
+    Point tried[WORK_TRIES];
+    for (int tries = 0; tries < WORK_TRIES; tries++) {
+        int best = -1000, winner = -1;
+        for (int i = 0; i < idle_count; i++) {
+            Point at = idle_land[i];
+            int score = gain_at[at.y][at.x] - far(u->at, at) * WORK_FAR;
+            if (score + WORK_AROUND <= best || !wants_work(g, at.x, at.y)) continue;
+            score += work_around(g, at);
+            if (score <= best || claimed(unit, at) || unit_civilian_at(g, at) >= 0 || ai_enemy_near(g, u->owner, at, 2)) continue;
+            bool again = false;
+            for (int t = 0; t < tries; t++) again |= tried[t].x == at.x && tried[t].y == at.y;
+            if (!again) best = score, winner = i;
+        }
+        if (winner < 0) return false;
+        tried[tries] = idle_land[winner];
+        if (!ai_set_out_for(g, unit, &tried[tries], 1, WORK_REACH)) continue;
+        claim(unit, tried[tries]);
+        return true;
     }
-    // Most have something good nearby, and looking for that is quick.
-    return count && ((near && best_within(g, unit, open, count, WORK_NEAR, 0, out)) || best_within(g, unit, open, count, 24, -999, out));
+    return false;
 }
 
 // Lays the next piece of the road that roads_plan has picked, or improves the nearest
@@ -323,8 +333,11 @@ bool ai_work(Game *g, int unit)
         unit_order(g, unit, roads_want_rail() ? ORDER_RAIL : ORDER_ROAD);
         return false;
     }
-    if (wants_work(g, u->owner, u->at.x, u->at.y) && unit_can_improve(g, unit)) {
-        unit_order(g, unit, wants_post(g, &g->tiles[u->at.y][u->at.x]) ? ORDER_POST : ORDER_IMPROVE);
+    int city = wants_work(g, u->at.x, u->at.y) && unit_can_improve(g, unit) ? city_reaching(g, u->at.x, u->at.y) : NO_CITY;
+    if (city != NO_CITY && g->cities[city].owner == u->owner) {
+        bool post;
+        best_use(g, u->owner, &g->tiles[u->at.y][u->at.x], food_worth(g, &g->cities[city]), &post);
+        unit_order(g, unit, post ? ORDER_POST : ORDER_IMPROVE);
         return false;
     }
     if (fort_wanted(u->at) && unit_can_fort(g, unit)) {
@@ -335,10 +348,7 @@ bool ai_work(Game *g, int unit)
     enum { ROADS, LAND, FORTS };
     for (int job = ROADS; job <= FORTS; job++) {            // joining cities comes first
         if (job == LAND) {
-            Point best;
-            if (!best_work(g, unit, &best)) continue;
-            claim(unit, best);
-            if (ai_set_out_for(g, unit, &best, 1, 40)) return true;
+            if (go_improve(g, unit)) return true;
             continue;
         }
         int count = 0, places = ai.fort_count;
