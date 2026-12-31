@@ -1,11 +1,11 @@
 // What a rival learns next.
 #include "ai_parts.h"
 
-#define AIM_LEARN 80                // turn from which a plan says what to learn
+#define AIM_LEARN 144               // turn from which a plan says what to learn
 static const int8_t AIM_ARMS[WAYS] = {[WAY_LAND] = 4, [WAY_CONQUEST] = 8, [WAY_SPACE] = 4, [WAY_LEAGUE] = 4};      // learning better ones: whoever falls behind is eaten
 
-#define TECH_PATIENCE 200
-#define PRIZE_PULL 25               // more for being the first
+#define TECH_PATIENCE 145
+#define PRIZE_PULL 45               // more for being the first
 int ai_pick_tech(const Game *g, int player)
 {
     // How much each helps in war, for growth and for learning.

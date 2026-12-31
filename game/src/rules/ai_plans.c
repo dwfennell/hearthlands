@@ -6,9 +6,9 @@
 #include "city.h"
 #include "government.h"
 
-#define RAID_NEED 60
-#define OVERRUN 4                   // times a city's defense near it, and the army stays home
-#define CAPITAL_PRIZE 14            // how much more a capital is worth attacking
+#define RAID_NEED 51
+#define OVERRUN 15                  // times a city's defense near it, and the army stays home
+#define CAPITAL_PRIZE 17            // how much more a capital is worth attacking
 
 // The enemy city that is worth the most for the least trouble.
 static int choose_target(const Game *g)
@@ -158,8 +158,8 @@ void ai_plan(Game *g)
 }
 
 #define MARCH_WITH 150              // percent of a city's defense that it gathers before it goes
-#define FRONT_REACH 6
-#define FRONT_ENOUGH 80
+#define FRONT_REACH 9
+#define FRONT_ENOUGH 62
 // The strength of those who stand before the target.
 static int at_the_gates(const Game *g)
 {
@@ -170,7 +170,7 @@ static int at_the_gates(const Game *g)
     return front;
 }
 
-#define WAIT_FOR 10                 // tiles from the shore: no boat waits for those further away
+#define WAIT_FOR 7                  // tiles from the shore: no boat waits for those further away
 // An army that goes by sea sets out once it is aboard, or the boats are full.
 static void set_sail(Game *g)
 {

@@ -7,23 +7,23 @@
 #include "league.h"
 #include "space.h"
 
-#define LATE_TURN 65                // from here on every people thinks of trade abroad
-#define WIDE_ENOUGH 14              // tiles before a rival's city is told to build up
-#define RAID_ARMY 12                // wish for soldiers in peace, until then
+#define LATE_TURN 58                // from here on every people thinks of trade abroad
+#define WIDE_ENOUGH 17              // tiles before a rival's city is told to build up
+#define RAID_ARMY 11                // wish for soldiers in peace, until then
 #define RIDERS 14
-#define GROW_WORTH 15               // more for all that makes room for people
-#define WAIT_ARMY 10                // how much more it wants soldiers in peace
-#define TALL_ENOUGH 9
+#define GROW_WORTH 10               // more for all that makes room for people
+#define WAIT_ARMY 6                 // how much more it wants soldiers in peace
+#define TALL_ENOUGH 12
 #define SETTLERS 4                  // under way at once, at the least, where there is land for them
 #define ROOM_MORE 2                 // than the cities that would fit well: some settle for less
-#define HOLD_WALLS 20
+#define HOLD_WALLS 11
 #define FEW_CITIES 6                // enough for the builders, and more on a large map
 #define FEW_CITIES_LARGE 10
 #define GUNS 45                     // percent of its soldiers that shoot
 #define GUNS_BUILDS 57              // the builders bring more engines to a siege
 #define GUNS_RAIDS 20               // and the raiders would rather ride
 #define GUNS_SHIFT 12               // more against a city that is held well, or fewer for one that is nearly open
-#define KEEP_UP 30                  // how much more it wants soldiers when a neighbor has many more
+#define KEEP_UP 158                 // how much more it wants soldiers when a neighbor has many more
 static const int8_t AIM_ARMY[WAYS] = {[WAY_LAND] = 12, [WAY_CONQUEST] = 12, [WAY_SPACE] = 4, [WAY_LEAGUE] = 4};
 
 // --- Answering the soldiers of others ---
@@ -195,7 +195,7 @@ bool ai_wants_tall(const Game *g, int city)
     return c->tiles >= (habit(g, c->owner, BUILDS) ? TALL_ENOUGH : WIDE_ENOUGH) && (c->tall ? c->food > 0 : c->food > 2);
 }
 
-#define SHIP_WORTH 150              // more than anything but a guard for a city in danger
+#define SHIP_WORTH 151              // more than anything but a guard for a city in danger
 // How many of its owner's cities make more than this one, and are not at work on the ship already.
 static int stronger_makers(const Game *g, int city)
 {
@@ -213,7 +213,7 @@ static int part_worth(const Game *g, int city)
     return stronger_makers(g, city) < left ? SHIP_WORTH : 0;
 }
 
-#define SEEN_PLANES 25              // more for guns against planes that it has seen
+#define SEEN_PLANES 15              // more for guns against planes that it has seen
 static int plain_worth(const Game *g, int city, int b)
 {
     const City *c = &g->cities[city];
@@ -253,7 +253,7 @@ static int building_worth(const Game *g, int city, int b)
     return worth;
 }
 
-#define WONDER_WORTH 76             // against the scores in ai_pick_item
+#define WONDER_WORTH 72             // against the scores in ai_pick_item
 // One at a time, in the city that makes the most of those without one.
 static int wonder_worth(const Game *g, int city, int wonder)
 {
@@ -306,10 +306,10 @@ static int galleys_wanted(const Game *g, const Player_State *p, int cities)
     return ai.far_sites || (g->world != WORLD_LAND && g->turn < 120);          // to settle, or to find someone
 }
 
-#define CARAVAN_HELP 74             // against the scores in ai_pick_item, when there is a wonder to help with
-#define CARAVAN_TRADE 4             // for each ten gold it would bring
-#define OFFICE_SCORE 60             // while it still needs offices for the Trade League
-#define CARAVAN_LEAST 45            // gold; for less, a city has better things to do
+#define CARAVAN_HELP 41             // against the scores in ai_pick_item, when there is a wonder to help with
+#define CARAVAN_TRADE 2             // for each ten gold it would bring
+#define OFFICE_SCORE 144            // while it still needs offices for the Trade League
+#define CARAVAN_LEAST 39            // gold; for less, a city has better things to do
 // Only one city makes a wonder at a time, and the others can send it what they make.
 static int caravan_worth(const Game *g, int city)
 {
@@ -337,24 +337,24 @@ static int caravan_worth(const Game *g, int city)
     return others > player_cities(g, ai.player) / (habit(g, ai.player, TRADES) ? 2 : 4) || gold < CARAVAN_LEAST ? 0 : gold * CARAVAN_TRADE / 10 + (habit(g, ai.player, TRADES) ? 15 : 0);
 }
 
-#define FLEET_URGE 5                // how much more it wants them for each enemy boat in sight, up to four
+#define FLEET_URGE 7                // how much more it wants them for each enemy boat in sight, up to four
 // One more warship for each two enemy boats in sight, as far as its cities can bear.
 static int fleet_answer(int cities)
 {
     return ai.foe_boats / 2 > cities / 3 ? cities / 3 : ai.foe_boats / 2;
 }
 
-#define LEAST_WORTH 12              // below this, a city saves up instead
-#define TEAMS 7                     // of workers, for each six cities
+#define LEAST_WORTH 13              // below this, a city saves up instead
+#define TEAMS 9                     // of workers, for each six cities
 #define TEAMS_MOST 12
 #define SPARE_GOLD 15               // kept when it buys something
-#define IDLE_GOLD 100               // with this much and nothing left to build, a city makes soldiers
+#define IDLE_GOLD 127               // with this much and nothing left to build, a city makes soldiers
 #define PLANE_CITIES 2              // cities for each plane, and one more
-#define PLANE_WORTH 90
+#define PLANE_WORTH 120
 #define CARRIER_LEAST 2             // planes, before a carrier is worth it
 #define CARRIERS_MOST 2
 #define CARRIER_WORTH 94
-#define IDLE_ARMY 70                // until there are so many
+#define IDLE_ARMY 100               // until there are so many
 int ai_pick_item(const Game *g, int city, bool soldiers)
 {
     const City *c = &g->cities[city];

@@ -19,7 +19,7 @@ bool ai_wants_ride(const Game *g, int unit)
     return !ai.home[here] && g->players[ai.player].stance != STANCE_ATTACK;
 }
 
-#define LANDING_RANGE 6             // moves from the target when going ashore
+#define LANDING_RANGE 8             // moves from the target when going ashore
 
 // Sea tiles beside land that `fits`.
 static int waters_off(const Game *g, bool (*fits)(const Game *, Point), Point *out)
@@ -141,7 +141,7 @@ bool ai_ride(Game *g, int unit)
     return u->type != U_SETTLER && ai.gather[u->at.y][u->at.x] > 3 * PATH_MOVE && ai_walk(g, unit, ai.gather);
 }
 
-#define COVER_WORTH 10              // percent of cover that make up for half a move
+#define COVER_WORTH 8               // percent of cover that make up for half a move
 // Puts everyone ashore, each on the best tile it can reach. True if anyone is still aboard.
 static bool unload(Game *g, int boat, bool settling)
 {
@@ -225,7 +225,7 @@ bool ai_explore_sea(Game *g, int unit)
     return ai_go_look(g, unit, goals, count, 120, false);
 }
 
-#define LANDING_FAR 8               // moves from the target that will do when the best places are taken
+#define LANDING_FAR 13              // moves from the target that will do when the best places are taken
 // Is there land beside this water that an army could march from?
 static bool shore_will_do(const Game *g, Point p)
 {
@@ -339,7 +339,7 @@ static bool run_carrier(Game *g, int unit)
 }
 
 // With nothing else to do in a war, guns go and shell the nearest town on a shore.
-#define RAID_FAR 40
+#define RAID_FAR 56
 #define RAID_SPOTS 4                // places to shoot from that it looks at, for each town
 typedef enum { RAID_NONE, RAID_THERE, RAID_SAILED } Raid;
 static Raid raid_coast(Game *g, int unit, PathField field)

@@ -6,11 +6,11 @@
 #include "city.h"
 #include "known.h"
 
-#define SITE_REACH 40               // moves that settlers would walk
+#define SITE_REACH 32               // moves that settlers would walk
 #define SITE_LOOK 5                 // and how many further they look each time
 #define TIGHT_MIN 16                // and how good such a place must be
 #define SEARCHERS 6                 // most soldiers of one player that look for an enemy
-#define FRONT_WAIT 5
+#define FRONT_WAIT 3
 
 static bool near_city(const Game *g, Point p, int range)
 {
@@ -202,7 +202,7 @@ static bool join_up(Game *g, int unit)
     return unit_join(g, unit);
 }
 
-#define MATES_REACH 8               // tiles an idle soldier walks to form a squad
+#define MATES_REACH 4               // tiles an idle soldier walks to form a squad
 
 // Idle soldiers of a kind gather around the first of them. True while this one is still on its way.
 static bool find_mates(Game *g, int unit)
@@ -224,7 +224,7 @@ static bool find_mates(Game *g, int unit)
 }
 
 #define RAID_LOOK 5                 // tiles from its middle
-#define RAID_RISK 40                // most enemy strength in reach of a place to raid
+#define RAID_RISK 26                // most enemy strength in reach of a place to raid
 // Riders sit down on the fields of a city that is too strong for now: nobody works there, and somebody may come out.
 static bool raid_fields(Game *g, int unit, bool *moved)
 {

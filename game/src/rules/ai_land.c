@@ -164,7 +164,7 @@ bool ai_man_fort(Game *g, int unit)
     return ai_walk(g, unit, field);
 }
 
-#define FED 2                       // spare food that is enough to trade instead
+#define FED 5                       // spare food that is enough to trade instead
 
 // A trading post rather than a farm or a mine: on rivers, unless the city is short of food,
 // and where more food could not make it grow.
@@ -182,11 +182,11 @@ static bool wants_work(const Game *g, int player, int x, int y)
     return t->worked && !(t->improved || t->fort) && g->cities[t->city].owner == player && !city_middle(&g->cities[t->city], x, y);
 }
 
-#define WORK_FARM 8
-#define WORK_WOOD 10
-#define WORK_MINE 14
-#define WORK_FAR 3                  // what each tile of walking takes off
-#define WORK_NEAR 8                 // tiles further than this score less than 0, whatever they gain
+#define WORK_FARM 7
+#define WORK_WOOD 15
+#define WORK_MINE 12
+#define WORK_FAR 6                  // what each tile of walking takes off
+#define WORK_NEAR 7                 // tiles further than this score less than 0, whatever they gain
 
 #define WORK_LOOK 3                 // moves further to look each time
 

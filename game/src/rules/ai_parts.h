@@ -13,16 +13,16 @@
 #define SITE_MIN 26                 // a site worth a settler
 #define SITE_SPACING 7              // rivals leave their cities room to spread
 #define TIGHT_SPACING 5             // what settlers make do with when nothing roomier is left
-#define SHIP_ALARM 80              // how much more a rival wants to fight whoever has a launch site, or is about to win by land
+#define SHIP_ALARM 107             // how much more a rival wants to fight whoever has a launch site, or is about to win by land
 #define UNIT_STEPS 8                // most actions for one unit in one turn
 #define NEAR 4                      // tiles that count as gathered
 #define NO_UNIT -1
 #define RAID_UNTIL 110
-#define MARCH_LONG 14               // turns on the way before it looks for another target
+#define MARCH_LONG 12               // turns on the way before it looks for another target
 #define FIRST_WAVE 2                // times the target's defense: an army fit to take it from the sea
 #define FINDS 256                   // most villages, camps or forts to keep in mind
-#define CHARGE_NERVE 120
-#define PLANE_HURT 5                // worse than this, a plane stays home until it is mended
+#define CHARGE_NERVE 135
+#define PLANE_HURT 6                // worse than this, a plane stays home until it is mended
 
 static inline const Nature *nature_of(const Game *g, int player) { return &NATURE[g->players[player].nature % PEOPLES]; }
 static inline bool aims(const Game *g, int player, WinWay a) { return g->players[player].aim == a; }
