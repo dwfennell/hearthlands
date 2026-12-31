@@ -10,6 +10,7 @@
 #include "../rules/government.h"
 #include "../rules/great.h"
 #include "../rules/combat.h"
+#include "../rules/caravan.h"
 #include "../rules/players.h"
 #include "help.h"
 #include "land.h"
@@ -336,6 +337,22 @@ void menu_research(Menu *m, const Game *g, const char *news)
 // --- The world ---
 
 // A line for each people that is known: their land. hud.c puts them in the corners.
+// For whoever trades abroad: where a caravan would still open an office.
+static bool say_no_office(Menu *m, const Game *g)
+{
+    int first = -1, more = 0;
+    if (!tech_known(g, g->now, LEAGUE_TECH) && !league_offices(g, g->now)) return false;
+    for (int i = 0; i < g->city_count; i++) {
+        if (g->cities[i].owner == g->now || league_office(g, g->now, i) || !caravan_pays(g, g->now, -1, i) || !caravan_knows(g, g->now, i)) continue;
+        if (first < 0) first = i;
+        else more++;
+    }
+    if (first < 0) return false;
+    if (more) SAY(m->note, "No office yet in %s and %d more.", city_name(g, first), more);
+    else SAY(m->note, "No office yet in %s.", city_name(g, first));
+    return true;
+}
+
 void menu_world(Menu *m, const Game *g)
 {
     menu_clear(m, "World");
@@ -344,7 +361,7 @@ void menu_world(Menu *m, const Game *g)
         menu_add(m, p, true, "%s\t%d%%", player_name(g, p), g->players[p].land * 100 / (g->land ? g->land : 1));
     }
     menu_move(m, 0);
-    SAY(m->note, "You have seen %d%% of the world.", world_map_seen(g));
+    if (!say_no_office(m, g)) SAY(m->note, "You have seen %d%% of the world.", world_map_seen(g));
     SAY(m->foot, "C:look  A:go there  B:close");
 }
 
@@ -438,7 +455,10 @@ void menu_talk(Menu *m, const Game *g, int other)
                 menu_add(m, TALK_ALLY, mine < 0 && theirs < 0 && friendly && !left, "Alliance\t%s", left ? "never again" : mine >= 0 ? "you have an ally" : theirs >= 0 ? "they have an ally" : friendly ? "they are willing" : "if they are friendly");
             }
         }
-        if (ties_allied(g, g->now, other)) menu_add(m, TALK_LEAVE, true, "End the alliance");
+        if (ties_allied(g, g->now, other)) {
+            menu_add(m, TALK_LEAVE, true, "End the alliance");
+            SAY(m->note, "Then a treaty bars war for %d turns.", TRUCE_TURNS);
+        }
         else if (left > 0) menu_add(m, TALK_WAR, false, "Declare war\tin %d turn%s", left, left == 1 ? "" : "s");
         else menu_add(m, TALK_WAR, true, "Declare war");
     }

@@ -4,7 +4,7 @@ A turn-based strategy game for the **Nintendo 64**, in the spirit of the first t
 Civilizations. Found cities, watch them spread over the land, and hold
 the land against up to three rivals who have plans of their own.
 
-![Turn 65: the red capital Frosthaven by the sea, joined to Snowden by a road, each city with what it is making and the turns left](docs/demo/shots/hero.png)
+![Turn 56: the red capital Duskhold on a river, joined by roads to three other cities, each with what it is making and the turns left](docs/demo/shots/hero.png)
 
 **[Read the manual](docs/manual/posterity-manual.pdf)**: 28 pages, from your first turns to every unit and wonder.
 
@@ -47,7 +47,9 @@ SummerCart64.
   for the first people to learn some of them.
 - **Rivals worth playing against.** Eight peoples with different temperaments scout,
   settle, gather armies, lay siege, make peace and land troops from the sea. Each picks a way
-  to win, builds what beats the armies it sees, and thinks a battle through before it attacks.
+  to win, builds what beats the armies it sees, and plays a siege through in its head before it
+  sets out. They win by playing well: even on Hard they get less than you would
+  from the same land.
   Each likes some peoples more than others: win them over with gifts, make an ally, pay off a
   threat or call its bluff. Stonekin bring many siege engines, Ashfolk ride in early, and the
   Duskmarch wait until they are strong, then come for the weakest. They go to war for a reason, say so
@@ -67,7 +69,7 @@ There are five ways to win:
 
 | Victory | How |
 |---|---|
-| Dominion | Hold enough of all the land: 58% of one land, 56% of continents or 52% of islands, and 40%, 42% and 40% when they are large. Keep it for 5 more turns |
+| Dominion | Hold enough of all the land: 62% of one land or of continents, 60% of islands, and 44%, 46% and 46% when they are large. Keep it for 5 more turns |
 | Conquest | Hold every people's first city, your own included |
 | Space race | Build a launch site and the three parts of a ship, then hold that city for the 10 turns it travels, while everyone comes to stop you |
 | Trade League | Learn Economics and keep trade offices open in half of all foreign cities for 10 turns. Caravans open them, and war shuts them |
@@ -75,9 +77,9 @@ There are five ways to win:
 
 | | |
 |---|---|
-| ![Four red towns, with their sizes and what they make](docs/demo/shots/rise.png) | ![Red and teal soldiers fight around Mossley](docs/demo/shots/war.png) |
+| ![Red cities grown together among fields, mines and castles, with their sizes and what they make](docs/demo/shots/rise.png) | ![A teal army gathers near the red border, and the news warns of cities without walls](docs/demo/shots/war.png) |
 | ![An island full of fields and houses, with surf along its shore](docs/demo/shots/sea.png) | ![The city screen, with units and buildings to make](docs/demo/shots/city.png) |
-| ![A great person in a long robe stands in Winterwell, under a yellow arrow](docs/demo/shots/great.png) | ![A stone fort guards the fields between red and blue towns](docs/demo/shots/fort.png) |
+| ![A great person in a long robe stands in Winterwell, under a yellow arrow](docs/demo/shots/great.png) | ![Two stone castles beside red Nightfall, facing teal soldiers](docs/demo/shots/fort.png) |
 | ![The title screen, with gold letters and a cartridge sticker](docs/demo/shots/title.png) | ![The setup screen, with the leader of the Duskmarch, what they are good at, and some of their units](docs/demo/shots/setup.png) |
 | ![The orders of a unit of warriors: a portrait, strength, health, experience, and what they can become](docs/demo/shots/soldier.png) | ![The orders of a caravan, and the cities it can trade with](docs/demo/shots/caravan.png) |
 

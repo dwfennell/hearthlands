@@ -92,7 +92,8 @@ void ai_look_at_lands(const Game *g)
 // tight: is it nearer to a city than a site should be?
 static int site_worth(const Game *g, int x, int y, bool *tight)
 {
-    static const int8_t WORTH[] = {[T_OCEAN] = 0, [T_COAST] = 2, [T_GRASS] = 2, [T_PLAINS] = 2, [T_FOREST] = 2, [T_HILLS] = 1, [T_MOUNTAIN] = 0};
+    // Workers can make farms almost anywhere, but only woods and hills make much: a city without them stays slow.
+    static const int8_t WORTH[] = {[T_OCEAN] = 0, [T_COAST] = 2, [T_GRASS] = 2, [T_PLAINS] = 2, [T_FOREST] = 3, [T_HILLS] = 3, [T_MOUNTAIN] = 0};
     if (!map_buildable(g, x, y) || !knows(g, ai.player, (Point){x, y}) || g->tiles[y][x].density) return -1;
     *tight = false;
     for (int i = 0; i < g->city_count; i++) {
@@ -110,6 +111,14 @@ static int site_worth(const Game *g, int x, int y, bool *tight)
         }
     total = total * 2 / 3 + (g->tiles[y][x].river ? 5 : 0);
     return total > 127 ? 127 : total;
+}
+
+// One more place where a city would fit, if it is not too near those found already.
+static void add_apart(Point *places, int *count, Point at, int spacing)
+{
+    if (*count == MAX_CITIES) return;
+    for (int i = 0; i < *count; i++) if (far(places[i], at) < spacing) return;
+    places[(*count)++] = at;
 }
 
 void ai_weigh_sites(const Game *g, int row)
@@ -135,9 +144,7 @@ void ai_weigh_sites(const Game *g, int row)
                 continue;
             }
             ai.sites++;
-            bool apart = ai.rooms < MAX_CITIES;
-            for (int i = 0; i < ai.rooms && apart; i++) apart = far(ai.room[i], (Point){x, y}) >= SITE_SPACING;
-            if (apart) ai.room[ai.rooms++] = (Point){x, y};
+            add_apart(ai.room, &ai.rooms, (Point){x, y}, SITE_SPACING);
             if (worth > ai.best_site) ai.best_site = worth;
         }
 }

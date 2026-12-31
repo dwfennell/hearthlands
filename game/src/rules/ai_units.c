@@ -6,11 +6,11 @@
 #include "city.h"
 #include "known.h"
 
-#define SITE_REACH 40               // moves that settlers would walk
+#define SITE_REACH 32               // moves that settlers would walk
 #define SITE_LOOK 5                 // and how many further they look each time
 #define TIGHT_MIN 16                // and how good such a place must be
 #define SEARCHERS 6                 // most soldiers of one player that look for an enemy
-#define FRONT_WAIT 5
+#define FRONT_WAIT 3
 
 static bool near_city(const Game *g, Point p, int range)
 {
@@ -202,7 +202,7 @@ static bool join_up(Game *g, int unit)
     return unit_join(g, unit);
 }
 
-#define MATES_REACH 8               // tiles an idle soldier walks to form a squad
+#define MATES_REACH 4               // tiles an idle soldier walks to form a squad
 
 // Idle soldiers of a kind gather around the first of them. True while this one is still on its way.
 static bool find_mates(Game *g, int unit)
@@ -224,7 +224,7 @@ static bool find_mates(Game *g, int unit)
 }
 
 #define RAID_LOOK 5                 // tiles from its middle
-#define RAID_RISK 40                // most enemy strength in reach of a place to raid
+#define RAID_RISK 26                // most enemy strength in reach of a place to raid
 // Riders sit down on the fields of a city that is too strong for now: nobody works there, and somebody may come out.
 static bool raid_fields(Game *g, int unit, bool *moved)
 {
@@ -248,6 +248,25 @@ static bool raid_fields(Game *g, int unit, bool *moved)
     return *moved || !field[g->units[unit].at.y][g->units[unit].at.x];
 }
 
+#define DOORS_REACH 8               // moves
+// Engines can empty a city, but somebody has to walk in before new soldiers come: whoever is near does,
+// even a guard whose own city is in no danger. They look once a turn, after the engines have shot.
+static bool go_in(Game *g, int unit)
+{
+    const Unit *u = &g->units[unit];
+    if (UNITS[u->type].range > 1 || ai.round != ROUND_MOVE || u->damage >= 5 || gentle(g)) return false;
+    if (ai.door_count < 0) {
+        Point open[MAX_CITIES];
+        ai.door_count = 0;
+        for (int i = 0; i < g->city_count; i++) {
+            Point c = g->cities[i].center;
+            if (at_war(g, ai.player, g->cities[i].owner) && sees(g, c) && unit_soldier_at(g, c) < 0) open[ai.door_count++] = c;
+        }
+        if (ai.door_count) path_field(g, ai.player, open, ai.door_count, DOORS_REACH, ai.doors);
+    }
+    return ai.door_count && ai.doors[u->at.y][u->at.x] != PATH_FAR && ai.doors[u->at.y][u->at.x] > PATH_MOVE && ai_walk(g, unit, ai.doors);
+}
+
 // Returns true while the unit may still do something this turn.
 bool ai_fight(Game *g, int unit)
 {
@@ -265,6 +284,7 @@ bool ai_fight(Game *g, int unit)
     if (u->damage >= 5 && !home) return ai_go_home(g, unit);
     if (u->damage >= 3 && home && !p->marching) return false;
 
+    if (go_in(g, unit)) return true;
     int post = ai.post[unit];
     if (post != NO_CITY) {
         static PathField field;

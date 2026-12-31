@@ -9,7 +9,7 @@
 #define PLACES 12                   // most battles in one turn
 #define TAKE_PRIZE 90               // for taking a city, and
 #define TAKE_PEOPLE 3               // for each of its people
-#define PLANE_RISKS 5               // damage; for more than this it joins no battle, unless the army is at the gate
+#define PLANE_RISKS 6               // damage; for more than this it joins no battle, unless the army is at the gate
 #define TRIES 1200                  // attacks worked out in one turn, and then everybody fights as they like
 
 static struct {

@@ -75,7 +75,7 @@ A turn asks by itself: what to study, idle cities, units, then *Next turn?* L ha
 1. **The turn**, out of {LAST_TURN}.
 2. **Your gold**, and how much comes in each turn.
 3. **What you are learning**, and how long it will take.
-4. **News** from the last turn.
+4. **News** from the last turn. Someone about to win sends more than that: a letter.
 5. **A city**, how many people live there, and what it makes in how many turns. A star marks a capital.
 6. **The land under the cursor**: what it is, what it gives and how well it protects.
 7. **What you can do now.** The buttons have the colors of the controller.
@@ -86,7 +86,7 @@ Choose **New game**. Left and right change a line, and START begins.
 
 - **Players** and **Rivals**: up to four in all.
 - **You lead**: the card shows their leader and what they are good at. See *Peoples*.
-- **Difficulty**: Gentle, Fair or Hard. Rivals earn less on Gentle and more on Hard. None will attack you before turn {GRACE0} on Gentle, {GRACE1} on Fair and {GRACE2} on Hard.
+- **Difficulty**: Gentle, Fair or Hard. Rivals get less than you would from the same land: least on Gentle, most on Hard. None will attack you before turn {GRACE0} on Gentle, {GRACE1} on Fair and {GRACE2} on Hard.
 - **World**: one land, two continents or islands, in the usual size or large.
 - **Map**: every number is a different world. Press A for a surprise.
 
@@ -356,7 +356,7 @@ Rivals fight for a reason, and the letter that declares the war says which: citi
 Learn Currency, make a caravan and choose a city.
 
 - **Trade** pays {TRADE_BASE} gold and {TRADE_STEP} more for each tile from home, up to {TRADE_FAR} tiles. Cities of other peoples pay {TRADE_ABROAD}% more, but only in peace.
-- **Trade offices** open with the first caravan to a foreign city. Each turn of peace, one pays you {OFFICE_GOLD} gold and the city's owner {OFFICE_HOST_GOLD}. From then on caravans bring only half there. Whoever takes the city shuts all its offices.
+- **Trade offices** open with the first caravan to a foreign city. Each turn of peace, one pays you {OFFICE_GOLD} gold and the city's owner {OFFICE_HOST_GOLD}. From then on caravans bring only half there. Whoever takes the city shuts all its offices. The **World** page names one that you have no office in yet.
 - **Ships** carry them once you know {PORT_TECH}: from any of your ports to any port of a people you have met, at once.
 - **Help a wonder**, and it adds {CARAVAN_COST} production to one that your city is building.
 
@@ -369,7 +369,7 @@ You are at peace with everyone you meet. For {TRUCE_TURNS} turns after that, or 
 **Rivals** in the menu tells who is stronger, how they feel and, from turn {AIM_SHOWS}, how each hopes to win. Press A to talk to one:
 
 - **Give a gift.** They like you more for a while, up to a point.
-- **Alliance.** Someone friendly may agree. They fight whoever attacks you, until you are about to win. One ally each, and never one you left before.
+- **Alliance.** Someone friendly may agree. They fight whoever attacks you, until you are about to win. One ally each, and never one you left. Leaving starts a treaty.
 - **Make peace.** Those tired of the war ask nothing. Others name a price, which falls as the war goes on.
 - **Ask to join a war.** They may, if you are strong together.
 - **Declare war.** On anyone, once the treaty has run out.

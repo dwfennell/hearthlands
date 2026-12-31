@@ -13,20 +13,22 @@
 #define SITE_MIN 26                 // a site worth a settler
 #define SITE_SPACING 7              // rivals leave their cities room to spread
 #define TIGHT_SPACING 5             // what settlers make do with when nothing roomier is left
-#define SHIP_ALARM 80              // how much more a rival wants to fight whoever has a launch site, or is about to win by land
+#define SHIP_ALARM 107             // how much more a rival wants to fight whoever has a launch site, or is about to win by land
 #define UNIT_STEPS 8                // most actions for one unit in one turn
 #define NEAR 4                      // tiles that count as gathered
 #define NO_UNIT -1
 #define RAID_UNTIL 110
-#define MARCH_LONG 14               // turns on the way before it looks for another target
+#define MARCH_LONG 12               // turns on the way before it looks for another target
 #define FIRST_WAVE 2                // times the target's defense: an army fit to take it from the sea
 #define FINDS 256                   // most villages, camps or forts to keep in mind
-#define CHARGE_NERVE 120
-#define PLANE_HURT 5                // worse than this, a plane stays home until it is mended
+#define CHARGE_NERVE 135
+#define PLANE_HURT 6                // worse than this, a plane stays home until it is mended
 
 static inline const Nature *nature_of(const Game *g, int player) { return &NATURE[g->players[player].nature % PEOPLES]; }
 static inline bool aims(const Game *g, int player, WinWay a) { return g->players[player].aim == a; }
 static inline bool habit(const Game *g, int player, Habit h) { return nature_of(g, player)->habit == h; }
+// On Gentle, rivals make war without the last of their cunning.
+static inline bool gentle(const Game *g) { return !g->difficulty; }
 static inline bool raids_early(const Game *g, int player) { return habit(g, player, RAIDS) && g->turn < RAID_UNTIL; }
 
 // Units move in rounds: those who shoot, so the others find the enemy hurt, and then the
@@ -77,8 +79,11 @@ typedef struct {
     bool muster;                            // it gets ready for a war over the sea
     int travelers;                          // soldiers who are not on guard, ashore or afloat
     int round;                      // of the units: see Round
+    PathField doors;                        // to enemy cities where no soldier stands
+    int door_count;                         // how many there are, or -1 while nobody has looked
     Point forts[MAX_CITIES];                // where workers should build one, or a castle
     int fort_count;
+    int chores;                             // tiles that are worth improving
     PathField *seeking;                     // the field being worked out, a piece at a time
     PathField gather, board, dock, pickup, landing, shore;      // see ai_plan_sea
 } Ai;
@@ -117,6 +122,10 @@ int ai_riches(const Game *g, int player);
 void ai_talk(Game *g);
 int ai_race_alarm(const Game *g, int other);               // 0, or how much they are to be stopped from winning
 
+// ai_ahead.c
+#define AHEAD 8                     // turns
+int ai_ahead(const Game *g, int city);
+
 // ai_plans.c
 bool ai_is_army(const Game *g, int unit);
 void ai_plan(Game *g);
@@ -132,6 +141,7 @@ bool ai_new_arms(Game *g, int unit);
 int ai_galleys_making(const Game *g, int player);
 bool ai_wants_tall(const Game *g, int city);
 void ai_run_city(Game *g, int city);
+void ai_buy(Game *g);
 
 // ai_land.c
 extern int16_t ai_foes[MAX_UNITS];

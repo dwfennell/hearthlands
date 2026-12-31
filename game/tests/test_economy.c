@@ -198,15 +198,15 @@ static void holding_the_land_wins(void)
     world();
     settle_at(0, 20, 20);
     settle_at(1, 40, 40);
-    g.land = 10;
     players_count_land(&g);
+    g.land = 100;
     // One turn after another, with a pause: the count goes on where it was.
     for (int turn = 0; turn <= DOMINION_TURNS; turn++) {
         CHECK_MSG(g.win_kind == WIN_NONE, "won on turn %d", turn);
-        g.players[0].land = 5;
+        g.players[0].land = players_dominion(&g) - 1;
         dominion_take_turn(&g);
         CHECK(!dominion_holds(&g, 0) && dominion_turns(&g, 0) == DOMINION_TURNS + 1 - turn);
-        g.players[0].land = 6;
+        g.players[0].land = players_dominion(&g);
         g.players[1].land = 1;
         dominion_take_turn(&g);
         players_check_win(&g);

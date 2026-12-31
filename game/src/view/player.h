@@ -71,6 +71,8 @@ typedef struct {
     int city, offer;            // the city or the player that a screen is about; offer: -1 if none
     bool demand;                // what they want is gold
     int talk;                   // whom SCREEN_TALK is with
+    uint8_t warned[MAX_PLAYERS];    // who has come close to winning: the Warnings this player has had
+    uint64_t alarmed;           // cities with an enemy near, as bits
     int war_from, war_why;      // a rival that has just declared war, or -1, and its WarCause
     int speaker;                // whose picture a letter shows, or -1
     Menu menu;
