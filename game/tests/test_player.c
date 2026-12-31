@@ -1241,8 +1241,73 @@ static void shot_down_planes_are_told(void)
     (void)bomber;
 }
 
+// Someone on the way answers on houses as on open land, or a city under siege keeps its own soldiers from the player.
+static void those_on_the_way_answer_in_town(void)
+{
+    airfield();
+    int soldier = unit_add(&g, U_WARRIOR, 0, (Point){20, 20});
+    g.units[soldier].moves = 1;
+    g.units[soldier].order = ORDER_GOTO;
+    g.units[soldier].goal = (Point){10, 20};
+    press((Input){.b = true});
+    for (int i = 0; i < g.unit_count; i++) if (i != soldier && g.units[i].owner == 0) g.units[i].moves = 0;
+    focus_set(&p.focus, (Point){20, 20});
+    CHECK_MSG(hint_has("A:select"), "%s", player_hint(&p, &g));
+    press((Input){.a = true});
+    CHECK(p.screen == SCREEN_MAP && p.selected == soldier && g.units[soldier].order == ORDER_GOTO);
+}
+
+static void go_to(int x, int y)
+{
+    press((Input){.a = true});
+    for (int i = 0; i < p.menu.count && strcmp(p.menu.lines[p.menu.at].text, "Go to..."); i++) press((Input){.dir = {0, 1}});
+    press((Input){.a = true});
+    focus_set(&p.focus, (Point){x, y});
+    press((Input){.a = true});
+}
+
+static bool told(const char *text) { return p.news_count && strstr(p.news[p.news_count - 1], text); }
+
+static void a_blocked_way_says_why(void)
+{
+    // The next tile is taken, then the mountains go all the way.
+    meadow();
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].seen = g.tiles[y][x].visible = 1;
+    for (int y = 0; y < MAP_SIZE; y++) if (y != 20) g.tiles[y][21].terrain = T_MOUNTAIN;
+    for (int y = 0; y < MAP_SIZE; y++) g.tiles[y][28].terrain = T_MOUNTAIN;
+    g.units[1].at = (Point){21, 20};
+    go_to(21, 20);
+    CHECK_MSG(g.units[0].at.x == 20 && told("Someone stands in the way"), "%s", p.news[0]);
+    go_to(35, 20);
+    CHECK_MSG(told("There is no way there"), "%s", p.news[0]);
+}
+
+static void a_long_way_through_closed_land_says_so(void)
+{
+    a_closed_border_says_so();
+    g.players[0].alive = g.players[0].human = true;
+    press((Input){.b = true});
+    if (p.selected != 0) press((Input){.a = true});
+    go_to(25, 20);
+    CHECK_MSG(told("Closed borders are in the way"), "%s", p.news[p.news_count - 1]);
+}
+
+static void a_letter_does_not_answer_for_the_scholars(void)
+{
+    standoff();
+    strcpy(p.learned, "Learned: Bronze");
+    g.players[1].offers |= 1;
+    press((Input){0});
+    CHECK(p.screen == SCREEN_LETTER);
+    press((Input){.b = true});
+    CHECK_MSG(p.screen == SCREEN_RESEARCH, "screen %d", p.screen);
+    press((Input){.b = true});
+    CHECK(p.screen == SCREEN_MAP);
+}
+
 int main(void)
 {
+    RUN(those_on_the_way_answer_in_town); RUN(a_blocked_way_says_why); RUN(a_long_way_through_closed_land_says_so); RUN(a_letter_does_not_answer_for_the_scholars);
     RUN(a_plane_points_anywhere_near); RUN(held_units_can_be_called); RUN(shot_down_planes_are_told);
     RUN(orders_fit_their_panel); RUN(upgrades_say_what_they_need); RUN(ranks_are_told);
     RUN(the_menu_is_a_book); RUN(the_world_has_a_page); RUN(the_tree_goes_back_to_the_book);

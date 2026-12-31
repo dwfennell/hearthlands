@@ -194,6 +194,12 @@ static void open_city(Player *p, const Game *g, int city)
     menu_move(&p->menu, row);
 }
 
+// Whether A picks this one up before it opens the city. Someone on the way too: they may be needed here.
+static bool answers_first(const Game *g, int unit)
+{
+    return unit >= 0 && g->units[unit].moves && (g->units[unit].order == ORDER_NONE || g->units[unit].order == ORDER_GOTO);
+}
+
 static int units_waiting(const Game *g)
 {
     int first = unit_next_waiting(g, -1), count = 0;
@@ -779,7 +785,7 @@ static void back(Player *p, Game *g)
         g->players[p->offer].patience = PATIENCE_TURNS;
     }
     p->offer = -1;
-    p->learned[0] = 0;
+    if (p->screen == SCREEN_RESEARCH) p->learned[0] = 0;        // it may still wait behind a letter
     if (p->screen == SCREEN_RESEARCH && p->from_book) open_screen(p, SCREEN_GAME);
     else if (p->screen == SCREEN_TALK) {                // back to the same line of the list
         open_screen(p, SCREEN_RIVALS);
@@ -892,6 +898,25 @@ static bool update_screen(Player *p, Game *g, Input in, float dt)
     return false;
 }
 
+// What keeps them from setting out: someone they can see on the next tile, a border, or the land itself.
+static const char *why_not_there(const Game *g, int unit, Point goal)
+{
+    static PathField field;
+    const Unit *u = &g->units[unit];
+    path_for(g, unit, &goal, 1, 200, field);
+    if (field[u->at.y][u->at.x] == PATH_FAR) {
+        path_trade(g, u->owner, &goal, 1, 200, field);
+        return !unit_is_boat(u->type) && field[u->at.y][u->at.x] != PATH_FAR ? "Closed borders are in the way." : "There is no way there.";
+    }
+    for (int y = u->at.y - 1; y <= u->at.y + 1; y++)
+        for (int x = u->at.x - 1; x <= u->at.x + 1; x++) {
+            Point to = {x, y};
+            if (!map_inside(x, y) || field[y][x] >= field[u->at.y][u->at.x] || !unit_step_cost(g, unit, to)) continue;
+            if (unit_at(g, to) >= 0 && g->tiles[y][x].visible >> g->now & 1) return "Someone stands in the way.";
+        }
+    return "There is no way there.";
+}
+
 static bool update_goto(Player *p, Game *g, Input in, float dt)
 {
     Point step = screen_to_map(stepper_update(&p->stepper, in.dir, dt));
@@ -900,7 +925,7 @@ static bool update_goto(Player *p, Game *g, Input in, float dt)
         unit_go(g, p->selected, p->focus.cursor);
         const Unit *u = &g->units[p->selected];
         bool there = u->at.x == p->focus.cursor.x && u->at.y == p->focus.cursor.y;
-        if (u->order != ORDER_GOTO && !there) tell(p, "There is no way there.");
+        if (u->order != ORDER_GOTO && !there) tell(p, "%s", why_not_there(g, p->selected, p->focus.cursor));
         after_order(p, g);
     }
     else if (in.b) { p->screen = SCREEN_MAP; focus_move(&p->focus, g->units[p->selected].at); }
@@ -917,8 +942,7 @@ static void press_a(Player *p, Game *g)
         return;
     }
     int unit = my_unit_at(g, p->focus.cursor), city = my_city_at(g, p->focus.cursor);
-    bool waiting = unit >= 0 && g->units[unit].moves && g->units[unit].order == ORDER_NONE;
-    if (city >= 0 && !waiting) open_city(p, g, city);
+    if (city >= 0 && !answers_first(g, unit)) open_city(p, g, city);
     else if (unit >= 0) select_unit(p, g, unit);
 }
 
@@ -1148,7 +1172,7 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_SHIP_LOST && !mine) tell(p, "%s ship is lost!", known ? who : "A stranger's");
                 if (e->kind == EVENT_GOVERNMENT && mine) tell(p, "Your people are a %s now.", GOVERNMENT[e->what].name);
                 for (int i = 0; i < GOVERNMENTS && e->kind == EVENT_TECH && mine; i++)
-                    if (GOVERNMENT[i].tech == e->what) tell(p, "You can now be a %s: see the menu", GOVERNMENT[i].name);
+                    if (GOVERNMENT[i].tech == e->what) tell(p, "You can now choose %s: see the menu", GOVERNMENT[i].name);
                 if (e->kind == EVENT_FIRST && mine) tell_first(p, e->what);
                 for (int good = GOOD_LATE; good < GOODS && e->kind == EVENT_TECH && mine; good++)
                     if (good_tech(good) == e->what) tell(p, "You can now see %s in the land.", good_name(good));
@@ -1251,8 +1275,7 @@ const char *player_hint(const Player *p, const Game *g)
         else does = settler ? "Can't settle here  " : "A:orders  ";
     } else {
         int unit = my_unit_at(g, p->focus.cursor);
-        bool waiting = unit >= 0 && g->units[unit].moves && g->units[unit].order == ORDER_NONE;
-        if (waiting) does = g->units[unit].type == U_SETTLER ? "A:move settler  " : "A:select  ";
+        if (answers_first(g, unit)) does = g->units[unit].type == U_SETTLER ? "A:move settler  " : "A:select  ";
         else if (my_city_at(g, p->focus.cursor) >= 0) {             // the cursor may only have stayed here
             SAY(hint, "%s  A:city", next);
             return hint;

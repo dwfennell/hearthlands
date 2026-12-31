@@ -249,8 +249,23 @@ static void the_screens_tell(void)
     CHECK_MSG(strstr(p.menu.info[0], "No city"), "%s", p.menu.info[0]);
 }
 
+// However many pay in gold, the wonder at home stays on the list.
+static void a_wonder_is_never_crowded_out(void)
+{
+    trade_world();
+    for (int i = 0; i < MENU_TRIPS + 1; i++) settle_at(1, 20 + 5 * i, 28);
+    int u = caravan(30, 24);
+    city_set_item(&g, home, ITEM_WONDER(W_WALL));
+    CHECK(caravan_help(&g, u, home) > 0);
+    Trip trips[MENU_TRIPS];
+    int count = caravan_trips(&g, u, trips, MENU_TRIPS), helps = 0;
+    for (int i = 0; i < count; i++) helps += trips[i].help && trips[i].city == home;
+    CHECK_MSG(count == MENU_TRIPS && helps == 1, "%d trips, %d help", count, helps);
+}
+
 int main(void)
 {
+    RUN(a_wonder_is_never_crowded_out);
     RUN(cities_make_them); RUN(further_pays_more); RUN(nobody_trades_in_a_war); RUN(it_walks_there_and_trades); RUN(roads_make_it_quicker);
     RUN(people_send_theirs_over_the_turns); RUN(war_on_the_way_stops_it); RUN(all_of_it_goes_into_a_wonder); RUN(even_its_own_city_can_use_it);
     RUN(a_finished_wonder_leaves_it_waiting); RUN(only_reachable_places_are_offered); RUN(a_captured_one_still_has_its_goods); RUN(they_cost_no_upkeep);
