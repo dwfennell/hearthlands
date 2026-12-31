@@ -43,9 +43,23 @@ static void somebody_walks_into_an_open_city(void)
     CHECK(g.cities[foe].owner == 1);
 }
 
+// Of two cities that are alike, it goes on with the one where its army stands, though the other is a little nearer home.
+static void an_army_finishes_what_is_before_it(void)
+{
+    world();
+    settle_at(1, 20, 20);
+    settle_at(0, 42, 42);                   // their capital, which would count for more
+    int near = settle_at(0, 20, 30), before = settle_at(0, 32, 20);
+    for (int i = 0; i < 5; i++) put(U_SWORDSMAN, 1, 29, 18 + i);
+    unit_reveal(&g, 1, g.cities[near].center, 2);
+    one_turn(g.cities[before].center);
+    CHECK_MSG(g.cities[before].owner == 1 || g.players[1].target_city == before, "it wants %d", g.players[1].target_city);
+}
+
 int main(void)
 {
     RUN(quiet_cities_send_their_guards);
     RUN(somebody_walks_into_an_open_city);
+    RUN(an_army_finishes_what_is_before_it);
     return FINISH();
 }

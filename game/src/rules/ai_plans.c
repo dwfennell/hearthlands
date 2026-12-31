@@ -10,6 +10,16 @@
 #define OVERRUN 4                   // times a city's defense near it, and the army stays home
 #define CAPITAL_PRIZE 14            // how much more a capital is worth attacking
 
+#define AT_IT 20                    // how much more a city is worth attacking where most of the army is already,
+#define AT_IT_REACH 5
+#define AT_IT_FULL 3                // that is, so many times its defense
+static int army_at(const Game *g, int city)
+{
+    int near = 0, full = (center_defense(g, city) + 1) * AT_IT_FULL;
+    for (int i = 0; i < g->unit_count; i++) if (ai_is_army(g, i) && far(g->units[i].at, g->cities[city].center) <= AT_IT_REACH) near += UNITS[g->units[i].type].attack * unit_men(&g->units[i]);
+    return near > full ? AT_IT : near * AT_IT / full;
+}
+
 // The enemy city that is worth the most for the least trouble.
 static int choose_target(const Game *g)
 {
@@ -25,7 +35,7 @@ static int choose_target(const Game *g)
             if (mine(g, j) && far(g->cities[j].center, c->center) < gap) gap = far(g->cities[j].center, c->center);
         if (by_sea) gap = gap / 2 + 6;
         int score = c->population + 10 - gap * 3 - center_defense(g, i) * 2 + (i == g->players[ai.player].target_city ? 12 : 0)
-                    + (ai_is_capital(g, i) ? aims(g, ai.player, WAY_CONQUEST) ? CAPITAL_PRIZE * 2 : CAPITAL_PRIZE : 0) + (aims(g, ai.player, WAY_LAND) ? c->tiles / 4 : 0) + (city_has(c, B_LAUNCH) ? SHIP_ALARM : 0);
+                    + (ai_is_capital(g, i) ? aims(g, ai.player, WAY_CONQUEST) ? CAPITAL_PRIZE * 2 : CAPITAL_PRIZE : 0) + (aims(g, ai.player, WAY_LAND) ? c->tiles / 4 : 0) + (city_has(c, B_LAUNCH) ? SHIP_ALARM : 0) + army_at(g, i);
         if (i == g->players[ai.player].target_city && g->players[ai.player].marching > MARCH_LONG) score -= 40;       // try another
         if (score > best_score) { best_score = score; best = i; }
     }
