@@ -27,7 +27,7 @@ In Posterity you lead one people from their first huts to the age of flight. You
 Five ways to win. Rivals can win too.
 
 ## Dominion
-Hold enough of all the land: {DOM_LAND}% of one land and {DOM_CONTINENTS}% of continents, or {DOM_LAND_LARGE}% and {DOM_CONTINENTS_LARGE}% of large ones. Among islands it is {DOM_ISLANDS}%, or {DOM_ISLANDS_LARGE}% when they are large. Houses and worked land count. Hold it for {DOMINION_TURNS} turns in all, and you win. Others worry before that.
+Hold enough of all the land: {DOM_LAND}% of one land and {DOM_CONTINENTS}% of continents, or {DOM_LAND_LARGE}% and {DOM_CONTINENTS_LARGE}% of large ones. Among islands it is {DOM_ISLANDS}%, or {DOM_ISLANDS_LARGE}% when they are large. Houses and worked land count. Hold it for {DOMINION_TURNS} more turns in all, and you win. Others worry before that.
 
 ## Conquest
 Hold every capital, your own included: the first city of each people, with a star by its name.
@@ -206,7 +206,7 @@ Trade becomes gold and science. Press L and change *Trade* to choose how much be
 ## What costs gold
 
 - Some buildings, each turn.
-- Soldiers, scouts and boats: 1 gold a turn for each one past {FREE_UNITS} for each city you have.
+- Soldiers, scouts, boats and planes: 1 gold a turn for each one past {FREE_UNITS} for each city you have.
 
 When the gold runs out, your cheapest soldiers leave. With none left, a building is sold.
 

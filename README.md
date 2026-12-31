@@ -23,6 +23,7 @@ SummerCart64.
 - **Squads.** Three soldiers of a kind can join and fight as one, which keeps late armies off the map.
 - **Planes and modern ships.** Fighters and bombers fly from cities and carriers, strike and come home.
   Fighters, flak guns and warships shoot back. Destroyers, transports and battleships take over the sea.
+  From frigates on, warships shell towns and soldiers on the shore.
 - **Cities for the modern age.** Power plants run on coal or oil, hospitals help cities grow and heal
   soldiers, and stock exchanges and research labs crown what banks and universities began.
 - **Borders** you can see. Once a people knows Feudalism, its land is closed to all but friends, allies
@@ -66,7 +67,7 @@ There are five ways to win:
 
 | Victory | How |
 |---|---|
-| Dominion | Hold enough of all the land: 58% of one land, 56% of continents or 52% of islands, and 40%, 40% and 37% when they are large. Keep it for 5 turns |
+| Dominion | Hold enough of all the land: 58% of one land, 56% of continents or 52% of islands, and 40%, 42% and 40% when they are large. Keep it for 5 more turns |
 | Conquest | Hold every people's first city, your own included |
 | Space race | Build a launch site and the three parts of a ship, then hold that city for the 10 turns it travels, while everyone comes to stop you |
 | Trade League | Learn Economics and keep trade offices open in half of all foreign cities for 10 turns. Caravans open them, and war shuts them |
