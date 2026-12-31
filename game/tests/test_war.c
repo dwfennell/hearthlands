@@ -93,6 +93,16 @@ static void the_look_ahead_makes_sense(void)
     // Nobody sees those.
     for (int y = 0; y < map_size; y++) for (int x = 32; x < map_size; x++) g.tiles[y][x].visible = 0;
     CHECK(ai_ahead(&g, foe) == alone);
+    // Nor what has become of a city out of sight.
+    foe = army_before(28, U_WARRIOR);
+    for (int i = 0; i < g.unit_count; i++) if (g.units[i].type == U_SWORDSMAN) g.units[i].type = U_WARRIOR;
+    g.cities[foe].buildings |= 1ull << B_WALLS;
+    Point c = g.cities[foe].center;
+    g.tiles[c.y][c.x].visible = 0;
+    int whole = ai_ahead(&g, foe);
+    g.cities[foe].damage = HEALTH - 1;
+    int hurt = ai_ahead(&g, foe);
+    CHECK_MSG(hurt == whole, "%d, and %d when it is damaged", whole, hurt);
 }
 
 // Soldiers who are nearer the city than the place where they gather go at once, when it would fall to them.

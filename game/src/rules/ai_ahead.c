@@ -50,8 +50,8 @@ int ai_ahead(const Game *g, int city)
     static Man ours[OURS], foes[THEIRS];
     const City *c = &g->cities[city];
     Point at = c->center;
-    int here = region_at(at), count = 0, foe_count = 0, town_hurt = c->damage * 10;
     bool seen = sees(g, at);
+    int here = region_at(at), count = 0, foe_count = 0, town_hurt = seen ? c->damage * 10 : 0;
     int inside = seen ? unit_soldier_at(g, at) : -1, holder = -1;
     if (inside >= 0) {
         const Unit *u = &g->units[inside];
