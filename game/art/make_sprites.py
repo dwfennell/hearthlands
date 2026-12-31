@@ -116,6 +116,10 @@ FOG_EDGE = [(0.10, "FOG"), (0.26, lambda x, y: "FOG" if (x + y) % 2 == 0 else No
 BORDER = [(0.045, None), (0.115, "TEAM0"), (0.165, lambda x, y: "TEAM0_DK" if (x + y) % 2 == 0 else None)]
 
 
+# Around the land a city works, only where it ends: a line around every tile was a net over the picture.
+WORKED = [(0.085, "SNOW"), (0.15, "INK")]
+
+
 # Which way each river or road bit runs: +x, -x, +y, -y. Must match map_view.c.
 SIDES = [(1, 0.5), (0, 0.5), (0.5, 1), (0.5, 0)]
 
@@ -218,13 +222,13 @@ def shade(odd):
 
 
 def plus():
-    """Land where a city's next houses could go."""
+    """Land where a city's next houses could go. At the back of the tile, clear of the dots for what it brings in."""
     img = Image.new("RGBA", (32, 16), CLEAR)
     d = ImageDraw.Draw(img)
-    d.rectangle([13, 6, 19, 8], fill=PAL["INK"])
-    d.rectangle([15, 4, 17, 10], fill=PAL["INK"])
-    d.line([(14, 7), (18, 7)], fill=PAL["MARK"])
-    d.line([(16, 5), (16, 9)], fill=PAL["MARK"])
+    d.rectangle([13, 2, 19, 4], fill=PAL["INK"])
+    d.rectangle([15, 0, 17, 6], fill=PAL["INK"])
+    d.line([(14, 3), (18, 3)], fill=PAL["MARK"])
+    d.line([(16, 1), (16, 5)], fill=PAL["MARK"])
     return img
 
 
@@ -232,12 +236,10 @@ def rise():
     """A house that can go taller: an arrow up."""
     img = Image.new("RGBA", (32, 16), CLEAR)
     d = ImageDraw.Draw(img)
-    d.polygon([(16, 1), (11, 6), (11, 8), (14, 8), (14, 12), (18, 12), (18, 8), (21, 8), (21, 6)], fill=PAL["INK"])
+    d.polygon([(16, 1), (11, 6), (11, 7), (14, 7), (14, 10), (18, 10), (18, 7), (21, 7), (21, 6)], fill=PAL["INK"])
     for i in range(4):
-        d.line([(16 - i, 3 + i), (16 + i, 3 + i)], fill=PAL["MARK"])
-    d.line([(16, 7), (16, 10)], fill=PAL["MARK"], width=1)
-    d.line([(15, 7), (15, 10)], fill=PAL["MARK"], width=1)
-    d.line([(17, 7), (17, 10)], fill=PAL["MARK"], width=1)
+        d.line([(16 - i, 2 + i), (16 + i, 2 + i)], fill=PAL["MARK"])
+    d.rectangle([15, 6, 17, 9], fill=PAL["MARK"])
     return img
 
 
@@ -1815,6 +1817,7 @@ def main():
         sprites[f"road{mask}"] = ground(path(mask, ROAD))
         sprites[f"rail{mask}"] = ground(tracks(mask))
         if mask:
+            sprites[f"worked{mask}"] = ground(edge(mask, WORKED))
             sprites[f"shore{mask}"] = ground(edge(mask, SHORE, 0.10, 5))
             sprites[f"border{mask}"] = ground(edge(mask, BORDER))
             sprites[f"fog_edge{mask}"] = ground(edge(mask, FOG_EDGE, 0.12, 9))
