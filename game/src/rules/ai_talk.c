@@ -108,7 +108,10 @@ bool ai_within_walking(const Game *g, int other)
     return false;
 }
 
-#define SEA_REACH 36
+// How far it goes for a war, in tiles: further for the greedy, and over the sea.
+#define WAR_REACH (map_size * 3 / 8)
+#define GREED_REACH (map_size * 5 / 8)
+#define SEA_REACH (map_size * 3 / 4)
 // Gold with nothing left to buy tempts a ruler to raise an army: 0 to 40.
 #define RICH_FROM 250
 int ai_riches(const Game *g, int player)
@@ -161,7 +164,7 @@ static int wish_for_war(const Game *g, int other, WarCause *why)
     bool by_sea = !ai_within_walking(g, other), shut = offices_to_shut(g, me, other);
     if (shut) gap = 0;
     if (by_sea && !shut && !ai_can_sail(g)) return NO_WAR;
-    if (gap > (by_sea ? SEA_REACH : greed ? 30 : 18)) return NO_WAR;
+    if (gap > (by_sea ? SEA_REACH : greed ? GREED_REACH : WAR_REACH)) return NO_WAR;
     if (by_sea) gap = gap / 2;                      // ships are quick
     int ratio = mine_now * 100 / theirs;
     if (ratio > 250) ratio = 250;
@@ -287,7 +290,7 @@ static void compare_armies(const Game *g)
     int me = ai.player, mine_now = player_strength(g, me);
     ai.outarmed = false;
     for (int o = 0; o < g->player_count; o++)
-        if (o != me && g->players[o].alive && g->players[me].relation[o] != UNMET && gap_between(g, me, o, NULL) <= 18)
+        if (o != me && g->players[o].alive && g->players[me].relation[o] != UNMET && gap_between(g, me, o, NULL) <= WAR_REACH)
             ai.outarmed |= mine_now * 100 < player_strength(g, o) * KEEP_UP_FROM;
 }
 

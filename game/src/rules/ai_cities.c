@@ -15,8 +15,7 @@
 #define WAIT_ARMY 6                // how much more it wants soldiers in peace
 #define SETTLERS 4                  // under way at once, at the least, where there is land for them
 #define HOLD_WALLS 20
-#define FEW_CITIES 6                // enough for the builders, and more on a large map
-#define FEW_CITIES_LARGE 10
+#define FEW_CITIES (map_size * map_size / 384)      // enough for the builders: 6 on a map of the usual size
 #define GUNS 45                     // percent of its soldiers that shoot
 #define GUNS_BUILDS 57              // the builders bring more engines to a siege
 #define GUNS_RAIDS 20               // and the raiders would rather ride
@@ -330,6 +329,13 @@ static int wonder_worth(const Game *g, int city, int wonder)
 #define FLEET_LEAST 2               // for a war, and enough for all soldiers who may leave
 #define FLEET_MOST 4                // and one more for each two cities
 #define ESCORTS 50                  // warships for each hundred galleys, and one more
+// Is there somebody that it has yet to meet?
+static bool strangers_left(const Game *g)
+{
+    for (int o = 0; o < g->player_count; o++) if (o != ai.player && g->players[o].alive && g->players[ai.player].relation[o] == UNMET) return true;
+    return false;
+}
+
 // How many galleys it could use now.
 static int galleys_wanted(const Game *g, const Player_State *p, int cities)
 {
@@ -339,7 +345,7 @@ static int galleys_wanted(const Game *g, const Player_State *p, int cities)
         int boats = FLEET_LEAST + ai.travelers / best, most = cities / 2 + FLEET_MOST;
         return boats > most ? most : boats;
     }
-    return ai.far_sites || (g->world != WORLD_LAND && g->turn < 120);          // to settle, or to find someone
+    return ai.far_sites || (g->world != WORLD_LAND && strangers_left(g));         // to settle, or to find someone
 }
 
 #define CARAVAN_HELP 41             // against the scores in ai_pick_item, when there is a wonder to help with
@@ -420,12 +426,12 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
             OFFER(ITEM_UNIT(U_DESTROYER), 86 + urge);
             OFFER(ITEM_UNIT(U_BATTLESHIP), 88 + urge);
         }
-        bool few = (habit(g, c->owner, BUILDS) || habit(g, c->owner, GROWS)) && cities >= (map_size > MAP_SIZE ? FEW_CITIES_LARGE : FEW_CITIES), room = ai.sites || (ai.far_sites && galleys);
+        bool few = (habit(g, c->owner, BUILDS) || habit(g, c->owner, GROWS)) && cities >= FEW_CITIES, room = ai.sites || (ai.far_sites && galleys);
         int fit = ai.rooms + (ai.far_sites && galleys ? SETTLERS : 0), most = SETTLERS + (ai.sites && g->world != WORLD_ISLANDS ? cities / 3 : 0);
         room = room && !few;
         if (room && settlers < (fit < most ? fit : most) && c->population >= SETTLER_CITY_MIN - 1 && !danger && !ai.worry[city] && !ai_forgets(g, c->owner, SLIP_SETTLE, city))
             OFFER(ITEM_UNIT(U_SETTLER), 78 + n->expand * 2 + (p->aim == WAY_LAND ? 8 : 0) + (cities < 3 ? 15 : 0));
-        if (g->turn < 40 && !have.of[U_SCOUT]) OFFER(ITEM_UNIT(U_SCOUT), 45);
+        if (strangers_left(g) && !have.of[U_SCOUT]) OFFER(ITEM_UNIT(U_SCOUT), 45);
         if (!ai.guards[city]) OFFER(best_soldier(g, city, false, false), danger ? 140 : can_afford(g, c->owner) ? 70 : 20);
         else if (danger && ai.guards[city] < 3) OFFER(best_soldier(g, city, false, false), 105);
         else if ((ai.worry[city] || city_has(c, B_LAUNCH)) && ai.guards[city] < 3) OFFER(best_soldier(g, city, false, false), 92);
