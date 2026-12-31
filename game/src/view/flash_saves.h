@@ -1,6 +1,6 @@
 // Puts the save slots (view/slots.h) in NOR flash instead of SRAM. No N64 calls here.
 //
-// Each of the six copies gets its own two 4 KB sectors, so replacing one never touches
+// Each of the four areas gets its own two 4 KB sectors, so replacing one never touches
 // another. Nothing uses this yet: it waits for a cartridge with flash and a driver for it.
 // slots_write sends the packed game first and its header last: the first erases
 // the copy, the second makes it count. A cut anywhere between leaves the other copy.
@@ -13,7 +13,7 @@
 #define FLASH_SECTOR 4096
 #define FLASH_PAGE 256
 #define FLASH_COPY (2 * FLASH_SECTOR)
-#define FLASH_SAVES_BYTES (SLOTS * SLOT_COPIES * FLASH_COPY)     // 48 KB
+#define FLASH_SAVES_BYTES (SLOT_AREAS * FLASH_COPY)     // 32 KB
 
 // Offsets are from the start of the save area. The driver must refuse any outside it.
 typedef struct {

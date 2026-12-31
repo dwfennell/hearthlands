@@ -182,19 +182,84 @@ static void a_game_that_does_not_fit_keeps_the_last_save(void)
     CHECK(slots_read(&slots, 0, &copy) && copy.turn == g.turn);
 }
 
-// Whole games on both worlds must fit with plenty to spare.
+// Whole games must fit on every world, large ones too, with some to spare.
 static void long_games_fit(void)
 {
-    for (int map = 1; map <= 6; map++) {
+    for (int kind = 0; kind < WORLDS * 2; kind++) {
         empty();
-        game_setup_world(&g, map * 37, 4, map % 3, map & 1);
+        unsigned most = 0;
+        GameSetup setup = {.seed = 37 + kind, .players = 4, .difficulty = 1, .world = kind % WORLDS, .people = {ANYONE, ANYONE, ANYONE, ANYONE}, .humans = 1, .size = kind < WORLDS ? 0 : MAP_LARGE};
+        game_setup_with(&g, &setup);
         g.players[0].human = 0;
         while (g.win_kind == WIN_NONE && g.turn < 200) {
             game_end_turn(&g);
-            if (g.turn % 10 == 0) CHECK(slots_write(&slots, 0, &g));
+            if (g.turn % 5 || g.turn < 60) continue;
+            CHECK_MSG(slots_write(&slots, 0, &g), "world %d size %d turn %d", g.world, g.size, g.turn);
+            for (int i = 0; i < (int)(sizeof slots.copies / sizeof *slots.copies); i++) if (slots.copies[i].bytes > most) most = slots.copies[i].bytes;
         }
-        for (int i = 0; i < SLOTS * SLOT_COPIES; i++) CHECK_MSG(slots.copies[i].bytes < 4096, "%u bytes", (unsigned)slots.copies[i].bytes);
+        CHECK_MSG(most < 7200, "%u bytes", most);
     }
+}
+
+// Puts what a slot holds where it lay when each slot had two blocks of its own.
+static void put_in_block(const Game *game, int block, int order)
+{
+    static uint8_t keep[SAVE_SPACE], payload[SLOT_BLOCK];
+    memcpy(keep, memory, sizeof keep);
+    empty();
+    CHECK(slots_write(&slots, 0, game));
+    SlotHeader h = {0};
+    for (int i = 0; i < SLOT_AREAS; i++) if (slots.copies[i].order) { h = slots.copies[i]; memcpy(payload, memory + i * SLOT_BLOCK + sizeof h, h.bytes); }
+    CHECK_MSG(h.bytes > 0 && h.bytes <= 5456 - sizeof h, "%u bytes", (unsigned)h.bytes);
+    h.version = 1, h.order = order, h.slot = 0, h.sum = 0;
+    uint32_t sum = 2166136261u;
+    for (size_t i = 0; i < sizeof h; i++) sum = (sum ^ ((uint8_t *)&h)[i]) * 16777619u;
+    for (size_t i = 0; i < h.bytes; i++) sum = (sum ^ payload[i]) * 16777619u;
+    h.sum = sum;
+    memcpy(memory, keep, sizeof memory);
+    memcpy(memory + block * 5456, &h, sizeof h);
+    memcpy(memory + block * 5456 + sizeof h, payload, h.bytes);
+}
+
+// Wherever each slot's last save lay, and whenever the power goes, its last turn is there afterwards.
+static void old_blocks_are_moved_without_loss(void)
+{
+    static const uint8_t BLOCKS[SLOTS][2] = {{5, 0}, {1, 3}, {2, 4}};
+    static Game last[SLOTS], older[SLOTS];
+    static uint8_t start[SAVE_SPACE];
+    for (int s = 0; s < SLOTS; s++) {                   // big games, that fill most of a block
+        GameSetup setup = {.seed = 3 + s, .players = 4, .difficulty = 1, .world = WORLD_LAND, .people = {ANYONE, ANYONE, ANYONE, ANYONE}, .humans = 1, .size = MAP_LARGE};
+        game_setup_with(&g, &setup);
+        g.players[0].human = 0;
+        while (g.turn < 80 && !g.win_kind) game_end_turn(&g);
+        older[s] = g;
+        game_end_turn(&g);
+        last[s] = g;
+    }
+    int lost = 0, moved = 0;
+    for (int way = 0; way < 16; way++) {                // the last three bits: which block; the first: is there an older save
+        memset(memory, 0, sizeof memory);
+        for (int s = 0; s < SLOTS; s++) {
+            int which = way >> s & 1;
+            put_in_block(&last[s], BLOCKS[s][which], 10 + s);
+            if (way & 8) put_in_block(&older[s], BLOCKS[s][!which], 3 + s);
+        }
+        memcpy(start, memory, sizeof start);
+        for (int cut = 0; cut < 16500; cut += 211) {
+            memcpy(memory, start, sizeof start);
+            power = cut;
+            slots_open(&slots, MEMORY, &scratch);
+            switch_on();
+            for (int s = 0; s < SLOTS; s++) {
+                bool there = slots_read(&slots, s, &copy) && copy.turn == last[s].turn && copy.seed == last[s].seed;
+                there ? moved++ : lost++;
+            }
+        }
+        for (int s = 0; s < SLOTS; s++) CHECK(slots_delete(&slots, s));
+        switch_on();
+        CHECK(slots_newest(&slots) == -1);              // and none comes back
+    }
+    CHECK_MSG(!lost && moved > 1000, "%d lost, %d there", lost, moved);
 }
 
 // A struct that has grown at its end still opens what was saved before.
@@ -295,7 +360,7 @@ static void deleting_cut_short_does_no_harm(void)
         if (again) { game_end_turn(&g); CHECK(slots_write(&slots, 0, &g)); }
         int kept = 0, gone = 0;
         memcpy(start, memory, sizeof start);
-        for (int cut = 0; cut <= 2 * (int)sizeof(SlotHeader); cut++) {
+        for (int cut = 0; cut <= SLOT_AREAS * (int)sizeof(SlotHeader); cut++) {
             memcpy(memory, start, sizeof start);
             switch_on();
             power = cut;
@@ -320,6 +385,6 @@ int main(void)
     RUN(saves_from_before_governments_open); RUN(governments_and_late_wonders_are_kept);
     RUN(records_can_grow); RUN(a_loaded_game_goes_on_the_same); RUN(settings_are_kept_beside_the_games); RUN(slots_are_apart); RUN(a_save_cut_short_does_no_harm);
     RUN(a_game_from_before_slots_becomes_the_first); RUN(damaged_saves_are_refused);
-    RUN(a_game_that_does_not_fit_keeps_the_last_save); RUN(long_games_fit);
+    RUN(a_game_that_does_not_fit_keeps_the_last_save); RUN(long_games_fit); RUN(old_blocks_are_moved_without_loss);
     return FINISH();
 }

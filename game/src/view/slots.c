@@ -11,22 +11,24 @@
 #define SLOT_MAGIC 0x48534C54
 #define PARTS 5
 #define ROOM (SLOT_BLOCK - sizeof(SlotHeader))
-#define COUNT(list) (int)(sizeof (list) / sizeof *(list))
 
-_Static_assert(SLOTS * SLOT_COPIES * SLOT_BLOCK <= SAVE_SPACE, "the slots do not fit in the save memory");
+_Static_assert(SLOT_AREAS * SLOT_BLOCK <= SAVE_SPACE, "the slots do not fit in the save memory");
 _Static_assert(sizeof(SlotHeader) == 32 && sizeof(SlotHeader) % 16 == 0, "copies must start on even addresses");
 _Static_assert(sizeof(Player_State) == 64, "games saved on cartridges could not be opened any more");
 _Static_assert(sizeof(Player_State) <= PACK_RECORD && sizeof(City) <= PACK_RECORD && sizeof(Tile) <= PACK_RECORD
                && sizeof(Unit) <= PACK_RECORD && offsetof(Game, players) <= PACK_RECORD, "a record is too big to pack");
 
-// Where each copy goes. The first slot starts past the end of an old save, so
-// that one can be moved here without ever being the only half-written copy.
-static const uint8_t PLACE[SLOTS * SLOT_COPIES] = {5, 0, 1, 3, 2, 4};
-_Static_assert(5 * SLOT_BLOCK >= sizeof(SaveHeader) + OLD_SAVE_BYTES_3, "moving an old save would overwrite it");
+// Each slot once had two copies in blocks of its own, too small for large worlds.
+#define OLD_VERSION 1
+#define OLD_BLOCK 5456
+#define OLD_COPIES 2
+static const uint8_t OLD_PLACE[SLOTS][OLD_COPIES] = {{5, 0}, {1, 3}, {2, 4}};
+// The last area is past the end of a save from before there were slots, so that one can move there.
+_Static_assert((SLOT_AREAS - 1) * SLOT_BLOCK >= sizeof(SaveHeader) + OLD_SAVE_BYTES_3, "moving an old save would overwrite it");
 
 static uint8_t packed[ROOM] __attribute__((aligned(16)));
 
-static uint32_t copy_at(int copy) { return PLACE[copy] * SLOT_BLOCK; }
+static uint32_t copy_at(int copy) { return copy * SLOT_BLOCK; }
 
 static uint32_t add_up(uint32_t sum, const void *data, size_t bytes)
 {
@@ -70,28 +72,101 @@ static void move_exhibition(Game *g)
     }
 }
 
-static bool load_copy(Slots *s, int copy)       // into `packed`
+static bool load(const Slots *s, uint32_t at, uint32_t version, SlotHeader *h)       // the game into `packed`
+{
+    s->memory.read(h, at, sizeof *h);
+    if (h->magic != SLOT_MAGIC || h->version != version || h->bytes > ROOM) return false;
+    if (version == OLD_VERSION && h->bytes > OLD_BLOCK - sizeof *h) return false;
+    s->memory.read(packed, at + sizeof *h, (h->bytes + 1) & ~1u);
+    return h->sum == copy_sum(*h);
+}
+
+static bool load_copy(Slots *s, int copy)
 {
     SlotHeader h;
-    s->memory.read(&h, copy_at(copy), sizeof h);
-    if (h.magic != SLOT_MAGIC || h.version != SLOT_VERSION || h.bytes > ROOM) return false;
-    s->memory.read(packed, copy_at(copy) + sizeof h, (h.bytes + 1) & ~1u);
-    if (h.sum != copy_sum(h)) return false;
+    if (!load(s, copy_at(copy), SLOT_VERSION, &h) || h.slot >= SLOTS) return false;
     s->copies[copy] = h;
     return true;
 }
 
-// Which copy of a slot is newer, or which is older. With none, it is the first.
-static int pick_copy(const Slots *s, int slot, bool newer)
+// Where the last save of a slot is, or the one `before` it, or -1.
+static int pick_copy(const Slots *s, int slot, uint32_t before)
 {
-    const SlotHeader *h = &s->copies[slot * SLOT_COPIES];
-    return slot * SLOT_COPIES + (newer ? h[1].order > h[0].order : h[1].order < h[0].order);
+    int best = -1;
+    for (int i = 0; i < SLOT_AREAS; i++) {
+        const SlotHeader *h = &s->copies[i];
+        if (h->order && h->slot == slot && h->order < before && (best < 0 || h->order > s->copies[best].order)) best = i;
+    }
+    return best;
+}
+#define NEWEST 0xFFFFFFFFu
+
+// An area that no slot needs: an empty one, or the oldest.
+static int spare_copy(const Slots *s)
+{
+    int best = -1;
+    for (int i = SLOT_AREAS - 1; i >= 0; i--) {
+        const SlotHeader *h = &s->copies[i];
+        if (h->order && pick_copy(s, h->slot, NEWEST) == i) continue;
+        if (best < 0 || h->order < s->copies[best].order) best = i;
+    }
+    return best;
+}
+
+// Sends what is in `packed`. The header goes last: until then the sum does not match, and the save before it counts.
+static bool store(Slots *s, int copy, SlotHeader h)
+{
+    h.version = SLOT_VERSION;
+    h.sum = copy_sum(h);
+    s->memory.write(packed, copy_at(copy) + sizeof h, (h.bytes + 1) & ~1u);
+    s->memory.write(&h, copy_at(copy), sizeof h);
+    // Read it back. If it is not there, the next save must try here again and leave the good one alone.
+    s->copies[copy] = (SlotHeader){0};
+    return load_copy(s, copy) && !memcmp(&s->copies[copy], &h, sizeof h);
+}
+
+// Where the last save of a slot lies in the old blocks, if it has not moved yet, or -1. Its game is in `packed` then.
+static int old_block(const Slots *s, int slot, SlotHeader *h)
+{
+    SlotHeader found[OLD_COPIES];
+    int best = -1, now = pick_copy(s, slot, NEWEST);
+    for (int i = 0; i < OLD_COPIES; i++)
+        if (load(s, OLD_PLACE[slot][i] * OLD_BLOCK, OLD_VERSION, &found[i]) && (best < 0 || found[i].order > found[best].order)) best = i;
+    if (best < 0 || (now >= 0 && s->copies[now].order >= found[best].order)) return -1;
+    return load(s, OLD_PLACE[slot][best] * OLD_BLOCK, OLD_VERSION, h) ? OLD_PLACE[slot][best] : -1;
+}
+
+// Each game goes to an area that touches no other game's last save, nor its own, so the power may go at any time.
+// There always is one: a game from an old block fills no more than the first OLD_BLOCK bytes of an area, and
+// those touch blocks 0, 1 and 2, 3, or 4 and 5, which the last saves of three slots never all take.
+static void move_old_games(Slots *s)
+{
+    SlotHeader h;
+    for (int slot = 0; slot < SLOTS; slot++) {
+        int to = -1, blocks[SLOTS];
+        for (int i = 0; i < SLOTS; i++) blocks[i] = old_block(s, i, &h);
+        if (blocks[slot] < 0) continue;
+        for (int a = 0; a < SLOT_AREAS && to < 0; a++) {
+            bool free = !s->copies[a].order;
+            for (int i = 0; i < SLOTS; i++)
+                if (blocks[i] >= 0 && copy_at(a) < (blocks[i] + 1u) * OLD_BLOCK && blocks[i] * OLD_BLOCK < copy_at(a) + OLD_BLOCK) free = false;
+            if (free) to = a;
+        }
+        if (to < 0 || old_block(s, slot, &h) < 0) return;
+        h.slot = slot;
+        if (!store(s, to, h)) return;
+    }
+    // What is left of them must not come back once a game is deleted.
+    for (int slot = 0; slot < SLOTS; slot++)
+        for (int i = 0; i < OLD_COPIES; i++)
+            if (load(s, OLD_PLACE[slot][i] * OLD_BLOCK, OLD_VERSION, &h)) s->memory.write(&(SlotHeader){0}, OLD_PLACE[slot][i] * OLD_BLOCK, sizeof h);
 }
 
 void slots_open(Slots *s, SaveMemory memory, Game *scratch)
 {
     *s = (Slots){.memory = memory};
-    for (int i = 0; i < COUNT(s->copies); i++) load_copy(s, i);
+    for (int i = 0; i < SLOT_AREAS; i++) load_copy(s, i);
+    move_old_games(s);
     if (slots_info(s, 0).used) return;
     SaveHeader old;
     memory.read(&old, 0, sizeof old);
@@ -106,35 +181,27 @@ void slots_open(Slots *s, SaveMemory memory, Game *scratch)
 bool slots_write(Slots *s, int slot, const Game *g)
 {
     PackPart parts[PARTS];
-    int copy = pick_copy(s, slot, false);
     game_parts((Game *)g, map_across(g), g->city_count, g->unit_count, parts);     // packing leaves the game as it is
     size_t bytes = pack(parts, PARTS, packed, sizeof packed);
     if (!bytes) return false;
-    SlotHeader h = {.magic = SLOT_MAGIC, .version = SLOT_VERSION, .order = 1, .bytes = bytes};
+    SlotHeader h = {.magic = SLOT_MAGIC, .order = 1, .bytes = bytes, .slot = slot};
     h.info = (SlotInfo){.turn = g->turn, .used = true, .ended = g->win_kind != WIN_NONE, .world = g->world,
                         .difficulty = g->difficulty, .rivals = g->player_count - 1, .people = g->players[0].people, .size = g->size};
-    for (int i = 0; i < COUNT(s->copies); i++) if (s->copies[i].order >= h.order) h.order = s->copies[i].order + 1;
-    h.sum = copy_sum(h);
-    // The header goes last: until then the sum does not match, and the other copy counts.
-    s->memory.write(packed, copy_at(copy) + sizeof h, (bytes + 1) & ~1u);
-    s->memory.write(&h, copy_at(copy), sizeof h);
-    // Read it back. If it is not there, the next save must try here again and leave the good copy alone.
-    SlotHeader wrote = h;
-    s->copies[copy] = (SlotHeader){0};
-    return load_copy(s, copy) && !memcmp(&s->copies[copy], &wrote, sizeof wrote);
+    for (int i = 0; i < SLOT_AREAS; i++) if (s->copies[i].order >= h.order) h.order = s->copies[i].order + 1;
+    return store(s, spare_copy(s), h);
 }
 
 bool slots_read(Slots *s, int slot, Game *g)
 {
-    for (int i = 0; i < SLOT_COPIES; i++) {
+    int copy;
+    for (uint32_t before = NEWEST; (copy = pick_copy(s, slot, before)) >= 0; before = s->copies[copy].order) {
         PackPart parts[PARTS];
-        int copy = pick_copy(s, slot, i == 0);
         memset(g, 0, sizeof *g);
-        if (!s->copies[copy].order || !load_copy(s, copy)) continue;
+        if (!load_copy(s, copy)) continue;
         int across = s->copies[copy].info.size ? s->copies[copy].info.size : MAP_SIZE;
         if (across > MAP_MAX) continue;
         game_parts(g, across, MAX_CITIES, MAX_UNITS, parts);
-        if ( !unpack(parts, PARTS, packed, s->copies[copy].bytes)) continue;
+        if (!unpack(parts, PARTS, packed, s->copies[copy].bytes)) continue;
         map_use(g);
         add_goods(g);
         move_exhibition(g);
@@ -144,12 +211,14 @@ bool slots_read(Slots *s, int slot, Game *g)
     return false;
 }
 
-// The older copy goes first, so if the power is cut an earlier turn cannot come back.
+// Older ones go first, so if the power is cut an earlier turn cannot come back.
 bool slots_delete(Slots *s, int slot)
 {
-    int first = pick_copy(s, slot, false), both = slot * SLOT_COPIES * 2 + 1;
-    for (int i = 0; i < SLOT_COPIES; i++) {
-        int copy = i ? both - first : first;
+    for (int left = SLOT_AREAS; left > 0; left--) {
+        int copy = -1;
+        for (int i = 0; i < SLOT_AREAS; i++)
+            if (s->copies[i].order && s->copies[i].slot == slot && (copy < 0 || s->copies[i].order < s->copies[copy].order)) copy = i;
+        if (copy < 0) break;
         SlotHeader none = {0};
         s->memory.write(&none, copy_at(copy), sizeof none);
         s->copies[copy] = none;
@@ -158,12 +227,15 @@ bool slots_delete(Slots *s, int slot)
     return true;
 }
 
-SlotInfo slots_info(const Slots *s, int slot) { return s->copies[pick_copy(s, slot, true)].info; }
+SlotInfo slots_info(const Slots *s, int slot)
+{
+    int copy = pick_copy(s, slot, NEWEST);
+    return copy < 0 ? (SlotInfo){0} : s->copies[copy].info;
+}
 
 int slots_newest(const Slots *s)
 {
     int best = -1;
-    for (int i = 0; i < SLOTS; i++)
-        if (slots_info(s, i).used && (best < 0 || s->copies[pick_copy(s, i, true)].order > s->copies[pick_copy(s, best, true)].order)) best = i;
-    return best;
+    for (int i = 0; i < SLOT_AREAS; i++) if (s->copies[i].order && (best < 0 || s->copies[i].order > s->copies[best].order)) best = i;
+    return best < 0 ? -1 : s->copies[best].slot;
 }

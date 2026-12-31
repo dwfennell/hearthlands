@@ -2,7 +2,7 @@
 
 #include "save_format.h"
 
-#define SETTINGS_AT (SLOTS * SLOT_COPIES * SLOT_BLOCK)
+#define SETTINGS_AT (SLOT_AREAS * SLOT_BLOCK)
 #define SETTINGS_MAGIC 0x504F5354
 
 typedef struct { uint32_t magic; Settings settings; uint16_t check; uint32_t unused[2]; } Kept;
