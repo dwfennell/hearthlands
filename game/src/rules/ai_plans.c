@@ -259,6 +259,16 @@ void ai_find_route(Game *g)
     ai_seek(g, false, houses, count, 120, &ai.route);
 }
 
+#define QUIET 8                     // tiles without a stranger's city
+// In a war, cities that nobody is near can do without a guard: the army needs everyone.
+static bool quiet_city(const Game *g, int city)
+{
+    Point c = g->cities[city].center;
+    if (g->players[ai.player].stance != STANCE_ATTACK || ai.danger[c.y][c.x] || ai.worry[city] || city_has(&g->cities[city], B_LAUNCH)) return false;
+    for (int i = 0; i < g->city_count; i++) if (!mine(g, i) && knows(g, ai.player, g->cities[i].center) && far(g->cities[i].center, c) <= QUIET) return false;
+    return true;
+}
+
 // One guard for each city near strangers, more where there is danger.
 void ai_assign_guards(const Game *g)
 {
@@ -267,6 +277,7 @@ void ai_assign_guards(const Game *g)
     for (int round = 0; round < 3; round++)
         for (int i = 0; i < g->city_count; i++) {
             Point c = g->cities[i].center;
+            if (mine(g, i) && !round && quiet_city(g, i)) { ai.guards[i]++; continue; }        // so that it does not ask for one
             if (!mine(g, i) || (round == 2 && !city_has(&g->cities[i], B_LAUNCH) && ai.worry[i] <= center_defense(g, i) * 2)) continue;
             if (round && !ai.worry[i] && !city_has(&g->cities[i], B_LAUNCH) && ai.danger[c.y][c.x] <= (ai_is_capital(g, i) ? 0 : center_defense(g, i))) continue;      // two for a capital in danger
             int best = NO_UNIT, best_score = -1000;
