@@ -25,7 +25,7 @@ int main(int argc, char **argv)
     static long trades, trade_gold, helps;
     static int ruled[GOVERNMENTS], ruled_won[GOVERNMENTS], changes;
     static int stood[WONDERS], theirs[WONDERS];
-    static long made[ITEM_COUNT], shots, fights, won, captures, wars, peaces, broke, dead, won_by[UNIT_TYPES], fought_by[UNIT_TYPES];
+    static long made[256], shots, fights, won, captures, wars, peaces, broke, dead, won_by[UNIT_TYPES], fought_by[UNIT_TYPES];
     static int forts[20000], castles[20000];
     int big = 0, tech_turn[TECHS] = {0}, tech_count[TECHS] = {0};
     for (int n = 0; n < games; n++) {

@@ -42,7 +42,7 @@ const char *item_name(int item);
 const char *city_lacks(const Game *g, int city, int item);     // what a building needs first, besides its technology, or NULL
 bool city_can_make(const Game *g, int city, int item);
 int  city_production(const Game *g, const City *c);         // each turn, with bonuses
-int  city_turns_to_make(const Game *g, int city, int item); // -1 if never
+int  city_turns_to_make(const Game *g, int city, int item); // 999 if never
 void city_set_item(Game *g, int city, int item);
 int  city_buy_cost(const Game *g, int city);                // 0 if it cannot be bought
 bool city_buy(Game *g, int city);

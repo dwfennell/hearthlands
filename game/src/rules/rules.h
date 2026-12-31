@@ -368,7 +368,7 @@ typedef struct {
     const char *name;
 } UnitInfo;
 #define UNIT_TABLE { \
-    [U_SETTLER]   = {0, 0, 2, 0, 30, NO_TECH, U_SETTLER, "Settlers"}, \
+    [U_SETTLER]   = {0, 0, SETTLER_MOVES, 0, 30, NO_TECH, U_SETTLER, "Settlers"}, \
     [U_WORKER]    = {0, 0, 2, 0, 20, NO_TECH, U_WORKER, "Workers"}, \
     [U_SCOUT]     = {1, 2, 4, 1, 12, NO_TECH, U_SCOUT, "Scout"}, \
     [U_WARRIOR]   = {5, 4, 2, 1, 14, NO_TECH, U_SPEARMAN, "Warriors"}, \

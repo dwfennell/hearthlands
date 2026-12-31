@@ -47,7 +47,7 @@ int title_shown(const Title *t)
     return t->people[seat < 0 ? 0 : seat];
 }
 
-#define SAY(where, ...) snprintf(where, sizeof where, __VA_ARGS__)
+#include "say.h"
 
 // Two lines on what the chosen row does.
 static void write_about(Title *t)

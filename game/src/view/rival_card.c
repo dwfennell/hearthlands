@@ -11,7 +11,7 @@
 #include "../rules/space.h"
 #include "../rules/ties.h"
 
-#define SAY(where, ...) snprintf(where, sizeof where, __VA_ARGS__)
+#include "say.h"
 
 int rival_wars(const Game *g, int player)
 {
@@ -27,7 +27,7 @@ bool memory_words(const Game *g, int player, char *out, int size)
         [DEED_CITY] = "You took our city around turn %d.", [DEED_LEFT] = "You left our alliance around turn %d."};
     int deed = ties_deed(g, player, g->now), turn = ties_deed_turn(g, player, g->now);
     if (deed == DEED_NONE || g->players[player].human) return false;
-    snprintf(out, size, SAYS[deed], turn ? turn : 1);
+    say_words(out, size, SAYS[deed], turn ? turn : 1);
     return true;
 }
 
@@ -43,8 +43,8 @@ bool ship_words(const Game *g, int player, char *out, int size)
 {
     int city = space_city(g, player), turns = space_turns(g, player);
     if (city < 0) return false;
-    if (space_flying(g, player)) snprintf(out, size, "%d turn%s left (%s)", turns, turns == 1 ? "" : "s", city_name(g, city));
-    else snprintf(out, size, "%d of %d parts (%s)", space_count(g, player), SHIP_PARTS, city_name(g, city));
+    if (space_flying(g, player)) say_words(out, size, "%d turn%s left (%s)", turns, turns == 1 ? "" : "s", city_name(g, city));
+    else say_words(out, size, "%d of %d parts (%s)", space_count(g, player), SHIP_PARTS, city_name(g, city));
     return true;
 }
 
@@ -52,8 +52,8 @@ bool league_words(const Game *g, int player, char *out, int size)
 {
     int offices = league_offices(g, player), turns = league_turns(g, player);
     if (!offices) return false;
-    if (league_leads(g, player)) snprintf(out, size, "%d offices, wins in %d turn%s", offices, turns, turns == 1 ? "" : "s");
-    else snprintf(out, size, "%d of %d offices", offices, league_needed(g, player));
+    if (league_leads(g, player)) say_words(out, size, "%d offices, wins in %d turn%s", offices, turns, turns == 1 ? "" : "s");
+    else say_words(out, size, "%d of %d offices", offices, league_needed(g, player));
     return true;
 }
 
@@ -74,7 +74,7 @@ static void say_wars(const Game *g, int player, char *out, int size)
         int n = snprintf(out + end, size - end, "%s%s", end ? ", " : "Fights ", p == g->now ? "you" : stranger ? "a stranger" : player_name(g, p));
         end = end + n < size ? end + n : size - 1;
     }
-    if (!end) snprintf(out, size, "At peace with everyone");
+    if (!end) say_words(out, size, "At peace with everyone");
 }
 
 void rival_card(const Game *g, int player, RivalCard *out)

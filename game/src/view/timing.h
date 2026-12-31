@@ -1,4 +1,4 @@
-// Frame timing for the stress view. No N64 calls here.
+// Frame timing, for the test builds. No N64 calls here.
 #ifndef TIMING_H
 #define TIMING_H
 

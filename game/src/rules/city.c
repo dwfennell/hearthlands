@@ -86,7 +86,6 @@ Yield tile_yield(const Game *g, int player, const Tile *t)
     return y;
 }
 
-// If the list is full the map is still right; only the animation is missed.
 bool city_middle(const City *c, int x, int y)
 {
     return abs(x - c->center.x) <= 1 && abs(y - c->center.y) <= 1;

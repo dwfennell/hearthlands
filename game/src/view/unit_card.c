@@ -4,7 +4,7 @@
 #include "../rules/rules.h"
 #include "../rules/units.h"
 
-#define SAY(out, ...) snprintf(out, sizeof (out), __VA_ARGS__)
+#include "say.h"
 
 const char *rank_name(Rank rank)
 {

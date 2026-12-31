@@ -149,8 +149,6 @@ static bool fort_wanted(Point at)
     return false;
 }
 
-// Goes to the nearest fort that nobody holds.
-
 // Every fort, listed once a turn. Whose it is has to be asked again.
 Point ai_stands[FINDS];
 int ai_stand_count;

@@ -66,10 +66,10 @@ static void each_sees_their_own(void)
     CHECK(g.units[first].owner == 0 && g.units[second].owner == 1);
     CHECK(!strcmp(player_name(&g, 0), "You") && !strcmp(player_name(&g, 1), "Stonekin"));
     Point at = g.units[second].at;
-    CHECK(!strcmp(land_name(&g, &g.tiles[at.y][at.x]), ""));
+    CHECK(!(g.tiles[at.y][at.x].seen >> g.now & 1));
     seats_end_turn(&s, &g);
     CHECK(!strcmp(player_name(&g, 1), "You") && !strcmp(player_name(&g, 0), "Ashfolk"));
-    CHECK(strcmp(land_name(&g, &g.tiles[at.y][at.x]), ""));
+    CHECK(g.tiles[at.y][at.x].seen >> g.now & 1);
     CHECK(now()->focus.cursor.x == at.x && now()->focus.cursor.y == at.y);
     seats_begin_turn(&s, &g);
     CHECK(told("You lead"));

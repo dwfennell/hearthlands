@@ -25,6 +25,7 @@ static void three(int mine, int friends, int foes)
     for (int i = 0; i < friends; i++) put(U_SWORDSMAN, 1, 14 + i, 30);
     for (int i = 0; i < foes; i++) put(U_SWORDSMAN, 2, 24 + i, 30);
     for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].seen = 7;
+    g.players[0].researching = K_POTTERY;                      // else that is asked first
     player_start(&p, &g);
     p.screen = SCREEN_MAP;
 }

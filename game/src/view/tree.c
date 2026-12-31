@@ -10,7 +10,7 @@
 #include "names.h"
 
 _Static_assert(SQUAD_TECH == CASTLE_TECH && BORDER_TECH == CASTLE_TECH, "they share a line");
-#define SAY(where, ...) snprintf(where, sizeof where, __VA_ARGS__)
+#include "say.h"
 
 // Each one stands to the right of what it needs, no box covers a line, and few lines cross. The third number is
 // the lane where the lines from it go up or down: just before what they lead to, or with `true`, just after it.
@@ -77,8 +77,8 @@ bool tree_prize(char *out, int size, int tech)
 {
     static const Prize PRIZES[TECHS] = PRIZE_TABLE;
     const Prize *p = &PRIZES[tech];
-    if (p->kind == PRIZE_UNIT) snprintf(out, size, "a free %s", p->amount == U_KNIGHT ? "team of Knights" : UNITS[p->amount].name);
-    else if (p->kind) snprintf(out, size, "%d %s", p->amount, p->kind == PRIZE_GOLD ? "gold" : "science");
+    if (p->kind == PRIZE_UNIT) say_words(out, size, "a free %s", p->amount == U_KNIGHT ? "team of Knights" : UNITS[p->amount].name);
+    else if (p->kind) say_words(out, size, "%d %s", p->amount, p->kind == PRIZE_GOLD ? "gold" : "science");
     return p->kind;
 }
 
@@ -133,13 +133,13 @@ void tree_describe(TreeText *out, const Game *g, int tech)
 bool research_words(const Game *g, char *out, int size)
 {
     int now = g->players[g->now].researching, unrest = government_unrest_turns(g, g->now);
-    if (unrest) { snprintf(out, size, "Unrest: %d turn%s", unrest, unrest == 1 ? "" : "s"); return true; }
+    if (unrest) { say_words(out, size, "Unrest: %d turn%s", unrest, unrest == 1 ? "" : "s"); return true; }
     if (now < TECHS) {
         int turns = tech_turns(g, g->now, now);
-        if (turns < 0) snprintf(out, size, "%s", TECHNOLOGIES[now].name);
-        else snprintf(out, size, "%s: %d turn%s", TECHNOLOGIES[now].name, turns, turns == 1 ? "" : "s");
+        if (turns < 0) say_words(out, size, "%s", TECHNOLOGIES[now].name);
+        else say_words(out, size, "%s: %d turn%s", TECHNOLOGIES[now].name, turns, turns == 1 ? "" : "s");
         return true;
     }
-    for (int t = 0; t < TECHS; t++) if (tech_available(g, g->now, t)) { snprintf(out, size, "L:pick research"); return true; }
+    for (int t = 0; t < TECHS; t++) if (tech_available(g, g->now, t)) { say_words(out, size, "L:pick research"); return true; }
     return false;
 }

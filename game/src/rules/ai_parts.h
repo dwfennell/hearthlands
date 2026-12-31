@@ -13,7 +13,7 @@
 #define SITE_MIN 26                 // a site worth a settler
 #define SITE_SPACING 7              // rivals leave their cities room to spread
 #define TIGHT_SPACING 5             // what settlers make do with when nothing roomier is left
-#define SHIP_ALARM 80              // how much more a rival wants to fight whoever has a launch site
+#define SHIP_ALARM 80              // how much more a rival wants to fight whoever has a launch site, or is about to win by land
 #define UNIT_STEPS 8                // most actions for one unit in one turn
 #define NEAR 4                      // tiles that count as gathered
 #define NO_UNIT -1
@@ -104,7 +104,6 @@ void ai_look(const Game *g);
 void ai_look_at_lands(const Game *g);
 void ai_weigh_sites(const Game *g, int row);
 bool ai_sails(const Unit *u);
-int  ai_race_alarm(const Game *g, int other);               // 0, or how much they are to be stopped from winning
 void ai_seek(const Game *g, bool sea, const Point *goals, int count, int limit, PathField *out);
 void ai_seek_at_sea(const Game *g, const Point *goals, int count, PathField *out);
 
@@ -114,6 +113,7 @@ bool ai_can_sail(const Game *g);
 bool ai_within_walking(const Game *g, int other);
 int ai_riches(const Game *g, int player);
 void ai_talk(Game *g);
+int ai_race_alarm(const Game *g, int other);               // 0, or how much they are to be stopped from winning
 
 // ai_plans.c
 bool ai_is_army(const Game *g, int unit);

@@ -235,6 +235,8 @@ def chrome():
 
 
 def main():
+    unknown = [a for a in sys.argv[1:] if a not in ("--check", "--room")]
+    if unknown: stop(f"I do not know {unknown[0]}. Use --check, --room, or nothing to make the PDF")
     r = read_rules()
     source = (HERE / "manual.md").read_text()
     # What the PDF depends on. The pictures of the screen are left out: they change with every new demo.

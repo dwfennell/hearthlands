@@ -43,12 +43,6 @@ const char *terrain_name(const Tile *t)
     return NAMES[t->terrain];
 }
 
-const char *land_name(const Game *g, const Tile *t)
-{
-    if (!(t->seen >> g->now & 1)) return "";
-    return t->river ? "River" : terrain_name(t);
-}
-
 void yield_words(char *out, int size, Yield y)
 {
     const struct { int amount; const char *name; } PARTS[] = {{y.food, "food"}, {y.production, "production"}, {y.trade, "trade"}};

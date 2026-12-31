@@ -22,7 +22,7 @@
 #include "../rules/units.h"
 #include "unit_card.h"
 
-#define SAY(where, ...) snprintf(where, sizeof where, __VA_ARGS__)
+#include "say.h"
 
 void menu_clear(Menu *m, const char *title)
 {
@@ -39,7 +39,7 @@ void menu_add(Menu *m, int value, bool on, const char *format, ...)
     line->on = on;
     va_list args;
     va_start(args, format);
-    vsnprintf(line->text, sizeof line->text, format, args);
+    say_list(line->text, sizeof line->text, format, args);
     va_end(args);
 }
 
@@ -119,7 +119,7 @@ static void caravan_orders(Menu *m, const Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
     if (unit_aboard(g, unit)) SAY(m->info[0], "Land it first.");
-    else if (!m->trip_count) SAY(m->info[0], "No city it can walk to would pay for this.");
+    else if (!m->trip_count) SAY(m->info[0], "No city it can reach would pay for this.");
     else if (u->home) SAY(m->info[0], "From %s. Cities far away pay more.", city_name(g, u->home - 1));
     for (int i = 0; i < m->trip_count; i++) menu_add(m, DO_TRIP + i, true, "%s: %s", m->trips[i].help ? "Help" : "Trade", city_name(g, m->trips[i].city));
 }
@@ -204,7 +204,7 @@ static void describe_order(Menu *m, const Game *g, int unit)
     case DO_RAIL: SAY(m->note, "You go %d times as far along them. %d turns.", RAIL_TIMES, unit_rail_turns(here)); break;
     case DO_FORT: {
         int percent = tech_known(g, u->owner, CASTLE_TECH) ? CASTLE_PERCENT : FORT_PERCENT;
-        if (here->improved) SAY(m->note, "+%d%% defense, %d turns, replaces the %s", percent, FORT_TURNS, built_name(here));
+        if (here->improved) SAY(m->note, "+%d%% defense, %d turns. The %s goes", percent, FORT_TURNS, built_name(here));
         else SAY(m->note, "+%d%% defense for whoever is in it. %d turns.", percent, FORT_TURNS);
         break;
     }
@@ -526,7 +526,7 @@ void menu_game(Menu *m, const Game *g)
     switch (m->lines[m->at].value) {
     case GAME_RESEARCH: SAY(m->note, "See every idea and what it brings."); break;
     case GAME_FOCUS: SAY(m->note, "%s", FOCUS_HELP[p->focus % 3]); break;
-    case GAME_GOVERNMENT: SAY(m->note, "%s. %s.", GOVERNMENT[government_of(g, g->now)].good, GOVERNMENT[government_of(g, g->now)].bad); break;
+    case GAME_GOVERNMENT: SAY(m->note, "%s.", GOVERNMENT[government_of(g, g->now)].good); break;
     case GAME_NEXT: SAY(m->note, "The next idle city, or unit without orders."); break;
     case GAME_WORK: SAY(m->note, "What your cities make, and the turns left."); break;
     case GAME_MUSIC: case GAME_SOUNDS: SAY(m->note, "Stays that way in every game."); break;

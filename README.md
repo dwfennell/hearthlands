@@ -99,7 +99,7 @@ On other systems, open `game/game.z64` in Ares.
 | R | R | Next idle city, then the next unit that needs you, then "Next turn?": again ends the turn; in a city, buy |
 | C-buttons, in a city | W A S D | Pick where to grow: new land, or a house that can go taller |
 | Z | Z | Soldiers hold and dig in, others wait this turn; in a city, let it choose for itself |
-| L | Q | Menu: your realm, cities, rivals, wonders, rule and help |
+| L | Q | Menu: your realm, the world, cities, rivals, wonders, rule and help |
 | Start | Return | End the turn at once, at any time |
 
 With several players, the next one presses A when they are ready, on their own

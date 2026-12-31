@@ -7,7 +7,7 @@
 #include "../rules/players.h"
 #include "../rules/rules.h"
 
-#define SAY(out, ...) snprintf(out, sizeof (out), __VA_ARGS__)
+#include "say.h"
 
 int city_held(const Game *g, int city, int after)
 {
@@ -54,10 +54,10 @@ bool city_work(const Game *g, int city, char *out, int size)
 {
     const City *c = &g->cities[city];
     if (c->owner != g->now || g->players[g->now].hide_work) return false;
-    if (c->item == ITEM_NONE) snprintf(out, size, "Idle");
-    else if (c->item == ITEM_WEALTH) snprintf(out, size, "%s", item_name(c->item));
-    else if (c->item == ITEM_UNIT(U_SETTLER) && c->population < SETTLER_CITY_MIN && city_turns_to_make(g, city, c->item) == 1) snprintf(out, size, "%s (size %d)", item_name(c->item), SETTLER_CITY_MIN);
-    else snprintf(out, size, "%s (%d)", item_name(c->item), city_turns_to_make(g, city, c->item));
+    if (c->item == ITEM_NONE) say_words(out, size, "Idle");
+    else if (c->item == ITEM_WEALTH) say_words(out, size, "%s", item_name(c->item));
+    else if (c->item == ITEM_UNIT(U_SETTLER) && c->population < SETTLER_CITY_MIN && city_turns_to_make(g, city, c->item) == 1) say_words(out, size, "%s (size %d)", item_name(c->item), SETTLER_CITY_MIN);
+    else say_words(out, size, "%s (%d)", item_name(c->item), city_turns_to_make(g, city, c->item));
     return true;
 }
 

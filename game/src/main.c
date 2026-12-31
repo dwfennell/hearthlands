@@ -180,7 +180,11 @@ static void title_screen(void)
             list_saves(saved);
             title_saves(&title, saved, slots_newest(&slots));
         }
-        if (choice == TITLE_CONTINUE && slots_read(&slots, slot, &game)) return;
+        if (choice == TITLE_CONTINUE) {
+            if (slots_read(&slots, slot, &game)) return;
+            start_world();                          // it cannot be read, and what was behind the title is gone
+            thinking = true;
+        }
 #ifdef AUTOPLAY
         title.map = AUTO_MAP, title.difficulty = 0, title.world = AUTO_WORLD, title.size = AUTO_SIZE;
         if (choice == TITLE_NEW) title.people[0] = ANYONE;
