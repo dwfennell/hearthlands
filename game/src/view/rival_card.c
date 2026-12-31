@@ -4,6 +4,7 @@
 #include <string.h>
 #include "names.h"
 #include "title.h"
+#include "../rules/aim.h"
 #include "../rules/players.h"
 #include "../rules/league.h"
 #include "../rules/rules.h"
@@ -35,6 +36,14 @@ bool league_words(const Game *g, int player, char *out, int size)
     if (league_leads(g, player)) snprintf(out, size, "%d offices, wins in %d turn%s", offices, turns, turns == 1 ? "" : "s");
     else snprintf(out, size, "%d of %d offices", offices, league_needed(g, player));
     return true;
+}
+
+const char *hope_words(const Game *g, int player)
+{
+    static const char *HOPES[WAYS] = {[WAY_LAND] = "They seem to want ever more land.", [WAY_CONQUEST] = "They put their trust in a strong army.",
+                                      [WAY_SPACE] = "Their scholars look to the stars.", [WAY_LEAGUE] = "They court traders everywhere."};
+    const Player_State *p = &g->players[player];
+    return !p->alive || p->human || p->relation[g->now] == UNMET || g->turn < AIM_SHOWS ? NULL : HOPES[p->aim % WAYS];
 }
 
 static void say_wars(const Game *g, int player, char *out, int size)

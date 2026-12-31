@@ -21,6 +21,7 @@ typedef struct {
 void rival_card(const Game *g, int player, RivalCard *out);
 bool ship_words(const Game *g, int player, char *out, int size);       // false with no launch site
 bool league_words(const Game *g, int player, char *out, int size);     // false with no office
+const char *hope_words(const Game *g, int player);     // what a rival seems to be after, or NULL
 int  rival_wars(const Game *g, int player);         // how many they have with others than you
 
 #endif

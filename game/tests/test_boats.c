@@ -1,4 +1,5 @@
 #include "world.h"
+#include "../src/rules/ai_parts.h"
 
 // Two meadows with a channel five tiles wide between them, x = 20 to 24, and a lake.
 static void channel(void)
@@ -209,6 +210,122 @@ static void the_army_at_home_is_not_forgotten(void)
     CHECK_MSG(landed >= 3, "only %d crossed in %d turns", landed, turn);
 }
 
+static void everything_is_known(void) { for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].seen = 3; }
+
+static void let_rival_move(int player)
+{
+    units_see(&g);
+    ai_start(&g, player);
+    while (ai_step(&g)) {}
+}
+
+// A strait one tile wide: the boat behind has its turn first, and used to stay there for it.
+static void a_convoy_keeps_moving(void)
+{
+    channel();
+    for (int y = 14; y < 27; y++) for (int x = 20; x <= 24; x++) if (x != 22) g.tiles[y][x].terrain = T_MOUNTAIN;
+    map_mark_sea(&g);
+    settle_at(1, 19, 40);
+    settle_at(0, 26, 6);
+    everyone(K_SAILING);
+    everything_is_known();
+    int boat[2];
+    for (int i = 0; i < 2; i++) {
+        boat[i] = put(U_GALLEY, 1, 22, 21 - i);
+        for (int n = 0; n < GALLEY_ROOM; n++) put(U_SWORDSMAN, 1, 22, 21 - i);
+        g.units[boat[i]].order = ORDER_GOTO;
+    }
+    let_rival_move(1);
+    CHECK_MSG(g.units[boat[0]].at.y <= 17 && g.units[boat[1]].at.y <= 16, "at %d and %d", g.units[boat[0]].at.y, g.units[boat[1]].at.y);
+}
+
+// The best place to land is for those who carry soldiers.
+static void warships_keep_off_the_landing(void)
+{
+    channel();
+    settle_at(1, 19, 30);
+    settle_at(0, 26, 20);
+    everyone(K_SAILING);
+    everything_is_known();
+    int w = put(U_WAR_GALLEY, 1, 24, 20), b = put(U_GALLEY, 1, 20, 30);
+    for (int n = 0; n < GALLEY_ROOM; n++) put(U_SWORDSMAN, 1, 20, 30);
+    g.units[b].order = ORDER_GOTO;
+    g.players[1].marching = 1;
+    g.players[1].target_city = 1;
+    let_rival_move(1);
+    CHECK_MSG(g.units[w].at.x < 24, "still at %d,%d", g.units[w].at.x, g.units[w].at.y);
+}
+
+// Engines cannot take a city, however many there are: others have to come after them.
+static void engines_abroad_get_company(void)
+{
+    channel();
+    settle_at(1, 19, 20);
+    settle_at(1, 27, 30);
+    settle_at(0, 26, 16);
+    everyone(K_SAILING);
+    everything_is_known();
+    for (int i = 0; i < 6; i++) put(U_CATAPULT, 1, 27 + i % 3, 27 + i / 3);
+    int b = put(U_GALLEY, 1, 20, 20);
+    for (int i = 0; i < 6; i++) put(U_SWORDSMAN, 1, 17 + i % 3, 18 + i / 3);
+    int most = 0;
+    for (int turn = 0; turn < 4; turn++) {
+        let_rival_move(1);
+        int count = unit_cargo_count(&g, b), over = 0;
+        for (int i = 0; i < g.unit_count; i++) over += g.units[i].active && g.units[i].owner == 1 && g.units[i].type == U_SWORDSMAN && g.units[i].at.x > 24;
+        if (count + over > most) most = count + over;
+        units_refresh(&g);
+    }
+    CHECK_MSG(most >= 3, "%d left home", most);
+}
+
+// No more boats than there are soldiers to fill them.
+static void a_small_army_needs_few_boats(void)
+{
+    channel();
+    for (int i = 0; i < 6; i++) settle_at(1, 19, 4 + i * 7);
+    settle_at(0, 26, 20);
+    everyone(K_SAILING);
+    everything_is_known();
+    for (int i = 0; i < 6; i++) put(U_SPEARMAN, 1, 19, 4 + i * 7);
+    for (int i = 0; i < 8; i++) put(U_WORKER, 1, 15, 4 + i * 4);
+    put(U_SWORDSMAN, 1, 17, 20);
+    g.players[1].nature = STONEKIN;                     // six cities are enough for them
+    g.players[1].gold = 0;
+    for (int i = 0; i < 6; i++) g.cities[i].population = 6, g.cities[i].buildings |= 1 << B_GRANARY | 1 << B_TEMPLE | 1 << B_MONUMENT | 1 << B_WALLS;
+    let_rival_move(1);
+    int boats = 0;
+    for (int i = 0; i < 6; i++) boats += g.cities[i].item == ITEM_UNIT(U_GALLEY);
+    CHECK_MSG(boats >= 1 && boats <= 2, "%d boats for one soldier", boats);
+}
+
+// Before a war over the sea, soldiers and boats wait where they will leave from, not all over the country.
+static void an_army_gathers_before_it_sails(void)
+{
+    channel();
+    settle_at(1, 19, 40);
+    settle_at(1, 19, 20);
+    int prey = settle_at(0, 26, 20);
+    everyone(K_SAILING);
+    everything_is_known();
+    g.world = WORLD_ISLANDS;
+    g.turn = 60;
+    g.players[0].human = 0;
+    g.players[1].nature = ASHFOLK;
+    g.players[0].relation[1] = g.players[1].relation[0] = PEACE;
+    g.players[0].since[1] = g.players[1].since[0] = 40;
+    g.cities[prey].buildings |= 1 << B_WALLS;
+    unit_order(&g, put(U_RIFLEMAN, 0, 26, 20), ORDER_FORTIFY);
+    int b = put(U_GALLEY, 1, 20, 40), far_off = 0;
+    for (int i = 0; i < 2; i++) put(U_SPEARMAN, 1, 19, 40 - i * 20);
+    int first = g.unit_count;
+    for (int i = 0; i < 5; i++) put(U_SWORDSMAN, 1, 15 + i % 3, 40 + i / 3);
+    for (int turn = 0; turn < 12; turn++) { let_rival_move(1); units_refresh(&g); }
+    CHECK(g.players[1].stance == STANCE_PREPARE && !at_war(&g, 1, 0));
+    for (int i = first; i < first + 5; i++) far_off += abs(g.units[i].at.y - 20) > 6;
+    CHECK_MSG(far_off <= 1 && abs(g.units[b].at.y - 20) <= 5, "%d far away, the boat at %d,%d", far_off, g.units[b].at.x, g.units[b].at.y);
+}
+
 static void rivals_earn_less_among_islands(void)
 {
     channel();
@@ -324,10 +441,27 @@ static void rivals_use_the_new_boats(void)
     CHECK_MSG(galleons >= 12 && galleys * 4 <= galleons, "%d galleons, %d ironclads, %d old galleys", galleons, ironclads, galleys);
 }
 
+// An empty colony over the water is no place to gather for a war on this side of it.
+static void a_war_at_home_needs_no_boats(void)
+{
+    channel();
+    everyone(K_SAILING); everyone(K_BRONZE);
+    settle_at(1, 19, 34);
+    settle_at(1, 25, 34);
+    int target = settle_at(0, 17, 14);
+    g.cities[target].buildings |= 1 << B_WALLS;
+    for (int i = 0; i < 4; i++) unit_order(&g, put(U_MUSKETEER, 0, 17, 14 + i % 2), ORDER_FORTIFY);
+    put(U_GALLEY, 1, 22, 34);
+    everything_is_known();
+    let_rival_move(1);
+    CHECK_MSG(!ai.overseas && g.players[1].rally.x < 20, "rally at %d,%d", g.players[1].rally.x, g.players[1].rally.y);
+}
+
 int main(void)
 {
     RUN(galleons_take_over_from_galleys); RUN(warships_are_refitted_in_port); RUN(ironclads_rule_the_late_sea); RUN(rivals_use_the_new_boats);
     RUN(a_loaded_galley_is_never_let_go_for_gold); RUN(boarding_ends_standing_orders); RUN(a_long_walk_can_start_aboard);
+    RUN(a_war_at_home_needs_no_boats); RUN(a_convoy_keeps_moving); RUN(warships_keep_off_the_landing); RUN(engines_abroad_get_company); RUN(a_small_army_needs_few_boats); RUN(an_army_gathers_before_it_sails);
     RUN(rivals_earn_less_among_islands); RUN(half_of_them_share_each_continent);
     RUN(the_army_at_home_is_not_forgotten);
     RUN(boats_keep_to_the_sea); RUN(a_galley_carries_units_across); RUN(a_galley_has_room_for_four); RUN(passengers_go_down_with_the_boat);

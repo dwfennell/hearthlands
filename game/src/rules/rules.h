@@ -280,10 +280,10 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 
 // Treaties.
 #ifndef ISLAND_INCOME
-#define ISLAND_INCOME {50, 90, 115}
+#define ISLAND_INCOME {32, 62, 98}
 #endif
 #ifndef CONTINENT_INCOME
-#define CONTINENT_INCOME {65, 95, 122}
+#define CONTINENT_INCOME {58, 92, 120}
 #endif
 #ifndef TECH_SCORE
 #define TECH_SCORE 16               // points for each discovery; 2 a person, 1 a tile
@@ -307,10 +307,11 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 // Percent of the land that wins, by world: the usual size, and large. It is harder to hold
 // much of a land that is wide, or that lies across the sea.
 #ifndef DOMINION_TABLE
-#define DOMINION_TABLE {[WORLD_LAND] = {54, 43}, [WORLD_ISLANDS] = {35, 26}, [WORLD_CONTINENTS] = {49, 39}}
+#define DOMINION_TABLE {[WORLD_LAND] = {58, 46}, [WORLD_ISLANDS] = {45, 34}, [WORLD_CONTINENTS] = {54, 43}}
 #endif
 // The Trade League: open offices in this many of all foreign cities, for this many turns.
 #define LEAGUE_TECH K_ECONOMICS
+#define LEAGUE_NEAR 3               // turns in the lead before the others act
 #ifndef LEAGUE_PERCENT
 #define LEAGUE_PERCENT 50
 #endif

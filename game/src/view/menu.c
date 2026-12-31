@@ -26,7 +26,7 @@
 void menu_clear(Menu *m, const char *title)
 {
     m->count = m->column = 0;
-    m->info[0][0] = m->info[1][0] = m->about[0][0] = m->about[1][0] = m->note[0] = m->foot[0] = 0;
+    m->info[0][0] = m->info[1][0] = m->about[0][0] = m->about[1][0] = m->about[2][0] = m->note[0] = m->foot[0] = 0;
     SAY(m->title, "%s", title);
 }
 
@@ -365,11 +365,13 @@ void menu_rivals(Menu *m, const Game *g)
             SAY(m->about[0], "%s.", PEOPLE[g->players[p].people - 1].way);
             if (g->players[p].wary >> g->now & 1) SAY(m->about[1], "They are wary of your army.");
         }
+        const char *hope = hope_words(g, p);
         if (ship_words(g, p, ship, sizeof ship)) {          // that matters more
             if (!m->about[0][0]) SAY(m->about[0], "They want to win the space race.");
             SAY(m->about[1], "Their ship: %s", ship);
         } else if (tech_known(g, p, LEAGUE_TECH) && league_words(g, p, ship, sizeof ship)) SAY(m->about[1], "Trade League: %s", ship);
         if (league_leads(g, p) && league_words(g, p, ship, sizeof ship)) SAY(m->about[1], "Trade League: %s", ship);
+        if (hope) SAY(m->about[m->about[1][0] ? 2 : 1], "%s", hope);
         SAY(m->foot, "A:talk  B:close");
     } else SAY(m->foot, "B:close");
 }
@@ -408,7 +410,8 @@ void menu_talk(Menu *m, const Game *g, int other)
         if (busy && m->count) SAY(m->note, "They join no war while they have their own.");
         if (!g->players[other].human) {
             int price = ties_gift_price(g, g->now, other);
-            menu_add(m, TALK_GIFT, me->gold >= price, "Give a gift\t%d gold", price);
+            if (ties_content(g, other, g->now)) menu_add(m, TALK_GIFT, false, "Give a gift\tthey have all they want");
+            else menu_add(m, TALK_GIFT, me->gold >= price, "Give a gift\t%d gold", price);
             if (!ties_allied(g, g->now, other)) {
                 int mine = ties_ally(g, g->now), theirs = ties_ally(g, other);
                 bool friendly = ties_mood(g, other, g->now) == MOOD_FRIENDLY;

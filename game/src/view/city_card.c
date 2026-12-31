@@ -28,7 +28,7 @@ void city_card(const Game *g, int city, CityCard *out)
     CityLimit limit = city_limit(g, c);
     *out = (CityCard){.food = c->food, .production = city_production(g, c), .trade = c->trade, .stuck = true};
     out->grown = c->food_store >= need ? 100 : c->food_store * 100 / need;
-    SAY(out->name, "%s%s", player_capital(g, c->owner) == city ? "*" : "", city_name(g, city));
+    SAY(out->name, "%s%s", player_capital(g, c->name / 16) == city ? "*" : "", city_name(g, city));
     SAY(out->size, "Size %d", c->population);
     SAY(out->people, "Size %d of %d: %d on the land, %d in town", c->population, city_content_limit(g, c), c->population - town, town);
     if (c->food < 0) SAY(out->growth, "Starving: it needs more food");

@@ -9,7 +9,7 @@ static inline void before_all_that(Game *g)
 {
     memset(g->wonders, 0, sizeof g->wonders);
     memset(g->late_wonders, 0, sizeof g->late_wonders);
-    for (int p = 0; p < MAX_PLAYERS; p++) g->players[p].goods = g->players[p].greats = g->players[p].renown = g->players[p].government = g->players[p].becoming = g->players[p].changing = g->players[p].wary = 0;
+    for (int p = 0; p < MAX_PLAYERS; p++) g->players[p].goods = g->players[p].greats = g->players[p].renown = g->players[p].government = g->players[p].becoming = g->players[p].changing = g->players[p].wary = g->players[p].aim = 0;
     for (int p = 0; p < MAX_PLAYERS; p++) { memset(g->players[p].warmth, 0, sizeof g->players[p].warmth); g->players[p].offers &= 15; }
     for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g->tiles[y][x].good = g->tiles[y][x].hut = g->tiles[y][x].camp = g->tiles[y][x].post = g->tiles[y][x].late = 0;
     for (int i = 0; i < g->unit_count; i++) if (g->units[i].owner == WILD) memset(&g->units[i], 0, sizeof g->units[i]);

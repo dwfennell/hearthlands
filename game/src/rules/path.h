@@ -19,6 +19,8 @@ void path_for(const Game *g, int unit, const Point *goals, int goal_count, int l
 // look for a way until path_continue says it is done and has filled in `out`.
 void path_begin(const Game *g, int player, bool sea, const Point *goals, int goal_count, int limit);
 bool path_continue(int tiles, PathField out);
+// Between the two: somebody stands here who will not make way, so ways lead around if they can.
+void path_crowded(Point at);
 // Or a little further at a time: path_away is then right for tiles no more than `moves` away.
 void path_reach(int moves);
 int  path_away(Point at);           // in half moves

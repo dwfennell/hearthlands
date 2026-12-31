@@ -30,6 +30,15 @@ bool league_leads(const Game *g, int player)
     return g->players[player].alive && tech_known(g, player, LEAGUE_TECH) && league_offices(g, player) >= league_needed(g, player);
 }
 
+#define NEAR_OFFICES 60             // percent of the offices it needs, open or shut
+bool league_near(const Game *g, int player)
+{
+    int offices = 0;
+    if (!g->players[player].alive || g->players[player].league < LEAGUE_NEAR) return false;
+    for (int i = 0; i < g->city_count; i++) offices += g->cities[i].owner != player && league_office(g, player, i);
+    return offices * 100 >= league_needed(g, player) * NEAR_OFFICES;
+}
+
 int league_turns(const Game *g, int player) { return LEAGUE_TURNS - g->players[player].league; }
 
 int league_income(const Game *g, int player)

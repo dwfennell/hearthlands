@@ -274,7 +274,7 @@ bool wonder_spot(const Game *g, int wonder, Point *out)
 int income_percent(const Game *g, int player)
 {
     // Islands are a race to grow, where the same edge counts for more.
-    static const uint8_t RIVAL[WORLDS][3] = {{68, 93, 122}, ISLAND_INCOME, CONTINENT_INCOME};
+    static const uint8_t RIVAL[WORLDS][3] = {{62, 90, 120}, ISLAND_INCOME, CONTINENT_INCOME};
     return g->players[player].human ? 100 : RIVAL[g->world % WORLDS][g->difficulty % 3];
 }
 

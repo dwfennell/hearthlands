@@ -16,6 +16,7 @@ void ties_warm(Game *g, int player, int about, int by);         // something was
 void ties_fade(Game *g, int player);                            // each turn
 
 int  ties_gift_price(const Game *g, int from, int to);
+bool ties_content(const Game *g, int who, int with);             // a gift would change nothing
 bool ties_give(Game *g, int from, int to);
 
 int  ties_ally(const Game *g, int player);                      // or -1: nobody has more than one

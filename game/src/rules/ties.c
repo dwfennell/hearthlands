@@ -22,11 +22,12 @@ static int warmth(const Game *g, int player, int about)
     return four > 7 ? four - 16 : four;
 }
 
+#define WARMEST 7
 static void set_warmth(Game *g, int player, int about, int to)
 {
     uint8_t *two = &g->players[player].warmth[about / 2];
     int at = about % 2 * 4;
-    to = to > 7 ? 7 : to < -8 ? -8 : to;
+    to = to > WARMEST ? WARMEST : to < -8 ? -8 : to;
     *two = (*two & ~(15 << at)) | (to & 15) << at;
 }
 
@@ -84,7 +85,7 @@ static bool uneasy(const Game *g, int player, int about) { return g->players[pla
 static bool feared(const Game *g, int about)
 {
     if (g->players[about].land * 100 >= players_dominion(g) * 4 / 5 * (g->land ? g->land : 1)) return true;
-    return space_city(g, about) >= 0 || league_leads(g, about);
+    return space_city(g, about) >= 0 || league_leads(g, about) || league_near(g, about);
 }
 
 int ties_feeling(const Game *g, int player, int about)
@@ -143,8 +144,11 @@ int ties_gift_price(const Game *g, int from, int to)
     return (PRESENT_GOLD + g->turn) * (2 + (w > 0 ? w : 0)) / 20 * 10;
 }
 
+bool ties_content(const Game *g, int who, int with) { return warmth(g, who, with) >= WARMEST; }
+
 bool ties_give(Game *g, int from, int to)
 {
+    if (ties_content(g, to, from)) return false;
     int price = ties_gift_price(g, from, to);
     if (g->players[from].gold < price || g->players[from].relation[to] != PEACE) return false;
     pay(g, from, to, price);

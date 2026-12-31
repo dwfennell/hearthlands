@@ -1,4 +1,5 @@
 #include "world.h"
+#include "../src/rules/ai_parts.h"
 #include "../src/rules/air.h"
 
 // Everything that must hold in any game, however long.
@@ -418,8 +419,203 @@ static void the_road_list_is_the_road(void)
     CHECK(found > 50);
 }
 
+static void one_ai_turn(void) { for (ai_start(&g, 1); ai_step(&g);) {} }
+
+// What a city that is safe makes for a war, when its scout sees so many of a kind on the way.
+static int answer_to(int type, int count, int people)
+{
+    world();
+    g.turn = 50;
+    int city = settle_at(1, 12, 20), theirs = settle_at(0, 30, 20);
+    crowd(city, 2);
+    g.cities[city].trade = 0;
+    g.cities[city].buildings = 0xFFFF & ~(1 << B_LAUNCH);       // so that only soldiers are left to make
+    g.players[1].nature = people;
+    g.players[1].techs = 1 << K_BRONZE | 1 << K_IRON | 1 << K_MASONRY | 1 << K_FEUDALISM | 1 << K_RIDING | 1 << K_CHIVALRY;
+    put(U_SWORDSMAN, 1, 12, 20);
+    for (int i = 0; i < 3; i++) put(U_WORKER, 1, 11 + i, 21);
+    put(U_SCOUT, 1, 25, 20);
+    for (int i = 0; i < count; i++) put(type, 0, 26 + i % 2, 16 + i);
+    unit_reveal(&g, 1, g.cities[theirs].center, 2);
+    units_see(&g);
+    one_ai_turn();
+    return g.cities[city].item;
+}
+
+// Spears for an army that will meet riders, and no riders against spears. One of a kind changes nothing.
+static void rivals_answer_what_they_see(void)
+{
+    int plain = answer_to(U_SWORDSMAN, 6, OAKHOLDERS);
+    CHECK_MSG(plain == ITEM_UNIT(U_KNIGHT), "%s against swords", item_name(plain));
+    CHECK_MSG(answer_to(U_KNIGHT, 6, OAKHOLDERS) == ITEM_UNIT(U_PIKEMAN), "%s against knights", item_name(g.cities[0].item));
+    CHECK_MSG(answer_to(U_PIKEMAN, 8, OAKHOLDERS) == ITEM_UNIT(U_SWORDSMAN), "%s against pikes", item_name(g.cities[0].item));
+    CHECK(answer_to(U_HORSEMAN, 1, OAKHOLDERS) == plain);
+    CHECK(answer_to(U_PIKEMAN, 1, OAKHOLDERS) == plain);
+    CHECK_MSG(answer_to(U_PIKEMAN, 8, ASHFOLK) == ITEM_UNIT(U_KNIGHT), "Ashfolk make %s", item_name(g.cities[0].item));     // they ride whatever comes
+}
+
+// More engines for a siege of a city that is held well than for one that is nearly open.
+static int engines_for(bool strong)
+{
+    world();
+    g.turn = 50;
+    int city = settle_at(1, 12, 20), theirs = settle_at(0, 30, 20);
+    crowd(city, 2);
+    g.cities[city].trade = 0;
+    g.cities[city].buildings = 0xFFFF & ~(1 << B_LAUNCH);
+    g.players[1].nature = OAKHOLDERS;
+    g.players[1].techs = 1 << K_BRONZE | 1 << K_IRON | 1 << K_MATHEMATICS;
+    for (int i = 0; i < 3; i++) put(U_WORKER, 1, 11 + i, 21);
+    for (int i = 0; i < 6; i++) put(i < 4 ? U_SWORDSMAN : U_CATAPULT, 1, 12 + i % 2, 20 - i / 2);       // a third of them shoot
+    if (strong) { g.cities[theirs].buildings |= 1 << B_WALLS; unit_order(&g, put(U_PIKEMAN, 0, 30, 20), ORDER_FORTIFY); }
+    unit_reveal(&g, 1, g.cities[theirs].center, 2);
+    units_see(&g);
+    one_ai_turn();
+    return g.cities[city].item;
+}
+
+static void engines_go_where_the_walls_are(void)
+{
+    int strong = engines_for(true), open = engines_for(false);
+    CHECK_MSG(strong == ITEM_UNIT(U_CATAPULT) && open == ITEM_UNIT(U_SWORDSMAN), "%s for a strong city, %s for an open one", item_name(strong), item_name(open));
+}
+
+// One warship is no answer to a fleet.
+static int item_with_boats(int boats)
+{
+    world();
+    g.turn = 50;
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 21; x < MAP_SIZE; x++) g.tiles[y][x] = (Tile){.terrain = T_COAST, .sea = 1, .city = NO_CITY};
+    int city = settle_at(1, 20, 20);
+    settle_at(1, 8, 10); settle_at(1, 8, 20); settle_at(1, 8, 32);
+    for (int i = 0; i < g.city_count; i++) put(U_SPEARMAN, 1, g.cities[i].center.x, g.cities[i].center.y);
+    for (int i = 0; i < 6; i++) put(U_WORKER, 1, 12 + i, 20);
+    crowd(city, 2);
+    g.cities[city].buildings = 0xFFFF & ~(1 << B_LAUNCH);
+    g.players[1].techs = 1u << K_BRONZE | 1u << K_IRON | 1u << K_SAILING | 1u << K_NAVIGATION;
+    g.players[1].nature = REEDFOLK;
+    g.cities[city].build_store = 38;
+    put(U_WAR_GALLEY, 1, 36, 20);
+    for (int i = 0; i < boats; i++) put(U_WAR_GALLEY, 0, 37, 19 + i);
+    units_see(&g);
+    one_ai_turn();
+    return g.cities[city].item;
+}
+
+static void a_fleet_is_answered_with_warships(void)
+{
+    int one = item_with_boats(1), many = item_with_boats(4);
+    CHECK_MSG(one != ITEM_UNIT(U_WAR_GALLEY) && many == ITEM_UNIT(U_WAR_GALLEY), "%s for one boat, %s for four", item_name(one), item_name(many));
+}
+
+// A guard with the enemy at the gate gets the arms its people know how to make.
+static void guards_in_danger_get_better_arms(void)
+{
+    world();
+    settle_at(0, 30, 20);
+    int city = settle_at(1, 12, 20), guard = put(U_WARRIOR, 1, 12, 20);
+    g.players[1].techs = 1 << K_BRONZE;
+    put(U_SWORDSMAN, 0, 14, 20);
+    units_see(&g);
+    one_ai_turn();
+    CHECK_MSG(g.units[guard].type == U_SPEARMAN, "%s in %d", UNITS[g.units[guard].type].name, city);
+}
+
+// With gold for one of them, the guard beside the enemy goes before soldiers who have nothing to fear.
+static void arms_go_where_they_matter(void)
+{
+    world();
+    settle_at(0, 40, 40);
+    settle_at(1, 8, 40); settle_at(1, 20, 20);
+    int idle = put(U_SPEARMAN, 1, 8, 40), guard = put(U_SPEARMAN, 1, 20, 20);
+    g.players[0].relation[1] = g.players[1].relation[0] = PEACE;
+    g.players[1].techs = 1 << K_BRONZE | 1 << K_IRON | 1 << K_MASONRY | 1 << K_FEUDALISM;
+    g.players[1].gold = 60;
+    for (int i = 0; i < 4; i++) unit_order(&g, put(U_SWORDSMAN, 0, 24, 18 + i), ORDER_FORTIFY);
+    put(U_SCOUT, 1, 22, 20);
+    units_see(&g);
+    one_ai_turn();
+    CHECK_MSG(g.units[guard].type == U_PIKEMAN && g.units[idle].type == U_SPEARMAN, "guard %s, idle %s", UNITS[g.units[guard].type].name, UNITS[g.units[idle].type].name);
+}
+
+// While the army is still too small for the walls, riders sit on the fields.
+static void riders_raid_a_city_that_is_too_strong(void)
+{
+    world();
+    settle_at(1, 12, 20);
+    int city = settle_at(0, 24, 20);
+    crowd(city, 6);
+    g.cities[city].buildings |= 1 << B_WALLS;
+    unit_order(&g, put(U_MUSKETEER, 0, 24, 20), ORDER_FORTIFY);
+    put(U_SPEARMAN, 1, 12, 20);
+    int rider = put(U_HORSEMAN, 1, 18, 20);
+    unit_reveal(&g, 1, (Point){24, 20}, 6);
+    int raids = 0;
+    for (int turn = 0; turn < 4; turn++) {
+        for (int y = 14; y <= 26; y++) for (int x = 18; x <= 30; x++) g.tiles[y][x].visible |= 2;
+        ai_start(&g, 1);
+        while (ai_step(&g)) {}
+        const Unit *u = &g.units[rider];
+        raids += u->active && g.tiles[u->at.y][u->at.x].worked && g.tiles[u->at.y][u->at.x].city == city;
+        units_refresh(&g);
+    }
+    CHECK_MSG(raids >= 2, "on their fields %d turns of 4", raids);
+}
+
+// Two who came through alone do not wait to be cut down.
+static void a_few_in_front_of_many_go_back(void)
+{
+    world();
+    settle_at(1, 10, 20);
+    int city = settle_at(0, 26, 20);
+    g.cities[city].buildings |= 1 << B_WALLS;
+    unit_order(&g, put(U_MUSKETEER, 0, 26, 20), ORDER_FORTIFY);
+    for (int i = 0; i < 7; i++) put(U_MUSKETEER, 0, 23 + i / 4, 17 + i % 4);
+    put(U_SPEARMAN, 1, 10, 20);
+    int ours[2];
+    for (int i = 0; i < 2; i++) ours[i] = put(U_SWORDSMAN, 1, 21, 19 + i);
+    g.players[1].target_city = city;
+    g.players[1].marching = 5;
+    unit_reveal(&g, 1, (Point){26, 20}, 6);
+    units_see(&g);
+    one_ai_turn();
+    for (int i = 0; i < 2; i++) CHECK_MSG(g.units[ours[i]].at.x < 21, "at %d,%d", g.units[ours[i]].at.x, g.units[ours[i]].at.y);
+}
+
+// What a rival fears stays with that rival, when a person's scout has walked by itself.
+static void fears_are_not_passed_on(void)
+{
+    world();
+    settle_at(0, 12, 20);
+    int scout = put(U_SCOUT, 0, 14, 20);
+    ai.threatened = 0; ai.worry[0] = 50; ai.foe_planes = 3;
+    ai_scout(&g, scout);
+    CHECK(ai.threatened == -1 && !ai.worry[0] && !ai.foe_planes);
+}
+
+// Gold that is put aside for better arms is not spent on a building.
+static void gold_for_arms_is_kept(void)
+{
+    for (int saving = 0; saving < 2; saving++) {
+        world();
+        int city = settle_at(1, 12, 20);
+        put(U_SPEARMAN, 1, 12, 20);
+        g.players[1].gold = 400;
+        g.cities[city].item = ITEM_BUILDING(B_MONUMENT);
+        ai.player = 1; ai.threatened = -1;
+        memset(ai.danger, 0, sizeof ai.danger); memset(ai.worry, 0, sizeof ai.worry);
+        ai.saving = saving ? 400 : 0;
+        ai_run_city(&g, city);
+        CHECK_MSG((g.players[1].gold == 400) == saving, "saving %d, gold %d", saving, g.players[1].gold);
+    }
+    ai.saving = 0;
+}
+
 int main(void)
 {
+    RUN(fears_are_not_passed_on); RUN(gold_for_arms_is_kept); RUN(rivals_answer_what_they_see); RUN(guards_in_danger_get_better_arms); RUN(arms_go_where_they_matter);
+    RUN(engines_go_where_the_walls_are); RUN(a_fleet_is_answered_with_warships);
+    RUN(riders_raid_a_city_that_is_too_strong); RUN(a_few_in_front_of_many_go_back);
     RUN(an_army_does_not_get_stuck_behind_itself);
     RUN(rivals_bring_engines_and_spend_their_gold);
     RUN(an_army_at_the_border_makes_a_rival_wary);

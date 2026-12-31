@@ -19,7 +19,7 @@ int main(int argc, char **argv)
     int games = argc > 1 ? atoi(argv[1]) : 200, first = argc > 2 ? atoi(argv[2]) : 1, players = argc > 3 ? atoi(argv[3]) : 4, world = argc > 4 ? atoi(argv[4]) : 0;
     static uint8_t land[MAP_MAX][MAP_MAX];
     long by_sea = 0, abroad = 0, met = 0, sunk = 0;
-    static int ends[5], wins[PEOPLES], played[PEOPLES], seat[MAX_PLAYERS], length[20000];
+    static int ends[WIN_LEAGUE + 1], wins[PEOPLES], played[PEOPLES], seat[MAX_PLAYERS], length[20000];
     static int cities[4][80000], people[4][80000], tech[4][80000], share[4][20000], count[4], biggest[80000];
     static int greats, camps, huts, sacked;
     static long trades, trade_gold, helps;
@@ -85,7 +85,7 @@ int main(int argc, char **argv)
         wins[g.players[g.winner].nature]++;
         for (int p = 0; p < players; p++) played[g.players[p].nature]++;
     }
-    printf("%d games: dominion %d  conquest %d  exhibition %d  score %d   median end turn %d\n", games, ends[WIN_DOMINION], ends[WIN_CONQUEST], ends[WIN_EXHIBITION], ends[WIN_SCORE], middle(length, games));
+    printf("%d games: dominion %d  conquest %d  space %d  league %d  score %d   median end turn %d\n", games, ends[WIN_DOMINION], ends[WIN_CONQUEST], ends[WIN_SPACE], ends[WIN_LEAGUE], ends[WIN_SCORE], middle(length, games));
     for (int c = 0; c < 4; c++)
         printf("turn %3d: %d cities, %d people, %d techs each   leader holds %d%%\n", c * 50 + 50, middle(cities[c], count[c]), middle(people[c], count[c]), middle(tech[c], count[c]), middle(share[c], games));
     printf("large cities at turn 150: median %d tiles\n", middle(biggest, big));

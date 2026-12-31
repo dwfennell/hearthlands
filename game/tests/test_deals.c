@@ -1,5 +1,8 @@
 // Gold for peace, and friends who join a war.
 #include "world.h"
+#include "../src/rules/aim.h"
+#include "../src/rules/league.h"
+#include "../src/view/city_card.h"
 #include "../src/view/names.h"
 #include "../src/view/player.h"
 #include "../src/view/rival_card.h"
@@ -141,6 +144,7 @@ static void a_long_peace_does_not_last(void)
     for (int longer = 0; longer < 2; longer++)
         for (int people = 0; people < PEOPLES * 8; people++) {
             three(people / PEOPLES + 2, 6, people / PEOPLES + 2);
+            g.turn = AIM_FROM - 2;                            // before plans to win, which matter more
             for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) if (i != j) { g.players[i].relation[j] = PEACE; g.players[i].since[j] = longer ? 45 : 12; }
             g.players[1].nature = people % PEOPLES;
             for (int o = 0; o < 3; o += 2) while (ties_feeling(&g, 1, o) != -1) ties_warm(&g, 1, o, ties_feeling(&g, 1, o) < -1 ? 1 : -1);
@@ -274,6 +278,47 @@ static void the_warning_fits(void)
         press((Input){.a = true});
         CHECK_MSG(strstr(p.menu.note, "They will mind."), "%s", p.menu.note);
     }
+}
+
+// Gold buys no time for someone who leads the Trade League: this is about more than gold.
+static void a_league_leader_is_not_asked_for_gold(void)
+{
+    for (int leads = 0; leads < 2; leads++) {
+        feels(-3);
+        for (int i = 0; i < 4; i++) put(U_SWORDSMAN, 1, 14 + i, 32);
+        g.players[1].since[0] = g.players[0].since[1] = 40;
+        g.players[0].gold = 200;
+        if (leads) {
+            for (int i = 1; i < LEAGUE_LEAST; i++) settle_at(1, 14 + i * 5, 40);
+            g.players[0].techs = g.players[0].late_techs = ~0u;
+            g.players[0].league = LEAGUE_NEAR;
+            for (int i = 0; i < g.city_count; i++) if (g.cities[i].owner == 1) league_welcome(&g, 0, i);
+            CHECK(league_near(&g, 0));
+        }
+        units_see(&g);
+        for (ai_start(&g, 1); ai_step(&g);) {}
+        CHECK_MSG(ties_demands(&g, 1, 0) == !leads && at_war(&g, 0, 1) == leads, "leads %d", leads);
+    }
+}
+
+// Nobody is talked into a war against a friend.
+static void no_war_against_a_friend(void)
+{
+    three(6, 6, 5);
+    CHECK(ai_joins_war(&g, 1, 0, 2) == JOIN_YES);
+    for (int i = 0; i < 16; i++) { ties_warm(&g, 1, 2, 1); if (ties_feeling(&g, 1, 0) < 2) ties_warm(&g, 1, 0, 1); }
+    CHECK(ties_feeling(&g, 1, 2) >= FRIENDLY_FROM && ai_joins_war(&g, 1, 0, 2) == JOIN_NO);
+}
+
+static void a_gift_that_changes_nothing_is_not_taken(void)
+{
+    feels(1);
+    g.players[0].gold = 5000;
+    int gifts = 0;
+    while (gifts < 10 && ties_give(&g, 0, 1)) gifts++;
+    CHECK_MSG(gifts > 0 && gifts < 6, "%d gifts", gifts);
+    talk_to(1);
+    CHECK(line_with("Give a gift") >= 0 && !p.menu.lines[line_with("Give a gift")].on);
 }
 
 static void raiders_do_not_ask(void)
@@ -415,6 +460,23 @@ static void a_rival_has_a_card(void)
     g.players[0].relation[1] = g.players[1].relation[0] = UNMET;
     rival_card(&g, 1, &c);
     CHECK(c.kind == TIES_UNMET && c.people == ANYONE && !c.leader[0]);         // gives nothing away
+    // What a rival seems to be after shows once you have met, and never for a person.
+    g.players[1].aim = WAY_SPACE;
+    CHECK(!hope_words(&g, 1));
+    g.players[0].relation[1] = g.players[1].relation[0] = PEACE;
+    g.turn = AIM_SHOWS - 1;
+    CHECK(!hope_words(&g, 1));
+    g.turn = AIM_SHOWS;
+    CHECK(strstr(hope_words(&g, 1), "stars"));
+    p.screen = SCREEN_MAP;
+    talk_to(1);
+    p.screen = SCREEN_RIVALS;
+    press((Input){0});
+    for (int i = 0; i < 4 && menu_value(&p.menu) != 1; i++) press((Input){.dir = {0, 1}});
+    CHECK(strstr(p.menu.about[1], "stars") || strstr(p.menu.about[2], "stars"));
+    g.players[1].human = 1;
+    CHECK(!hope_words(&g, 1));
+    g.players[1].human = 0;
     // Names of the longest peoples still fit.
     g.players[0].relation[1] = g.players[1].relation[0] = WAR;
     g.player_count = 4;
@@ -425,13 +487,25 @@ static void a_rival_has_a_card(void)
     CHECK_MSG(strstr(c.wars, "Sunfielders") && strstr(c.wars, "Tidewardens"), "%s", c.wars);
 }
 
+// The star goes with the city, whoever holds it now.
+static void a_captured_capital_keeps_its_star(void)
+{
+    world();
+    settle_at(0, 12, 20);
+    int theirs = settle_at(1, 30, 20);
+    CityCard card;
+    g.cities[theirs].owner = 0;
+    city_card(&g, theirs, &card);
+    CHECK_MSG(card.name[0] == '*', "%s", card.name);
+}
+
 int main(void)
 {
     RUN(peace_has_a_price); RUN(a_new_war_costs_more_to_end); RUN(the_leader_cannot_buy_peace); RUN(peace_can_be_bought);
     RUN(who_is_losing_takes_peace_for_nothing); RUN(a_friend_joins_a_war); RUN(friends_have_reasons_to_refuse); RUN(words_fit_in_the_talk); RUN(one_war_at_a_time);
     RUN(only_asks_what_makes_sense); RUN(asking_is_free); RUN(a_rival_has_a_card);
     RUN(rivals_drop_a_quarrel_to_stop_a_ship); RUN(a_long_peace_does_not_last);
-    RUN(gifts_win_friends); RUN(allies_stand_together); RUN(friends_never_attack); RUN(gold_or_war); RUN(raiders_do_not_ask); RUN(settling_too_close_annoys); RUN(the_warning_fits);
+    RUN(gifts_win_friends); RUN(allies_stand_together); RUN(friends_never_attack); RUN(gold_or_war); RUN(a_captured_capital_keeps_its_star); RUN(raiders_do_not_ask); RUN(a_league_leader_is_not_asked_for_gold); RUN(no_war_against_a_friend); RUN(a_gift_that_changes_nothing_is_not_taken); RUN(settling_too_close_annoys); RUN(the_warning_fits);
     RUN(a_rival_may_offer_an_alliance); RUN(feelings_differ_and_fade);
     return FINISH();
 }

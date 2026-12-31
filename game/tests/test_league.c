@@ -1,7 +1,9 @@
 // The Trade League: offices in foreign cities, opened by caravans, and the win they can bring.
 #include "world.h"
+#include "../src/rules/ai.h"
 #include "../src/rules/caravan.h"
 #include "../src/rules/league.h"
+#include "../src/rules/ties.h"
 #include "../src/view/menu.h"
 #include "../src/view/player.h"
 #include "../src/view/rival_card.h"
@@ -91,6 +93,32 @@ static void keeping_them_long_enough_wins(void)
     CHECK(g.win_kind == WIN_LEAGUE && g.winner == 0);
 }
 
+// After a few turns in the lead the others see it coming: no ally stays, and no enemy makes a peace
+// that would open the offices again.
+static void others_act_before_it_is_too_late(void)
+{
+    ready();
+    offices(LEAGUE_LEAST);
+    for (int turn = 0; turn < LEAGUE_NEAR; turn++) {
+        CHECK(!league_near(&g, 0));
+        league_take_turn(&g, 0);
+    }
+    CHECK(league_near(&g, 0) && !league_near(&g, 1));
+
+    ties_warm(&g, 1, 0, 8);                                             // the best of friends
+    ties_ally_make(&g, 0, 1);
+    g.players[0].human = 1;
+    for (ai_start(&g, 1); ai_step(&g);) {}
+    CHECK_MSG(ties_ally(&g, 1) != 0, "still an ally");
+
+    g.players[0].relation[1] = g.players[1].relation[0] = WAR;
+    CHECK(!league_leads(&g, 0) && league_near(&g, 0));                  // shut, but not forgotten
+    g.players[0].since[1] = g.players[1].since[0] = 100;
+    CHECK(!ai_accepts_peace(&g, 1, 0));
+    g.players[0].league = 0;
+    CHECK_MSG(ai_accepts_peace(&g, 1, 0), "tired of the war, once nothing hangs on it");
+}
+
 static void it_takes_economics(void)
 {
     ready();
@@ -168,6 +196,6 @@ static void saves_keep_offices(void)
 int main(void)
 {
     RUN(the_first_caravan_opens_an_office); RUN(offices_pay_both_sides_in_peace); RUN(half_of_all_foreign_cities); RUN(keeping_them_long_enough_wins);
-    RUN(it_takes_economics); RUN(whoever_takes_a_city_shuts_its_offices); RUN(caravans_sail_between_ports); RUN(everyone_can_see_it_coming); RUN(saves_keep_offices);
+    RUN(others_act_before_it_is_too_late); RUN(it_takes_economics); RUN(whoever_takes_a_city_shuts_its_offices); RUN(caravans_sail_between_ports); RUN(everyone_can_see_it_coming); RUN(saves_keep_offices);
     return FINISH();
 }

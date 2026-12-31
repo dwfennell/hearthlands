@@ -10,7 +10,7 @@
 #include "space.h"
 #include "units.h"
 
-static int city_center_at(const Game *g, Point at)
+int combat_center_at(const Game *g, Point at)
 {
     const Tile *t = &g->tiles[at.y][at.x];
     if (!t->density) return -1;
@@ -21,10 +21,16 @@ static int city_center_at(const Game *g, Point at)
 static bool is_rider(int type) { return type == U_HORSEMAN || type == U_KNIGHT || type == U_CAVALRY; }
 static bool is_siege(int type) { return type == U_CATAPULT || type == U_CANNON || type == U_ARTILLERY || type == U_BOMBER; }
 
+// How much stronger one kind is when another attacks it, in percent.
+int combat_against(int attacker_type, int defender_type)
+{
+    return (defender_type == U_SPEARMAN || defender_type == U_PIKEMAN) && is_rider(attacker_type) ? SPEAR_PERCENT : 0;
+}
+
 // Who has to be beaten at a tile: a player, or NOBODY if it is not held.
 static int holder(const Game *g, Point at)
 {
-    int soldier = unit_soldier_at(g, at), city = city_center_at(g, at);
+    int soldier = unit_soldier_at(g, at), city = combat_center_at(g, at);
     if (soldier >= 0) return g->units[soldier].owner;
     return city >= 0 ? g->cities[city].owner : NOBODY;
 }
@@ -43,14 +49,25 @@ bool combat_can_attack(const Game *g, int unit, Point at)
 
 static int health_percent(int damage) { return 100 - HURT_PERCENT * damage; }
 
-int combat_attack_strength(const Game *g, int unit, Point at)
+int combat_worn(int full, int damage)
+{
+    int strength = full * health_percent(damage) / 100;
+    return strength > 0 ? strength : 1;
+}
+
+int combat_attack_full(const Game *g, int unit, Point at)
 {
     const Unit *u = &g->units[unit];
     int bonus = 100 + unit_rank_percent(u) + (u->squad ? SQUAD_PERCENT : 0) + player_bonus(g, u->owner, BONUS_ATTACK) +
                 government_percent(g, u->owner, EFFECT_FIGHT) +
                 (wonder_holder(g, W_ARCH) == u->owner ? ARCH_PERCENT : 0);
-    if (is_siege(u->type) && (city_center_at(g, at) >= 0 || g->tiles[at.y][at.x].fort)) bonus += SIEGE_PERCENT;
-    return UNITS[u->type].attack * bonus * health_percent(u->damage) / 100;
+    if (is_siege(u->type) && (combat_center_at(g, at) >= 0 || g->tiles[at.y][at.x].fort)) bonus += SIEGE_PERCENT;
+    return UNITS[u->type].attack * bonus;
+}
+
+int combat_attack_strength(const Game *g, int unit, Point at)
+{
+    return combat_attack_full(g, unit, at) * health_percent(g->units[unit].damage) / 100;
 }
 
 int combat_cover(const Tile *t)
@@ -69,46 +86,49 @@ static int militia(const Game *g, const City *c)
     return arms * MILITIA_ARMS / 100 + c->population / MILITIA_PEOPLE;
 }
 
-int combat_defense_strength(const Game *g, int attacker_type, Point at)
+int combat_defense_full(const Game *g, int attacker_type, Point at, int soldier)
 {
     const Tile *t = &g->tiles[at.y][at.x];
-    int soldier = unit_soldier_at(g, at), center = city_center_at(g, at);
-    int bonus = 100 + combat_cover(t), base, damage;
+    int center = combat_center_at(g, at);
+    int bonus = 100 + combat_cover(t), base;
     if (center >= 0 && city_has(&g->cities[center], B_WALLS)) bonus += WALLS_PERCENT;
     if (center >= 0 && wonder_holder(g, W_WALL) == g->cities[center].owner) bonus += GREAT_WALL_PERCENT;
     if (soldier >= 0) {
         const Unit *u = &g->units[soldier];
         base = UNITS[u->type].defense;
-        damage = u->damage;
         if (t->density && g->cities[t->city].owner == u->owner) bonus += HOUSES_PERCENT;
         if (u->order == ORDER_FORTIFY && !unit_is_boat(u->type)) bonus += FORTIFY_PERCENT;
         bonus += unit_rank_percent(u) + (u->squad ? SQUAD_PERCENT : 0) + player_bonus(g, u->owner, BONUS_DEFENSE) + government_percent(g, u->owner, EFFECT_FIGHT);
-        if ((u->type == U_SPEARMAN || u->type == U_PIKEMAN) && is_rider(attacker_type)) bonus += SPEAR_PERCENT;
-    } else if (center >= 0) {
-        base = militia(g, &g->cities[center]);
-        damage = g->cities[center].damage;
-    } else return 0;
-    int strength = base * bonus * health_percent(damage) / 100;
-    return strength > 0 ? strength : 1;
+        bonus += combat_against(attacker_type, u->type);
+    } else if (center >= 0) base = militia(g, &g->cities[center]);
+    else return 0;
+    return base * bonus;
+}
+
+static int defender_damage(const Game *g, Point at);
+
+int combat_defense_strength(const Game *g, int attacker_type, Point at)
+{
+    int full = combat_defense_full(g, attacker_type, at, unit_soldier_at(g, at));
+    return full ? combat_worn(full, defender_damage(g, at)) : 0;
 }
 
 static int defender_damage(const Game *g, Point at)
 {
-    int soldier = unit_soldier_at(g, at), center = city_center_at(g, at);
+    int soldier = unit_soldier_at(g, at), center = combat_center_at(g, at);
     return soldier >= 0 ? g->units[soldier].damage : center >= 0 ? g->cities[center].damage : 0;
 }
 
-static int rounds_to_beat(int damage) { return (HEALTH - damage + WOUND - 1) / WOUND; }
+int combat_rounds(int damage) { return (HEALTH - damage + WOUND - 1) / WOUND; }
 
-// Chance in 1000 that the attacker wins a single round. Squared, so that a
-// clearly stronger unit rarely loses.
-static int round_chance(int attack, int defense)
+// Squared, so that a clearly stronger unit rarely loses.
+int combat_round_chance(int attack, int defense)
 {
     int64_t a = (int64_t)attack * attack, d = (int64_t)defense * defense;
     return a + d ? (int)(a * 1000 / (a + d)) : 500;
 }
 
-static int shot_damage(const Unit *u, int attack, int defense)       // tenths of a point, on average
+int combat_shot(const Unit *u, int attack, int defense)
 {
     int d = attack * SHOT_MAX * 10 / (attack + defense) * (u->squad ? SQUAD_SHOTS : 1);
     return d < 10 ? 10 : d;
@@ -118,9 +138,9 @@ int combat_odds(const Game *g, int unit, Point at)
 {
     int attack = combat_attack_strength(g, unit, at);
     int defense = combat_defense_strength(g, g->units[unit].type, at);
-    if (UNITS[g->units[unit].type].range > 1) return shot_damage(&g->units[unit], attack, defense);
-    int win = rounds_to_beat(defender_damage(g, at)), lose = rounds_to_beat(g->units[unit].damage);
-    int p = round_chance(attack, defense);
+    if (UNITS[g->units[unit].type].range > 1) return combat_shot(&g->units[unit], attack, defense);
+    int win = combat_rounds(defender_damage(g, at)), lose = combat_rounds(g->units[unit].damage);
+    int p = combat_round_chance(attack, defense);
     int chance[HEALTH + 1][HEALTH + 1];             // [rounds to win][rounds to lose], in 1/1000
     for (int w = 0; w <= win; w++)
         for (int l = 0; l <= lose; l++)
@@ -175,7 +195,7 @@ FightResult combat_attack(Game *g, int unit, Point at)
 {
     if (!combat_can_attack(g, unit, at)) return FIGHT_NONE;
     Unit *u = &g->units[unit];
-    int soldier = unit_soldier_at(g, at), center = city_center_at(g, at);
+    int soldier = unit_soldier_at(g, at), center = combat_center_at(g, at);
     uint8_t *hurt = soldier >= 0 ? &g->units[soldier].damage : &g->cities[center].damage;
     int attack = combat_attack_strength(g, unit, at), defense = combat_defense_strength(g, u->type, at);
     int other = holder(g, at);
@@ -187,7 +207,7 @@ FightResult combat_attack(Game *g, int unit, Point at)
     if (soldier >= 0) g->units[soldier].acted = 1;
 
     if (UNITS[u->type].range > 1) {
-        int damage = (shot_damage(u, attack, defense) + (int)(rng_next(&g->rng) % 20)) / 10;
+        int damage = (combat_shot(u, attack, defense) + (int)(rng_next(&g->rng) % SHOT_LUCK)) / 10;
         // A city is never taken from afar; someone has to walk in.
         int most = soldier >= 0 ? HEALTH : HEALTH - 1;
         *hurt = *hurt + damage > most ? most : *hurt + damage;
@@ -199,7 +219,7 @@ FightResult combat_attack(Game *g, int unit, Point at)
         return FIGHT_SHOT;
     }
 
-    int p = round_chance(attack, defense);
+    int p = combat_round_chance(attack, defense);
     while (u->damage < HEALTH && *hurt < HEALTH) {
         if ((int)(rng_next(&g->rng) % 1000) < p) *hurt += WOUND;
         else u->damage += WOUND;
@@ -239,7 +259,7 @@ void combat_burn(Game *g)
         const Tile *t = &g->tiles[u->at.y][u->at.x];
         if (!u->active || !unit_is_soldier(u->type) || !t->density) continue;
         int city = t->city, owner = g->cities[city].owner;
-        if (!at_war(g, u->owner, owner) || city_center_at(g, u->at) >= 0) continue;
+        if (!at_war(g, u->owner, owner) || combat_center_at(g, u->at) >= 0) continue;
         city_shrink_at(g, city, u->at, true);
         int loot = g->players[owner].gold < PLUNDER_GOLD ? g->players[owner].gold : PLUNDER_GOLD;
         g->players[owner].gold -= loot;

@@ -496,6 +496,7 @@ static void draw_book(const Menu *m, const Game *g)
         box(x, below, BOOK_RIGHT - 10, below + 1, PAL_STONE_DK);
         text(x, below + 13, STYLE_GOLD, m->about[0]);
         text(x, below + 13 + LINE, STYLE_PLAIN, m->about[1]);
+        text(x, below + 13 + 2 * LINE, STYLE_PLAIN, m->about[2]);
     }
     if (help) draw_help(m, g);
     bottom_bar(BAR_TOP, 320, 0);

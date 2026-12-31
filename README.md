@@ -42,11 +42,11 @@ SummerCart64.
 - **A technology tree** that shows what each idea gives you and where it leads, with a prize
   for the first people to learn some of them.
 - **Rivals worth playing against.** Eight peoples with different temperaments scout,
-  settle, gather armies, lay siege, make peace and land troops from the sea. Each likes some
-  peoples more than others: win them over with gifts, make an ally, pay off a threat or call
-  its bluff. Stonekin bring
-  many siege engines, Ashfolk ride in early, and the Duskmarch wait until they are strong, then
-  come for the weakest.
+  settle, gather armies, lay siege, make peace and land troops from the sea. Each picks a way
+  to win, builds what beats the armies it sees, and thinks a battle through before it attacks.
+  Each likes some peoples more than others: win them over with gifts, make an ally, pay off a
+  threat or call its bluff. Stonekin bring many siege engines, Ashfolk ride in early, and the
+  Duskmarch wait until they are strong, then come for the weakest.
 - **One land, two continents or islands, usual or large.** Galleys carry four units and galleons six; war galleys,
   frigates and ironclads hunt them. Every map number makes a different world.
 - **Up to four players on one console.** Take turns with one controller or one each,
@@ -62,7 +62,7 @@ There are five ways to win:
 
 | Victory | How |
 |---|---|
-| Dominion | Hold enough of all the land: 54% of one land or 49% of continents, 43% and 39% when they are large, 35% among islands, 26% among large islands |
+| Dominion | Hold enough of all the land: 58% of one land or 54% of continents, 46% and 43% when they are large, 45% among islands, 34% among large islands |
 | Conquest | Hold every people's first city, your own included |
 | Space race | Build a launch site and the three parts of a ship, then hold that city for the 10 turns it travels, while everyone comes to stop you |
 | Trade League | Learn Economics and keep trade offices open in half of all foreign cities for 10 turns. Caravans open them, and war shuts them |
@@ -118,6 +118,7 @@ The rules make no N64 calls, so they can be tested without an emulator:
     make -C game -j4 test           # rules, rivals, saves and screens, on a Mac
     ./n64 make -C game -j4 memcheck # the same, looking for memory mistakes
     make -C game league GAMES=200   # rivals play each other, for balancing
+    game/tools/match.sh             # do they play better than in the last commit?
 
 To see what a change does to the speed, build the benchmark and run it in Ares. It
 plays the same three worlds every time and writes its timings to the log:
@@ -133,12 +134,12 @@ village, a camp, a raider, a great person, a caravan, a wonder, the governments 
 
 | Where | What |
 |---|---|
-| `game/src/rules/` | The whole game: map, cities, units, combat, rivals |
+| `game/src/rules/` | The whole game: map, cities, units, combat, rivals (`ai*.c`, starting from `ai.c`) |
 | `game/src/rules/rules.h` | The numbers worth tuning |
 | `game/src/view/` | What the player sees and does: menus, map drawing, saves |
 | `game/src/n64/`, `game/src/main.c` | The parts that talk to the console |
 | `game/tests/` | Tests for all of it |
-| `game/tools/` | The league, and `compare.sh` for trying several settings at once |
+| `game/tools/` | The league, `compare.sh` for trying several settings at once, and `match.sh` for new rivals against old |
 | `game/art/`, `game/sound/` | Scripts that make every picture and sound (Pillow, NumPy) |
 | `docs/manual/` | The manual: `manual.md` has the words, `make_manual.py` makes the PDF |
 | `docs/superpowers/specs/` | How the game was designed, and what balancing found |

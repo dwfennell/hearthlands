@@ -11,6 +11,7 @@ bool league_open(const Game *g, int player, int city);          // and they are 
 int  league_offices(const Game *g, int player);                 // open ones
 int  league_needed(const Game *g, int player);
 bool league_leads(const Game *g, int player);                   // has enough of them to win, and Economics
+bool league_near(const Game *g, int player);                   // has led long enough to worry the others, even if a war has shut some offices since
 int  league_turns(const Game *g, int player);                   // still to go, once it leads
 int  league_income(const Game *g, int player);                  // from its own offices, and from those in its cities
 bool league_welcome(Game *g, int player, int city);             // opens an office; false if it had one

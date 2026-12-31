@@ -157,6 +157,14 @@ void path_begin(const Game *g, int player, bool sea, const Point *goals, int goa
     begin(g, player, sea, goals, goal_count, limit, NULL);
 }
 
+#define CROWDED 6                   // half moves: less than BUCKETS, and less than FAST
+void path_crowded(Point at)
+{
+    int n = AT(at.x, at.y);
+    if (enter[n] == UNKNOWN) look_up(search.g, search.sea, n);
+    if (enter[n]) enter[n] = CROWDED;
+}
+
 bool path_continue(int tiles, PathField out)
 {
     if (!carry_on(tiles, search.limit)) return false;

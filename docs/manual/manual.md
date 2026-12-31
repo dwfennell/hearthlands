@@ -36,7 +36,7 @@ Hold every capital, your own included: the first city of each people, with a sta
 Learn {LAUNCH_TECH} and build a Launch Site. Then any of your cities can make the three parts of a ship: the Engine ({ENGINE_TECH}), Guidance ({GUIDANCE_TECH}) and Life Support ({LIFE_TECH}). Each takes {PART_COST} production, and nothing can hurry it. With the third part the ship leaves, and you win when it arrives {SHIP_TURNS} turns later. Lose the city with the Launch Site before that, and it is all lost. Everyone hears how far you are, and all but your friends come to stop you.
 
 ## The Trade League
-Learn {LEAGUE_TECH}, and have open trade offices in half of all the cities that are not yours, but at least {LEAGUE_LEAST}. Lead like that for {LEAGUE_TURNS} turns, and you win. The turns need not follow each other: a war shuts the offices in that people's cities, and peace opens them again. See *Caravans*.
+Learn {LEAGUE_TECH}, and have open trade offices in half of all foreign cities, but at least {LEAGUE_LEAST}. Lead like that for {LEAGUE_TURNS} turns in all, and you win. A war shuts your offices in that people's cities until there is peace. After {LEAGUE_NEAR} turns others go to war for that. See *Caravans*.
 
 ## Score
 If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each person, 1 for each tile of land and {TECH_SCORE} for each technology.
@@ -349,10 +349,10 @@ Learn Currency, make a caravan and choose a city.
 
 You are at peace with everyone you meet. For {TRUCE_TURNS} turns after that, or after a war, a treaty holds.
 
-**Rivals** in the menu tells who is stronger and how they feel about you. Press A to talk to one:
+**Rivals** in the menu tells who is stronger, how they feel and, from turn {AIM_SHOWS}, how each hopes to win. Press A to talk to one:
 
-- **Give a gift.** They like you more for a while.
-- **Alliance.** Someone friendly may agree. They fight whoever attacks you. One ally each.
+- **Give a gift.** They like you more for a while, up to a point.
+- **Alliance.** Someone friendly may agree. They fight whoever attacks you, until you are about to win. One ally each.
 - **Make peace.** Those tired of the war ask nothing. Others name a price, which falls as the war goes on.
 - **Ask to join a war.** They may, if they have none of their own and you are strong together.
 - **Declare war.** On anyone, once the treaty has run out.

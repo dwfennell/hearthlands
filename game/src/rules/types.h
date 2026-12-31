@@ -135,6 +135,7 @@ typedef enum { GOV_CHIEFDOM, GOV_MONARCHY, GOV_REPUBLIC, GOV_COUNCIL, GOV_DEMOCR
 typedef enum { UNMET, PEACE, WAR } Relation;
 typedef enum { FOCUS_BALANCED, FOCUS_GOLD, FOCUS_SCIENCE } Focus_Kind;
 typedef enum { STANCE_EXPAND, STANCE_BUILD, STANCE_PREPARE, STANCE_ATTACK, STANCE_DEFEND } Stance;
+typedef enum { WAY_NONE, WAY_LAND, WAY_CONQUEST, WAY_SPACE, WAY_LEAGUE, WAYS } WinWay;        // the win a rival is after; see aim.h
 
 typedef struct {
     uint8_t alive, human, nature, focus;        // nature: which temperament a rival has
@@ -162,6 +163,7 @@ typedef struct {
     uint32_t late_techs;                        // those past the first 32
     uint8_t ship, flight;                       // parts that are ready, as bits; 1 + turns until it arrives, or 0. See space.c
     uint8_t league;                             // turns it has led the Trade League
+    uint8_t aim;                                // a WinWay
 } Player_State;
 
 typedef enum { CHANGE_BUILD, CHANGE_SHRINK, CHANGE_ROAD, CHANGE_FARM, CHANGE_RAIL } ChangeKind;
