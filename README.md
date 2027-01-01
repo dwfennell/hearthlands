@@ -45,7 +45,7 @@ SummerCart64.
 - **Villages with gifts, and raider camps** that send trouble until someone clears them.
 - **A technology tree** that shows what each idea gives you and where it leads, with a prize
   for the first people to learn some of them.
-- **Rivals worth playing against.** Eight peoples with different temperaments scout,
+- **Rivals worth playing against.** Twelve peoples with different temperaments scout,
   settle, gather armies, lay siege, make peace and land troops from the sea. Each picks a way
   to win, builds what beats the armies it sees, and plays a siege through in its head before it
   sets out. They always earn what you would from
@@ -62,8 +62,10 @@ SummerCart64.
 - **Up or out.** Pick where each city grows: over new land, or taller on what it has.
   A marker shows where the next houses go, and you can move it. People work the land around
   them, or make things in town when there is none left. Covered farms move further out.
-- **Eight peoples with two traits each**, from a list of eight: Fierce soldiers attack harder,
+- **Twelve peoples with two traits each**, from a list of eight: Fierce soldiers attack harder,
   Scholarly cities learn faster, and so on. The first trait also decides how they play as rivals.
+  Each also has one unit and one building of its own, like the Wolf Riders of the Ashfolk, who go
+  further than other horsemen, or the Star Tower of the Lampwrights, a library that teaches more.
 - **Three save slots**, saved after every turn. Z on the title screen deletes a saved game.
 
 There are five ways to win:

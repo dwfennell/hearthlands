@@ -12,6 +12,8 @@ static const BuildingInfo buildings[] = BUILDING_TABLE, wonders[] = WONDER_TABLE
 static const TechInfo techs[] = TECH_TABLE;
 static const TraitInfo traits[] = TRAIT_TABLE;
 static const PeopleInfo peoples[] = PEOPLE_TABLE;
+static const OwnUnit own_units[] = OWN_UNIT_TABLE;
+static const OwnBuilding own_buildings[] = OWN_BUILDING_TABLE;
 static const GovernmentInfo governments[] = GOVERNMENT_TABLE;
 static const Yield land[] = YIELD_TABLE, better[] = IMPROVE_TABLE, center = YIELD_CENTER, river = YIELD_RIVER;
 static const uint8_t dominion[WORLDS][2] = DOMINION_TABLE, quiet[] = RAID_QUIET, grace[] = GRACE_TURNS, gold[] = GOLD_SHARE;
@@ -51,6 +53,11 @@ int main(void)
     }
     printf("],\n\"peoples\": [");
     for (int i = 0; i < COUNT(peoples); i++) printf("%s{\"name\": \"%s\", \"traits\": [\"%s\", \"%s\"], \"way\": \"%s\"}", i ? ", " : "", peoples[i].name, traits[peoples[i].traits[0]].name, traits[peoples[i].traits[1]].name, traits[peoples[i].traits[0]].way);
+    // Only theirs: the name, the common kind, and what is better about it.
+    printf("],\n\"own_units\": [");
+    for (int i = 0; i < COUNT(own_units); i++) printf("%s{\"people\": \"%s\", \"name\": \"%s\", \"common\": \"%s\", \"better\": \"%s\"}", i ? ", " : "", peoples[i].name, own_units[i].info.name, units[own_units[i].type].name, own_units[i].better);
+    printf("],\n\"own_buildings\": [");
+    for (int i = 0; i < COUNT(own_buildings); i++) printf("%s{\"people\": \"%s\", \"name\": \"%s\", \"common\": \"%s\", \"better\": \"%s\"}", i ? ", " : "", peoples[i].name, own_buildings[i].info.name, buildings[own_buildings[i].type].name, own_buildings[i].better);
     printf("],\n\"traits\": [");
     for (int i = 0; i < COUNT(traits); i++) printf("%s{\"name\": \"%s\", \"amount\": %d, \"good_at\": \"%s\"}", i ? ", " : "", traits[i].name, traits[i].amount, traits[i].good_at);
     printf("],\n\"governments\": [");

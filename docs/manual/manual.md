@@ -4,8 +4,9 @@ The words of the Posterity manual. Edit this file, then run: python3 docs/manual
 # Heading          starts a new page
 {LAST_TURN}        a number from game/src/rules/rules.h (see tables.c for the names)
 {table soldiers}   a table made from the rules: soldiers, helpers, boats, planes, buildings, buildings-modern,
-                   wonders, techs-early, techs-late, techs-modern, peoples, traits, governments, land
+                   wonders, techs-early, techs-late, techs-modern, peoples, traits, own-units, own-buildings, governments, land
 {sprites a b c}    a row of pictures from game/assets
+{faces a:Name b}    the same, larger and with a frame, for the leaders
 {contents}         the list of pages
 {screen}           the picture of the screen with numbers on it
 ![words](x.png)    a picture from docs/demo/shots
@@ -16,11 +17,11 @@ The words of the Posterity manual. Edit this file, then run: python3 docs/manual
 
 It starts with a fire on a hill and two families of settlers. Everything after that is up to you.
 
-In Posterity you lead one people from their first huts to the age of flight. Your cities spread over the land by themselves. You choose where they stand, what they make, what your people learn, and whom they trust.
+You lead one people from their first huts to the age of flight. Your cities spread over the land by themselves. You choose where they stand, what they make, what your people learn, and whom they trust.
 
 {contents}
 
-> The game saves by itself when your turn begins, in one of three slots. To stop in the middle of a turn, press L and choose *Save and leave*. To delete a saved game, choose it on the title screen and press Z.
+> The game saves by itself when your turn begins, in one of three slots. To stop sooner, press L and choose *Save and leave*. Z on the title screen deletes a saved game.
 
 # How to win
 
@@ -85,7 +86,7 @@ A turn asks by itself: what to study, idle cities, units, then *Next turn?* L ha
 Choose **New game**. Left and right change a line, and START begins.
 
 - **Players** and **Rivals**: up to four in all.
-- **You lead**: the card shows their leader and their two traits, and the lines below say what those do. See *Peoples*.
+- **You lead**: the card shows their leader, their traits, and the unit and the building only they make. See *Peoples*.
 - **Difficulty**: Gentle, Fair or Hard. Rivals earn what you would. They blunder often on Gentle, less on Fair, never on Hard. None attack you before turn {GRACE0} on Gentle, {GRACE1} on Fair and {GRACE2} on Hard.
 - **World**: one land, two continents or islands, in the usual size or large.
 - **Map**: every number is a different world. Press A for a surprise.
@@ -98,7 +99,7 @@ Press L to open it. Left and right turn its pages. **Realm** has what you learn,
 
 # Your first turns
 
-1. **Found a city at once.** Select settlers, press A and choose *Found a city*. Beside a river or the sea is best.
+1. **Found a city at once.** Select settlers, press A and choose *Found a city*. Beside a river or the sea is best. Small dots show what the land around them gives.
 2. **Walk your other settlers a little way** and found a second one. City centers must be {CITY_SPACING} tiles apart, but more room is better.
 3. **Choose what to learn.** Pottery and Bronze lead to a lot.
 4. **Make a scout and some warriors.** The scout can explore by itself. The warriors stay home.
@@ -310,13 +311,39 @@ Every people has two traits. The first is what they are best known for, and it d
 
 {table peoples}
 
-## Traits
+Nobody has to play the way their people do. But a trait used early goes a long way.
 
-A trait does the same for everyone who has it, whoever plays them.
+# Their leaders
+
+{faces face0:Warchief_Brenna face1:Captain_Oru face2:Elder_Elmsworth}
+
+{faces face3:Master_Durn face4:Queen_Maris face5:Lady_Ysolde}
+
+{faces face6:Mother_Selu face7:Marshal_Corvin face8:Keeper_Ilan}
+
+{faces face9:Rider_Saiva face10:Maker_Odile face11:Steward_Liro}
+
+They stand in the order of the table before this page, from the Ashfolk to the Highterrace.
+
+# Traits
+
+Every people has two of these. A trait does the same for everyone who has it, whoever plays them.
 
 {table traits}
 
-Nobody has to play the way their people do. But a trait used early goes a long way.
+## Only theirs
+
+Every people also makes **one unit** and **one building** in a way of its own. It takes the place of the common kind, needs the same or less, and does everything that one does.
+
+Take a city and its building becomes the common kind again. So do workers that you seize.
+
+# Units of their own
+
+{table own-units}
+
+# Buildings of their own
+
+{table own-buildings}
 
 # Governments
 

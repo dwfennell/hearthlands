@@ -104,6 +104,10 @@ def table(name, r):
                     [[t["name"], t["cost"], ", ".join(n for n in t["needs"] if n), ", ".join(new[t["name"]])] for t in part], "close" if page == 2 else "")
     if name == "peoples":
         return rows(["", "Traits", "As rivals"], [[p["name"], ", ".join(p["traits"]), p["way"]] for p in r["peoples"]], "close")
+    if name == "own-units":
+        return rows(["", "", "Of the", "What is better"], [[picture(f"own{i}"), u["name"], u["people"], u["better"]] for i, u in enumerate(r["own_units"])], "units")
+    if name == "own-buildings":
+        return rows(["", "Of the", "What is better"], [[b["name"], b["people"], b["better"]] for b in r["own_buildings"]], "close")
     if name == "traits":
         return rows(["", "What it does", ""], [[t["name"], t["good_at"], f'{t["amount"]}%'] for t in r["traits"]], "close")
     if name == "governments":
@@ -133,12 +137,12 @@ def special(line, r, titles):
     if kind == "screen":
         marks = "".join(f'<b style="left:{x}%;top:{y}%">{i + 1}</b>' for i, (x, y) in enumerate(MARKS))
         return f'<div class="screen"><img src="{(SHOTS / SCREEN).as_uri()}">{marks}</div>'
-    if kind == "sprites":
+    if kind in ("sprites", "faces"):
         out = ""
         for part in rest.split():
             name, _, words = part.partition(":")
             out += f"<div>{picture(name)}<span>{words.replace('_', ' ')}</span></div>"
-        return f'<div class="row">{out}</div>'
+        return f'<div class="row {kind}">{out}</div>'
     stop(f"what is {line}?")
 
 
@@ -206,6 +210,7 @@ td{padding:4px 4px;border-bottom:1px solid #dccba4;vertical-align:middle}tr:nth-
 .y0{color:#4e7a22}.y1{color:#a34a1c}.y2{color:#86640a}.y0,.y1,.y2{font-weight:bold;white-space:nowrap}
 figure{text-align:center}figure img{width:2.55in;border:2px solid #f4bd48;outline:2px solid #2c2260;display:block;margin:2px auto 5px}figcaption{font-size:7.4pt;font-style:italic;color:#5c4a5e}
 .row{display:flex;justify-content:space-around;background:#7d9a50;border:2px solid #2c2260;border-radius:4px;padding:3px}.row div{text-align:center;font-size:7pt;font-weight:bold;color:#fff;text-shadow:0 1px 1px #22301a}.row .sprite{width:.44in;height:.44in;margin:auto}
+.faces{background:none;border:0;padding:0}.faces div{color:#2a2036;text-shadow:none;font-size:8pt}.faces .sprite{width:.88in;height:.88in;border:2px solid #2c2260;margin-bottom:3px}
 .contents{list-style:none;padding:0;columns:2;column-gap:.25in;font-size:9pt}.contents li{display:flex;justify-content:space-between;border-bottom:1px dotted #a88;margin-bottom:.045in;break-inside:avoid}.contents b{color:#a8322a}
 .screen{position:relative;width:3.5in;margin:0 auto .1in!important}.screen img{width:100%;display:block;border:2px solid #f4bd48;outline:2px solid #2c2260}.screen b{position:absolute;transform:translate(-50%,-50%);width:.2in;height:.2in;border-radius:50%;background:#f4bd48;color:#2a1a2e;border:1.5px solid #2a1a2e;font:900 7.5pt/.17in Superclarendon,Rockwell,serif;text-align:center}
 footer{position:absolute;bottom:.17in;font-size:7.5pt;font-weight:900;color:#a8322a;width:4.75in;padding:0 .4in}.left footer{text-align:left}.right footer{text-align:right}

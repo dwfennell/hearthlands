@@ -154,9 +154,10 @@ static const AutoStep AUTO_STEPS[] = {
 #define PICTURE(t, name) {t, name, .shot = true}
 static const AutoStep AUTO_STEPS[] = {
     PICTURE(14, "setup-start"), TAP(16, "down", .dir = {0, 1}), TAP(16.3f, "down", .dir = {0, 1}), TAP(16.6f, "down", .dir = {0, 1}),
-    PICTURE(17, "setup-0"), TAP(19, "next", .a = true), PICTURE(19.3f, "setup-1"), TAP(21, "next", .a = true), PICTURE(21.3f, "setup-2"),
-    TAP(23, "next", .a = true), PICTURE(23.3f, "setup-3"), TAP(25, "next", .a = true), PICTURE(25.3f, "setup-4"), TAP(27, "next", .a = true), PICTURE(27.3f, "setup-5"),
-    TAP(29, "next", .a = true), PICTURE(29.3f, "setup-6"), TAP(31, "next", .a = true), PICTURE(31.3f, "setup-7"),
+    PICTURE(17, "setup-0"), TAP(18.4f, "next", .a = true), PICTURE(18.7f, "setup-1"), TAP(19.8f, "next", .a = true), PICTURE(20.1f, "setup-2"), TAP(21.2f, "next", .a = true),
+    PICTURE(21.5f, "setup-3"), TAP(22.6f, "next", .a = true), PICTURE(22.9f, "setup-4"), TAP(24.0f, "next", .a = true), PICTURE(24.3f, "setup-5"), TAP(25.4f, "next", .a = true),
+    PICTURE(25.7f, "setup-6"), TAP(26.8f, "next", .a = true), PICTURE(27.1f, "setup-7"), TAP(28.2f, "next", .a = true), PICTURE(28.5f, "setup-8"), TAP(29.6f, "next", .a = true),
+    PICTURE(29.9f, "setup-9"), TAP(31.0f, "next", .a = true), PICTURE(31.3f, "setup-10"), TAP(32.4f, "next", .a = true), PICTURE(32.7f, "setup-11"),
     TAP(33, "down", .dir = {0, 1}), PICTURE(33.4f, "setup-rival"), {35, "begin", .start = true},
     TAP(37, "point", .dir = {1, 1}), PICTURE(37.5f, "aim"), TAP(39.5f, "point", .dir = {1, 0}), PICTURE(40, "aim-side"), TAP(42, "point", .dir = {0, -1}), PICTURE(42.5f, "aim-up"), TAP(43.2f, "closer", .pad = {0, -1}), PICTURE(43.6f, "aim-close"),
     {44, "undo", .b = true}, {44.3f, "undo", .b = true}, {44.6f, "undo", .b = true}, {45, "orders", .a = true}, PICTURE(45.6f, "orders-settler"), {47.6f, "back", .b = true},
