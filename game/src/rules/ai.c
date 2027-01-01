@@ -20,6 +20,7 @@ Nature NATURE[PEOPLES] = {
     [ASHFOLK] = {5, 7, 10}, [TIDEWARDENS] = {3, 6, 3}, [OAKHOLDERS] = {4, 8, 5},
     [STONEKIN] = {4, 8, 5}, [SUNFIELDERS] = {5, 9, 8}, [FROSTMERE] = {5, 8, 8},
     [REEDFOLK] = {3, 6, 5}, [DUSKMARCH] = {6, 8, 7},
+    [LAMPWRIGHTS] = {4, 7, 6}, [FARSTEPPE] = {6, 9, 7}, [BRASSHAVEN] = {4, 8, 7}, [HIGHTERRACE] = {5, 8, 6},
 };
 
 // A wonder if one is under way there, or else learning. Captured ones have to be brought home.

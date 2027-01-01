@@ -682,7 +682,7 @@ def clash():
 # unit is a few of them standing on the tile, back to front.
 INKS = {"h": "STEEL", "H": "STEEL_DK", "s": "SKIN", "S": "SKIN_DK", "w": "WOOD", "W": "WOOD_DK",
         "c": "HORSE", "C": "HORSE_DK", "l": "SNOW", "L": "WALL_DK", "k": "INK", "y": "THATCH", "x": "SHADOW",
-        "g": "FOREST_LT", "G": "FOREST_DK", "i": "RIVER_LT", "I": "RIVER", "K": "STONE_DK", "R": "BANNER"}
+        "g": "FOREST_LT", "G": "FOREST_DK", "i": "RIVER_LT", "I": "RIVER", "K": "STONE_DK", "R": "BANNER", "m": "MARK", "F": "BANNER"}
 
 FIGURES = {
     "warrior": """
@@ -997,6 +997,65 @@ hh.hHtlTTsW.....
 ...t.c...T.C..C.
 ...c.c...C.C....
 ..C..C...C.C....""",
+    "fire_lance": """
+.........m.
+........mFm
+.........F.
+........h..
+..K.....W..
+.KKK...W...
+.sS....W...
+.sS...W....
+ttTT.sW....
+mtTTsW.....
+ttTT.W.....
+ttmTW......
+.K.W.......
+.K.K.......
+.K.K.......""",
+    "hawk_rider": """
+..............W.w
+..............wWW
+.......WW......W.
+......lsSl.....y.
+.......sS.....s..
+.cC...ttTT..sT...
+lcCC..ttTTTT.....
+ll.cC.tTTT.......
+.c.cccttTTcC.....
+...cccttTTTcC....
+...lllccccCCCl...
+...ll.....CC.l...
+...c.c...C.C..l..
+...c.c...C.C.....
+..C..C...C.C.....""",
+    "gunner": """
+..yy...
+.yyyy..
+..sS...
+..sS...
+.ttTTs.
+ttTTT.s
+lllTT..
+lllLT..
+.l.L...
+.k.k...""",
+    "hill_guard": """
+.......hh.
+.......hhH
+.......W..
+...y...W..
+..yyy..W..
+.yyyyy.W..
+yyyyyyyW..
+..sS...W..
+.tmTT..W..
+ttTTTssW..
+tmTmT..W..
+.ggGG..W..
+gg.GG..W..
+.t.T...W..
+.W.W...W..""",
     "cavalry": """
 .......kk.......
 ......kkkk....h.
@@ -1494,10 +1553,25 @@ def homesteaders(team):
     return o.img
 
 
+def bombard(team):
+    """A huge barrel of brass with hoops around it, on a low sledge, and its gunner."""
+    o = Obj()
+    o.draw.polygon([(3, 25), (8, 21), (24, 27), (19, 31)], fill=PAL["SHADOW"])
+    o.draw.polygon([(4, 24), (8, 21), (22, 26), (18, 29)], fill=PAL["WOOD_DK"]); o.draw.line([(4, 24), (18, 28)], fill=PAL["WOOD"], width=2)
+    o.draw.polygon([(5, 16), (9, 13), (21, 19), (21, 25), (16, 26), (5, 22)], fill=PAL["THATCH_DK"])
+    o.draw.polygon([(5, 16), (9, 13), (21, 19), (18, 21), (5, 17)], fill=PAL["THATCH"]); o.draw.line([(9, 14), (19, 19)], fill=PAL["MARK"])
+    for x, y in ((9, 13), (14, 16)): o.draw.line([(x, y), (x - 1, y + 9)], fill=PAL[f"TEAM{team}"], width=2)
+    o.draw.ellipse([15, 19, 21, 26], fill=PAL["THATCH"]); o.draw.ellipse([17, 21, 20, 25], fill=PAL["INK"])
+    o.img = outlined(o.img)
+    paint(o.img, "gunner", 25, 21, team)
+    return o.img
+
+
 # In the order of the peoples.
 OWN_SPRITES = [
     lambda t: squad("wolf_rider", t, PAIR), convoy, lambda t: squad("longbow", t, ARC), hurler, homesteaders,
-    lambda t: squad("ice_guard", t, WALL_OF), lambda t: squad("dike_builder", t, PAIR + [(24, 27)]), lambda t: squad("dusk_rider", t, PAIR)]
+    lambda t: squad("ice_guard", t, WALL_OF), lambda t: squad("dike_builder", t, PAIR + [(24, 27)]), lambda t: squad("dusk_rider", t, PAIR),
+    lambda t: squad("fire_lance", t, [(8, 20), (14, 24), (20, 28)]), lambda t: squad("hawk_rider", t, [(15, 25)]), bombard, lambda t: squad("hill_guard", t, BLOCK)]
 
 
 UNIT_SPRITES = {

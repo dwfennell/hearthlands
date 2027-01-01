@@ -242,6 +242,70 @@ def duskmarch():
     return p
 
 
+def lampwrights():
+    """A keeper of lamps: night-blue hair cut short, a round collar with stars, a lit lantern held up."""
+    p = Picture("NIGHT", "NIGHT_LT")
+    for x, y in ((5, 4), (12, 9), (33, 3), (4, 21), (29, 7)): p.draw.rectangle([x * BIG, y * BIG, x * BIG + 3, y * BIG + 3], fill=C["SNOW"])
+    p.draw.ellipse([32 * BIG, 10 * BIG, 54 * BIG, 32 * BIG], fill=C["FIRE_DK"])
+    shoulders(p, "NIGHT_LT", "INK", 19)
+    p.poly("INK", (13, 31), (13, 13), (19, 5), (29, 5), (35, 13), (35, 30)); p.poly("NIGHT_LT", (13, 31), (13, 13), (19, 5), (24, 5), (18, 14), (17, 31))
+    face(p, "TAN", wide=8, top=12, brow="INK", stern=0)
+    p.poly("INK", (15.6, 20), (15, 11), (21, 7), (30, 8), (33, 13), (32.6, 20), (28, 15.4), (20, 15.4)); p.line("NIGHT_LT", 1.4, (16, 14), (21, 9), (27, 9))
+    p.poly("GOLD_HAIR_DK", (12, 38), (24, 46), (36, 38), (37, 42), (24, 48), (11, 42)); p.poly("GOLD_HAIR", (12, 38), (24, 46), (24, 48), (11, 42))
+    p.line("GOLD_HAIR_DK", 1.4, (37, 15), (41, 11), (45, 15)); p.poly("GOLD_HAIR_DK", (35, 18), (41, 13.6), (47, 18)); p.box("FIRE", 36, 18, 46, 30); p.box("MARK", 38, 19.4, 44, 29); p.poly("SNOW", (41, 20.6), (43, 25), (41, 28), (39, 25))
+    p.box("GOLD_HAIR_DK", 35, 30, 47, 33); p.poly("TAN", (37, 33), (45, 33), (46, 39), (38, 40)); p.poly("NIGHT_LT", (37, 39), (46, 38), (47, 48), (36, 48))
+    return p
+
+
+def farsteppe():
+    """A rider of the plains: a tall fur hat with a feather, two long dark braids, cheeks red from the wind."""
+    p = Picture("ICE", "GOLD_HAIR_DK")
+    shoulders(p, "ROOF0", "ROOF0_DK", 20)
+    face(p, "TAN", wide=9, top=12, brow="DARK_HAIR_DK")
+    p.box("LIP", 16, 26.4, 19, 28.4); p.box("LIP", 29, 26.4, 32, 28.4)
+    p.poly("SNOW", (33, 8), (37, 0), (43, 0), (41, 5), (36, 12)); p.poly("DARK_HAIR", (38.6, 0), (43, 0), (41.6, 4), (39, 4))
+    p.poly("ROOF0", (15, 9), (20, 0), (28, 0), (33, 9)); p.poly("ROOF0_DK", (25, 0), (28, 0), (33, 9), (26, 9))
+    for x in range(12, 38, 4): p.oval("HORSE" if x < 27 else "HORSE_DK", x - 2.8, 7, x + 3.4, 16)
+    p.poly("SNOW", (14, 48), (20, 37), (24, 41), (20, 48)); p.poly("STONE", (34, 48), (28, 37), (24, 41), (28, 48))
+    for x, color in ((12, "DARK_HAIR"), (36, "DARK_HAIR_DK")):                        # the braids
+        for y in range(18, 46, 5): p.oval(color, x - 2.8, y, x + 2.8, y + 6)
+        p.box("MARK", x - 2.4, 42, x + 2.4, 44.4)
+    return p
+
+
+def brasshaven():
+    """A maker: gray hair pinned up, goggles of brass on the forehead, a leather apron, a spot of soot."""
+    p = Picture("STONE_DK", "ROCK_DK")
+    shoulders(p, "WALL", "WALL_DK", 18); p.poly("HORSE_DK", (13, 48), (15, 39), (33, 39), (35, 48)); p.poly("HORSE", (13, 48), (15, 39), (25, 39), (26, 48))
+    p.line("HORSE", 2.6, (16, 40), (18, 35.4)); p.line("HORSE_DK", 2.6, (32, 40), (30, 35.4))
+    p.oval("GRAY_HAIR_DK", 18, 0, 33, 12); p.oval("GRAY_HAIR", 18, 0, 29, 10)
+    p.poly("GRAY_HAIR_DK", (13, 27), (13, 14), (19, 7), (29, 7), (35, 14), (35, 27)); p.poly("GRAY_HAIR", (13, 27), (13, 14), (19, 7), (26, 7), (26, 20))
+    face(p, "PALE", wide=8.5, top=13, brow="GRAY_HAIR_DK", stern=0); p.box("PALE", 21, 30, 27, 32); p.line("LIP", 1.3, (20.4, 30), (22, 31.3), (26, 31.3), (27.6, 30))
+    p.box("ROCK_DK", 28, 27, 31, 28.6)
+    p.line("HORSE_DK", 2.4, (13, 15), (35, 15))
+    for x in (18.6, 29.4): p.oval("GOLD_HAIR_DK", x - 5.2, 9.4, x + 5.2, 19); p.oval("GOLD_HAIR", x - 5.2, 9.4, x + 4, 18); p.oval("SEA", x - 3, 11.4, x + 3, 17); p.box("ICE", x - 2, 12.4, x, 14)
+    p.oval("GOLD_HAIR_DK", 37, 27, 48, 38); p.oval("GOLD_HAIR", 37, 27, 46.6, 37); p.oval("ROCK_DK", 40, 30, 45, 35)
+    for x, y in ((42.5, 26.4), (36.4, 32.4), (42.5, 38.4)): p.box("GOLD_HAIR", x - 1.4, y - 1.4, x + 1.4, y + 1.4)
+    p.line("STEEL_DK", 2.2, (42.5, 39), (42.5, 48))
+    return p
+
+
+def highterrace():
+    """A steward of the terraces: a topknot with a green pin, a thin beard, a high collar, steps of fields behind."""
+    p = Picture("ICE", "LEAF_DK")
+    for y, x in ((14, 34), (21, 30), (28, 26)):
+        p.ground("LEAF_DK", x, y, 48, 48); p.ground("LEAF", x, y, 48, y + 3)
+    for y, x in ((22, 9), (30, 13)):
+        p.ground("LEAF_DK", 0, y, x, 48); p.ground("LEAF", 0, y, x, y + 3)
+    shoulders(p, "GOLD_HAIR_DK", "HORSE_DK", 19)
+    p.oval("INK", 19, 0, 29, 10); p.line("LEAF", 1.8, (13, 7), (35, 3)); p.oval("MARK", 11, 5, 15, 9)
+    p.poly("INK", (14, 24), (14, 13), (19, 7), (29, 7), (34, 13), (34, 24)); p.line("DARK_HAIR", 1.4, (16, 14), (20, 9), (26, 9))
+    face(p, "TAN", wide=8.4, top=12, chin=36, brow="INK")
+    p.line("INK", 1.3, (18, 32), (20, 29.4), (28, 29.4), (30, 32)); p.poly("INK", (22.4, 33.4), (25.6, 33.4), (24.6, 42), (23.4, 42))
+    p.poly("LEAF", (8, 48), (13, 38), (18, 35), (24, 44), (22, 48)); p.poly("LEAF_DK", (40, 48), (35, 38), (30, 35), (24, 44), (26, 48)); p.line("MARK", 1.3, (18, 36), (24, 45), (30, 36))
+    return p
+
+
 def anyone():
     """Somebody still in the shadows."""
     p = Picture("FOG", "FOG_LT")
@@ -557,13 +621,58 @@ def dusk_rider():
 def ship(make): return lambda: make(Picture)
 
 
-LEADERS = [ashfolk, tidewardens, oakholders, stonekin, sunfielders, frostmere, reedfolk, duskmarch, anyone]
+LEADERS = [ashfolk, tidewardens, oakholders, stonekin, sunfielders, frostmere, reedfolk, duskmarch, lampwrights, farsteppe, brasshaven, highterrace, anyone]
 UNITS = [settler, worker, scout, warrior, archer, spearman, horseman, swordsman, catapult, pikeman, knight, musketeer,
          ship(ships.cannon), cavalry, ship(ships.galley), ship(ships.war_galley), ship(ships.frigate),
          great, ship(ships.galleon), ship(ships.ironclad), caravan, rifleman, tank, artillery] + [ship(make) for make in modern_pictures.UNITS]
 
 
-OWN = [wolf_rider, convoy, longbow, hurler, homesteader, ice_guard, dike_builder, dusk_rider]
+def fire_lance():
+    """A wide round cap, and a long tube of bamboo that spits fire."""
+    p = Picture("NIGHT", "NIGHT_LT"); tunic(p); p.line("MARK", 1.6, (16, 37), (24, 45), (32, 37)); face(p, "SKIN")
+    p.poly("INK", (14, 20), (13, 12), (18, 5), (30, 5), (35, 12), (34, 20), (32, 17), (16, 17)); p.poly("STONE_DK", (15, 13), (19, 6.4), (25, 6.4), (23, 13)); p.box("TEAM0", 14, 14, 24, 17); p.box("TEAM0_DK", 24, 14, 34, 17); p.oval("MARK", 22, 2, 26, 6)
+    p.line("WOOD_DK", 3.6, (40, 17), (40, 48)); p.line("THATCH", 1.6, (39.4, 18), (39.4, 48)); p.line("MARK", 1.4, (38, 24), (42.4, 24)); p.line("MARK", 1.4, (38, 34), (42.4, 34))
+    p.poly("FIRE", (35, 15), (33, 7), (37, 9), (39, 0), (43, 7), (47, 5), (45, 15), (40, 19)); p.poly("MARK", (37.6, 15), (38, 10), (40.4, 5), (42.6, 11), (42.6, 15), (40, 17.6))
+    return p
+
+
+def hawk_rider():
+    """Hair tied back in the wind, and a hawk on the glove."""
+    p = land(); tunic(p); p.poly("HORSE", (12, 42), (17, 36), (31, 36), (36, 42), (24, 46)); face(p, "SKIN", brow="DARK_HAIR_DK")
+    p.poly("DARK_HAIR_DK", (14, 24), (13, 13), (19, 6), (29, 6), (35, 13), (34, 24), (32, 17), (16, 17)); p.poly("DARK_HAIR", (14, 24), (13, 13), (19, 6), (25, 6), (24, 16), (16, 17)); p.line("TEAM0", 2.4, (14, 16), (34, 16))
+    p.poly("DARK_HAIR_DK", (14, 15), (7, 12), (2, 17), (0, 27), (5, 21), (13, 20))
+    p.poly("HORSE_DK", (34, 48), (36, 39), (46, 37), (48, 48))
+    p.poly("WOOD_DK", (36, 38), (35, 24), (38, 16), (44, 15), (47, 24), (47, 38), (43, 45)); p.poly("SNOW", (36.4, 36), (36, 25), (39, 20), (42, 26), (41, 37))
+    for x, y in ((38, 27), (40, 31), (38, 34)): p.box("WOOD", x, y, x + 1.4, y + 1.6)
+    p.oval("WOOD", 35.4, 11, 45, 21); p.poly("MARK", (36, 15), (32, 17.4), (35, 20), (37, 18)); p.box("INK", 38, 14.4, 40, 16.4); p.line("MARK", 1.8, (39, 38), (39, 41)); p.line("MARK", 1.8, (43, 38), (43, 41))
+    return p
+
+
+def bombard():
+    """Down the mouth of a barrel of brass as wide as a door."""
+    p = land()
+    p.poly("WOOD_DK", (2, 41), (46, 41), (46, 47), (2, 47)); p.box("WOOD", 2, 41, 46, 43.4)
+    p.poly("GOLD_HAIR_DK", (18, 8), (40, 3), (47, 9), (47, 34), (30, 42), (18, 42)); p.poly("GOLD_HAIR", (18, 8), (40, 3), (44, 6), (26, 16))
+    p.poly("TEAM0_DK", (36, 4), (40, 3), (45, 8), (45, 35), (41, 37), (41, 10)); p.poly("TEAM0", (36, 4), (40, 3), (43, 6), (39, 8))
+    p.oval("GOLD_HAIR_DK", 2, 8, 36, 43); p.oval("GOLD_HAIR", 2, 8, 34, 41); p.oval("THATCH_DK", 6, 12, 31, 38); p.oval("INK", 8, 14, 30, 37)
+    p.oval("STONE_DK", 13, 20, 28, 35); p.oval("STONE", 13, 20, 24, 31)
+    for x, y in ((5, 24), (18.6, 9.4), (33, 25), (18.6, 40)): p.oval("MARK", x - 1.4, y - 1.4, x + 1.4, y + 1.4)
+    return p
+
+
+def hill_guard():
+    """A hat of straw with a brim of iron, scales on the shoulders, a broad blade on a pole."""
+    p = Picture("OCEAN_LT", "LEAF_DK"); tunic(p, 19)
+    for row, y in enumerate((38, 42, 46)):
+        for x in range(8 + row % 2 * 2, 42, 4): p.oval("MARK" if x < 24 else "GOLD_HAIR_DK", x - 1.5, y - 1.5, x + 1.5, y + 1.7)
+    face(p, "SKIN"); p.line("INK", 1.3, (19, 31), (21, 29), (27, 29), (29, 31))
+    p.poly("THATCH_DK", (4, 20), (24, 1), (44, 20), (24, 16)); p.poly("THATCH", (4, 20), (24, 1), (29, 6), (26, 16)); p.line("STEEL", 1.8, (4, 20), (24, 16), (44, 20)); p.oval("TEAM0", 21, 0, 27, 6)
+    p.line("LEAF_DK", 1.3, (15, 19), (20, 36)); p.line("LEAF_DK", 1.3, (33, 19), (28, 36))
+    p.line("WOOD_DK", 2.6, (42, 18), (42, 48)); p.poly("STEEL_DK", (40, 22), (40, 2), (44, 0), (48, 8), (46, 18), (44, 22)); p.poly("STEEL", (40, 22), (40, 2), (43, 1), (43, 22))
+    return p
+
+
+OWN = [wolf_rider, convoy, longbow, hurler, homesteader, ice_guard, dike_builder, dusk_rider, fire_lance, hawk_rider, bombard, hill_guard]
 
 
 def fewer(img, most=15):

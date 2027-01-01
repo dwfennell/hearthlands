@@ -956,7 +956,8 @@ static void draw_setup(const Title *t)
 {
     // Who stands in the picture of each people, beside their own kind of unit: what they are good at.
     static const uint8_t WITH[PEOPLES + 1] = {[ASHFOLK] = U_SWORDSMAN, [TIDEWARDENS] = U_WORKER, [OAKHOLDERS] = U_GREAT, [STONEKIN] = U_WORKER, [SUNFIELDERS] = U_WORKER,
-                                              [FROSTMERE] = U_PIKEMAN, [REEDFOLK] = U_SPEARMAN, [DUSKMARCH] = U_SPEARMAN, [PEOPLES] = U_WARRIOR};
+                                              [FROSTMERE] = U_PIKEMAN, [REEDFOLK] = U_SPEARMAN, [DUSKMARCH] = U_SPEARMAN,
+                                              [LAMPWRIGHTS] = U_GREAT, [FARSTEPPE] = U_HORSEMAN, [BRASSHAVEN] = U_WORKER, [HIGHTERRACE] = U_WORKER, [PEOPLES] = U_WARRIOR};
     const Menu *m = &t->menu;
     int who = title_shown(t), seat = title_seat(t, m->at), color = seat < 0 ? 0 : seat, x = SETUP_LEFT + 20, y = SETUP_TOP + 21;
     bool known = who < PEOPLES;

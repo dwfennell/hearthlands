@@ -183,7 +183,11 @@ extern const PeopleInfo PEOPLE[PEOPLES];
     [SUNFIELDERS] = {"Sunfielders", {PIONEERING, FERTILE}}, \
     [FROSTMERE]   = {"Frostmere", {STEADFAST, DISCIPLINED}}, \
     [REEDFOLK]    = {"Reedfolk", {FERTILE, SCHOLARLY}}, \
-    [DUSKMARCH]   = {"Duskmarch", {DISCIPLINED, FIERCE}} }
+    [DUSKMARCH]   = {"Duskmarch", {DISCIPLINED, FIERCE}}, \
+    [LAMPWRIGHTS] = {"Lampwrights", {SCHOLARLY, MERCHANT}}, \
+    [FARSTEPPE]   = {"Farsteppe", {PIONEERING, FIERCE}}, \
+    [BRASSHAVEN]  = {"Brasshaven", {INDUSTRIOUS, STEADFAST}}, \
+    [HIGHTERRACE] = {"Highterrace", {DISCIPLINED, FERTILE}} }
 
 // Governments, in percent.
 #ifndef MONARCHY_FIGHT
@@ -585,7 +589,11 @@ extern const OwnUnit OWN_UNIT[PEOPLES];
     [SUNFIELDERS] = {U_SETTLER, HOMESTEAD_MORE, {0, 0, SETTLER_MOVES, 0, 30, NO_TECH, U_SETTLER, "Homesteaders"}, "Settlers who found bigger cities"}, \
     [FROSTMERE]   = {U_SPEARMAN, 0, {5, 10, 2, 1, 22, K_BRONZE, U_PIKEMAN, "Ice Guard"}, "Spearmen who defend harder"}, \
     [REEDFOLK]    = {U_WORKER, DIKE_MORE, {0, 0, 2, 0, 20, NO_TECH, U_WORKER, "Dike Builders"}, "Workers who improve land faster"}, \
-    [DUSKMARCH]   = {U_KNIGHT, 0, {16, 10, 4, 1, 42, K_CHIVALRY, U_CAVALRY, "Dusk Riders"}, "Knights who cost much less"} }
+    [DUSKMARCH]   = {U_KNIGHT, 0, {16, 10, 4, 1, 42, K_CHIVALRY, U_CAVALRY, "Dusk Riders"}, "Knights who cost much less"}, \
+    [LAMPWRIGHTS] = {U_MUSKETEER, 0, {23, 20, 2, 1, 60, K_GUNPOWDER, U_RIFLEMAN, "Fire Lances"}, "Musketeers who hit harder"}, \
+    [FARSTEPPE]   = {U_SCOUT, 0, {1, 2, 6, 1, 12, NO_TECH, U_SCOUT, "Hawk Riders"}, "Scouts who go much further"}, \
+    [BRASSHAVEN]  = {U_CANNON, 0, {28, 6, 2, 2, 78, K_METALLURGY, U_ARTILLERY, "Great Bombard"}, "A Cannon that hits harder"}, \
+    [HIGHTERRACE] = {U_PIKEMAN, 0, {8, 14, 2, 1, 30, K_FEUDALISM, U_MUSKETEER, "Hill Guard"}, "Pikemen who cost much less"} }
 extern const BuildingInfo BUILDINGS[], WONDERS_OF_THE_WORLD[], SHIP[];
 
 // And one building, in the same way: in the save and for the city it is a common one, so whoever takes the city has that.
@@ -603,7 +611,11 @@ extern const OwnBuilding OWN_BUILDING[PEOPLES];
     [SUNFIELDERS] = {B_GRANARY, 25, {40, K_POTTERY, 1, "Sun Granary", "Keeps 75% of the food"}, "A Granary that keeps more"}, \
     [FROSTMERE]   = {B_WALLS, 50, {50, K_MASONRY, 0, "Frost Keep", "More defense, room for 12"}, "Walls that hold much better"}, \
     [REEDFOLK]    = {B_AQUEDUCT, 0, {40, K_MASONRY, 1, "Water Gardens", "Needed past 20 people"}, "An Aqueduct for half the cost"}, \
-    [DUSKMARCH]   = {B_BARRACKS, ELITE_WINS - VETERAN_WINS, {40, K_BRONZE, 1, "Shadow Hall", "Soldiers fight 50% better"}, "Barracks that train the elite"} }
+    [DUSKMARCH]   = {B_BARRACKS, ELITE_WINS - VETERAN_WINS, {40, K_BRONZE, 1, "Shadow Hall", "Soldiers fight 50% better"}, "Barracks that train the elite"}, \
+    [LAMPWRIGHTS] = {B_LIBRARY, 25, {55, K_WRITING, 1, "Star Tower", "+75% science"}, "A Library that teaches more"}, \
+    [FARSTEPPE]   = {B_BANK, 0, {200, K_BANKING, 0, "Tribute Hall", "+50% gold"}, "A Bank that costs less"}, \
+    [BRASSHAVEN]  = {B_FACTORY, 0, {160, K_INDUSTRY, 2, "Clockworks", "+50% production"}, "A Factory that costs less"}, \
+    [HIGHTERRACE] = {B_UNIVERSITY, 0, {200, K_LEARNING, 2, "Hill Academy", "+75% science"}, "A University that costs less"} }
 extern const TechInfo TECHNOLOGIES[];
 
 #endif

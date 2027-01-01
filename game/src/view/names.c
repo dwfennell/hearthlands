@@ -37,9 +37,18 @@ const char *city_name(const Game *g, int city)
         {"Reedmere", "Marshwick", "Heronsford", "Lilybank", "Willowmere", "Sedgeley", "Otterby", "Fenbridge",
          "Cressing", "Rushwater", "Bulrush", "Eelport", "Puddleton", "Swanholm", "Ricefield", "Wetherfen"},
         {"Duskhold", "Nightfall", "Gloamgate", "Ebonwatch", "Shadowfen", "Vesper", "Blackthorn", "Umberton",
-         "Lastlight", "Ravenmoor", "Eventide", "Sablecourt", "Moonrise", "Starkeep", "Twilight Hill", "Corvane"}};
+         "Lastlight", "Ravenmoor", "Eventide", "Sablecourt", "Moonrise", "Starkeep", "Twilight Hill", "Corvane"},
+        {"Lampholm", "Wickford", "Candlemere", "Farlight", "Glasswick", "Beaconsby", "Lucerna", "Tallowby",
+         "Brightwater", "Mirrorgate", "Amberlane", "Sparrowlight", "Inkwell", "Goldtaper", "Scrollhaven", "Dawnquay"},
+        {"Hawkrest", "Longgrass", "Windhome", "Saddleback", "Skyford", "Tamarok", "Hoofbeat", "Redkite",
+         "Wideacre", "Drumfire", "Galloway Ford", "Sunhorn", "Thunder Flat", "Yarrowdell", "Feathertop", "Dustwell"},
+        {"Brasshaven", "Cogsworth", "Bellfound", "Coppergate", "Tinkerton", "Gearling", "Steamwell", "Rivetby",
+         "Anvilton", "Chimewick", "Boltham", "Springlock", "Crucible", "Pistonbury", "Dialstead", "Lathebridge"},
+        {"Highterrace", "Ricewell", "Cloudstep", "Jadebrook", "Mistfold", "Stairwater", "Plumgate", "Greenstep",
+         "Teaholm", "Orderly Hill", "Cranefield", "Bamboo Gate", "Tenfold", "Lanternvale", "Quietpool", "Skyfield"}};
     // Before peoples could be chosen, each player had the list of their number.
-    static const uint8_t LIST[] = {[ASHFOLK] = 1, [TIDEWARDENS] = 2, [OAKHOLDERS] = 3, [STONEKIN] = 4, [SUNFIELDERS] = 0, [FROSTMERE] = 5, [REEDFOLK] = 6, [DUSKMARCH] = 7};
+    static const uint8_t LIST[] = {[ASHFOLK] = 1, [TIDEWARDENS] = 2, [OAKHOLDERS] = 3, [STONEKIN] = 4, [SUNFIELDERS] = 0, [FROSTMERE] = 5, [REEDFOLK] = 6, [DUSKMARCH] = 7,
+                                   [LAMPWRIGHTS] = 8, [FARSTEPPE] = 9, [BRASSHAVEN] = 10, [HIGHTERRACE] = 11};
     int name = g->cities[city].name, founder = name / 16 % MAX_PLAYERS, people = g->players[founder].people;
     return NAMES[people ? LIST[(people - 1) % PEOPLES] : founder][name % 16];
 }

@@ -405,7 +405,7 @@ void player_count_income(Game *g, int player)
         int kept = c->trade * SHARE[p->focus], learned = c->trade * (100 - SHARE[p->focus]);
         gold += kept * (100 + (city_has(c, B_MARKET) ? MARKET_PERCENT + building_more(g, player, B_MARKET) : 0) + (city_has(c, B_BANK) ? BANK_PERCENT : 0) +
                         (city_has(c, B_EXCHANGE) ? EXCHANGE_PERCENT : 0)) / 100;
-        science += learned * (100 + (city_has(c, B_LIBRARY) ? LIBRARY_PERCENT : 0) + (city_has(c, B_TEMPLE) ? building_more(g, player, B_TEMPLE) : 0) +
+        science += learned * (100 + (city_has(c, B_LIBRARY) ? LIBRARY_PERCENT + building_more(g, player, B_LIBRARY) : 0) + (city_has(c, B_TEMPLE) ? building_more(g, player, B_TEMPLE) : 0) +
                               (city_has(c, B_UNIVERSITY) ? UNIVERSITY_PERCENT : 0) + (city_has(c, B_LAB) ? LAB_PERCENT : 0)) / 100;
     }
     gold = gold * (100 + (wonder_holder(g, W_BAZAAR) == player ? BAZAAR_PERCENT : 0) + government_percent(g, player, EFFECT_GOLD)) / 100;

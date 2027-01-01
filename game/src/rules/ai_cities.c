@@ -224,7 +224,7 @@ static int building_gain(const Game *g, int city, int b)
     case B_MONUMENT: return room_gain(CONTENT_LANDMARK < to_dry ? CONTENT_LANDMARK : to_dry, held);
     case B_WALLS: return room_gain(CONTENT_LANDMARK < to_dry ? CONTENT_LANDMARK : to_dry, held);
     case B_AQUEDUCT: return content > DRY_POPULATION ? room_gain(content - DRY_POPULATION, held) - UPKEEP(b) : 0;
-    case B_LIBRARY: return science * LIBRARY_PERCENT / 100 - UPKEEP(b);
+    case B_LIBRARY: return science * (LIBRARY_PERCENT + building_more(g, c->owner, b)) / 100 - UPKEEP(b);
     case B_UNIVERSITY: return science * UNIVERSITY_PERCENT / 100 - UPKEEP(b);
     case B_LAB: return science * LAB_PERCENT / 100 - UPKEEP(b);
     case B_MARKET: return gold * (MARKET_PERCENT + building_more(g, c->owner, b)) / 100;
