@@ -946,11 +946,11 @@ static void title_text(int x, int y, uint32_t color, const char *words)
 
 #define SETUP_LEFT 12
 #define SETUP_RIGHT 308
-#define SETUP_TOP 14
-#define SETUP_END 226
+#define SETUP_TOP 12
+#define SETUP_END 229
 #define SETUP_LINE 13
 #define CARD_LEFT 193               // of the people
-#define ABOUT_TOP 175
+#define ABOUT_TOP 173
 
 static void draw_setup(const Title *t)
 {

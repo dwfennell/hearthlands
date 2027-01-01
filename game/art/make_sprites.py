@@ -243,6 +243,15 @@ def rise():
     return img
 
 
+# How things on the map are drawn, so that they look like one game:
+# - What moves has a dark line around it (outlined): units, ships, planes, the cursor. What stands still never has.
+#   Its faces set it apart: light from the upper left, so the left wall is light and the right wall dark.
+# - Everything that stands is seen at the angle of the tile, with a roof or top and two sides. Nothing is drawn flat from the front.
+# - There are two scales. A soldier is 9 to 12 pixels tall, so that armies can be read. On the land a door is 2 wide and 3 tall, a hut 7
+#   or 8 tall and a tree 9 to 12.
+# - How much of the tile a thing may fill: a resource 12x8, a farm, mine or post 18x12 and quiet because there are many, a fort 22x16,
+#   a unit 26x20. Cities and wonders are the heroes, and may fill it all.
+
 class Obj:
     """A 32x32 sprite drawn from boxes and roofs placed on the tile."""
 
@@ -300,6 +309,8 @@ def huts(seed):
     spots = [(0.10, 0.12), (0.58, 0.16), (0.16, 0.60), (0.60, 0.60)]
     for i, (u, v) in enumerate(by_depth(rng.sample(spots, 3))):
         o.house(u, v, u + 0.28, v + 0.26, 3, 4, WOOD, ROOF if i == 1 else THATCH, rng.random() < 0.5)
+        x, y = o.at(u + 0.14, v + 0.26)
+        o.draw.rectangle([x, y - 2, x, y], fill=PAL["INK"])
     return o.img
 
 
@@ -580,19 +591,29 @@ def farm():
 
 
 def mine(seed=0):
+    """The hill left whole, with a small heap of broken rock at its foot and a low, dark mouth in it.
+    The heap says what it is, and the hill stays the larger shape: a tall opening looks like a door."""
     o = Obj()
     o.img.alpha_composite(hills((0, 2)[seed]))
-    d = o.draw
-    x, y = (14, 27) if seed == 0 else (13, 26)
-    d.rectangle([x, y - 4, x + 3, y], fill=PAL["INK"])                  # the way in
-    d.point([(x + 1, y - 5), (x + 2, y - 5)], fill=PAL["INK"])
-    d.line([(x - 1, y), (x - 1, y - 5), (x + 4, y - 5), (x + 4, y)], fill=PAL["WOOD"])
-    d.line([(x - 1, y - 6), (x + 4, y - 6)], fill=PAL["THATCH"])
-    d.line([(x + 1, y + 1), (x - 1, y + 3)], fill=PAL["STEEL_DK"])      # rails, and a cart of ore
-    d.line([(x + 3, y + 1), (x + 1, y + 3)], fill=PAL["STEEL_DK"])
-    d.rectangle([x + 7, y - 1, x + 10, y + 1], fill=PAL["WOOD_DK"])
-    d.line([(x + 7, y - 2), (x + 10, y - 2)], fill=PAL["STONE"])
-    d.point([(x + 8, y - 3)], fill=PAL["STONE"])
+    rows = ["...ss........",
+            "..sssdk......",
+            ".sswwwwk.....",
+            ".sdw##wdks...",
+            "ssd###wdsdsk.",
+            "sdk###wkdgksd",
+            ".k.###.kdkdk."]
+    if seed: rows = ["......ss.....",
+                     "....sssdk....",
+                     "...swwwwdk...",
+                     ".s.sw##wddk..",
+                     "sdssw###dkdk.",
+                     "dgkdw###dkkd.",
+                     "kdkk.###.kd.."]
+    color = {"s": "STONE", "d": "STONE_DK", "k": "ROCK_DK", "w": "WOOD", "#": "INK", "g": "MARK"}
+    x, y = (8, 21) if seed == 0 else (11, 21)
+    for b, row in enumerate(rows):
+        for a, c in enumerate(row):
+            if c != ".": o.img.putpixel((x + a, y + b), PAL[color[c]])
     return o.img
 
 
@@ -628,35 +649,39 @@ def smoke(step):
 
 
 def post():
-    """A small market stall under plain canvas. It stands back from the middle, so a river still shows."""
+    """A trader's awning on poles, open on all sides, with casks and a bale under it: no walls, so that it is not taken for a house.
+    It stands back from the middle, so a river still shows."""
     o = Obj()
     d = o.draw
-    d.ellipse([8, 19, 22, 24], fill=PAL["SAND_DK"])                     # trodden ground
-    d.line([(10, 13), (10, 21)], fill=PAL["WOOD_DK"])
-    d.line([(20, 13), (20, 21)], fill=PAL["WOOD_DK"])
-    d.rectangle([11, 18, 19, 21], fill=PAL["WOOD"])                     # the counter, and what lies on it
-    d.line([(11, 18), (19, 18)], fill=PAL["THATCH"])
-    for x, color in ((12, "BANNER"), (15, "MARK"), (18, "SNOW")):
-        d.point([(x, 17), (x + 1, 17)], fill=PAL[color])
-    for i in range(6):                                                  # the awning, higher at the back
-        left = 8 + i * 2
-        d.polygon([(left + 1, 10), (left + 2, 10), (left + 1, 14), (left, 14)], fill=PAL["THATCH" if i % 2 == 0 else "WALL"])
-    d.line([(8, 15), (19, 15)], fill=PAL["THATCH_DK"])
-    d.rectangle([21, 19, 24, 22], fill=PAL["WOOD_DK"])                  # a crate and a sack
-    d.rectangle([22, 20, 23, 21], fill=PAL["WOOD"])
-    d.ellipse([6, 19, 9, 23], fill=PAL["THATCH_DK"])
+    a, b, c, e = 0.10, 0.10, 0.56, 0.48                                 # left, back, right, front
+    o.poly("SAND_DK", (a - 0.06, b), (c + 0.14, b), (c + 0.14, e + 0.08), (a - 0.06, e + 0.08))           # trodden ground
+    for u, v in ((c, b), (a, e), (c, e)):                               # poles
+        x, y = o.at(u, v)
+        d.line([(x, y), (x, y - 5)], fill=PAL["WOOD_DK"])
+    x, y = o.at(0.30, 0.34)
+    d.rectangle([x - 2, y - 2, x + 1, y + 1], fill=PAL["BRICK"])        # a bale of cloth and a cask
+    d.rectangle([x + 3, y - 1, x + 5, y + 1], fill=PAL["WOOD"])
+    d.line([(x + 3, y - 1), (x + 5, y - 1)], fill=PAL["THATCH"])
+    m = (b + e) / 2                                                     # the cloth, with a ridge along its middle
+    o.poly("THATCH_DK", (a, b, 5), (c, b, 5), (c, m, 8), (a, m, 8))
+    o.poly("WALL_DK", (a, m, 8), (c, m, 8), (c, e, 5), (a, e, 5))
+    o.poly("THATCH", (a + 0.16, m, 8), (a + 0.30, m, 8), (a + 0.30, e, 5), (a + 0.16, e, 5))
+    o.poly("WOOD", (c, b, 5), (c, e, 5), (c, m, 8))
     return o.img
 
 
 def fishery():
+    """A hut, a jetty on piles and a rowing boat: no sail, which would be a ship."""
     o = Obj()
-    o.house(0.1, 0.35, 0.45, 0.7, 4, 4, WOOD, THATCH)
-    d = o.draw
-    d.polygon([(16, 25), (27, 24), (25, 28), (18, 28)], fill=PAL["WOOD_DK"])
-    d.line([(16, 25), (27, 24)], fill=PAL["WOOD"])
-    d.line([(21, 25), (21, 14)], fill=PAL["WOOD_DK"])
-    d.polygon([(22, 14), (22, 22), (27, 22)], fill=PAL["SNOW"])
-    d.polygon([(20, 16), (20, 22), (17, 22)], fill=PAL["WALL_DK"])
+    o.house(0.12, 0.30, 0.42, 0.58, 3, 4, WOOD, THATCH)
+    o.poly("WOOD", (0.40, 0.44, 2), (0.84, 0.44, 2), (0.84, 0.56, 2), (0.40, 0.56, 2))
+    for u in (0.52, 0.68, 0.84):
+        x, y = o.at(u, 0.56)
+        o.draw.line([(x, y - 1), (x, y)], fill=PAL["WOOD_DK"])
+    x, y = 12, 27                                                       # the boat, along the other side of the tile
+    o.draw.polygon([(x, y - 1), (x + 7, y + 2), (x + 5, y + 3), (x + 1, y + 1)], fill=PAL["WOOD_DK"])
+    o.draw.line([(x, y - 2), (x + 7, y + 1)], fill=PAL["THATCH"])
+    o.draw.line([(x + 1, y - 1), (x + 5, y + 1)], fill=PAL["WOOD"])
     return o.img
 
 
@@ -1121,6 +1146,20 @@ LINE = [(7, 20), (13, 24), (19, 28)]                    # all with a clear shot
 PAIR = [(18, 21), (12, 28)]
 
 
+class Smaller:
+    """Draws everything a little smaller, toward a point near the foot of the tile. Lines keep their width, so edges stay sharp."""
+
+    def __init__(self, o, k, x=16, y=27):
+        self.to, self.k, self.x, self.y = o.draw, k, x, y
+
+    def __getattr__(self, shape):
+        def draw(points, **how):
+            flat = [c for p in points for c in p] if isinstance(points[0], tuple) else points
+            put = [round(at + (c - at) * self.k) for c, at in zip(flat, (self.x, self.y) * len(flat))]
+            getattr(self.to, shape)(put, **how)
+        return draw
+
+
 def wheel(o, u, v, h, r):
     x, y = o.at(u, v, h)
     o.draw.ellipse([x - r + 1, y - r, x + r - 1, y + r], fill=PAL["WOOD_DK"])
@@ -1154,20 +1193,19 @@ def scout(team):
 
 
 def great(team):
-    """One person in a long robe under a banner, with a star over it."""
+    """One person in a long robe, a head taller than a soldier, with a star on a staff."""
     o = Obj()
-    x, y = 14, 29
-    o.draw.polygon([(x - 3, y), (x - 2, y - 9), (x + 2, y - 9), (x + 4, y)], fill=PAL[f"TEAM{team}"])
-    o.draw.polygon([(x + 1, y - 9), (x + 2, y - 9), (x + 4, y), (x + 1, y)], fill=PAL[f"TEAM{team}_DK"])
-    o.draw.line([(x - 3, y), (x + 4, y)], fill=PAL["MARK"])
-    o.draw.line([(x, y - 8), (x, y - 1)], fill=PAL["MARK"])
-    o.draw.rectangle([x - 1, y - 13, x + 1, y - 10], fill=PAL["SKIN"])
-    o.draw.line([(x - 2, y - 14), (x + 2, y - 14)], fill=PAL["SNOW"])
-    o.draw.point([(x - 2, y - 13), (x - 1, y - 10), (x, y - 10), (x + 1, y - 10), (x, y - 9)], fill=PAL["SNOW"])
-    o.draw.line([(x + 4, y - 6), (x + 6, y - 7)], fill=PAL["SKIN"])
-    o.draw.line([(x + 7, y), (x + 7, y - 16)], fill=PAL["WOOD_DK"])       # a staff with a star
-    for dx, dy in ((0, -2), (-1, -1), (0, -1), (1, -1), (-2, 0), (-1, 0), (1, 0), (2, 0), (0, 0), (0, 1), (-1, 1), (1, 1)):
-        o.img.putpixel((x + 7 + dx, y - 18 + dy), PAL["MARK"] if (dx or dy) else PAL["CURSOR"])
+    x, y = 14, 28
+    o.draw.polygon([(x - 3, y), (x - 2, y - 6), (x + 2, y - 6), (x + 3, y)], fill=PAL[f"TEAM{team}"])
+    o.draw.polygon([(x + 1, y - 6), (x + 2, y - 6), (x + 3, y), (x + 1, y)], fill=PAL[f"TEAM{team}_DK"])
+    o.draw.line([(x - 3, y), (x + 3, y)], fill=PAL["MARK"])
+    o.draw.rectangle([x - 1, y - 10, x + 1, y - 7], fill=PAL["SKIN"])
+    o.draw.line([(x - 1, y - 11), (x + 1, y - 11)], fill=PAL["SNOW"])
+    o.draw.point([(x - 2, y - 10), (x - 1, y - 7), (x, y - 7), (x + 1, y - 7), (x, y - 6)], fill=PAL["SNOW"])
+    o.draw.point([(x + 4, y - 4), (x + 5, y - 5)], fill=PAL["SKIN"])
+    o.draw.line([(x + 6, y), (x + 6, y - 11)], fill=PAL["WOOD_DK"])
+    for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1), (0, 0)):
+        o.img.putpixel((x + 6 + dx, y - 13 + dy), PAL["MARK"] if (dx or dy) else PAL["CURSOR"])
     return outlined(o.img)
 
 
@@ -1182,6 +1220,7 @@ def rifleman(team):
 
 def catapult(team):
     o = Obj()
+    o.draw = Smaller(o, 0.72)
     o.poly("SHADOW", (0.15, 0.2), (0.95, 0.2), (0.95, 0.8), (0.15, 0.8))
     wheel(o, 0.3, 0.25, 3, 3)
     o.walls(0.15, 0.28, 0.85, 0.36, 5, "WOOD", "WOOD_DK")
@@ -1253,7 +1292,7 @@ def galley(team):
     o.draw.rectangle([9, 15, 11, 17], fill=PAL["THATCH"])
     o.draw.rectangle([20, 19, 22, 21], fill=PAL["THATCH"])
     sail(o, 15, 4, 16, 9, 20, team)
-    return o.img
+    return outlined(o.img)
 
 
 def war_galley(team):
@@ -1271,7 +1310,7 @@ def war_galley(team):
         o.draw.point([(x + 1, y + 2)], fill=PAL[f"TEAM{team}_DK"])
     sail(o, 15, 4, 14, 10, 20, None, (f"TEAM{team}", f"TEAM{team}_DK"))
     o.draw.line([(11, 8), (20, 11)], fill=PAL["SNOW"], width=2)
-    return o.img
+    return outlined(o.img)
 
 
 def frigate(team):
@@ -1288,7 +1327,7 @@ def frigate(team):
         sail(o, mast, top + 7, top + 13, mast - 5, mast + 4)
         sail(o, mast, top + 1, top + 6, mast - 4, mast + 3)
         pennant(o, mast, top - 3, team)
-    return o.img
+    return outlined(o.img)
 
 
 def galleon(team):
@@ -1306,7 +1345,7 @@ def galleon(team):
     sail(o, 11, 3, 13, 6, 15)
     sail(o, 20, 6, 17, 15, 25, team)
     pennant(o, 11, 0, team)
-    return o.img
+    return outlined(o.img)
 
 
 def ironclad(team):
@@ -1329,12 +1368,13 @@ def ironclad(team):
     o.draw.line([(24, 21), (30, 24)], fill=PAL["INK"], width=2)
     o.draw.line([(4, 13), (4, 18)], fill=PAL["WOOD_DK"])
     o.draw.rectangle([0, 12, 3, 15], fill=PAL[f"TEAM{team}"])
-    return o.img
+    return outlined(o.img)
 
 
 def artillery(team):
     """A long steel gun behind a shield in its owner's color, with one of the crew."""
     o = Obj()
+    o.draw = Smaller(o, 0.78)
     o.poly("SHADOW", (0.1, 0.25), (1.0, 0.25), (1.0, 0.8), (0.1, 0.8))
     wheel(o, 0.6, 0.24, 4, 4)
     o.draw.line([o.at(1.0, 0.5, 0), o.at(0.62, 0.5, 5)], fill=PAL["STEEL_DK"], width=3)
@@ -1354,6 +1394,7 @@ def artillery(team):
 def tank(team):
     """Tracks as long as the hull, plates in its owner's color and a turret with one gun."""
     o = Obj()
+    o.draw = Smaller(o, 0.82)
     light, dark = PAL[f"TEAM{team}"], PAL[f"TEAM{team}_DK"]
     o.poly("SHADOW", (0.05, 0.2), (1.0, 0.2), (1.0, 0.85), (0.05, 0.85))
     o.draw.polygon([(3, 19), (13, 14), (28, 21), (28, 24), (18, 29), (3, 22)], fill=PAL["INK"])                # both tracks
@@ -1472,6 +1513,7 @@ def carrier(team):
 def fighter(team):
     """In the air, over its own shadow. Planes head for the lower right, like ships."""
     o = Obj()
+    o.draw = Smaller(o, 0.82)
     light, dark = PAL[f"TEAM{team}"], PAL[f"TEAM{team}_DK"]
     o.draw.polygon([(12, 27), (16, 25), (24, 29), (20, 31)], fill=PAL["SHADOW"])
     o.draw.polygon([(24, 6), (28, 7), (20, 15), (9, 21), (6, 20), (13, 12)], fill=PAL["STEEL"])      # wings
@@ -1491,6 +1533,7 @@ def fighter(team):
 def bomber(team):
     """Bigger, with a long wing and four engines."""
     o = Obj()
+    o.draw = Smaller(o, 0.9)
     light, dark = PAL[f"TEAM{team}"], PAL[f"TEAM{team}_DK"]
     o.draw.polygon([(10, 28), (15, 25), (25, 29), (20, 31)], fill=PAL["SHADOW"])
     o.draw.polygon([(27, 3), (31, 4), (21, 15), (5, 25), (1, 23), (12, 12)], fill=PAL["SNOW"])
@@ -1529,6 +1572,7 @@ def convoy(team):
 def hurler(team):
     """A tall tower of an engine: a long arm, a great box of stones for a weight, a boulder in the sling."""
     o = Obj()
+    o.draw = Smaller(o, 0.74)
     o.poly("SHADOW", (0.1, 0.2), (0.95, 0.2), (0.95, 0.85), (0.1, 0.85))
     o.draw.polygon([(5, 25), (9, 22), (28, 25), (24, 29)], fill=PAL["WOOD_DK"]); o.draw.line([(5, 25), (24, 29)], fill=PAL["WOOD"], width=2)
     for foot in (11, 22): o.draw.line([(foot, 26), (17, 9)], fill=PAL["WOOD"], width=2)
@@ -1607,30 +1651,27 @@ def good(kind):
             o.draw.line([(x + 6, y - 7), (x + 6, y - 5)], fill=PAL[coat])
             o.draw.line([(x + 7, y - 7), (x + 8, y - 6)], fill=PAL[coat])
             o.draw.point([(x + 5, y - 7), (x + 5, y - 6), (x - 1, y - 4), (x - 1, y - 3)], fill=PAL["INK"])
-    elif kind == 3:                                 # white crystals in a crust
-        o.draw.ellipse([13, 23, 28, 29], fill=PAL["SAND_DK"])
-        for x, y, h in ((16, 26, 5), (21, 24, 8), (25, 26, 6), (20, 28, 4)):
-            o.draw.polygon([(x - 2, y), (x - 1, y - h), (x, y - h - 1), (x + 2, y - h + 2), (x + 2, y)], fill=PAL["STONE"])
-            o.draw.polygon([(x - 2, y), (x - 1, y - h), (x, y - h - 1), (x, y)], fill=PAL["SNOW"])
-        o.img = outlined(o.img)
-    elif kind == 4:                                 # a heap of black lumps, with light on their edges
-        for x, y, r in ((21, 20, 4), (16, 25, 4), (26, 25, 4), (21, 27, 4)):
-            o.draw.polygon([(x - r, y), (x - r + 1, y - r + 1), (x, y - r), (x + r - 1, y - r + 1), (x + r, y), (x + 2, y + 2), (x - 2, y + 2)], fill=PAL["INK"])
-            o.draw.line([(x - r + 1, y - r + 2), (x - 1, y - r + 1)], fill=PAL["STEEL"])
-            o.draw.point([(x - r + 1, y - 1), (x + 1, y - 1)], fill=PAL["STEEL_DK"])
+    elif kind == 3:                                 # a pale crust on the ground, with a few low crystals
+        o.draw.polygon([(14, 26), (18, 23), (25, 23), (28, 26), (23, 29), (17, 29)], fill=PAL["SAND_DK"])
+        for x, y, h in ((17, 26, 3), (22, 25, 5), (25, 27, 3), (20, 28, 2)):
+            o.draw.polygon([(x - 1, y), (x - 1, y - h + 1), (x, y - h), (x + 1, y - h + 2), (x + 1, y)], fill=PAL["STONE"])
+            o.draw.line([(x - 1, y), (x - 1, y - h + 1)], fill=PAL["WALL"])
+    elif kind == 4:                                 # a dark seam come to the surface, each lump with a side in the light
+        for x, y, r in ((21, 24, 3), (17, 27, 3), (25, 27, 3)):
+            o.draw.polygon([(x - r, y), (x - r + 1, y - r), (x, y - r - 1), (x + r - 1, y - r + 1), (x + r, y), (x + 1, y + 1), (x - 1, y + 1)], fill=PAL["INK"])
+            o.draw.polygon([(x - r + 1, y - 1), (x - r + 1, y - r), (x, y - r - 1), (x, y - r + 1)], fill=PAL["ROCK_DK"])
     elif kind == 5:                                 # a black pool with a small derrick over it
-        o.draw.ellipse([12, 23, 29, 30], fill=PAL["INK"])
-        o.draw.line([(15, 26), (20, 25)], fill=PAL["STEEL_DK"])
-        for a, b in (((17, 27), (21, 10)), ((26, 27), (22, 10))): o.draw.line([a, b], fill=PAL["WOOD_DK"])
-        for a, b in (((18, 23), (25, 19)), ((25, 23), (19, 19)), ((20, 16), (23, 13)), ((23, 16), (20, 13))): o.draw.line([a, b], fill=PAL["WOOD"])
-        o.draw.line([(19, 10), (24, 10)], fill=PAL["THATCH_DK"], width=2)
-    else:                                           # broken rock with bright metal in it
-        for x, y, r in ((23, 21, 4), (17, 25, 4), (25, 27, 4)):
-            o.draw.polygon([(x - r, y), (x - r + 1, y - r), (x, y - r - 2), (x + r - 1, y - r + 1), (x + r, y)], fill=PAL["STEEL_DK"])
-            o.draw.polygon([(x - r + 1, y - 2), (x - r + 2, y - r), (x, y - r - 1), (x, y - 3)], fill=PAL["STEEL"])
-            o.draw.rectangle([x + 1, y - 2, x + 2, y - 1], fill=PAL["MARK"])
-            o.draw.point([(x - 2, y - 3), (x - 1, y - 3)], fill=PAL["SNOW"])
-        o.img = outlined(o.img)
+        o.draw.ellipse([15, 24, 27, 28], fill=PAL["INK"])
+        o.draw.line([(17, 26), (20, 25)], fill=PAL["STEEL_DK"])
+        for a, b in (((18, 26), (21, 16)), ((25, 26), (22, 16)), ((19, 23), (24, 21)), ((24, 23), (20, 20))): o.draw.line([a, b], fill=PAL["WOOD"] if a[0] < 20 else PAL["WOOD_DK"])
+        o.draw.line([(20, 15), (23, 15)], fill=PAL["THATCH_DK"])
+    else:                                           # a low outcrop, red with rust: no outline, like the hills and rocks around it
+        for x, y, r in ((23, 23, 4), (17, 26, 4), (25, 28, 3)):
+            o.draw.polygon([(x - r, y), (x - r + 1, y - r + 1), (x - 1, y - r - 1), (x + 1, y - r), (x + r, y - 1), (x + r, y)], fill=PAL["ROCK_DK"])
+            o.draw.polygon([(x - r, y), (x - r + 1, y - r + 1), (x - 1, y - r - 1), (x, y - r), (x, y)], fill=PAL["STONE_DK"])
+            o.draw.line([(x - r + 1, y - r + 1), (x - 1, y - r - 1)], fill=PAL["STONE"])
+            o.draw.line([(x - 1, y - r + 1), (x + 1, y - 1)], fill=PAL["BRICK"])
+            o.draw.point([(x - r + 1, y - 1), (x + r - 1, y - 1)], fill=PAL["BRICK"])
     return o.img
 
 
@@ -1642,18 +1683,17 @@ def launch(ready):
     o.poly("STEEL_DK", (0.34, 0.34), (0.80, 0.34), (0.80, 0.80), (0.34, 0.80))
     for u, v in ((0.12, 0.88), (0.88, 0.12), (0.88, 0.88)): o.dot("MARK", u, v, 0)
     x, y = o.at(0.24, 0.40, 0)                      # the tower
-    for k in range(0, 20, 4):
+    for k in range(0, 16, 4):
         o.draw.line([(x - 2, y - k), (x + 2, y - k - 4)], fill=PAL["BANNER"])
         o.draw.line([(x + 2, y - k), (x - 2, y - k - 4)], fill=PAL["BANNER"])
-    for k in (-2, 2): o.draw.line([(x + k, y), (x + k, y - 21)], fill=PAL["BANNER"])
+    for k in (-2, 2): o.draw.line([(x + k, y), (x + k, y - 17)], fill=PAL["BANNER"])
     x, y = o.at(0.56, 0.56, 1)
-    o.draw.line([(x - 7, y - 15), (x - (3 if ready else 5), y - 15)], fill=PAL["BANNER"])
+    o.draw.line([(x - 7, y - 12), (x - (3 if ready else 5), y - 12)], fill=PAL["BANNER"])
     if ready:
-        o.draw.polygon([(x - 3, y), (x - 3, y - 16), (x, y - 23), (x + 3, y - 16), (x + 3, y)], fill=PAL["INK"])
-        o.draw.rectangle([x - 2, y - 15, x + 2, y - 1], fill=PAL["SNOW"])
-        o.draw.rectangle([x + 1, y - 15, x + 2, y - 1], fill=PAL["STONE"])
-        o.draw.polygon([(x - 2, y - 16), (x, y - 21), (x + 2, y - 16)], fill=PAL["BANNER"])
-        o.draw.rectangle([x - 2, y - 11, x + 2, y - 10], fill=PAL["INK"])
+        o.draw.rectangle([x - 2, y - 13, x + 2, y], fill=PAL["SNOW"])
+        o.draw.rectangle([x + 1, y - 13, x + 2, y], fill=PAL["STONE"])
+        o.draw.polygon([(x - 2, y - 14), (x, y - 18), (x + 2, y - 14)], fill=PAL["BANNER"])
+        o.draw.rectangle([x - 2, y - 9, x + 2, y - 9], fill=PAL["STEEL_DK"])
         o.draw.polygon([(x - 3, y - 6), (x - 6, y + 1), (x - 3, y + 1)], fill=PAL["BANNER"])
         o.draw.polygon([(x + 3, y - 6), (x + 6, y + 1), (x + 3, y + 1)], fill=PAL["BANNER"])
     return o.img
@@ -1670,12 +1710,11 @@ def ruins():
     return o.img
 
 
-def ramparts(o, a, b, h, top):
+def ramparts(o, a, b, h, top, r=0.13):
     """A square of walls with a tower on each corner and a gate in front."""
-    r = 0.13
     def corner(u, v):
-        o.tower(u - r, v - r, u + r, v + r, h + 4, STONE, top)
-        x, y = o.at(u + r, v + r, h + 4)
+        o.tower(u - r, v - r, u + r, v + r, h + 3, STONE, top)
+        x, y = o.at(u + r, v + r, h + 3)
         o.draw.point([(x, y - 1), (x - 2, y - 2), (x + 2, y - 2)], fill=PAL["STONE_DK"])
     corner(a, a)
     o.walls(a, a, b, a + 0.04, h, *STONE)
@@ -1685,37 +1724,37 @@ def ramparts(o, a, b, h, top):
     corner(a, b)
     o.walls(a, b - 0.06, b, b, h, *STONE)
     o.walls(b - 0.06, a, b, b, h, *STONE)
-    for k in range(1, 6):                           # battlements
-        t = a + (b - a) * k / 6
+    for k in range(1, 5):                           # battlements
+        t = a + (b - a) * k / 5
         for u, v in ((t, b), (b, t)):
             x, y = o.at(u, v, h + 1)
             o.draw.point([(x, y)], fill=PAL["SNOW" if v == b else "STONE"])
     x, y = o.at((a + b) / 2, b, 0)
-    o.draw.rectangle([x - 1, y - 3, x + 1, y], fill=PAL["INK"])
+    o.draw.rectangle([x - 1, y - 2, x, y], fill=PAL["INK"])
     corner(b, b)
 
 
 def fort():
     o = Obj()
-    o.pave("SAND_DK", 0.04)
-    walls = ramparts(o, 0.16, 0.84, 5, "STONE")
+    o.poly("SAND_DK", (0.14, 0.14), (0.90, 0.14), (0.90, 0.90), (0.14, 0.90))
+    walls = ramparts(o, 0.27, 0.77, 3, "STONE", 0.10)
     next(walls)
-    o.house(0.36, 0.34, 0.62, 0.6, 4, 4, WOOD, THATCH)
+    o.house(0.40, 0.38, 0.62, 0.60, 3, 3, WOOD, THATCH)
     next(walls, None)
     return o.img
 
 
 def castle():
     o = Obj()
-    o.pave("STONE_DK", 0.02)
-    walls = ramparts(o, 0.14, 0.86, 7, "SNOW")
+    o.poly("STONE_DK", (0.10, 0.10), (0.94, 0.10), (0.94, 0.94), (0.10, 0.94))
+    walls = ramparts(o, 0.24, 0.80, 5, "SNOW", 0.11)
     next(walls)
-    o.tower(0.28, 0.28, 0.62, 0.62, 18, STONE, "SNOW")
-    for u, v, h in ((0.45, 0.62, 13), (0.62, 0.45, 13)):
+    o.tower(0.34, 0.34, 0.62, 0.62, 13, STONE, "SNOW")
+    for u, v, h in ((0.48, 0.62, 10), (0.62, 0.48, 10)):
         o.dot("INK", u, v, h)
-    for u, v in ((0.28, 0.62), (0.45, 0.62), (0.62, 0.62), (0.62, 0.45), (0.62, 0.28)):
-        x, y = o.at(u, v, 19)
-        o.draw.point([(x, y), (x, y - 1)], fill=PAL["STONE"])
+    for u, v in ((0.34, 0.62), (0.62, 0.62), (0.62, 0.34)):
+        x, y = o.at(u, v, 14)
+        o.draw.point([(x, y)], fill=PAL["STONE"])
     next(walls, None)
     return o.img
 
@@ -1993,23 +2032,22 @@ def village():
 
 
 def camp():
-    """Pale tents of hide behind stakes, with a skull on a pole and a fire. Pale, to show against trees."""
+    """Pale tents of hide behind stakes, with a skull on a pole and a fire. Pale, to show against trees, and lower than a city's huts."""
     o = Obj()
-    o.pave("HILL_DK", 0.12)
-    for x, y in ((11, 21), (21, 23)):
-        o.draw.polygon([(x - 6, y), (x, y - 10), (x + 6, y)], fill=PAL["WALL"])
-        o.draw.polygon([(x, y - 10), (x + 6, y), (x + 2, y)], fill=PAL["WALL_DK"])
-        o.draw.line([(x - 4, y - 3), (x, y - 5)], fill=PAL["WOOD"])
-        o.draw.polygon([(x - 2, y), (x, y - 5), (x + 1, y)], fill=PAL["INK"])
-        o.draw.line([(x, y - 11), (x, y - 12)], fill=PAL["WOOD"])
-    for x, y in ((5, 24), (8, 26), (11, 27), (20, 28), (23, 27), (26, 25)):
-        o.draw.line([(x, y), (x, y - 4)], fill=PAL["WOOD"])
-        o.draw.point([(x, y - 5)], fill=PAL["WALL"])
-    o.draw.line([(16, 27), (16, 12)], fill=PAL["WOOD_DK"])
-    o.draw.rectangle([15, 9, 17, 11], fill=PAL["SNOW"])
-    o.draw.point([(15, 10), (17, 10)], fill=PAL["INK"])
-    o.draw.line([(15, 26), (17, 26)], fill=PAL["WOOD_DK"])
-    o.draw.point([(15, 25), (16, 25), (17, 25), (16, 24)], fill=PAL["MARK"])
+    o.pave("HILL_DK", 0.20)
+    for x, y in ((11, 22), (21, 23)):
+        o.draw.polygon([(x - 4, y), (x, y - 7), (x + 4, y)], fill=PAL["WALL"])
+        o.draw.polygon([(x, y - 7), (x + 5, y - 1), (x + 4, y), (x + 1, y)], fill=PAL["WALL_DK"])
+        o.draw.polygon([(x - 1, y), (x, y - 3), (x + 1, y)], fill=PAL["INK"])
+        o.draw.point([(x, y - 8)], fill=PAL["WOOD"])
+    for x, y in ((7, 25), (10, 27), (21, 27), (24, 26)):
+        o.draw.line([(x, y), (x, y - 2)], fill=PAL["WOOD"])
+        o.draw.point([(x, y - 3)], fill=PAL["WALL"])
+    o.draw.line([(16, 25), (16, 15)], fill=PAL["WOOD_DK"])
+    o.draw.rectangle([15, 13, 17, 15], fill=PAL["SNOW"])
+    o.draw.point([(15, 14), (17, 14)], fill=PAL["INK"])
+    o.draw.line([(15, 27), (17, 27)], fill=PAL["WOOD_DK"])
+    o.draw.point([(15, 26), (16, 26), (17, 26), (16, 25)], fill=PAL["MARK"])
     return o.img
 
 
@@ -2027,7 +2065,7 @@ def main():
         "field0": ground(field(True)), "field1": ground(field(False)),
         "scaffold": scaffold(),
         "cursor": cursor("CURSOR"), "cursor_holding": cursor("BANNER"),
-        "mark_worked": mark("SNOW"), "shade0": shade(0), "shade1": shade(1), "plus": plus(), "rise": rise(), "mark_to_do": mark("MARK"), "ruins": ruins(), "fort": outlined(fort()), "castle": outlined(castle()), "camp": camp(), "village": village(),
+        "mark_worked": mark("SNOW"), "shade0": shade(0), "shade1": shade(1), "plus": plus(), "rise": rise(), "mark_to_do": mark("MARK"), "ruins": ruins(), "fort": fort(), "castle": castle(), "camp": camp(), "village": village(),
         "farm": farm(), "mine0": mine(0), "mine1": mine(1), "lumber0": lumber(0), "lumber1": lumber(1), "fishery": fishery(), "post": post(), "clash": clash(),
     }
     for mask in range(16):
