@@ -28,7 +28,7 @@
 void menu_clear(Menu *m, const char *title)
 {
     m->count = m->column = 0;
-    m->info[0][0] = m->info[1][0] = m->about[0][0] = m->about[1][0] = m->about[2][0] = m->note[0] = m->foot[0] = 0;
+    m->info[0][0] = m->info[1][0] = m->about[0][0] = m->about[1][0] = m->about[2][0] = m->about[3][0] = m->note[0] = m->foot[0] = 0;
     SAY(m->title, "%s", title);
 }
 
@@ -287,7 +287,7 @@ static void describe(Menu *m, const Game *g, int player, int item)
         else if (item - 1 == U_CARRIER) SAY(m->note, "Carries %d planes. They fly from it.", CARRIER_ROOM);
         else if (unit_is_plane(item - 1)) SAY(m->note, "Attack %d  Defense %d  Flies %d tiles", t->attack, t->defense, t->range);
         else SAY(m->note, "Attack %d  Defense %d  Moves %d%s", t->attack, t->defense, t->moves, t->range > 1 ? "  Shoots" : "");
-    } else if (ITEM_IS_BUILDING(item)) SAY(m->note, "%s", BUILDINGS[BUILDING_OF(item)].help);
+    } else if (ITEM_IS_BUILDING(item)) SAY(m->note, "%s", building_info(g, player, BUILDING_OF(item))->help);
     else if (ITEM_IS_WONDER(item)) SAY(m->note, "Wonder: %s.", WONDERS_OF_THE_WORLD[WONDER_OF(item)].help);
     else if (ITEM_IS_PART(item)) SAY(m->note, "%s.", SHIP[item - ITEM_PART(0)].help);
     else if (item == ITEM_WEALTH) SAY(m->note, "Turns half of production into gold.");
@@ -302,7 +302,7 @@ void menu_city(Menu *m, const Game *g, int city)
     for (int n = 1; n <= ALL; n++) {        // units, buildings, wonders, parts of a ship, and gold comes last
         int item = n < FIRST ? n : n < FIRST + LATE ? ITEM_BUILDING(BUILDINGS_ROOM + n - FIRST) : n < SHIPS ? ITEM_WONDER(n - FIRST - LATE) : n < ALL ? ITEM_PART(n - SHIPS) : ITEM_WEALTH;
         const char *lacks = city_lacks(g, city, item);
-        if (lacks && ITEM_IS_BUILDING(item) && !city_has(c, BUILDING_OF(item)) && tech_known(g, c->owner, BUILDINGS[BUILDING_OF(item)].tech)) {
+        if (lacks && ITEM_IS_BUILDING(item) && !city_has(c, BUILDING_OF(item)) && tech_known(g, c->owner, building_info(g, c->owner, BUILDING_OF(item))->tech)) {
             menu_add(m, item, false, " %-16s  --", item_name(g, c->owner, item));
             continue;
         }
@@ -411,6 +411,9 @@ void menu_rivals(Menu *m, const Game *g)
         int left = dominion_turns(g, p);
         if (dominion_holds(g, p)) SAY(m->about[1], "They win by land in %d turn%s!", left, left == 1 ? "" : "s");
         if (hope) SAY(m->about[m->about[1][0] ? 2 : 1], "%s", hope);
+        // Where there is room left: what only they make.
+        int room = m->about[1][0] ? 2 : 1;
+        if (own_unit(g, p) && m->about[0][0] && !m->about[room][0]) SAY(m->about[room], "Their own: %s, %s.", own_unit(g, p)->info.name, own_building(g, p)->info.name);
         SAY(m->foot, "A:talk  B:close");
     } else SAY(m->foot, "B:close");
 }

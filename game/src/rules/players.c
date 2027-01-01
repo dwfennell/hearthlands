@@ -15,6 +15,7 @@
 const UnitInfo UNITS[] = UNIT_TABLE;
 const OwnUnit OWN_UNIT[PEOPLES] = OWN_UNIT_TABLE;
 const BuildingInfo BUILDINGS[] = BUILDING_TABLE;
+const OwnBuilding OWN_BUILDING[] = OWN_BUILDING_TABLE;
 const BuildingInfo WONDERS_OF_THE_WORLD[] = WONDER_TABLE;
 const BuildingInfo SHIP[] = SHIP_TABLE;
 const TechInfo TECHNOLOGIES[] = TECH_TABLE;
@@ -357,7 +358,7 @@ static int upkeep(const Game *g, int player)
         if (g->cities[i].owner != player) continue;
         cities++;
         for (int b = 0; b < BUILDING_TYPES; b++)
-            if (city_has(&g->cities[i], b)) total += BUILDINGS[b].upkeep;
+            if (city_has(&g->cities[i], b)) total += building_info(g, player, b)->upkeep;
     }
     for (int i = 0; i < g->unit_count; i++)
         if (g->units[i].active && g->units[i].owner == player && !unit_is_civilian(g->units[i].type)) soldiers += unit_men(&g->units[i]);
@@ -371,8 +372,8 @@ static void sell_one(Game *g, int player)
     int city = -1, sold = 0;
     for (int i = 0; i < g->city_count; i++)
         for (int b = 0; b < BUILDING_TYPES && g->cities[i].owner == player; b++) {
-            if (!city_has(&g->cities[i], b) || !BUILDINGS[b].upkeep) continue;
-            if (city < 0 || BUILDINGS[b].cost < BUILDINGS[sold].cost) { city = i; sold = b; }
+            if (!city_has(&g->cities[i], b) || !building_info(g, player, b)->upkeep) continue;
+            if (city < 0 || building_info(g, player, b)->cost < building_info(g, player, sold)->cost) { city = i; sold = b; }
         }
     if (city < 0) return;
     city_lose(&g->cities[city], sold);
@@ -402,9 +403,9 @@ void player_count_income(Game *g, int player)
         const City *c = &g->cities[i];
         if (c->owner != player) continue;
         int kept = c->trade * SHARE[p->focus], learned = c->trade * (100 - SHARE[p->focus]);
-        gold += kept * (100 + (city_has(c, B_MARKET) ? MARKET_PERCENT : 0) + (city_has(c, B_BANK) ? BANK_PERCENT : 0) +
+        gold += kept * (100 + (city_has(c, B_MARKET) ? MARKET_PERCENT + building_more(g, player, B_MARKET) : 0) + (city_has(c, B_BANK) ? BANK_PERCENT : 0) +
                         (city_has(c, B_EXCHANGE) ? EXCHANGE_PERCENT : 0)) / 100;
-        science += learned * (100 + (city_has(c, B_LIBRARY) ? LIBRARY_PERCENT : 0) +
+        science += learned * (100 + (city_has(c, B_LIBRARY) ? LIBRARY_PERCENT : 0) + (city_has(c, B_TEMPLE) ? building_more(g, player, B_TEMPLE) : 0) +
                               (city_has(c, B_UNIVERSITY) ? UNIVERSITY_PERCENT : 0) + (city_has(c, B_LAB) ? LAB_PERCENT : 0)) / 100;
     }
     gold = gold * (100 + (wonder_holder(g, W_BAZAAR) == player ? BAZAAR_PERCENT : 0) + government_percent(g, player, EFFECT_GOLD)) / 100;

@@ -587,6 +587,23 @@ extern const OwnUnit OWN_UNIT[PEOPLES];
     [REEDFOLK]    = {U_WORKER, DIKE_MORE, {0, 0, 2, 0, 20, NO_TECH, U_WORKER, "Dike Builders"}, "Workers who improve land faster"}, \
     [DUSKMARCH]   = {U_KNIGHT, 0, {16, 10, 4, 1, 42, K_CHIVALRY, U_CAVALRY, "Dusk Riders"}, "Knights who cost much less"} }
 extern const BuildingInfo BUILDINGS[], WONDERS_OF_THE_WORLD[], SHIP[];
+
+// And one building, in the same way: in the save and for the city it is a common one, so whoever takes the city has that.
+typedef struct {
+    uint8_t type, more;             // more: percent on top of what the common one does; the Shadow Hall: fights its soldiers count as won
+    BuildingInfo info;
+    const char *better;
+} OwnBuilding;
+extern const OwnBuilding OWN_BUILDING[PEOPLES];
+#define OWN_BUILDING_TABLE { \
+    [ASHFOLK]     = {B_MONUMENT, 0, {50, K_BRONZE, 0, "Trophy Hall", "Room for 12 more"}, "A Monument that comes early"}, \
+    [TIDEWARDENS] = {B_MARKET, 25, {60, K_CURRENCY, 0, "Harbor Market", "+75% gold"}, "A Market that earns more"}, \
+    [OAKHOLDERS]  = {B_TEMPLE, 25, {30, K_PHILOSOPHY, 1, "Elder Grove", "+3 trade, room for 6, +25% science"}, "A Temple that teaches too"}, \
+    [STONEKIN]    = {B_WORKSHOP, 0, {90, K_GUILDS, 1, "Great Forge", "+50% production"}, "A Workshop that costs less"}, \
+    [SUNFIELDERS] = {B_GRANARY, 25, {40, K_POTTERY, 1, "Sun Granary", "Keeps 75% of the food"}, "A Granary that keeps more"}, \
+    [FROSTMERE]   = {B_WALLS, 50, {50, K_MASONRY, 0, "Frost Keep", "More defense, room for 12"}, "Walls that hold much better"}, \
+    [REEDFOLK]    = {B_AQUEDUCT, 0, {40, K_MASONRY, 1, "Water Gardens", "Needed past 20 people"}, "An Aqueduct for half the cost"}, \
+    [DUSKMARCH]   = {B_BARRACKS, ELITE_WINS - VETERAN_WINS, {40, K_BRONZE, 1, "Shadow Hall", "Soldiers fight 50% better"}, "Barracks that train the elite"} }
 extern const TechInfo TECHNOLOGIES[];
 
 #endif

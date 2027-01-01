@@ -991,7 +991,10 @@ static void draw_setup(const Title *t)
     }
     if (!known) wrapped(x - 2, y + PORTRAIT_SIZE + 13, STYLE_PLAIN, "Whoever comes along", 20, 2);
     else for (int i = 0; i < 2; i++) small(x - 2, y + PORTRAIT_SIZE + 13 + i * 9, STYLE_GOLD, TRAIT[PEOPLE[who].traits[i]].name);
-    if (known) small(x - 2, y + PORTRAIT_SIZE + 33, STYLE_PLAIN, OWN_UNIT[who].info.name);
+    if (known) {
+        small(x - 2, y + PORTRAIT_SIZE + 33, STYLE_PLAIN, OWN_UNIT[who].info.name);
+        small(x - 2, y + PORTRAIT_SIZE + 42, STYLE_PLAIN, OWN_BUILDING[who].info.name);
+    }
     box(SETUP_LEFT + 8, ABOUT_TOP - 4, SETUP_RIGHT - 8, ABOUT_TOP - 3, PAL_STONE_DK);
     if (m->about[2][0]) for (int i = 0; i < 4; i++) small(SETUP_LEFT + PAD, ABOUT_TOP + 7 + i * 9, STYLE_PLAIN, m->about[i]);      // much to tell
     else for (int i = 0; i < 2; i++) text(SETUP_LEFT + PAD, ABOUT_TOP + 10 + i * 11, STYLE_PLAIN, m->about[i]);

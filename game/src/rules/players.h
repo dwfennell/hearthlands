@@ -45,6 +45,21 @@ static inline int unit_more(const Game *g, int player, int type)    // what only
     const OwnUnit *own = own_unit(g, player);
     return own && own->type == type ? own->more : 0;
 }
+static inline const OwnBuilding *own_building(const Game *g, int player)
+{
+    int people = player < MAX_PLAYERS ? g->players[player].people : 0;
+    return people && people <= PEOPLES ? &OWN_BUILDING[people - 1] : NULL;
+}
+static inline const BuildingInfo *building_info(const Game *g, int player, int type)
+{
+    const OwnBuilding *own = own_building(g, player);
+    return own && own->type == type ? &own->info : &BUILDINGS[type];
+}
+static inline int building_more(const Game *g, int player, int type)
+{
+    const OwnBuilding *own = own_building(g, player);
+    return own && own->type == type ? own->more : 0;
+}
 int  player_trait(const Game *g, int player, int trait);     // the percentage, or 0 if its people do not have it
 int  wonder_city(const Game *g, int wonder);                // where it is, or -1
 void wonder_place(Game *g, int wonder, int city);

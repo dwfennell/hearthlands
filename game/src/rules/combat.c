@@ -92,7 +92,7 @@ int combat_defense_full(const Game *g, int attacker_type, Point at, int soldier)
     const Tile *t = &g->tiles[at.y][at.x];
     int center = combat_center_at(g, at);
     int bonus = 100 + combat_cover(t), base;
-    if (center >= 0 && city_has(&g->cities[center], B_WALLS)) bonus += WALLS_PERCENT;
+    if (center >= 0 && city_has(&g->cities[center], B_WALLS)) bonus += WALLS_PERCENT + building_more(g, g->cities[center].owner, B_WALLS);
     if (center >= 0 && wonder_holder(g, W_WALL) == g->cities[center].owner) bonus += GREAT_WALL_PERCENT;
     if (soldier >= 0) {
         const Unit *u = &g->units[soldier];

@@ -198,7 +198,7 @@ static int part_worth(const Game *g, int city)
 // --- What a building is worth ---
 
 // All in tenths of a gold a turn.
-#define UPKEEP(building) (BUILDINGS[building].upkeep * 10)
+#define UPKEEP(building) (building_info(g, c->owner, building)->upkeep * 10)
 
 // What more room would bring a city that is full, or will be soon.
 static int room_gain(int more, int held) { return (more * 100 < held ? more * 100 : held) * PERSON / 200; }
@@ -218,16 +218,16 @@ static int building_gain(const Game *g, int city, int b)
     int held = coming > room ? coming - room : 0, left = room - (coming - held);
     int to_dry = dry > content ? dry - content : 0;             // more room than this needs an aqueduct first
     switch ((BuildingType)b) {
-    case B_GRANARY: return (coming < left ? coming : left) * PERSON / 200 - UPKEEP(b);
+    case B_GRANARY: return (coming < left ? coming : left) * (GRANARY_KEEPS + building_more(g, c->owner, b)) / GRANARY_KEEPS * PERSON / 200 - UPKEEP(b);
     case B_HOSPITAL: return (coming / 3 < left ? coming / 3 : left) * PERSON / 200 - UPKEEP(b);
-    case B_TEMPLE: return room_gain(CONTENT_TEMPLE + TEMPLE_TRADE < to_dry ? CONTENT_TEMPLE + TEMPLE_TRADE : to_dry, held) + TEMPLE_TRADE * 12 - UPKEEP(b);
+    case B_TEMPLE: return room_gain(CONTENT_TEMPLE + TEMPLE_TRADE < to_dry ? CONTENT_TEMPLE + TEMPLE_TRADE : to_dry, held) + TEMPLE_TRADE * 12 + science * building_more(g, c->owner, b) / 100 - UPKEEP(b);
     case B_MONUMENT: return room_gain(CONTENT_LANDMARK < to_dry ? CONTENT_LANDMARK : to_dry, held);
     case B_WALLS: return room_gain(CONTENT_LANDMARK < to_dry ? CONTENT_LANDMARK : to_dry, held);
     case B_AQUEDUCT: return content > DRY_POPULATION ? room_gain(content - DRY_POPULATION, held) - UPKEEP(b) : 0;
     case B_LIBRARY: return science * LIBRARY_PERCENT / 100 - UPKEEP(b);
     case B_UNIVERSITY: return science * UNIVERSITY_PERCENT / 100 - UPKEEP(b);
     case B_LAB: return science * LAB_PERCENT / 100 - UPKEEP(b);
-    case B_MARKET: return gold * MARKET_PERCENT / 100;
+    case B_MARKET: return gold * (MARKET_PERCENT + building_more(g, c->owner, b)) / 100;
     case B_BANK: return gold * BANK_PERCENT / 100;
     case B_EXCHANGE: return gold * EXCHANGE_PERCENT / 100;
     case B_WORKSHOP: return made * WORKSHOP_PERCENT / 100 - UPKEEP(b);

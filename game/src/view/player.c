@@ -1198,7 +1198,7 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_SHOT_DOWN && on_me) tell(p, "%s shoot down your %s.", who, unit_info(g, e->other, e->what)->name);
                 if (e->kind == EVENT_RANK && mine) tell(p, RANK_NEWS, unit_info(g, e->who, e->what)->name, rank_name(e->extra), e->extra == RANK_ELITE ? ELITE_PERCENT : VETERAN_PERCENT);
                 if (e->kind == EVENT_BROKE && mine && !e->extra) tell(p, "No gold: %s disbanded.", unit_info(g, e->who, e->what)->name);
-                if (e->kind == EVENT_BROKE && mine && e->extra) tell(p, "No gold: %s sold in %s.", BUILDINGS[e->what].name, city_name(g, e->foe));
+                if (e->kind == EVENT_BROKE && mine && e->extra) tell(p, "No gold: %s sold in %s.", building_info(g, e->who, e->what)->name, city_name(g, e->foe));
                 if (e->kind == EVENT_FULL && mine) tell(p, "%s waits: too many units.", city_name(g, e->what));
                 if (e->kind == EVENT_FEW && mine) tell(p, "%s: Settlers wait for %d people.", city_name(g, e->what), SETTLER_CITY_MIN);
                 if (e->kind == EVENT_COVERED && mine) tell(p, "%s built over a %s.", city_name(g, e->what), built_name(&(Tile){.terrain = e->foe, .post = e->extra}));

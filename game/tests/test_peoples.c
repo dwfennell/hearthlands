@@ -149,6 +149,86 @@ static void whoever_seizes_them_gets_the_common_kind(void)
     CHECK(!strcmp(unit_of(&g, &g.units[w])->name, "Workers"));
 }
 
+static void each_people_has_a_building_of_its_own(void)
+{
+    int kinds = 0;
+    world();
+    for (int i = 0; i < PEOPLES; i++) {
+        const OwnBuilding *own = &OWN_BUILDING[i];
+        const BuildingInfo *mine = &own->info, *common = &BUILDINGS[own->type];
+        CHECK(own->type < BUILDING_TYPES && !(kinds >> own->type & 1));
+        kinds |= 1 << own->type;
+        CHECK(strcmp(mine->name, common->name) && strlen(own->better) && mine->upkeep == common->upkeep && mine->cost <= common->cost);
+        CHECK_MSG(mine->cost < common->cost || mine->tech != common->tech || own->more, "%s", mine->name);
+        g.players[0].people = 1 + i;
+        for (int b = 0; b < BUILDING_TYPES; b++) CHECK(building_info(&g, 0, b) == (b == own->type ? mine : &BUILDINGS[b]) && building_info(&g, 1, b) == &BUILDINGS[b]);
+    }
+}
+
+static void their_own_buildings_do_more(void)
+{
+    world();
+    int c = settle_at(0, 20, 20), spear = put(U_SPEARMAN, 0, 20, 20), gold, science, more, learned;
+    City *city = &g.cities[c];
+    CHECK(WITH(STONEKIN, city_item_cost(&g, c, ITEM_BUILDING(B_WORKSHOP))) < BUILDINGS[B_WORKSHOP].cost && WITH(REEDFOLK, city_item_cost(&g, c, ITEM_BUILDING(B_AQUEDUCT))) < BUILDINGS[B_AQUEDUCT].cost);
+    g.players[0].techs = 1u << K_BRONZE;
+    CHECK(WITH(ASHFOLK, city_can_make(&g, c, ITEM_BUILDING(B_MONUMENT))) && !city_can_make(&g, c, ITEM_BUILDING(B_MONUMENT)));
+
+    city->trade = 100;
+    city->buildings = 1 << B_MARKET | 1 << B_TEMPLE;
+    g.players[0].people = 1 + STONEKIN;                 // a merchant too, with a common Market
+    money(&gold, &science);
+    g.players[0].people = 1 + TIDEWARDENS;
+    city->trade = 100;
+    money(&more, &learned);
+    CHECK_MSG(more > gold && learned == science, "%d %d", more, gold);
+    g.players[0].people = 1 + REEDFOLK;                 // a scholar too, with a common Temple
+    city->trade = 100;
+    money(&gold, &science);
+    g.players[0].people = 1 + OAKHOLDERS;
+    city->trade = 100;
+    money(&more, &learned);
+    CHECK_MSG(more == gold && learned > science, "%d %d", learned, science);
+
+    // Both Oakholders and Frostmere are steadfast; only the walls differ.
+    city->buildings = 1 << B_WALLS;
+    CHECK(WITH(FROSTMERE, combat_defense_full(&g, U_SWORDSMAN, city->center, -1)) > WITH(OAKHOLDERS, combat_defense_full(&g, U_SWORDSMAN, city->center, -1)));
+    CHECK(g.units[spear].active);
+}
+
+static int left_after_growing(int people, int building)
+{
+    world();
+    g.players[0].people = 1 + people;
+    int c = settle_at(0, 20, 20);
+    g.cities[c].buildings = building;
+    g.cities[c].trade = 1000;
+    g.cities[c].food = city_store_size(&g, &g.cities[c]);
+    city_take_turn(&g, c);
+    return g.cities[c].food_store;
+}
+
+static int wins_when_made(int people)
+{
+    world();
+    g.players[0].people = 1 + people;
+    int c = settle_at(0, 20, 20);
+    g.cities[c].buildings = 1 << B_BARRACKS;
+    g.cities[c].item = ITEM_UNIT(U_WARRIOR);
+    g.cities[c].build_store = 200;
+    city_produce(&g, c);
+    for (int i = 0; i < g.unit_count; i++) if (g.units[i].active && g.units[i].type == U_WARRIOR) return unit_wins(&g.units[i]);
+    return -1;
+}
+
+static void their_own_granary_keeps_more_and_barracks_train_harder(void)
+{
+    int common = left_after_growing(REEDFOLK, 1 << B_GRANARY), sun = left_after_growing(SUNFIELDERS, 1 << B_GRANARY);
+    CHECK_MSG(common > 0 && sun > common, "%d, others %d", sun, common);
+    int usual = wins_when_made(FROSTMERE), shadow = wins_when_made(DUSKMARCH);
+    CHECK_MSG(usual == VETERAN_WINS && shadow == ELITE_WINS, "%d, others %d", shadow, usual);
+}
+
 static void players_get_the_peoples_they_chose(void)
 {
     GameSetup s = {.seed = 5, .players = 4, .difficulty = 2, .world = WORLD_LAND, .people = {STONEKIN, ANYONE, ASHFOLK, ANYONE}};
@@ -190,6 +270,7 @@ int main(void)
     RUN(each_people_has_two_traits); RUN(both_traits_count_and_no_others); RUN(merchants_and_scholars_earn_more); RUN(fighters_hit_or_hold_harder);
     RUN(builders_and_settlers_get_more_done); RUN(the_new_ones_grow_or_arm_for_less); 
     RUN(each_people_has_a_unit_of_its_own); RUN(their_own_soldiers_fight_better); RUN(their_own_settlers_workers_and_caravans_do_more); RUN(whoever_seizes_them_gets_the_common_kind);
+    RUN(each_people_has_a_building_of_its_own); RUN(their_own_buildings_do_more); RUN(their_own_granary_keeps_more_and_barracks_train_harder);
     RUN(players_get_the_peoples_they_chose); RUN(the_map_stays_the_same);
     RUN(cities_are_named_after_their_people);
     return FINISH();

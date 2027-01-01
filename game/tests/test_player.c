@@ -864,7 +864,7 @@ static void rivals_are_described(void)
     g.players[1].nature = FROSTMERE;
     static Menu m;
     menu_rivals(&m, &g);
-    CHECK(m.count == 1 && strstr(m.about[0], "Slow to anger") && !m.about[1][0]);
+    CHECK(m.count == 1 && strstr(m.about[0], "Slow to anger") && strstr(m.about[1], "Ice Guard, Frost Keep"));
     g.players[1].wary = 1;
     menu_rivals(&m, &g);
     CHECK(m.count == 1 && strstr(m.about[1], "wary"));

@@ -70,7 +70,9 @@ static void write_about(Title *t)
         }
         if (t->people[seat] < PEOPLES) {
             const OwnUnit *own = &OWN_UNIT[t->people[seat]];
+            const OwnBuilding *hall = &OWN_BUILDING[t->people[seat]];
             SAY(m->about[2], "%s: %s.", own->info.name, own->better);
+            SAY(m->about[3], "%s: %s.", hall->info.name, hall->better);
         }
     }
     switch (line) {
