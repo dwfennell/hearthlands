@@ -18,7 +18,7 @@ SummerCart64.
   around hills and grow denser as people move in.
 - **29 kinds of unit, 18 buildings, 34 technologies.** Workers add farms, mines,
   lumber camps, fisheries or trading posts, and lay roads. Everyone goes twice as far
-  along roads and rivers, and cities joined by either trade with each other. With Steam they
+  along roads, and along rivers once they know Sailing. Cities joined by either trade with each other. With Steam they
   lay railroads, which carry their owner four times as far.
 - **Squads.** Three soldiers of a kind can join and fight as one, which keeps late armies off the map.
 - **Planes and modern ships.** Fighters and bombers fly from cities and carriers, strike and come home.
@@ -26,7 +26,7 @@ SummerCart64.
   From frigates on, warships shell towns and soldiers on the shore.
 - **Cities for the modern age.** Power plants run on coal or oil, hospitals help cities grow and heal
   soldiers, and stock exchanges and research labs crown what banks and universities began.
-- **Borders** you can see. Once a people knows Feudalism, its land is closed to all but friends, allies
+- **Borders** you can see, around all the land your cities reach. Once a people knows Feudalism, its land is closed to all but friends, allies
   and caravans while there is peace. With Navigation the water beside its houses is closed too.
 - **Cities that age.** Thatched huts give way to brick and factory chimneys, then to concrete and glass.
 - **Forts and castles** to hold a pass or a border, built by workers.
@@ -73,7 +73,7 @@ There are five ways to win:
 
 | Victory | How |
 |---|---|
-| Dominion | Hold enough of all the land: 56% of one land, 58% of islands and 60% of continents, or 44%, 46% and 46% when they are large. Keep it for 5 more turns |
+| Dominion | Hold enough of all the land: 62% of one land, 59% of islands and 61% of continents, or 50%, 47% and 47% when they are large. Keep it for 5 more turns |
 | Conquest | Hold every people's first city, your own included |
 | Space race | Build a launch site and the three parts of a ship, then hold that city for the 10 turns it travels, while everyone comes to stop you |
 | Trade League | Learn Economics and keep trade offices open in half of all foreign cities for 12 turns. Caravans open them, and war shuts them |
@@ -84,7 +84,7 @@ There are five ways to win:
 | ![Three red cities grown together from shore to shore among golden fields](docs/demo/shots/rise.png) | ![Red planes and tanks fight a purple army at Oakheart](docs/demo/shots/war.png) |
 | ![An island full of fields and houses, with surf along its shore](docs/demo/shots/sea.png) | ![The city screen, with units and buildings to make](docs/demo/shots/city.png) |
 | ![A great person in a long robe stands in Winterwell, under a yellow arrow](docs/demo/shots/great.png) | ![Two stone castles beside red Nightfall, facing teal soldiers](docs/demo/shots/fort.png) |
-| ![The title screen, with gold letters and a cartridge sticker](docs/demo/shots/title.png) | ![The setup screen, with the leader of the Brasshaven, their two traits, their own unit and building, and some of their units](docs/demo/shots/setup.png) |
+| ![The title screen, with gold letters and a cartridge sticker](docs/demo/shots/title.png) | ![The page of peoples: their list, and the leader, traits, unit and building of the one pointed at](docs/demo/shots/peoples.png) |
 | ![The orders of a unit of warriors: a portrait, strength, health, experience, and what they can become](docs/demo/shots/soldier.png) | ![The orders of a caravan, and the cities it can trade with](docs/demo/shots/caravan.png) |
 
 ## Play it

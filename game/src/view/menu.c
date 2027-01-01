@@ -223,7 +223,6 @@ static void describe_order(Menu *m, const Game *g, int unit)
         if (line->on) SAY(m->note, "Three become one: +%d%%, and it is for good.", SQUAD_PERCENT);
         else SAY(m->note, "Needs 2 more %s beside it, with moves.", t->name);
         break;
-    case DO_GOTO: SAY(m->note, "Point at a place. They find the way."); break;
     case DO_SKIP: SAY(m->note, "Done for now. Back again next turn."); break;
     case DO_WAKE: SAY(m->note, "Ready for new orders."); break;
     case DO_DISBAND: SAY(m->note, "Sends them home for good."); break;
@@ -263,7 +262,6 @@ void menu_orders(Menu *m, const Game *g, int unit)
         if (unit_is_soldier(u->type) && !u->squad && tech_known(g, u->owner, SQUAD_TECH)) menu_add(m, DO_JOIN, unit_can_join(g, unit), "Form a squad");
         add_upgrades(m, g, unit);
     }
-    if (!plane) menu_add(m, DO_GOTO, u->moves, "Go to...");
     if (u->type == U_WORKER && unit_can_fort(g, unit))              // below, so that nobody loses a farm by pressing A
         menu_add(m, DO_FORT, u->moves, "Build a %s", tech_known(g, u->owner, CASTLE_TECH) ? "castle" : "fort");
     if (u->type == U_WORKER) change_orders(m, g, unit);

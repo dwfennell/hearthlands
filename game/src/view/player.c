@@ -363,7 +363,6 @@ static void obey(Player *p, Game *g, int action)
     case DO_HEAL: unit_order(g, unit, ORDER_SLEEP); break;
     case DO_SKIP: u->moves = 0; break;
     case DO_WAKE: unit_order(g, unit, ORDER_NONE); p->screen = SCREEN_MAP; return;
-    case DO_GOTO: p->screen = SCREEN_GOTO; return;
     case DO_UPGRADE: case DO_UPGRADE_ALSO: unit_upgrade_to(g, unit, unit_upgrade_type(u->type, action - DO_UPGRADE)); break;
     case DO_JOIN: if (unit_join(g, unit)) tell(p, "Three %s march as one.", unit_of(g, u)->name); break;
     case DO_DISBAND: open_screen(p, SCREEN_DISBAND); return;
@@ -640,7 +639,7 @@ static void update_menu(Player *p, Game *g)
         if (unit_cargo_count(g, p->selected)) SAY(m->info[1], "The %d aboard will drown.", unit_cargo_count(g, p->selected));
         SAY(m->foot, "A:disband  B:no");
         break;
-    case SCREEN_MAP: case SCREEN_GOTO: return;
+    case SCREEN_MAP: return;
     }
     if (m->at >= 0) menu_move(m, 0);
 }
@@ -772,7 +771,7 @@ static void choose(Player *p, Game *g)
         p->screen = SCREEN_MAP;
         break;
     case SCREEN_ENDING: case SCREEN_STANDINGS: p->screen = SCREEN_MAP; break;
-    case SCREEN_HELP: case SCREEN_WONDERS: case SCREEN_MAP: case SCREEN_GOTO: break;
+    case SCREEN_HELP: case SCREEN_WONDERS: case SCREEN_MAP: break;
     case SCREEN_DISBAND:
         unit_remove(g, p->selected);
         after_order(p, g);
@@ -926,40 +925,6 @@ static bool update_screen(Player *p, Game *g, Input in, float dt)
     return false;
 }
 
-// What keeps them from setting out: someone they can see on the next tile, a border, or the land itself.
-static const char *why_not_there(const Game *g, int unit, Point goal)
-{
-    static PathField field;
-    const Unit *u = &g->units[unit];
-    path_for(g, unit, &goal, 1, 200, field);
-    if (field[u->at.y][u->at.x] == PATH_FAR) {
-        path_trade(g, u->owner, &goal, 1, 200, field);
-        return !unit_is_boat(u->type) && field[u->at.y][u->at.x] != PATH_FAR ? "Closed borders are in the way." : "There is no way there.";
-    }
-    for (int y = u->at.y - 1; y <= u->at.y + 1; y++)
-        for (int x = u->at.x - 1; x <= u->at.x + 1; x++) {
-            Point to = {x, y};
-            if (!map_inside(x, y) || field[y][x] >= field[u->at.y][u->at.x] || !unit_step_cost(g, unit, to)) continue;
-            if (unit_at(g, to) >= 0 && g->tiles[y][x].visible >> g->now & 1) return "Someone stands in the way.";
-        }
-    return "There is no way there.";
-}
-
-static bool update_goto(Player *p, Game *g, Input in, float dt)
-{
-    Point step = screen_to_map(stepper_update(&p->stepper, in.dir, dt));
-    if (step.x || step.y) focus_move(&p->focus, (Point){p->focus.cursor.x + step.x, p->focus.cursor.y + step.y});
-    if (in.a) {
-        unit_go(g, p->selected, p->focus.cursor);
-        const Unit *u = &g->units[p->selected];
-        bool there = u->at.x == p->focus.cursor.x && u->at.y == p->focus.cursor.y;
-        if (u->order != ORDER_GOTO && !there) tell(p, "%s", why_not_there(g, p->selected, p->focus.cursor));
-        after_order(p, g);
-    }
-    else if (in.b) { p->screen = SCREEN_MAP; focus_move(&p->focus, g->units[p->selected].at); }
-    return false;
-}
-
 static void press_a(Player *p, Game *g)
 {
     if (p->selected >= 0) {
@@ -1022,10 +987,10 @@ static Input take_pad(Player *p, const Game *g, Input in)
 {
     Point tap = {p->pad.x ? 0 : in.pad.x, p->pad.y ? 0 : in.pad.y};
     p->pad = in.pad;
-    if ((p->screen != SCREEN_MAP && p->screen != SCREEN_GOTO) || (!in.pad.x && !in.pad.y)) return in;
+    if (p->screen != SCREEN_MAP || (!in.pad.x && !in.pad.y)) return in;
     in.dir = (Point){0};
     if (tap.y) p->close = tap.y < 0;
-    else if (tap.x && p->screen == SCREEN_MAP) visit_city(p, g, tap.x);
+    else if (tap.x) visit_city(p, g, tap.x);
     return in;
 }
 
@@ -1049,7 +1014,6 @@ bool player_update(Player *p, Game *g, Input in, float dt)
     focus_update(&p->focus, city ? (Point){0} : in.pan, dt);
     p->aside += ((city || p->screen == SCREEN_ORDERS ? 1 : -1) * dt) / ASIDE_TIME;      // both have a list on the right
     p->aside = p->aside < 0 ? 0 : p->aside > 1 ? 1 : p->aside;
-    if (p->screen == SCREEN_GOTO) return update_goto(p, g, in, dt);
     if (p->screen != SCREEN_MAP) return update_screen(p, g, in, dt);
 
     bool held_over = wait_to_move_on(p, g, in, dt);
@@ -1089,7 +1053,7 @@ bool player_update(Player *p, Game *g, Input in, float dt)
 
 const Menu *player_menu(const Player *p)
 {
-    return p->screen == SCREEN_MAP || p->screen == SCREEN_GOTO ? NULL : &p->menu;
+    return p->screen == SCREEN_MAP ? NULL : &p->menu;
 }
 
 // --- News ---
@@ -1289,7 +1253,6 @@ static bool can_land_someone(const Game *g, int boat)
 const char *player_hint(const Player *p, const Game *g)
 {
     static char hint[MENU_WIDTH + 2];
-    if (p->screen == SCREEN_GOTO) return "A:go here  B:back";
     if (p->asked > 0) return units_waiting(g) || idle_cities(g) ? "R:end the turn  B:go round again" : "R:end the turn  B:not yet";
     if (p->plan.count > 1) switch ((AimKind)player_aim(p, g).kind) {          // B takes back one step at a time
     case AIM_NONE: break;
@@ -1364,7 +1327,7 @@ void player_info(const Player *p, const Game *g, char *out, int size)
     static const char *DOING[] = {"", "  holding", "  building", "  road", "  automatic", "  resting", "  on the way", "  road to a city", "  building", "  off to trade", "  to a wonder", "  building", "  railroad"};
     Point at = p->focus.cursor;
     const Tile *t = &g->tiles[at.y][at.x];
-    int unit = p->selected >= 0 && p->screen != SCREEN_GOTO ? p->selected : my_unit_at(g, at);
+    int unit = p->selected >= 0 ? p->selected : my_unit_at(g, at);
     if (unit < 0 && (t->visible >> g->now & 1)) unit = unit_at(g, at);
     bool intruder = unit >= 0 && t->density && g->units[unit].owner != g->cities[t->city].owner;
     if (unit >= 0 && (p->selected >= 0 || !t->density || intruder)) {
@@ -1416,5 +1379,5 @@ LandView player_land(const Player *p, const Game *g)
 
 bool player_card(const Player *p, const Game *g, TileCard *out)
 {
-    return (p->screen == SCREEN_MAP || p->screen == SCREEN_GOTO) && land_card(g, player_aim(p, g).kind ? player_aim(p, g).at : p->focus.cursor, out);
+    return p->screen == SCREEN_MAP && land_card(g, player_aim(p, g).kind ? player_aim(p, g).at : p->focus.cursor, out);
 }

@@ -29,7 +29,7 @@ void menu_move(Menu *m, int by);
 int  menu_value(const Menu *m);                     // of the chosen line, or -1 if it is empty or off
 
 typedef enum {
-    DO_FOUND, DO_IMPROVE, DO_ROAD, DO_AUTO, DO_FORTIFY, DO_SKIP, DO_HEAL, DO_GOTO, DO_UPGRADE, DO_UPGRADE_ALSO, DO_DISBAND, DO_FORT,
+    DO_FOUND, DO_IMPROVE, DO_ROAD, DO_AUTO, DO_FORTIFY, DO_SKIP, DO_HEAL, DO_UPGRADE, DO_UPGRADE_ALSO, DO_DISBAND, DO_FORT,
     DO_WAKE, DO_POST, DO_HELP, DO_STUDY, DO_BUILD, DO_RAIL, DO_JOIN, DO_TRADE, DO_TRIP,        // and up: a caravan's trips
     DO_ATTACK = 32,        // and up: 32 + the place around the unit, 5x5
     DO_CARGO = 100                  // and up: 100 + the unit aboard

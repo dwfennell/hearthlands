@@ -28,7 +28,7 @@ You lead one people from their first huts to the age of flight. Your cities spre
 Five ways to win. Rivals can win too. From turn {STANDINGS_FROM}, a note every {STANDINGS_EVERY} turns ranks all you have met by land. An {WELL_AHEAD}% lead often wins.
 
 ## Dominion
-Hold enough of all the land: {DOM_LAND}% of one land and {DOM_CONTINENTS}% of continents, or {DOM_LAND_LARGE}% and {DOM_CONTINENTS_LARGE}% of large ones. Among islands it is {DOM_ISLANDS}%, or {DOM_ISLANDS_LARGE}% when they are large. Houses and worked land count. Hold it for {DOMINION_TURNS} more turns in all, and you win. Others worry before that.
+Hold enough of all the land: {DOM_LAND}% of one land and {DOM_CONTINENTS}% of continents, or {DOM_LAND_LARGE}% and {DOM_CONTINENTS_LARGE}% of large ones. Among islands it is {DOM_ISLANDS}%, or {DOM_ISLANDS_LARGE}% when they are large. All land inside your borders counts. Hold it for {DOMINION_TURNS} more turns in all to win. Others worry before that.
 
 ## Conquest
 Hold every capital, yours too: the first city of each people.
@@ -86,10 +86,10 @@ A turn asks by itself: what to study, idle cities, units, then *Next turn?* L ha
 Choose **New game**. Left and right change a line, and START begins.
 
 - **Players** and **Rivals**: up to four in all.
-- **You lead**: the card shows their leader, their traits, and the unit and the building only they make. See *Peoples*.
+- **You lead** and **Rival**: press A to see what each people is good at.
 - **Difficulty**: Gentle, Fair or Hard. Rivals earn what you would. They blunder often on Gentle, less on Fair, never on Hard. None attack you before turn {GRACE0} on Gentle, {GRACE1} on Fair and {GRACE2} on Hard.
-- **World**: one land, two continents or islands, in the usual size or large.
-- **Map**: every number is a different world. Press A for a surprise.
+- **Map type** and **size**: one land, two continents or islands, standard or large.
+- **Map number**: every number is a different world. Press A for a surprise.
 
 ## The menu
 
@@ -99,7 +99,7 @@ Press L to open it. Left and right turn its pages. **Realm** has what you learn,
 
 # Your first turns
 
-1. **Found a city at once.** Select settlers, press A and choose *Found a city*. Beside a river or the sea is best. Small dots show what the land around them gives.
+1. **Found a city at once.** Select settlers, press A and choose *Found a city*. Beside a river or the sea is best. Small dots show what the land gives, and framed ones what your city would reach.
 2. **Walk your other settlers a little way** and found a second one. City centers must be {CITY_SPACING} tiles apart, but more room is better.
 3. **Choose what to learn.** Pottery and Bronze lead to a lot.
 4. **Make a scout and some warriors.** The scout can explore by itself. The warriors stay home.
@@ -113,13 +113,13 @@ Press L to open it. Left and right turn its pages. **Realm** has what you learn,
 
 # The land
 
-**A city's size**, beside its name, is how many people live there. They work the land around their houses. Each works one tile, and eats 1 food. They walk up to {FIELD_RANGE} tiles from the nearest house. Colored lines show whose land is whose.
+**A city's size**, beside its name, is how many people live there. Each works a tile and eats 1 food. They walk up to {FIELD_RANGE} tiles from the nearest house. All they can reach is yours: colored lines show where it ends.
 
-Put the cursor on a tile to see which city works it or could.
+Point at a tile to see which city works it.
 
 {table land}
 
-**A river** adds {RIVER_FOOD} food and {RIVER_TRADE} trade. Everyone goes twice as far along it.
+**A river** adds {RIVER_FOOD} food and {RIVER_TRADE} trade. With {RIVER_TECH}, it is as good as a road.
 
 ## Things worth finding
 
@@ -138,7 +138,7 @@ Work the tile, or put a soldier in a fort on it, and it is yours.
 
 - **Improve the land.** {IMPROVE_TURNS} turns. A marker shows where people work.
 - **Or build a trading post.** {POST_TRADE} trade instead of food or production, {POST_RIVER_TRADE} more on a river. Not at sea.
-- **Lay roads.** {ROAD_TURNS} turn a tile. Everyone goes twice as far, and a city earns {LINK_TRADE} trade for each city joined to it, up to {LINKS_MAX}. Rivers count as roads.
+- **Lay roads.** {ROAD_TURNS} turn a tile. Everyone goes twice as far, and a city earns {LINK_TRADE} trade for each city joined to it, up to {LINKS_MAX}. Rivers count as roads once you know {RIVER_TECH}.
 - **Lay railroads** with Steam. {RAIL_TURNS} turns on a road, {RAIL_BARE_TURNS} elsewhere. You go {RAIL_TIMES} times as far on unbroken track. Others find only a road, until they take its city.
 - **Build forts** with Masonry, castles with Feudalism. {FORT_TURNS} turns.
 - **Help in town**: {HELP_PRODUCTION} production, from one team in each city.
@@ -371,7 +371,7 @@ Bring them to one of your cities. They can do one great thing, once: **study**, 
 
 ## Closed borders
 
-Colored lines on the map show whose land is whose. At first anyone at peace may cross them. Once a people knows {BORDER_TECH}, its land is closed: strangers are sent out, and nobody comes in.
+Your land is all that your cities can reach, and colored lines show where it ends. Nobody else can found a city there. At first anyone at peace may cross it. Once a people knows {BORDER_TECH}, its land is closed: strangers are sent out, and nobody comes in.
 
 - **Friends and allies** may walk through.
 - **Caravans** always may.
