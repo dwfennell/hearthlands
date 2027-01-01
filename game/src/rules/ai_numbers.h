@@ -152,8 +152,8 @@
 #define FORT_LAND 4                 // and it stands no further away than this
 #define WORTH_MAKE 5
 #define WORTH_TRADE 4
-#define WORTH_FOOD 4                // it makes the city grow,
-#define WORTH_FOOD_HUNGRY 8
+#define WORTH_GROWTH 180            // for food, shared over what the city needs to grow: a small one grows soonest
+#define WORTH_FOOD_HUNGRY 8         // at the least
 #define WORTH_FOOD_FULL 1           // unless it is as big as it may be
 #define WORK_FAR 3                  // what each tile of walking takes off
 #define WORK_AROUND 9               // the most that is added for more to do beside it
@@ -175,6 +175,7 @@
 // --- Settlers and soldiers, one at a time ---
 
 #define SITE_REACH 32               // moves that settlers would walk
+#define SITE_FAR 14                 // what each move of walking takes off a site, which is worth up to 254
 #define SITE_LOOK 5                 // and how many further they look each time
 #define SEARCHERS 6                 // most soldiers of one player that look for an enemy
 #define FRONT_WAIT 3
@@ -212,8 +213,9 @@
 // --- Shared by several parts ---
 
 #define SITE_ROWS 6                 // rows of city sites weighed in one step
-#define SITE_SPACING 7              // rivals leave their cities room to spread
-#define TIGHT_SPACING 5             // what settlers make do with when nothing roomier is left
+#define SITE_SPACING (map_size / 8) // rivals leave their cities room to spread: a larger map has no room for more cities, only for larger ones
+#define TIGHT_SPACING (map_size / 12)   // what settlers make do with when nothing roomier is left
+#define CITIES_LEFT 8               // of the MAX_CITIES that the game can hold, those that rivals leave for people to found
 #define SHIP_ALARM 107              // how much more a rival wants to fight whoever has a launch site, or is about to win by land
 #define UNIT_STEPS 8                // most actions for one unit in one turn
 #define NEAR 4                      // tiles that count as gathered

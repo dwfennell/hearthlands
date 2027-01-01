@@ -42,11 +42,11 @@ static bool best_site(const Game *g, Point from, Point *out)
             open[count++].tight = tight;
         }
     path_begin(g, ai.player, false, &from, 1, SITE_REACH);
-    for (int look = SITE_LOOK; count && seen < SITE_REACH * PATH_MOVE && most - (seen + 1) * 3 / PATH_MOVE >= best; look += SITE_LOOK) {
+    for (int look = SITE_LOOK; count && seen < SITE_REACH * PATH_MOVE && most - (seen + 1) * SITE_FAR / PATH_MOVE >= best; look += SITE_LOOK) {
         int edge = look < SITE_REACH ? look * PATH_MOVE : PATH_FAR - 1;
         path_reach(look);
         for (int i = 0; i < count; i++) {
-            int away = path_away(open[i].at), score = open[i].score - away * 3 / PATH_MOVE;
+            int away = path_away(open[i].at), score = open[i].score - away * SITE_FAR / PATH_MOVE;
             if (away <= seen || away > edge || score < best || (score == best && i > winner)) continue;
             if (near_city(g, open[i].at, open[i].tight ? TIGHT_SPACING : SITE_SPACING)) continue;
             best = score;

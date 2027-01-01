@@ -77,7 +77,7 @@ There are five ways to win:
 | Dominion | Hold enough of all the land: 62% of one land, 59% of islands and 61% of continents, or 50%, 47% and 47% when they are large. Keep it for 5 more turns |
 | Conquest | Hold every people's first city, your own included |
 | Space race | Build a launch site and the three parts of a ship, then hold that city for the 10 turns it travels, while everyone comes to stop you |
-| Trade League | Learn Economics and keep trade offices open in half of all foreign cities for 12 turns. Caravans open them, and war shuts them |
+| Trade League | Learn Economics and keep trade offices open in 45% of all foreign cities for 12 turns. Caravans open them, and war shuts them |
 | Score | Have the best one at turn 200 |
 
 | | |

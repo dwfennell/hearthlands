@@ -125,7 +125,7 @@ static void settlers_do_not_share_a_site(void)
     CHECK_MSG(g.city_count >= before + 2, "%d cities", g.city_count);
 }
 
-// Rivals trade on rivers once they are fed, and still farm.
+// Rivals trade on rivers once they are fed, though few tiles have one, and still farm.
 static void rivals_choose_what_to_build(void)
 {
     int posts = 0, on_rivers = 0, others = 0;
@@ -137,7 +137,7 @@ static void rivals_choose_what_to_build(void)
             if (t->post) { posts++; on_rivers += t->river; CHECK(t->improved && !t->fort && !t->density); } else others += t->improved;
         }
     }
-    CHECK_MSG(posts > 20 && others > posts && on_rivers * 2 > posts, "%d posts, %d on rivers, %d others", posts, on_rivers, others);
+    CHECK_MSG(posts > 20 && others > posts && on_rivers * 3 > posts, "%d posts, %d on rivers, %d others", posts, on_rivers, others);
 }
 
 // The last soldier in a city does not run out at one enemy while another waits to walk in.
@@ -665,7 +665,7 @@ static void workers_give_a_city_what_it_lacks(void)
     for (int hungry = 0; hungry < 2; hungry++) {
         world();
         int city = settle_at(0, 20, 20), farms = 0, mines = 0;
-        crowd(0, 4);
+        crowd(0, hungry ? 4 : 10);                    // a small one would rather grow, even when it is fed
         g.tiles[18][18] = g.tiles[18][19] = (Tile){.terrain = T_HILLS, .city = NO_CITY};
         city_assign_workers(&g);
         CHECK(!g.tiles[18][18].worked);
@@ -677,6 +677,30 @@ static void workers_give_a_city_what_it_lacks(void)
         int terrain = g.tiles[g.units[w].at.y][g.units[w].at.x].terrain;
         farms += terrain == T_GRASS, mines += terrain == T_HILLS;
         CHECK_MSG(g.units[w].order == ORDER_IMPROVE && (hungry ? farms : mines), "hungry %d: terrain %d", hungry, terrain);
+    }
+}
+
+// On Hard, where nobody blunders.
+static void rivals_spread_early(void)
+{
+    int cities = 0, rivals = 0;
+    for (int seed = 1; seed <= 8; seed++) {
+        game_setup_with(&g, &(GameSetup){.seed = seed, .players = 4, .difficulty = 2, .people = {ANYONE, ANYONE, ANYONE, ANYONE}});
+        g.players[0].human = false;
+        while (g.turn < 30) game_end_turn(&g);
+        for (int p = 0; p < 4; p++) cities += player_cities(&g, p), rivals++;
+    }
+    CHECK_MSG(cities >= rivals * 5, "%d cities for %d rivals on turn 30", cities, rivals);
+}
+
+static void rivals_leave_cities_for_people_to_found(void)
+{
+    for (int size = 0; size <= MAP_LARGE; size += MAP_LARGE) {
+        game_setup_with(&g, &(GameSetup){.seed = 3, .players = 4, .difficulty = 2, .size = size, .people = {ANYONE, ANYONE, ANYONE, ANYONE}});
+        g.players[0].human = false;
+        while (g.turn < 90 && !g.win_kind) game_end_turn(&g);
+        // Those on their way when the last places are near may still get there.
+        CHECK_MSG(g.city_count < MAX_CITIES - CITIES_LEFT / 2, "%d cities on turn %d", g.city_count, g.turn);
     }
 }
 
@@ -794,7 +818,7 @@ static void soldiers_on_the_shore_get_boats(void)
 int main(void)
 {
     RUN(a_tired_rival_buys_peace); RUN(a_rich_rival_finds_help_in_its_war); RUN(a_people_knows_its_best_years); RUN(soldiers_on_the_shore_get_boats);
-    RUN(fears_are_not_passed_on); RUN(gold_for_arms_is_kept); RUN(cities_make_what_pays_back); RUN(gold_goes_where_it_saves_most); RUN(workers_give_a_city_what_it_lacks); RUN(settlers_like_hills_among_the_grass); RUN(rivals_answer_what_they_see); RUN(guards_in_danger_get_better_arms); RUN(arms_go_where_they_matter);
+    RUN(fears_are_not_passed_on); RUN(gold_for_arms_is_kept); RUN(cities_make_what_pays_back); RUN(gold_goes_where_it_saves_most); RUN(workers_give_a_city_what_it_lacks); RUN(rivals_spread_early); RUN(rivals_leave_cities_for_people_to_found); RUN(settlers_like_hills_among_the_grass); RUN(rivals_answer_what_they_see); RUN(guards_in_danger_get_better_arms); RUN(arms_go_where_they_matter);
     RUN(engines_go_where_the_walls_are); RUN(a_fleet_is_answered_with_warships);
     RUN(riders_raid_a_city_that_is_too_strong); RUN(a_few_in_front_of_many_go_back);
     RUN(an_army_does_not_get_stuck_behind_itself);

@@ -1,5 +1,5 @@
 // The Trade League. The first caravan of a people that trades in a foreign city opens an office there, which
-// pays both sides a little each turn. With Economics, whoever has open offices in half of all the
+// pays both sides a little each turn. With Economics, whoever has open offices in LEAGUE_PERCENT of all the
 // cities that are not theirs, for enough turns, wins. A war shuts offices, but does not end them.
 #ifndef LEAGUE_H
 #define LEAGUE_H

@@ -610,7 +610,7 @@ void menu_ending(Menu *m, const Game *g)
     static const char *HOW[] = {"", [WIN_DOMINION] = "holds the most land", [WIN_CONQUEST] = "holds every capital", [WIN_EXHIBITION] = "built the Great Exhibition", [WIN_SCORE] = "has the best score", [WIN_SPACE] = "reached the stars", [WIN_LEAGUE] = "leads the Trade League"};
     menu_clear(m, g->winner == g->now ? "You win!" : "The game is over");
     m->team = g->winner;
-    SAY(m->info[0], "%s %s.", g->winner == g->now ? "Your people:" : player_name(g, g->winner), HOW[g->win_kind]);
+    SAY(m->info[0], "%s %s.", player_name(g, g->winner), HOW[g->win_kind]);
     SAY(m->info[1], "Turn %d", g->turn);
     for (int i = 0; i < g->player_count; i++) {
         int rank = 0, pick = 0;

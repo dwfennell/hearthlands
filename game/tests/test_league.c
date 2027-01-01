@@ -77,13 +77,13 @@ static void two_caravans_are_not_promised_one_office(void)
     for (int i = 0; i < count; i++) if (trips[i].city == best) CHECK(!trips[i].office);
 }
 
-static void half_of_all_foreign_cities(void)
+static void a_share_of_all_foreign_cities(void)
 {
     ready();
     CHECK(league_needed(&g, 0) == LEAGUE_LEAST);
-    settle_at(1, 38, 40);                                           // eleven: half of them and rounded up
-    CHECK(g.city_count == LEAGUE_LEAST * 2 + 2);
-    CHECK(league_needed(&g, 0) == ((LEAGUE_LEAST * 2 + 1) * LEAGUE_PERCENT + 99) / 100 && league_needed(&g, 0) > LEAGUE_LEAST);
+    settle_at(1, 38, 40); settle_at(1, 44, 44); settle_at(1, 44, 38);   // thirteen: its share of them, rounded up
+    CHECK(g.city_count == LEAGUE_LEAST * 2 + 4);
+    CHECK(league_needed(&g, 0) == ((LEAGUE_LEAST * 2 + 3) * LEAGUE_PERCENT + 99) / 100 && league_needed(&g, 0) > LEAGUE_LEAST);
     g.city_count = 4;
     CHECK(league_needed(&g, 0) == LEAGUE_LEAST);                    // not for the last few cities of a beaten rival
 }
@@ -254,7 +254,7 @@ static void saves_keep_offices(void)
 
 int main(void)
 {
-    RUN(the_first_caravan_opens_an_office); RUN(offices_pay_both_sides_in_peace); RUN(two_caravans_are_not_promised_one_office); RUN(half_of_all_foreign_cities); RUN(keeping_them_long_enough_wins);
+    RUN(the_first_caravan_opens_an_office); RUN(offices_pay_both_sides_in_peace); RUN(two_caravans_are_not_promised_one_office); RUN(a_share_of_all_foreign_cities); RUN(keeping_them_long_enough_wins);
     RUN(others_act_before_it_is_too_late); RUN(a_lead_fades_while_a_war_shuts_offices); RUN(a_lead_stays_in_peace); RUN(it_takes_economics); RUN(whoever_takes_a_city_shuts_its_offices); RUN(caravans_sail_between_ports); RUN(everyone_can_see_it_coming); RUN(saves_keep_offices);
     return FINISH();
 }
