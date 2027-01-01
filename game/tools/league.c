@@ -1,4 +1,4 @@
-// Rivals play each other on the Mac, for balancing. Usage: league [games] [first seed] [players] [world: see below]
+// Rivals play each other on the Mac, for balancing. Usage: league [games] [first seed] [players] [world: see worlds.h] [difficulty: 0 Gentle, 1 Fair, 2 Hard]
 #include "worlds.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,7 +17,7 @@ static int middle(int *v, int n) { qsort(v, n, sizeof *v, by_size); return n ? v
 int main(int argc, char **argv)
 {
     static Game g;
-    int games = argc > 1 ? atoi(argv[1]) : 200, first = argc > 2 ? atoi(argv[2]) : 1, players = argc > 3 ? atoi(argv[3]) : 4, world = argc > 4 ? atoi(argv[4]) : 0;
+    int games = argc > 1 ? atoi(argv[1]) : 200, first = argc > 2 ? atoi(argv[2]) : 1, players = argc > 3 ? atoi(argv[3]) : 4, world = argc > 4 ? atoi(argv[4]) : 0, level = argc > 5 ? atoi(argv[5]) : 1;
     static uint8_t land[MAP_MAX][MAP_MAX];
     long by_sea = 0, abroad = 0, met = 0, sunk = 0;
     static int ends[WIN_LEAGUE + 1], wins[PEOPLES], played[PEOPLES], seat[MAX_PLAYERS], length[20000];
@@ -30,7 +30,7 @@ int main(int argc, char **argv)
     static int forts[20000], castles[20000];
     int big = 0, tech_turn[TECHS] = {0}, learned[TECHS] = {0};
     for (int n = 0; n < games; n++) {
-        game_setup_with(&g, &(GameSetup){first + n, players, 1, tool_world(world), {ANYONE, ANYONE, ANYONE, ANYONE}, 1, tool_size(world)});
+        game_setup_with(&g, &(GameSetup){first + n, players, level, tool_world(world), {ANYONE, ANYONE, ANYONE, ANYONE}, 1, tool_size(world)});
         map_regions(&g, true, land);
         g.players[0].human = 0;
         while (!g.win_kind) {

@@ -127,8 +127,14 @@ The rules make no N64 calls, so they can be tested without an emulator:
 
     make -C game -j4 test           # rules, rivals, saves and screens, on a Mac
     ./n64 make -C game -j4 memcheck # the same, looking for memory mistakes
-    make -C game league GAMES=200   # rivals play each other, for balancing
+    game/tools/tests.sh             # all the tests at once, in half a minute
+    game/tools/balance.sh           # who wins, and how, when rivals play each other
     game/tools/match.sh             # do they play better than in the last commit?
+    game/tools/n64check.sh          # builds and tries everything on the N64 side, in 10 minutes
+    game/tools/to_cart.sh <md5>     # puts it on a SummerCart64, and keeps the old one and the saves
+
+Each of them says at its top what else it can do. They are made for a Mac. `make -C game league GAMES=200`
+tells more about the games than `balance.sh` does, down to when each idea is learned.
 
 To see what a change does to the speed, build the benchmark and run it in Ares. It
 plays the same three worlds every time and writes its timings to the log:
@@ -149,7 +155,7 @@ village, a camp, a raider, a great person, a caravan, a wonder, the governments 
 | `game/src/view/` | What the player sees and does: menus, map drawing, saves |
 | `game/src/n64/`, `game/src/main.c` | The parts that talk to the console |
 | `game/tests/` | Tests for all of it |
-| `game/tools/` | The league, `compare.sh` for trying several settings at once, and `match.sh` for new rivals against old |
+| `game/tools/` | Tests, balance, new rivals against old, checks on the N64 side and the way to the cartridge: see "Build it" above |
 | `game/art/`, `game/sound/` | Scripts that make every picture and sound (Pillow, NumPy) |
 | `docs/manual/` | The manual: `manual.md` has the words, `make_manual.py` makes the PDF |
 | `docs/superpowers/specs/` | How the game was designed, and what balancing found |
