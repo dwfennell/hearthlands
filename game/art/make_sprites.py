@@ -681,7 +681,8 @@ def clash():
 # Small figures drawn pixel by pixel, lit from the left like the buildings. A
 # unit is a few of them standing on the tile, back to front.
 INKS = {"h": "STEEL", "H": "STEEL_DK", "s": "SKIN", "S": "SKIN_DK", "w": "WOOD", "W": "WOOD_DK",
-        "c": "HORSE", "C": "HORSE_DK", "l": "SNOW", "L": "WALL_DK", "k": "INK", "y": "THATCH", "x": "SHADOW"}
+        "c": "HORSE", "C": "HORSE_DK", "l": "SNOW", "L": "WALL_DK", "k": "INK", "y": "THATCH", "x": "SHADOW",
+        "g": "FOREST_LT", "G": "FOREST_DK", "i": "RIVER_LT", "I": "RIVER", "K": "STONE_DK", "R": "BANNER"}
 
 FIGURES = {
     "warrior": """
@@ -873,6 +874,99 @@ cc.cC.tTTW......
 ...c.c...C.C..C.
 ...c.c...C.C....
 ..C..C...C.C....""",
+    "wolf_rider": """
+.......RR.......
+......RsS.....h.
+.......sS....W..
+......ttTT..W...
+.k.k..ttTTsW....
+.HHH..tTTW......
+HyHHhhttTThhH...
+hhHHhhttTTTHHHH.
+.kHHhhhtTHHHH.HH
+...HHhhhHHHH...H
+...hh.....HH....
+..hh.h...H.HH...
+..h..h...H..H...
+.hh.hh..HH.HH...""",
+    "longbow": """
+.GG...hW...
+GGGG.h..W..
+.sS..h...W.
+.sS..h...W.
+ttTsshhhhWh
+gtTG.h...W.
+gtTG.h...W.
+gtTG.h...W.
+ggTG.h..W..
+.w.W..hW...
+.w.W.......
+.W.W.......""",
+    "mule": """
+.......h.h
+.......cC.
+.yy...cccC
+.ttTyccccC
+yttTycC...
+cttTccC...
+cccccCC...
+c.c.C.C...
+c.c.C.C...
+k.k.k.k...""",
+    "homesteader": """
+.yyy.....
+yyyyy..hH
+.sS....hH
+.sS....W.
+ttTT..W..
+ttTTssW..
+ltTT.W...
+lltTW....
+.w.W.....
+.w.W.....
+.W.W.....""",
+    "ice_guard": """
+.......i..
+......iiI.
+.......W..
+.lLl...W..
+llLLL..W..
+liiLL..W..
+.sSL...W..
+liTLL..W..
+tttTTs.W..
+ttlTT..W..
+tlilT..W..
+ttlTT..W..
+.tTT...W..
+.w.W...W..""",
+    "dike_builder": """
+...yy...W
+.yyyyyW.W
+yyyyyyyWW
+..sS....W
+..sS....W
+.ttTT...W
+.ttTTGsWW
+.gtTGG..W
+.ggGG...W
+.s.S...hH
+.s.S...hH
+.G.G....H""",
+    "dusk_rider": """
+.......kk.......
+......kkkk.....h
+......ksSk....h.
+.kK...tTKk...h..
+kkkK.ttTTksWh...
+kkykKttTTk.W....
+.k.kttttTTK.....
+...tttttTTTK....
+...kkkkkkKKKKK..
+...kk.....KK.K..
+...k.k...K.K..K.
+...k.k...K.K....
+..K..K...K.K....""",
     "camel": """
 ............yy..
 ...........yyyw.
@@ -1354,6 +1448,56 @@ def bomber(team):
         o.draw.line([(x, y), (x + 2, y + 1)], fill=PAL["INK"], width=2)
         o.draw.point([(x + 3, y + 2)], fill=PAL["MARK"])
     return outlined(o.img)
+
+
+# --- Each people's own kind of unit: another outline than the common kind, not only other colors ---
+
+def convoy(team):
+    """A covered wagon behind a mule, and its driver."""
+    o = Obj()
+    for x in (19, 26):
+        o.draw.ellipse([x - 3, 19, x + 2, 24], fill=PAL["WOOD_DK"]); o.draw.ellipse([x - 2, 20, x + 1, 22], fill=PAL["WOOD"]); o.draw.point([(x, 21)], fill=PAL["INK"])
+    o.draw.rectangle([16, 17, 28, 19], fill=PAL["WOOD"]); o.draw.line([(16, 19), (28, 19)], fill=PAL["WOOD_DK"])
+    o.draw.polygon([(16, 17), (16, 12), (18, 10), (27, 10), (28, 12), (28, 17)], fill=PAL["SNOW"])
+    o.draw.polygon([(24, 17), (24, 10), (27, 10), (28, 12), (28, 17)], fill=PAL["WALL_DK"])
+    o.draw.rectangle([19, 10, 21, 17], fill=PAL[f"TEAM{team}"]); o.draw.rectangle([25, 10, 26, 17], fill=PAL[f"TEAM{team}_DK"])
+    o.img = outlined(o.img)
+    paint(o.img, "mule", 7, 26, team)
+    paint(o.img, "walker", 14, 28, team)
+    return o.img
+
+
+def hurler(team):
+    """A tall tower of an engine: a long arm, a great box of stones for a weight, a boulder in the sling."""
+    o = Obj()
+    o.poly("SHADOW", (0.1, 0.2), (0.95, 0.2), (0.95, 0.85), (0.1, 0.85))
+    o.draw.polygon([(5, 25), (9, 22), (28, 25), (24, 29)], fill=PAL["WOOD_DK"]); o.draw.line([(5, 25), (24, 29)], fill=PAL["WOOD"], width=2)
+    for foot in (11, 22): o.draw.line([(foot, 26), (17, 9)], fill=PAL["WOOD"], width=2)
+    o.draw.line([(24, 24), (18, 9)], fill=PAL["WOOD_DK"], width=2)
+    o.draw.line([(24, 14), (5, 3)], fill=PAL["THATCH"], width=2)
+    o.draw.rectangle([22, 13, 28, 20], fill=PAL["STONE"]); o.draw.rectangle([26, 13, 28, 20], fill=PAL["STONE_DK"]); o.draw.line([(22, 16), (28, 16)], fill=PAL["STONE_DK"])
+    o.draw.polygon([(14, 12), (20, 12), (20, 18), (17, 16), (14, 18)], fill=PAL[f"TEAM{team}"]); o.draw.line([(20, 12), (20, 18)], fill=PAL[f"TEAM{team}_DK"])
+    o.draw.ellipse([2, 3, 8, 9], fill=PAL["STONE"]); o.draw.line([(4, 9), (7, 8)], fill=PAL["STONE_DK"])
+    o.img = outlined(o.img)
+    paint(o.img, "warrior", 5, 29, team)
+    return o.img
+
+
+def homesteaders(team):
+    """Two grown-ups with an axe and a pack, two children, and a goat."""
+    o = Obj()
+    paint(o.img, "homesteader", 20, 21, team)
+    paint(o.img, "carrier", 8, 23, team)
+    paint(o.img, "child", 24, 28, team)
+    paint(o.img, "child", 17, 28, team)
+    paint(o.img, "dog", 8, 29, team)
+    return o.img
+
+
+# In the order of the peoples.
+OWN_SPRITES = [
+    lambda t: squad("wolf_rider", t, PAIR), convoy, lambda t: squad("longbow", t, ARC), hurler, homesteaders,
+    lambda t: squad("ice_guard", t, WALL_OF), lambda t: squad("dike_builder", t, PAIR + [(24, 27)]), lambda t: squad("dusk_rider", t, PAIR)]
 
 
 UNIT_SPRITES = {
@@ -1839,9 +1983,10 @@ def main():
     sprites["launch0"], sprites["launch1"] = launch(False), launch(True)
     for name, make in UNIT_SPRITES.items():
         sprites[name] = make(0)
+    for i, make in enumerate(OWN_SPRITES): sprites[f"own{i}"] = make(0)
     for old in OUT.glob("*.ci4.png"):               # pictures nothing draws any more
         name = old.name.split(".")[0]
-        if name not in sprites and not name.startswith(("title_", "face", "person", "idea")):
+        if name not in sprites and not name.startswith(("title_", "face", "person", "idea", "ownface")):
             old.unlink()
     colors = share_palettes(sprites)
     for name, img in sprites.items():

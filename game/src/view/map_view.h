@@ -29,6 +29,6 @@ void map_view_draw(const MapPicture *p);                        // the frame mus
 void map_view_place(Camera cam, float x, float y, int *left, int *top);     // a tile's corner on screen
 
 // Some land with a town and units on it, for the setup screen: 96 pixels wide and 40 high.
-void map_view_scene(int team, const uint8_t units[2], bool coast, int x, int y);
+void map_view_scene(int team, int people, int other, bool coast, int x, int y);      // a town, its people's own unit and one other
 
 #endif

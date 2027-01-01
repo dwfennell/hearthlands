@@ -50,7 +50,8 @@ enum {
     SPR_BUILDING = SPR_LAUNCH + 2,                  // 4 ages x 4 players x 3 densities x 4 variants
     SPR_CAMP = SPR_BUILDING + AGES * MAX_PLAYERS * 12, SPR_VILLAGE,
     SPR_UNIT,                                       // each type x 5: raiders have a color too, in front of buildings
-    SPR_SMOKE = SPR_UNIT + UNIT_TYPES * SEATS,      // 4 steps
+    SPR_OWN = SPR_UNIT + UNIT_TYPES * SEATS,        // the kind each people makes in its own way, in 4 colors
+    SPR_SMOKE = SPR_OWN + PEOPLES * MAX_PLAYERS,    // 4 steps
     SPR_CLASH = SPR_SMOKE + 4,
     SPR_COUNT,
 };
@@ -83,7 +84,7 @@ static uint16_t *darker(const uint16_t *from)
 }
 
 // Most pictures share their colors with others (see make_sprites.py), so there are few palettes.
-#define MAX_PALETTES 48
+#define MAX_PALETTES 80
 static struct { uint16_t *colors, *dim; } palettes[MAX_PALETTES];
 static int palette_count;
 
@@ -148,6 +149,17 @@ void map_view_init(void)
         load_teams(SPR_BORDER + i, PATH_PIECES, MAX_PLAYERS, name);
     }
     for (int i = 0; i < UNIT_TYPES; i++) load_teams(SPR_UNIT + i * SEATS, 1, SEATS, UNIT[i]);
+    for (int i = 0; i < PEOPLES; i++) {
+        char name[8];
+        snprintf(name, sizeof name, "own%d", i);
+        load_teams(SPR_OWN + i * MAX_PLAYERS, 1, MAX_PLAYERS, name);
+    }
+}
+
+static inline int unit_sprite(const Game *g, int type, int owner)
+{
+    const OwnUnit *own = own_unit(g, owner);
+    return own && own->type == type ? SPR_OWN + (int)(own - OWN_UNIT) * MAX_PLAYERS + owner : SPR_UNIT + type * SEATS + owner;
 }
 
 // --- Drawing picture by picture ---
@@ -681,7 +693,7 @@ void map_view_draw(const MapPicture *p)
         for (int i = objects[row]; i < objects[row + 1]; i++) queue(noted[i]);
         for (int i = in_row[row]; i; i = standing[i - 1].next) {
             const Unit *u = &g->units[standing[i - 1].unit];
-            add(SPR_UNIT + u->type * SEATS + u->owner, standing[i - 1].x, standing[i - 1].y, false);
+            add(unit_sprite(g, u->type, u->owner), standing[i - 1].x, standing[i - 1].y, false);
         }
         flush();
     }
@@ -702,7 +714,7 @@ void map_view_draw(const MapPicture *p)
     // Whoever waits for orders must not be lost behind a tower.
     for (int i = 0; i < standing_count && p->selected >= 0; i++) {
         const Unit *u = &g->units[p->selected];
-        if (standing[i].unit == p->selected) add(SPR_UNIT + u->type * SEATS + u->owner, standing[i].x, standing[i].y, false);
+        if (standing[i].unit == p->selected) add(unit_sprite(g, u->type, u->owner), standing[i].x, standing[i].y, false);
     }
     flush();
     for (int i = 0; i < chimney_count; i++)
@@ -721,7 +733,7 @@ void map_view_draw(const MapPicture *p)
         float over = 0.5f - f->left / FLIGHT_SECONDS;
         place(p->cam, f->at.x, f->at.y, &x, &y);
         x += over * 144, y += over * 72 - 26;
-        if (x > -TILE_W && x < 320 && y > -OBJECT_H && y < 240) add(SPR_UNIT + f->type * SEATS + f->owner, x, y, false);
+        if (x > -TILE_W && x < 320 && y > -OBJECT_H && y < 240) add(unit_sprite(g, f->type, f->owner), x, y, false);
         flush();
     }
     drawlist_end();
@@ -730,7 +742,7 @@ void map_view_draw(const MapPicture *p)
     draw_arrow(p);
 }
 
-void map_view_scene(int team, const uint8_t unit[2], bool coast, int x, int y)
+void map_view_scene(int team, int people, int other, bool coast, int x, int y)
 {
     int town = SPR_BUILDING + (MAX_PLAYERS + team) * 12 + 4, up = OBJECT_H - TILE_H;
     int sea = coast ? SPR_OCEAN : SPR_GRASS;
@@ -739,7 +751,7 @@ void map_view_scene(int team, const uint8_t unit[2], bool coast, int x, int y)
     rdpq_mode_tlut(TLUT_RGBA16);
     drawlist_begin(false);
     for (int i = 0; i < 5; i++) drawlist_add(pixels[GROUND[i].sprite], colors[GROUND[i].sprite][0], TILE_H, x + GROUND[i].x, y + GROUND[i].y);
-    const struct { int sprite, x, y; } THINGS[] = {{SPR_FARM, 48, 16}, {town, 16, 16}, {SPR_UNIT + unit[0] * SEATS + team, 32, 24}, {SPR_UNIT + unit[1] * SEATS + team, 64, 24}, {town + 1, 0, 24}};
+    const struct { int sprite, x, y; } THINGS[] = {{SPR_FARM, 48, 16}, {town, 16, 16}, {SPR_UNIT + other * SEATS + team, 32, 24}, {people < PEOPLES ? SPR_OWN + people * MAX_PLAYERS + team : SPR_UNIT + U_SETTLER * SEATS + team, 64, 24}, {town + 1, 0, 24}};
     for (int i = 0; i < 5; i++) drawlist_add(pixels[THINGS[i].sprite], colors[THINGS[i].sprite][0], OBJECT_H, x + THINGS[i].x, y + THINGS[i].y - up);
     drawlist_end();
 }

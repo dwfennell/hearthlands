@@ -574,12 +574,12 @@ typedef struct {
     const char *better;
 } OwnUnit;
 extern const OwnUnit OWN_UNIT[PEOPLES];
-#define CONVOY_MORE 40              // percent more gold for each trade
+#define CONVOY_MORE 80              // percent more gold for each trade
 #define HOMESTEAD_MORE 1            // people a new city starts with, on top of the first
 #define DIKE_MORE 1                 // turn less for a farm, a mine and the like
 #define OWN_UNIT_TABLE { \
     [ASHFOLK]     = {U_HORSEMAN, 0, {8, 5, 6, 1, 30, K_RIDING, U_KNIGHT, "Wolf Riders"}, "Horsemen who go further"}, \
-    [TIDEWARDENS] = {U_CARAVAN, CONVOY_MORE, {0, 0, 3, 0, CARAVAN_COST, K_CURRENCY, U_CARAVAN, "Trade Convoy"}, "A faster Caravan that earns more"}, \
+    [TIDEWARDENS] = {U_CARAVAN, CONVOY_MORE, {0, 0, 4, 0, CARAVAN_COST, K_CURRENCY, U_CARAVAN, "Trade Convoy"}, "A faster Caravan that earns more"}, \
     [OAKHOLDERS]  = {U_ARCHER, 0, {6, 7, 2, 2, 24, K_ARCHERY, U_ARCHER, "Longbows"}, "Archers who defend well"}, \
     [STONEKIN]    = {U_CATAPULT, 0, {14, 3, 2, 2, 42, K_MATHEMATICS, U_CANNON, "Stone Hurler"}, "A Catapult that hits harder"}, \
     [SUNFIELDERS] = {U_SETTLER, HOMESTEAD_MORE, {0, 0, SETTLER_MOVES, 0, 30, NO_TECH, U_SETTLER, "Homesteaders"}, "Settlers who found bigger cities"}, \

@@ -954,11 +954,9 @@ static void title_text(int x, int y, uint32_t color, const char *words)
 
 static void draw_setup(const Title *t)
 {
-    // Who stands in the picture of each people: what they are good at.
-    static const uint8_t SCENE[PEOPLES + 1][2] = {
-        [ASHFOLK] = {U_SWORDSMAN, U_HORSEMAN}, [TIDEWARDENS] = {U_CARAVAN, U_GALLEY}, [OAKHOLDERS] = {U_GREAT, U_SCOUT},
-        [STONEKIN] = {U_WORKER, U_CATAPULT}, [SUNFIELDERS] = {U_SETTLER, U_WORKER}, [FROSTMERE] = {U_PIKEMAN, U_ARCHER},
-        [REEDFOLK] = {U_WORKER, U_SPEARMAN}, [DUSKMARCH] = {U_SPEARMAN, U_SWORDSMAN}, [PEOPLES] = {U_WARRIOR, U_SETTLER}};
+    // Who stands in the picture of each people, beside their own kind of unit: what they are good at.
+    static const uint8_t WITH[PEOPLES + 1] = {[ASHFOLK] = U_SWORDSMAN, [TIDEWARDENS] = U_WORKER, [OAKHOLDERS] = U_GREAT, [STONEKIN] = U_WORKER, [SUNFIELDERS] = U_WORKER,
+                                              [FROSTMERE] = U_PIKEMAN, [REEDFOLK] = U_SPEARMAN, [DUSKMARCH] = U_SPEARMAN, [PEOPLES] = U_WARRIOR};
     const Menu *m = &t->menu;
     int who = title_shown(t), seat = title_seat(t, m->at), color = seat < 0 ? 0 : seat, x = SETUP_LEFT + 20, y = SETUP_TOP + 21;
     bool known = who < PEOPLES;
@@ -993,14 +991,14 @@ static void draw_setup(const Title *t)
     }
     if (!known) wrapped(x - 2, y + PORTRAIT_SIZE + 13, STYLE_PLAIN, "Whoever comes along", 20, 2);
     else for (int i = 0; i < 2; i++) small(x - 2, y + PORTRAIT_SIZE + 13 + i * 9, STYLE_GOLD, TRAIT[PEOPLE[who].traits[i]].name);
-    wrapped(x - 2, y + PORTRAIT_SIZE + 34, STYLE_SOFT, known ? TRAIT[PEOPLE[who].traits[0]].way : "", 20, 2);
+    if (known) small(x - 2, y + PORTRAIT_SIZE + 33, STYLE_PLAIN, OWN_UNIT[who].info.name);
     box(SETUP_LEFT + 8, ABOUT_TOP - 4, SETUP_RIGHT - 8, ABOUT_TOP - 3, PAL_STONE_DK);
-    text(SETUP_LEFT + PAD, ABOUT_TOP + 10, STYLE_PLAIN, m->about[0]);
-    text(SETUP_LEFT + PAD, ABOUT_TOP + 21, STYLE_PLAIN, m->about[1]);
-    text(SETUP_LEFT + PAD, SETUP_END - 10, STYLE_GOLD, m->foot);
+    if (m->about[2][0]) for (int i = 0; i < 4; i++) small(SETUP_LEFT + PAD, ABOUT_TOP + 7 + i * 9, STYLE_PLAIN, m->about[i]);      // much to tell
+    else for (int i = 0; i < 2; i++) text(SETUP_LEFT + PAD, ABOUT_TOP + 10 + i * 11, STYLE_PLAIN, m->about[i]);
+    text(SETUP_LEFT + PAD, SETUP_END - 7, STYLE_GOLD, m->foot);
     show_items();
     portrait_leader(who, x, y);
-    map_view_scene(color, SCENE[known ? who : PEOPLES], who == TIDEWARDENS, CARD_LEFT + 7, ABOUT_TOP - 46);
+    map_view_scene(color, known ? who : PEOPLES, WITH[known ? who : PEOPLES], false, CARD_LEFT + 7, ABOUT_TOP - 46);
 }
 
 void hud_draw_title(const Title *t)
@@ -1033,7 +1031,7 @@ void hud_draw(const Game *shown, const Player *p, const Game *now, Camera cam, c
     show_items();
     for (int i = 0; i < face_count; i++) {
         if (faces[i].type == FACE_LEADER) portrait_leader(faces[i].team, faces[i].x, faces[i].y);
-        else portrait_unit(faces[i].type, faces[i].team, faces[i].x, faces[i].y);
+        else portrait_unit(now, faces[i].type, faces[i].team, faces[i].x, faces[i].y);
     }
     show_world(cam);
     if (drawing.tech >= 0) portrait_tech(drawing.tech, drawing.x, drawing.y);

@@ -59,7 +59,7 @@ static void write_about(Title *t)
     static const char *RIVALS[] = {"Rivals make many mistakes.", "Rivals make some mistakes.", "Rivals play their best."};
     Menu *m = &t->menu;
     int line = m->lines[m->at].value, seat = title_seat(t, m->at);
-    m->about[0][0] = m->about[1][0] = 0;
+    memset(m->about, 0, sizeof m->about);
     if (seat >= 0) {
         bool rival = seat >= t->humans;
         SAY(m->about[0], rival ? "Who this rival is." : t->humans == 1 ? "Who you lead." : "Who player %d leads.", seat + 1);
@@ -67,6 +67,10 @@ static void write_about(Title *t)
         if (t->people[seat] < PEOPLES) for (int i = 0; i < 2; i++) {
             const TraitInfo *trait = &TRAIT[PEOPLE[t->people[seat]].traits[i]];
             SAY(m->about[i], "%s: %s.", trait->name, trait->good_at);
+        }
+        if (t->people[seat] < PEOPLES) {
+            const OwnUnit *own = &OWN_UNIT[t->people[seat]];
+            SAY(m->about[2], "%s: %s.", own->info.name, own->better);
         }
     }
     switch (line) {
