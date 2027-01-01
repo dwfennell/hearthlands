@@ -49,7 +49,7 @@
 #define HARD_CITY 180               // the target's defense, in percent of what its best soldier attacks with
 #define SOFT_CITY 80
 #define SHIP_WORTH 151              // more than anything but a guard for a city in danger
-#define PERSON 30                   // what one more citizen brings
+#define PERSON 60                   // what one more citizen brings
 #define MAKES 20                    // what each production is worth: that much gold buys it
 #define LEARNS_BASE 16              // science is worth this and how much a people cares for it,
 #define LEARNS_PART 14              // in so many parts of a gold
@@ -175,7 +175,7 @@
 // --- Settlers and soldiers, one at a time ---
 
 #define SITE_REACH 32               // moves that settlers would walk
-#define SITE_FAR 14                 // what each move of walking takes off a site, which is worth up to 254
+#define SITE_FAR 25                 // what each move of walking takes off a site, which is worth up to 254
 #define SITE_LOOK 5                 // and how many further they look each time
 #define SEARCHERS 6                 // most soldiers of one player that look for an enemy
 #define FRONT_WAIT 3

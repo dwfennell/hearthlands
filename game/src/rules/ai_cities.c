@@ -233,11 +233,11 @@ static int building_gain(const Game *g, int city, int b)
     int coming = c->food > 0 ? c->food * (city_has(c, B_GRANARY) ? 200 : 100) * GROWS_AHEAD / city_store_size(g, c) : 0;
     int room = ((content < dry ? content : dry) - c->population) * 100;
     if (room < 0) room = 0;
-    int held = coming > room ? coming - room : 0, left = room - (coming - held);
+    int held = coming > room ? coming - room : 0;
     int to_dry = dry > content ? dry - content : 0;             // more room than this needs an aqueduct first
     switch ((BuildingType)b) {
-    case B_GRANARY: return (coming < left ? coming : left) * (GRANARY_KEEPS + building_more(g, c->owner, b)) / GRANARY_KEEPS * PERSON / 200 - UPKEEP(b);
-    case B_HOSPITAL: return (coming / 3 < left ? coming / 3 : left) * PERSON / 200 - UPKEEP(b);
+    case B_GRANARY: return (coming < room ? coming : room) * (GRANARY_KEEPS + building_more(g, c->owner, b)) / GRANARY_KEEPS * PERSON / 200 - UPKEEP(b);
+    case B_HOSPITAL: return (coming / 3 < room ? coming / 3 : room) * PERSON / 200 - UPKEEP(b);
     case B_TEMPLE: return room_gain(CONTENT_TEMPLE < to_dry ? CONTENT_TEMPLE : to_dry, held) + TEMPLE_TRADE * 12 + science * building_more(g, c->owner, b) / 100 - UPKEEP(b);
     case B_MONUMENT: return room_gain(CONTENT_LANDMARK < to_dry ? CONTENT_LANDMARK : to_dry, held);
     case B_WALLS: return room_gain(CONTENT_LANDMARK < to_dry ? CONTENT_LANDMARK : to_dry, held);

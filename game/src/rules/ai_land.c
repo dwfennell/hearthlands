@@ -251,10 +251,11 @@ static int work_around(const Game *g, Point at)
     return score;
 }
 
-// Which tile each worker is on its way to this turn, so that they do not all walk to the same one.
+// Which tile each worker is on its way to this turn, so that they do not all walk to the same one,
+// and which of them builds the road: the others would only leave the farms for it.
 static struct {
     uint32_t seed;
-    int turn, player, count;
+    int turn, player, count, roads;
     struct { Point at; int16_t unit; } list[UNIT_LIMIT];
 } claims;
 
@@ -262,7 +263,18 @@ static struct {
 void ai_workers_start(void)
 {
     claims.count = 0;
+    claims.roads = -1;
     idle_for = NOBODY;
+}
+
+static void claims_for(const Game *g, int player)
+{
+    if (claims.turn == g->turn && claims.player == player && claims.seed == g->seed) return;
+    claims.turn = g->turn;
+    claims.player = player;
+    claims.seed = g->seed;
+    claims.count = 0;
+    claims.roads = -1;
 }
 
 static bool claimed(int unit, Point at)
@@ -287,12 +299,7 @@ static bool go_improve(Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
     ai_list_idle_land(g, u->owner);                 // again, if a city was founded or taken
-    if (claims.turn != g->turn || claims.player != u->owner || claims.seed != g->seed) {
-        claims.turn = g->turn;
-        claims.player = u->owner;
-        claims.seed = g->seed;
-        claims.count = 0;
-    }
+    claims_for(g, u->owner);
     Point tried[WORK_TRIES];
     for (int tries = 0; tries < WORK_TRIES; tries++) {
         int best = -1000, winner = -1;
@@ -340,8 +347,10 @@ bool ai_work(Game *g, int unit)
     }
     if (ai_go_on(g, unit)) return true;
     if (ai_forgets(g, u->owner, SLIP_WORK, unit)) return false;
+    claims_for(g, u->owner);
     enum { ROADS, LAND, FORTS };
-    for (int job = ROADS; job <= FORTS; job++) {            // joining cities comes first
+    for (int job = ROADS; job <= FORTS; job++) {            // joining cities comes first, for one team
+        if (job == ROADS && claims.roads >= 0 && claims.roads != unit) continue;
         if (job == LAND) {
             if (go_improve(g, unit)) return true;
             continue;
@@ -350,7 +359,9 @@ bool ai_work(Game *g, int unit)
         const Point *place = job == ROADS ? roads_wanted(&places) : ai.forts;
         for (int i = 0; i < places; i++) if (seen_civilian(g, u->owner, place[i]) < 0 && !ai_enemy_near(g, u->owner, place[i], 2)) goals[count++] = place[i];
         if (!count) continue;
-        if (ai_set_out_for(g, unit, goals, count, 40)) return true;
+        if (!ai_set_out_for(g, unit, goals, count, 40)) continue;
+        if (job == ROADS) claims.roads = unit;
+        return true;
     }
     return help_out(g, unit);
 }

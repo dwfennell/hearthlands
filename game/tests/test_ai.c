@@ -641,6 +641,14 @@ static void cities_make_what_pays_back(void)
     CHECK_MSG(ai_pick_item(&g, city, false) == ITEM_BUILDING(B_AQUEDUCT), "%s for a full city", item_name(&g, 0, ai_pick_item(&g, city, false)));
     c->population = 5;
     CHECK_MSG(ai_pick_item(&g, city, false) == ITEM_BUILDING(B_GRANARY), "%s for one that grows", item_name(&g, 0, ai_pick_item(&g, city, false)));
+    c->population = 9;                                  // it will be full before long, but sooner with one
+    c->food = 12;
+    c->links = 0;
+    c->trade = 10;
+    CHECK_MSG(ai_pick_item(&g, city, false) == ITEM_BUILDING(B_GRANARY), "%s for one with little room left", item_name(&g, 0, ai_pick_item(&g, city, false)));
+    c->population = 5;
+    c->links = LINKS_MAX;
+    c->trade = 50;
     c->food = 0;
     CHECK_MSG(ai_pick_item(&g, city, false) == ITEM_BUILDING(B_BANK), "%s for one that does not", item_name(&g, 0, ai_pick_item(&g, city, false)));
 }
@@ -678,6 +686,29 @@ static void workers_give_a_city_what_it_lacks(void)
         farms += terrain == T_GRASS, mines += terrain == T_HILLS;
         CHECK_MSG(g.units[w].order == ORDER_IMPROVE && (hungry ? farms : mines), "hungry %d: terrain %d", hungry, terrain);
     }
+}
+
+// The others have farms to make: a road brings no food.
+static void one_team_builds_the_road(void)
+{
+    world();
+    settle_at(0, 20, 20);
+    settle_at(0, 27, 20);
+    crowd(0, 6);
+    crowd(1, 6);
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 21; x < MAP_SIZE; x++) g.tiles[y][x].improved = 1;       // what is left lies the other way
+    city_assign_workers(&g);
+    for (int y = 18; y <= 22; y++) g.tiles[y][18].worked = 1, g.tiles[y][18].city = 0;
+    int teams[3], roads = 0, farms = 0;
+    for (int i = 0; i < 3; i++) teams[i] = put(U_WORKER, 0, 20, 19 + i);
+    for (int turn = 0; turn < 3; turn++)
+        for (int i = 0; i < 3; i++) {
+            Unit *u = &g.units[teams[i]];
+            if (!u->order) u->moves = 2;
+            ai_worker(&g, teams[i]);
+        }
+    for (int i = 0; i < 3; i++) roads += g.units[teams[i]].order == ORDER_ROAD, farms += g.units[teams[i]].order == ORDER_IMPROVE;
+    CHECK_MSG(roads == 1 && farms == 2, "%d on the road and %d on farms", roads, farms);
 }
 
 // On Hard, where nobody blunders.
@@ -818,7 +849,7 @@ static void soldiers_on_the_shore_get_boats(void)
 int main(void)
 {
     RUN(a_tired_rival_buys_peace); RUN(a_rich_rival_finds_help_in_its_war); RUN(a_people_knows_its_best_years); RUN(soldiers_on_the_shore_get_boats);
-    RUN(fears_are_not_passed_on); RUN(gold_for_arms_is_kept); RUN(cities_make_what_pays_back); RUN(gold_goes_where_it_saves_most); RUN(workers_give_a_city_what_it_lacks); RUN(rivals_spread_early); RUN(rivals_leave_cities_for_people_to_found); RUN(settlers_like_hills_among_the_grass); RUN(rivals_answer_what_they_see); RUN(guards_in_danger_get_better_arms); RUN(arms_go_where_they_matter);
+    RUN(fears_are_not_passed_on); RUN(gold_for_arms_is_kept); RUN(cities_make_what_pays_back); RUN(gold_goes_where_it_saves_most); RUN(workers_give_a_city_what_it_lacks); RUN(one_team_builds_the_road); RUN(rivals_spread_early); RUN(rivals_leave_cities_for_people_to_found); RUN(settlers_like_hills_among_the_grass); RUN(rivals_answer_what_they_see); RUN(guards_in_danger_get_better_arms); RUN(arms_go_where_they_matter);
     RUN(engines_go_where_the_walls_are); RUN(a_fleet_is_answered_with_warships);
     RUN(riders_raid_a_city_that_is_too_strong); RUN(a_few_in_front_of_many_go_back);
     RUN(an_army_does_not_get_stuck_behind_itself);
