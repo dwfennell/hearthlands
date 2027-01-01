@@ -35,9 +35,17 @@ static void one_road_tile_is_no_road(void)
     CHECK(run_east(u) == 4);                        // even through a forest
 }
 
-static void rivers_carry_like_roads(void)
+static void rivers_carry_like_roads_once_one_sails(void)
 {
     world();
+    for (int x = 10; x <= 30; x++) g.tiles[10][x].river = 1, g.tiles[10][x].terrain = T_FOREST;
+    int early = put(U_WARRIOR, 0, 10, 10);
+    CHECK(run_east(early) == 1);                    // wading through a forest
+    static PathField before;
+    path_field(&g, 0, &(Point){20, 10}, 1, 40, before);
+    CHECK_MSG(before[10][10] == 22, "%d", before[10][10]);       // better over the grass beside it
+    world();
+    tech_learn(&g, 0, RIVER_TECH);
     for (int x = 10; x <= 30; x++) g.tiles[10][x].river = 1, g.tiles[10][x].terrain = T_FOREST;
     int u = put(U_WARRIOR, 0, 10, 10);
     CHECK(run_east(u) == 4);                        // even through a forest
@@ -61,6 +69,12 @@ static void a_river_joins_cities(void)
     CHECK(g.cities[a].links == 0);                  // it ends too early
     river(15, 21, 21);
     roads_update(&g);
+    CHECK(g.cities[a].links == 0 && g.cities[b].links == 0);        // nobody sails it yet
+    tech_learn(&g, 1, RIVER_TECH);
+    roads_update(&g);
+    CHECK(g.cities[a].links == 0);                  // what others know does not help
+    tech_learn(&g, 0, RIVER_TECH);
+    roads_update(&g);
     CHECK(g.cities[a].links == 1 && g.cities[b].links == 1 && g.cities[other].links == 0);
 }
 
@@ -71,6 +85,7 @@ static void a_worker_lays_only_what_the_river_leaves(void)
         world();
         int a = settle_at(0, 20, 20), b = settle_at(0, 26, 20), w = put(U_WORKER, 0, 20, 20), turns = 0;
         river(21, 23, 20);
+        tech_learn(&g, 0, RIVER_TECH);
         g.units[w].goal = g.cities[b].center;
         unit_order(&g, w, by_itself ? ORDER_AUTO : ORDER_ROUTE);
         if (!by_itself) unit_route(&g, w);
@@ -82,12 +97,14 @@ static void a_worker_lays_only_what_the_river_leaves(void)
     }
 }
 
-static void nobody_paves_a_river(void)
+static void nobody_paves_a_river_they_sail(void)
 {
     world();
     int w = put(U_WORKER, 0, 20, 20);
     CHECK(unit_can_road(&g, w));
     river(20, 20, 20);
+    CHECK(unit_can_road(&g, w));                    // a road goes on through the water
+    tech_learn(&g, 0, RIVER_TECH);
     CHECK(!unit_can_road(&g, w));
 }
 
@@ -360,7 +377,7 @@ int main(void)
 {
     RUN(railroads_go_four_times_as_far); RUN(every_other_track_is_only_a_road); RUN(enemies_only_find_a_road); RUN(tracks_take_steam_and_time);
     RUN(a_plan_counts_the_same_steps); RUN(workers_lay_tracks_between_cities_last); RUN(rivals_build_railroads);
-    RUN(roads_double_the_way); RUN(one_road_tile_is_no_road); RUN(rivers_carry_like_roads); RUN(a_river_joins_cities); RUN(a_worker_lays_only_what_the_river_leaves); RUN(nobody_paves_a_river); RUN(streets_are_roads_for_their_owner); RUN(a_won_fight_still_ends_the_turn);
+    RUN(roads_double_the_way); RUN(one_road_tile_is_no_road); RUN(rivers_carry_like_roads_once_one_sails); RUN(a_river_joins_cities); RUN(a_worker_lays_only_what_the_river_leaves); RUN(nobody_paves_a_river_they_sail); RUN(streets_are_roads_for_their_owner); RUN(a_won_fight_still_ends_the_turn);
     RUN(the_way_uses_roads); RUN(cities_lay_no_roads); RUN(a_worker_joins_two_cities); RUN(no_road_to_an_island);
     RUN(a_road_across_enemies_is_given_up); RUN(automatic_workers_build_roads); RUN(rivals_build_roads);
     RUN(units_pass_through_their_own); RUN(a_long_walk_goes_past_its_own); RUN(workers_pass_workers);

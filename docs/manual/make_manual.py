@@ -92,6 +92,7 @@ def table(name, r):
         new["Agriculture"].append(f'+{r["AGRICULTURE_MORE"]} food from farms and fisheries')
         new["Printing"].append(f'+{r["PRINTING_MORE"]} trade from trading posts')
         new[r["LEAGUE_TECH"]].append("the Trade League")
+        new[r["RIVER_TECH"]].append("rivers are as good as roads")
         new[r["PORT_TECH"]].append("caravans by sea")
         new["Steam"].insert(0, "Railroads")
         new["Feudalism"].append("Squads")

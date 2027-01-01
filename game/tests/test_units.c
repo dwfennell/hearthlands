@@ -53,7 +53,7 @@ static void forest_and_hills_cost_two(void)
     meadow();
     g.tiles[20][21].terrain = T_FOREST;
     g.tiles[21][20].terrain = T_HILLS;
-    CHECK(unit_move_cost(&g, (Point){21, 20}) == 2 && unit_move_cost(&g, (Point){20, 21}) == 2);
+    CHECK(unit_move_cost(&g, 0, (Point){21, 20}) == 2 && unit_move_cost(&g, 0, (Point){20, 21}) == 2);
     CHECK(unit_move(&g, 0, 1, 0) && g.units[0].moves == 0);
     meadow();
     g.tiles[20][21].terrain = T_FOREST;

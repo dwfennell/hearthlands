@@ -82,7 +82,7 @@ typedef struct {
     // The castle has a bit that `work` never needed, so that older saves still open.
     uint8_t density : 2, castle : 1, work : 3, sea : 1, fort : 1;
     uint8_t seen : 4, visible : 4;      // one bit for each player
-    uint8_t city;           // owner of a built or worked tile, or NO_CITY
+    uint8_t city;           // whose houses stand here, or else who reaches this land, `worked` or not; or NO_CITY
     uint16_t claimed;       // built: order it was built in; ruins: turn it fell; rail: 1 + the city it was laid for; else 0
     uint8_t good : 2;       // what can be found here, a Good
     uint8_t hut : 1, camp : 1;          // a village with a gift; where raiders come from

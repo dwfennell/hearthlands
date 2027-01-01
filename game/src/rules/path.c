@@ -17,10 +17,12 @@ bool path_open(const Game *g, int player, int x, int y)
     return owner == player || at_war(g, player, owner);
 }
 
+bool path_rivers(const Game *g, int player) { return player < MAX_PLAYERS && tech_known(g, player, RIVER_TECH); }
+
 bool path_fast(const Game *g, int player, int x, int y)
 {
     const Tile *t = &g->tiles[y][x];
-    return t->density ? g->cities[t->city].owner == player : t->road || t->river;
+    return t->density ? g->cities[t->city].owner == player : t->road || (t->river && path_rivers(g, player));
 }
 
 // It runs for whoever holds the city it was laid for, so tracks change hands with their city.
@@ -39,12 +41,16 @@ bool path_rail(const Game *g, int player, int x, int y)
 #define FAST 8                      // added to that on roads, rivers and streets
 #define UNKNOWN 0xFF                // not asked yet: most searches end long before they see the whole map
 static uint8_t enter[WIDE * WIDE];
+static int walker;                  // who is on the way
+static bool boating;                // whether rivers are as good as roads to them
 static unsigned shut;                // whose land is closed to them, as bits
 static uint8_t street[MAX_CITIES];  // what it costs to enter each city's houses
 
 static void forget_costs(const Game *g, int player, bool trade)
 {
     shut = 0;
+    walker = player;
+    boating = path_rivers(g, player);
     for (int o = 0; o < g->player_count && !trade; o++) shut |= (unsigned)border_closed(g, o, player) << o;
     memset(enter, UNKNOWN, sizeof enter);
     memset(enter, 0, WIDE);
@@ -65,13 +71,13 @@ static int look_up(const Game *g, bool sea, int n)
         if (holder < MAX_PLAYERS && shut >> holder & 1) return enter[n] = 0;
     }
     return enter[n] = sea ? t->sea * PATH_MOVE : t->density ? street[t->city]
-                    : (t->road || t->river) && COST[t->terrain] ? PATH_MOVE + FAST : COST[t->terrain] * PATH_MOVE;
+                    : (t->road || (t->river && boating)) && COST[t->terrain] ? PATH_MOVE + FAST : COST[t->terrain] * PATH_MOVE;
 }
 
 // A goal may be somewhere closed, such as a town at peace.
 static int goal_cost(const Game *g, bool sea, int n)
 {
-    int cost = sea ? 1 : unit_move_cost(g, (Point){n % WIDE - 1, n / WIDE - 1});
+    int cost = sea ? 1 : unit_move_cost(g, walker, (Point){n % WIDE - 1, n / WIDE - 1});
     return (cost ? cost : 1) * PATH_MOVE;
 }
 

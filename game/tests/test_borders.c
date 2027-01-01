@@ -96,9 +96,22 @@ static void nowhere_to_go_is_not_news(void)
     CHECK_MSG(g.units[walker].at.x == 20 && !g.event_count, "%d events", g.event_count);
 }
 
+static void nobody_settles_in_the_land_of_others(void)
+{
+    world();
+    settle_at(1, 20, 20);
+    for (int x = 23; x < 26; x++) CHECK(land_holder(&g, x, 20) == NOBODY);
+    g.cities[0].owner = 1;
+    g.tiles[20][24].city = 0;                       // as if they reached further
+    int s = put(U_SETTLER, 0, 24, 20);
+    CHECK(!unit_can_found(&g, s));
+    g.cities[0].owner = 0;
+    CHECK(unit_can_found(&g, s));                   // but in one's own, if there is room
+}
+
 int main(void)
 {
-    RUN(an_army_needs_an_open_way); RUN(guards_go_where_they_can); RUN(scouts_pass_a_village_they_cannot_reach);
+    RUN(nobody_settles_in_the_land_of_others); RUN(an_army_needs_an_open_way); RUN(guards_go_where_they_can); RUN(scouts_pass_a_village_they_cannot_reach);
     RUN(nobody_is_sent_over_the_water); RUN(nowhere_to_go_is_not_news);
     return FINISH();
 }

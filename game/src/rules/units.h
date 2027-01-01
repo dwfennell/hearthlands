@@ -28,7 +28,7 @@ int  unit_soldier_at(const Game *g, Point at);
 int  unit_civilian_at(const Game *g, Point at);
 bool units_room(const Game *g, int player);      // below the limit for one player
 int  unit_add(Game *g, int type, int player, Point at);     // its index, or -1 if there are too many
-int  unit_move_cost(const Game *g, Point to);               // 1, 2, or 0 if nobody can enter
+int  unit_move_cost(const Game *g, int player, Point to);   // 1, 2, or 0 if nobody can enter
 int  unit_step_cost(const Game *g, int unit, Point to);     // the same for this unit: boats, boarding
 // What a step on land takes, once roads (every other step is free), rivers, its own streets and
 // railroads (three of four are) are counted. Remembers the step in the unit, but does not move it.

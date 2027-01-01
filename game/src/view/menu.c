@@ -11,6 +11,7 @@
 #include "../rules/great.h"
 #include "../rules/combat.h"
 #include "../rules/caravan.h"
+#include "../rules/path.h"
 #include "../rules/players.h"
 #include "help.h"
 #include "land.h"
@@ -91,7 +92,7 @@ static void worker_orders(Menu *m, const Game *g, int unit)
         if (land_takes_post(here->terrain)) menu_add(m, DO_POST, unit_can_post(g, unit) && u->moves, "Build a trading post");
     }
     if (here->density && g->cities[here->city].owner == u->owner) menu_add(m, DO_HELP, true, "Help %s", city_name(g, here->city));
-    if (!here->density && !here->road && !here->river && !unit_aboard(g, unit)) menu_add(m, DO_ROAD, unit_can_road(g, unit) && u->moves, "Build a road here");
+    if (!here->density && !here->road && !(here->river && path_rivers(g, u->owner)) && !unit_aboard(g, unit)) menu_add(m, DO_ROAD, unit_can_road(g, unit) && u->moves, "Build a road here");
     if (unit_can_rail(g, unit)) menu_add(m, DO_RAIL, u->moves, "Build a railroad here");
 }
 
@@ -247,6 +248,8 @@ void menu_orders(Menu *m, const Game *g, int unit)
     for (int i = unit_cargo(g, unit, -1); i >= 0; i = unit_cargo(g, unit, i))
         menu_add(m, DO_CARGO + i, g->units[i].moves, unit_is_plane(g->units[i].type) ? "Fly %s" : "Land %s", unit_of(g, &g->units[i])->name);
     if (u->order != ORDER_NONE) menu_add(m, DO_WAKE, true, "Wake up");
+    int holder = land_holder(g, u->at.x, u->at.y);
+    if (u->type == U_SETTLER && holder < MAX_PLAYERS && holder != u->owner) SAY(m->info[0], "This land belongs to the %s.", player_name(g, holder));
     if (u->type == U_SETTLER) menu_add(m, DO_FOUND, unit_can_found(g, unit), "Found a city");
     if (u->type == U_WORKER) worker_orders(m, g, unit);
     if (u->type == U_GREAT) great_orders(m, g, unit);

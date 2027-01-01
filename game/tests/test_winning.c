@@ -47,21 +47,25 @@ static void a_people_near_the_land_bar_is_feared(void)
     CHECK_MSG(ties_feeling(&g, 1, 0) < before, "%d, before %d", ties_feeling(&g, 1, 0), before);
 }
 
-// A gap in the houses counts with three sides taken, not with two.
-static void three_sides_close_a_gap(void)
+// Land is held as far as a city reaches, whether anybody works it or not. Mountains are inside, but do not count.
+static void a_city_holds_all_it_reaches(void)
 {
     world();
-    int c = settle_at(0, 10, 10);
-    const int at[4][2] = {{31, 30}, {29, 30}, {30, 31}, {30, 29}};
-    for (int sides = 1; sides <= 4; sides++) {
-        g.tiles[at[sides - 1][1]][at[sides - 1][0]].city = c;
-        CHECK_MSG(land_holder(&g, 30, 30) == (sides >= 3 ? 0 : NOBODY), "%d sides", sides);
-    }
+    g.tiles[21][21].terrain = T_MOUNTAIN;
+    settle_at(0, 20, 20);
+    city_assign_workers(&g);
+    for (int y = 16; y <= 24; y++)
+        for (int x = 16; x <= 24; x++) {
+            bool near = abs(x - 20) <= FIELD_RANGE && abs(y - 20) <= FIELD_RANGE;
+            CHECK_MSG(land_holder(&g, x, y) == (near ? 0 : NOBODY), "%d,%d: %d", x, y, land_holder(&g, x, y));
+        }
+    players_count_land(&g);
+    CHECK_MSG(g.players[0].land == 24, "%d", g.players[0].land);
 }
 
 int main(void)
 {
     RUN(every_world_has_its_own_land_bar); RUN(the_last_turn_goes_to_the_highest_score);
-    RUN(a_people_near_the_land_bar_is_feared); RUN(three_sides_close_a_gap);
+    RUN(a_people_near_the_land_bar_is_feared); RUN(a_city_holds_all_it_reaches);
     return FINISH();
 }

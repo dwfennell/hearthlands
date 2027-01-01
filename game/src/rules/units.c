@@ -147,11 +147,11 @@ int unit_add(Game *g, int type, int player, Point at)
     return n;
 }
 
-int unit_move_cost(const Game *g, Point to)
+int unit_move_cost(const Game *g, int player, Point to)
 {
     if (!map_buildable(g, to.x, to.y)) return 0;
     const Tile *t = &g->tiles[to.y][to.x];
-    if (t->density || t->road || t->river) return 1;
+    if (t->density || t->road || (t->river && path_rivers(g, player))) return 1;
     return t->terrain == T_FOREST || t->terrain == T_HILLS ? 2 : 1;
 }
 
@@ -159,7 +159,7 @@ int unit_step_cost(const Game *g, int unit, Point to)
 {
     if (unit_is_plane(g->units[unit].type)) return 0;           // it flies, see air_trip
     if (map_inside(to.x, to.y) && g->tiles[to.y][to.x].sea) return 1;
-    return unit_is_boat(g->units[unit].type) ? 0 : unit_move_cost(g, to);
+    return unit_is_boat(g->units[unit].type) ? 0 : unit_move_cost(g, g->units[unit].owner, to);
 }
 
 int unit_full_moves(const Game *g, int type, int player)
@@ -396,7 +396,8 @@ bool unit_can_found(const Game *g, int unit)
         int dx = abs(g->cities[i].center.x - u->at.x), dy = abs(g->cities[i].center.y - u->at.y);
         if ((dx > dy ? dx : dy) < CITY_SPACING) return false;
     }
-    return true;
+    int holder = land_holder(g, u->at.x, u->at.y);
+    return holder == NOBODY || holder == u->owner;
 }
 
 int unit_found(Game *g, int unit)
@@ -480,7 +481,7 @@ bool unit_can_fort(const Game *g, int unit)
 bool unit_can_road(const Game *g, int unit)
 {
     const Tile *t = &g->tiles[g->units[unit].at.y][g->units[unit].at.x];
-    return can_dig(g, unit) && !t->road && !t->river;           // a river is as good as a road
+    return can_dig(g, unit) && !t->road && !(t->river && path_rivers(g, g->units[unit].owner));      // a river is as good as a road, once they sail
 }
 
 // The nearest of a player's cities, which its new tracks belong to; or -1.
@@ -543,7 +544,7 @@ static void dig(Game *g, Unit *u)
     bool fort = u->order == ORDER_FORT, post = u->order == ORDER_POST, rail = u->order == ORDER_RAIL, road = u->order == ORDER_ROAD || u->order == ORDER_ROUTE;
     int home = rail ? nearest_city(g, u->owner, u->at) : -1;
     Order after = u->order == ORDER_ROUTE ? ORDER_ROUTE : u->automatic ? ORDER_AUTO : ORDER_NONE;
-    if (t->density || (road && (t->road || t->river)) || (rail && (t->rail || home < 0))) { u->order = after; return; }
+    if (t->density || (road && (t->road || (t->river && path_rivers(g, u->owner)))) || (rail && (t->rail || home < 0))) { u->order = after; return; }
     if (++t->work < (rail ? unit_rail_turns(t) : road ? ROAD_TURNS : fort ? FORT_TURNS : unit_improve_turns(g, u->owner))) return;
     if (road) {
         t->road = 1;

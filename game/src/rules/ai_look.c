@@ -108,6 +108,8 @@ static int site_worth(const Game *g, int x, int y, bool *tight)
     // Workers can make farms almost anywhere, but only woods and hills make much: a city without them stays slow.
     static const int8_t WORTH[] = {[T_OCEAN] = 0, [T_COAST] = 2, [T_GRASS] = 2, [T_PLAINS] = 2, [T_FOREST] = 3, [T_HILLS] = 3, [T_MOUNTAIN] = 0};
     if (!map_buildable(g, x, y) || !knows(g, ai.player, (Point){x, y}) || g->tiles[y][x].density) return -1;
+    int holder = land_holder(g, x, y);
+    if (holder != NOBODY && holder != ai.player) return -1;
     *tight = false;
     for (int i = 0; i < g->city_count; i++) {
         int d = far(g->cities[i].center, (Point){x, y});
@@ -119,7 +121,7 @@ static int site_worth(const Game *g, int x, int y, bool *tight)
         for (int u = -3; u <= 3; u++) {
             if (!map_inside(x + u, y + v)) continue;
             const Tile *t = &g->tiles[y + v][x + u];
-            if (t->city != NO_CITY) continue;
+            if (t->density || t->worked) continue;
             total += WORTH[t->terrain] + (t->river ? 1 : 0) + (good_seen(g, ai.player, t) ? 4 : 0);
         }
     total = total * 2 / 3 + (g->tiles[y][x].river ? 5 : 0);

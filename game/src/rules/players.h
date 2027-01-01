@@ -9,7 +9,7 @@ int  players_dominion(const Game *g);                       // percent of the la
 bool dominion_holds(const Game *g, int player);             // enough land, now
 int  dominion_turns(const Game *g, int player);             // left to hold it before that wins
 void dominion_take_turn(Game *g);                           // once a round, after the land is counted
-int  land_holder(const Game *g, int x, int y);              // whose land it is, or NOBODY; also gaps inside it that do not count
+int  land_holder(const Game *g, int x, int y);              // whose land it is, as far as their cities reach, or NOBODY
 bool at_war(const Game *g, int a, int b);
 void event_add(Game *g, Event e);
 bool tech_known(const Game *g, int player, int tech);       // true for NO_TECH

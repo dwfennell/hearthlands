@@ -40,12 +40,6 @@ void dominion_take_turn(Game *g)
     for (int p = 0; p < g->player_count; p++) if (dominion_holds(g, p) && dominion_turns(g, p) > 0) g->players[p].holds++;
 }
 
-static int counted_for(const Game *g, int x, int y)
-{
-    int city = map_inside(x, y) ? g->tiles[y][x].city : NO_CITY;
-    return city == NO_CITY ? NOBODY : g->cities[city].owner;
-}
-
 // The water beside the houses of one people alone, once they sail.
 static int waters_of(const Game *g, int x, int y)
 {
@@ -63,15 +57,8 @@ static int waters_of(const Game *g, int x, int y)
 int land_holder(const Game *g, int x, int y)
 {
     if (map_inside(x, y) && g->tiles[y][x].sea) return waters_of(g, x, y);
-    int own = counted_for(g, x, y);
-    if (own != NOBODY || !map_buildable(g, x, y)) return own;
-    const int beside[] = {counted_for(g, x + 1, y), counted_for(g, x - 1, y), counted_for(g, x, y + 1), counted_for(g, x, y - 1)};
-    for (int i = 0; i < 2; i++) {
-        int same = 0;
-        for (int k = 0; k < 4; k++) same += beside[k] == beside[i];
-        if (beside[i] != NOBODY && same >= 3) return beside[i];
-    }
-    return NOBODY;
+    int city = map_inside(x, y) ? g->tiles[y][x].city : NO_CITY;
+    return city == NO_CITY ? NOBODY : g->cities[city].owner;
 }
 
 bool at_war(const Game *g, int a, int b)
@@ -249,7 +236,7 @@ void units_leave_shut_land(Game *g)
             for (int y = u->at.y - r; y <= u->at.y + r; y++)
                 for (int x = u->at.x - r; x <= u->at.x + r; x += abs(y - u->at.y) == r ? 1 : 2 * r) {
                     Point to = {x, y};
-                    if ((out.x != u->at.x || out.y != u->at.y) || !map_inside(x, y) || (near && !boat && land[y][x] != land[u->at.y][u->at.x]) || g->tiles[y][x].density || (boat ? !g->tiles[y][x].sea : !unit_move_cost(g, to)) || unit_at(g, to) >= 0 || unit_shut_out(g, i, to)) continue;
+                    if ((out.x != u->at.x || out.y != u->at.y) || !map_inside(x, y) || (near && !boat && land[y][x] != land[u->at.y][u->at.x]) || g->tiles[y][x].density || (boat ? !g->tiles[y][x].sea : !unit_move_cost(g, u->owner, to)) || unit_at(g, to) >= 0 || unit_shut_out(g, i, to)) continue;
                     out = to;
                 }
         }
@@ -490,8 +477,8 @@ void players_count_land(Game *g)
     for (int y = 0; y < map_size; y++)
         for (int x = 0; x < map_size; x++) {
             int city = g->tiles[y][x].city;
-            if (city != NO_CITY) {
-                g->players[g->cities[city].owner].land++;
+            if (city != NO_CITY) g->players[g->cities[city].owner].land += map_buildable(g, x, y);
+            if (city != NO_CITY && (g->tiles[y][x].density || g->tiles[y][x].worked)) {
                 g->players[g->cities[city].owner].goods |= 1 << good_seen(g, g->cities[city].owner, &g->tiles[y][x]);
             } else if (g->tiles[y][x].fort && (g->tiles[y][x].good || g->tiles[y][x].late)) {
                 int soldier = unit_soldier_at(g, (Point){x, y});

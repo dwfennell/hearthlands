@@ -70,7 +70,7 @@ static void give(Game *g, int unit)
     if (gift == GIFT_SOLDIERS) {
         for (int y = at.y - 1; y <= at.y + 1; y++)
             for (int x = at.x - 1; x <= at.x + 1; x++)
-                if (unit_move_cost(g, (Point){x, y}) && !g->tiles[y][x].density && !g->tiles[y][x].camp && !g->tiles[y][x].hut && unit_at(g, (Point){x, y}) < 0) beside = (Point){x, y};
+                if (unit_move_cost(g, WILD, (Point){x, y}) && !g->tiles[y][x].density && !g->tiles[y][x].camp && !g->tiles[y][x].hut && unit_at(g, (Point){x, y}) < 0) beside = (Point){x, y};
         if (far(at, beside) == 0 || unit_add(g, g->turn < RAIDER_AGE ? U_WARRIOR : U_HORSEMAN, player, beside) < 0) gift = GIFT_GOLD;
     }
     if (gift == GIFT_GOLD) g->players[player].gold += amount = VILLAGE_GOLD;
@@ -113,7 +113,7 @@ static void send_raiders(Game *g)
             if (g->turn < QUIET[g->difficulty % 3] || count >= WILD_LIMIT) continue;
             for (int d = 0; d < 9; d++) {
                 Point to = {x + d % 3 - 1, y + d / 3 - 1};
-                if (!unit_move_cost(g, to) || g->tiles[to.y][to.x].density || unit_at(g, to) >= 0) continue;
+                if (!unit_move_cost(g, WILD, to) || g->tiles[to.y][to.x].density || unit_at(g, to) >= 0) continue;
                 count += unit_add(g, raider_type(g), WILD, to) >= 0;
                 break;
             }

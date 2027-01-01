@@ -320,7 +320,6 @@ static void land_has_a_holder(void)
     for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].city = NO_CITY;
     for (int y = 18; y <= 22; y++) for (int x = 18; x <= 22; x++) g.tiles[y][x].city = mine;
     g.tiles[20][23].city = theirs;
-    g.tiles[21][21].city = NO_CITY;                 // a gap inside
     CHECK(land_holder(&g, 18, 18) == 0 && land_holder(&g, 23, 20) == 1 && land_holder(&g, 21, 21) == 0);
     CHECK(land_holder(&g, 24, 20) == NOBODY && land_holder(&g, 23, 19) == NOBODY && land_holder(&g, -1, 0) == NOBODY);
     borders_all(&g);

@@ -124,7 +124,7 @@ static bool indoors(const Game *g, int x, int y)
     return true;
 }
 
-// For every open tile a citizen could work: the nearest city, older first.
+// For every open tile in reach of a city: the nearest, older first. Mountains too, though nobody works them.
 static void find_owners(const Game *g, uint8_t owner[MAP_MAX][MAP_MAX])
 {
     static uint8_t distance[MAP_MAX][MAP_MAX];
@@ -137,7 +137,7 @@ static void find_owners(const Game *g, uint8_t owner[MAP_MAX][MAP_MAX])
         for (int v = -FIELD_RANGE; v <= FIELD_RANGE; v++)
             for (int u = -FIELD_RANGE; u <= FIELD_RANGE; u++) {
                 int tx = x + u, ty = y + v, d = u * u + v * v;
-                if (!map_buildable(g, tx, ty) || g->tiles[ty][tx].density) continue;
+                if (!map_inside(tx, ty) || g->tiles[ty][tx].terrain == T_OCEAN || g->tiles[ty][tx].density) continue;
                 if (d > distance[ty][tx] || (d == distance[ty][tx] && city >= owner[ty][tx])) continue;
                 distance[ty][tx] = d;
                 owner[ty][tx] = city;
@@ -197,7 +197,6 @@ void workers_city(Game *g, int city)
         if (best < 0) { crafts = c->population - citizen; break; }
         Tile *t = &g->tiles[choices[best].at.y][choices[best].at.x];
         t->worked = 1;
-        t->city = city;
         food += choices[best].yield.food;
         production += choices[best].yield.production;
         trade += choices[best].yield.trade;
@@ -229,19 +228,19 @@ void workers_prepare(Game *g)
 {
     times++;
     static uint8_t owner[MAP_MAX][MAP_MAX];
+    find_owners(g, owner);
     EACH_TILE(x, y) {
         Tile *t = &g->tiles[y][x];
         if (t->density) continue;
         t->worked = 0;
-        t->city = NO_CITY;
+        t->city = owner[y][x];
     }
-    find_owners(g, owner);
     find_touching(g);
     city_helpers(g, helped);
     memset(first_tile, 0xFF, sizeof first_tile);
     for (int n = map_size * MAP_MAX - 1; n >= 0; n--) {
         int city = owner[n / MAP_MAX][n % MAP_MAX];
-        if (city == NO_CITY) continue;
+        if (city == NO_CITY || !map_buildable(g, n % MAP_MAX, n / MAP_MAX)) continue;
         next_tile[n] = first_tile[city];
         first_tile[city] = n;
     }

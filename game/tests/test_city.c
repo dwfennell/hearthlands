@@ -71,7 +71,7 @@ static void check_sums(void)
             people[t->city] += t->density;
             tiles[t->city]++;
         } else {
-            CHECK(t->worked ? t->city < g.city_count : t->city == NO_CITY);
+            CHECK(t->city < g.city_count || (t->city == NO_CITY && !t->worked));
         }
     }
     for (int i = 0; i < g.city_count; i++) {

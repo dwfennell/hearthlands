@@ -319,7 +319,7 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 // Percent of the land that wins, by world: the usual size, and large. It is harder to hold
 // much of a land that is wide, or that lies across the sea.
 #ifndef DOMINION_TABLE
-#define DOMINION_TABLE {[WORLD_LAND] = {56, 44}, [WORLD_ISLANDS] = {58, 46}, [WORLD_CONTINENTS] = {60, 46}}
+#define DOMINION_TABLE {[WORLD_LAND] = {62, 50}, [WORLD_ISLANDS] = {59, 47}, [WORLD_CONTINENTS] = {61, 47}}
 #endif
 #ifndef DOMINION_TURNS
 #define DOMINION_TURNS 5            // to hold it, in all
@@ -342,6 +342,7 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 #define OFFICE_GOLD 2               // each turn, for whose it is
 #define OFFICE_HOST_GOLD 1          // and for whose city it is in
 #define OFFICE_AGAIN 50             // percent of the usual price, in a city that has your office already
+#define RIVER_TECH K_SAILING        // whoever knows it goes along rivers as if they were roads, and their cities are joined by them
 #define PORT_TECH K_NAVIGATION      // caravans sail from port to port
 
 // The space race. Rivals come to stop whoever has a launch site.

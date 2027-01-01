@@ -28,12 +28,15 @@ static int far(Point a, Point b)
     return dx * dx + dy * dy;
 }
 
-static bool carries(const Tile *t) { return t->road || t->river || t->density; }
+typedef bool (*Joins)(const Tile *);
+static bool on_road(const Tile *t) { return t->road || t->density; }
+static bool on_road_or_river(const Tile *t) { return t->road || t->river || t->density; }
+static Joins ways_of(const Game *g, int player) { return path_rivers(g, player) ? on_road_or_river : on_road; }
 static bool has_tracks(const Tile *t) { return t->rail || t->density; }
 
 // Numbers the groups of cities that are joined: by roads, rivers and streets, or by railroads,
 // or with a player, by any land where that player could lay a road.
-static void find_groups(const Game *g, int player, bool (*joins)(const Tile *), uint8_t group[MAX_CITIES])
+static void find_groups(const Game *g, int player, Joins joins, uint8_t group[MAX_CITIES])
 {
     enum { WIDE = MAP_MAX + 2, CLOSED = 0, OPEN, HOUSES, LISTED = 0x80 };      // closed all around; HOUSES + the city
     static const int8_t AROUND[8] = {-WIDE, -1, 1, WIDE, -WIDE - 1, -WIDE + 1, WIDE - 1, WIDE + 1};
@@ -68,12 +71,18 @@ static void find_groups(const Game *g, int player, bool (*joins)(const Tile *), 
 void roads_update(Game *g)
 {
     uint8_t group[MAX_CITIES];
-    find_groups(g, NOBODY, carries, group);
-    for (int i = 0; i < g->city_count; i++) {
-        int links = 0;
-        for (int j = 0; j < g->city_count; j++)
-            links += i != j && group[i] == group[j] && g->cities[i].owner == g->cities[j].owner;
-        g->cities[i].links = links;
+    static const Joins WAYS_TO_GO[] = {on_road, on_road_or_river};
+    for (int way = 0; way < 2; way++) {
+        bool found = false;
+        for (int i = 0; i < g->city_count; i++) {
+            if (ways_of(g, g->cities[i].owner) != WAYS_TO_GO[way]) continue;
+            if (!found) find_groups(g, NOBODY, WAYS_TO_GO[way], group);
+            found = true;
+            int links = 0;
+            for (int j = 0; j < g->city_count; j++)
+                links += i != j && group[i] == group[j] && g->cities[i].owner == g->cities[j].owner;
+            g->cities[i].links = links;
+        }
     }
 }
 
@@ -92,11 +101,11 @@ static bool cities_near(const Game *g, int a, int b)
     return false;
 }
 
-static int road_effort(const Tile *t)
+static int road_effort(const Tile *t, Joins joins)
 {
     if (rails) return has_tracks(t) ? 1 : t->road ? 3 : 6;
-    if (carries(t)) return 1;
-    return t->terrain == T_FOREST || t->terrain == T_HILLS ? 6 : 3;
+    if (joins(t)) return 1;
+    return t->river || t->terrain == T_FOREST || t->terrain == T_HILLS ? 6 : 3;
 }
 
 // Works out the easiest road from `goal` to everywhere near the two points.
@@ -105,9 +114,10 @@ static void search(const Game *g, int player, Point goal, Point other)
     static uint8_t effort[MAP_MAX][MAP_MAX];      // or 0 where no road can go
     int x0 = at_least(smaller(goal.x, other.x) - ROAD_RANGE), x1 = at_most(larger(goal.x, other.x) + ROAD_RANGE);
     int y0 = at_least(smaller(goal.y, other.y) - ROAD_RANGE), y1 = at_most(larger(goal.y, other.y) + ROAD_RANGE);
+    Joins joins = ways_of(g, player);
     int tiles = (x1 - x0 + 1) * (y1 - y0 + 1);
     for (int y = y0; y <= y1; y++)
-        for (int x = x0; x <= x1; x++) effort[y][x] = path_open(g, player, x, y) ? road_effort(&g->tiles[y][x]) : 0;
+        for (int x = x0; x <= x1; x++) effort[y][x] = path_open(g, player, x, y) ? road_effort(&g->tiles[y][x], joins) : 0;
     memset(cost, 0xFF, sizeof cost);
     cost[goal.y][goal.x] = 0;
     for (bool changed = true; changed;) {
@@ -165,7 +175,7 @@ static void plan_between(const Game *g, int player, const uint8_t joined[MAX_CIT
     search(g, player, goal, at);
     if (cost[at.y][at.x] == FAR_AWAY) return;
     for (; at.x != goal.x || at.y != goal.y; at = toward_goal(at)) {
-        if (rails ? has_tracks(&g->tiles[at.y][at.x]) : carries(&g->tiles[at.y][at.x])) continue;
+        if ((rails ? has_tracks : ways_of(g, player))(&g->tiles[at.y][at.x])) continue;
         wanted[at.y][at.x] = true;
         wanted_list[wanted_count++] = at;
     }
@@ -190,7 +200,7 @@ void roads_plan(const Game *g, int player)
     for (int kind = 0; kind < 2 && !wanted_count; kind++) {         // one line at a time, and railroads after roads
         rails = kind;
         if (rails && !tech_known(g, player, RAIL_TECH)) break;
-        find_groups(g, NOBODY, rails ? has_tracks : carries, joined);
+        find_groups(g, NOBODY, rails ? has_tracks : ways_of(g, player), joined);
         if (all_joined(g, player, joined)) continue;
         if (!know_land) find_groups(g, player, NULL, land);
         know_land = true;

@@ -20,7 +20,7 @@ static Point nearby(const Game *g, Point at)
     for (int range = 1; range <= START_ROOM_RANGE + 1; range++)
         for (int y = at.y - range; y <= at.y + range; y++)
             for (int x = at.x - range; x <= at.x + range; x++)
-                if ((x != at.x || y != at.y) && unit_move_cost(g, (Point){x, y}) && unit_at(g, (Point){x, y}) < 0)
+                if ((x != at.x || y != at.y) && unit_move_cost(g, NOBODY, (Point){x, y}) && unit_at(g, (Point){x, y}) < 0)
                     return (Point){x, y};
     return at;
 }
@@ -31,7 +31,7 @@ static Point beside(const Game *g, Point at)
     static const Point AWAY[] = {{2, -2}, {-2, 2}, {2, 0}, {0, 2}, {-2, 0}, {0, -2}, {2, 2}, {-2, -2}};
     for (int i = 0; i < 8; i++) {
         Point half = {at.x + AWAY[i].x / 2, at.y + AWAY[i].y / 2}, to = {at.x + AWAY[i].x, at.y + AWAY[i].y};
-        if (unit_move_cost(g, half) && unit_move_cost(g, to) && unit_at(g, to) < 0) return to;
+        if (unit_move_cost(g, NOBODY, half) && unit_move_cost(g, NOBODY, to) && unit_at(g, to) < 0) return to;
     }
     return nearby(g, at);
 }

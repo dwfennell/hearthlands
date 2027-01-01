@@ -28,7 +28,8 @@ int  path_away(Point at);           // in half moves
 // Numbers each piece of land its units can walk around in from 1, like map_regions. Land that is
 // closed to them parts what lies on its two sides, and counts with one of the pieces beside it.
 void path_regions(const Game *g, int player, uint8_t out[MAP_MAX][MAP_MAX]);
-bool path_fast(const Game *g, int player, int x, int y);    // a road, a river, or its own streets
+bool path_rivers(const Game *g, int player);                // do rivers carry them like roads?
+bool path_fast(const Game *g, int player, int x, int y);    // a road, its own streets, or a river for who can
 bool path_rail(const Game *g, int player, int x, int y);    // a railroad that runs for this player
 bool path_open(const Game *g, int player, int x, int y);    // may its units stand there?
 // The free tile beside a unit that is nearest the goal; false if none is nearer.
