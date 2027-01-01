@@ -102,12 +102,16 @@ static void it_is_chosen_before_the_game(void)
     static const SlotInfo NONE[SLOTS];
     title_start(&t, NONE, -1, 7);
     title_open(&t, PAGE_SETUP);
-    static const struct { const char *words; int world, size; } CHOICES[] = {
-        {"\tOne land", WORLD_LAND, 0}, {"\tLarge land", WORLD_LAND, MAP_LARGE}, {"\tContinents", WORLD_CONTINENTS, 0}, {"\tBig continents", WORLD_CONTINENTS, MAP_LARGE}, {"\tIslands", WORLD_ISLANDS, 0}, {"\tLarge islands", WORLD_ISLANDS, MAP_LARGE}};
-    t.menu.at = row_with(&t, "World");
-    for (int i = 0; i < 7; i++) {
-        CHECK(title_game(&t).size == CHOICES[i % 6].size && title_game(&t).world == CHOICES[i % 6].world && row_with(&t, CHOICES[i % 6].words) >= 0);
+    static const struct { const char *words; int world; } TYPES[] = {{"Map type\tOne land", WORLD_LAND}, {"Map type\tContinents", WORLD_CONTINENTS}, {"Map type\tIslands", WORLD_ISLANDS}};
+    for (int i = 0; i < 4; i++) {
+        t.menu.at = row_with(&t, "Map type");
+        CHECK(title_game(&t).world == TYPES[i % 3].world && row_with(&t, TYPES[i % 3].words) >= 0);
+        // The size is a choice of its own, and neither changes the other.
+        CHECK(title_game(&t).size == (i % 2 ? MAP_LARGE : 0) && row_with(&t, i % 2 ? "Map size\tLarge" : "Map size\tStandard") >= 0);
         title_update(&t, (Input){.a = true}, 0, 0.1f);
+        t.menu.at = row_with(&t, "Map size");
+        title_update(&t, (Input){.a = true}, 0, 0.1f);
+        CHECK(title_game(&t).world == TYPES[(i + 1) % 3].world);
     }
 }
 

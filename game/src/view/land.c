@@ -29,7 +29,8 @@ LandMark land_mark(const Game *g, LandView v, int x, int y)
     if (v.mode == LAND_WORK) return land_needs_work(g, (Point){x, y}) ? MARK_TO_DO : MARK_NONE;
     if (v.mode != LAND_SETTLE) return MARK_NONE;
     int away = abs(x - v.around.x) > abs(y - v.around.y) ? abs(x - v.around.x) : abs(y - v.around.y);
-    return away && away <= FIELD_RANGE && (t->seen >> g->now & 1) && !t->density ? MARK_GIVES : MARK_NONE;      // houses go where they stand
+    if (!away || !(t->seen >> g->now & 1) || t->density) return MARK_NONE;      // houses go where they stand
+    return away <= FIELD_RANGE ? MARK_GIVES : MARK_GIVES_FAR;
 }
 
 Yield land_dots(const Game *g, LandView v, Point at)

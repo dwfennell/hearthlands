@@ -6,7 +6,7 @@
 
 typedef enum { LAND_PLAIN, LAND_CITY, LAND_WORK, LAND_SETTLE } LandMode;
 typedef struct { uint8_t mode, city; Point around; } LandView;    // city: for LAND_CITY. around: for LAND_SETTLE, where they are or would go
-typedef enum { MARK_NONE, MARK_WORKED, MARK_TO_DO, MARK_GIVES } LandMark;       // the last: only dots
+typedef enum { MARK_NONE, MARK_WORKED, MARK_TO_DO, MARK_GIVES, MARK_GIVES_FAR } LandMark;       // the last two: only dots; far: out of reach of a new city
 
 typedef struct {
     char name[28], built[24];       // "Forest, river", "Lumber camp, road"

@@ -948,66 +948,107 @@ static void title_text(int x, int y, uint32_t color, const char *words)
 #define SETUP_RIGHT 308
 #define SETUP_TOP 12
 #define SETUP_END 229
-#define SETUP_LINE 13
+#define SETUP_LINE 12
 #define CARD_LEFT 193               // of the people
-#define ABOUT_TOP 173
+#define ABOUT_TOP 170
+#define PEOPLE_LEFT 118             // the same, on the page about the peoples
 
-static void draw_setup(const Title *t)
+// Some of their land, with their own kind of unit and one more that shows what they are good at.
+static void people_scene(int who, int color, int x, int y)
 {
-    // Who stands in the picture of each people, beside their own kind of unit: what they are good at.
     static const uint8_t WITH[PEOPLES + 1] = {[ASHFOLK] = U_SWORDSMAN, [TIDEWARDENS] = U_WORKER, [OAKHOLDERS] = U_GREAT, [STONEKIN] = U_WORKER, [SUNFIELDERS] = U_WORKER,
                                               [FROSTMERE] = U_PIKEMAN, [REEDFOLK] = U_SPEARMAN, [DUSKMARCH] = U_SPEARMAN,
                                               [LAMPWRIGHTS] = U_GREAT, [FARSTEPPE] = U_HORSEMAN, [BRASSHAVEN] = U_WORKER, [HIGHTERRACE] = U_WORKER, [PEOPLES] = U_WARRIOR};
-    const Menu *m = &t->menu;
-    int who = title_shown(t), seat = title_seat(t, m->at), color = seat < 0 ? 0 : seat, x = SETUP_LEFT + 20, y = SETUP_TOP + 21;
-    bool known = who < PEOPLES;
-    frame(SETUP_LEFT, SETUP_TOP, SETUP_RIGHT, SETUP_END, ALL_ROUND, PAL_FOG_LT, PAL_FOG);
-    heading(SETUP_LEFT, SETUP_TOP, SETUP_RIGHT, SETUP_TOP + HEADING, color, "New game");
+    int people = who < PEOPLES ? who : PEOPLES;
+    map_view_scene(color, people, WITH[people], false, x, y);
+}
 
+// The list, with the color on the map of whoever a line is about.
+static void setup_list(const Title *t, int right, int x, int y)
+{
+    const Menu *m = &t->menu;
     int top = y + m->at * SETUP_LINE;
-    shape(FLAT, SETUP_LEFT + 6, top, CARD_LEFT - 5, top + SETUP_LINE, ALL_ROUND, 2, PAL_CHOSEN_LT);
-    shape(FLAT, SETUP_LEFT + 7, top + 1, CARD_LEFT - 6, top + SETUP_LINE - 1, ALL_ROUND, 1, PAL_CHOSEN);
+    shape(FLAT, SETUP_LEFT + 6, top, right, top + SETUP_LINE, ALL_ROUND, 2, PAL_CHOSEN_LT);
+    shape(FLAT, SETUP_LEFT + 7, top + 1, right - 1, top + SETUP_LINE - 1, ALL_ROUND, 1, PAL_CHOSEN);
     for (int i = 0; i < m->count; i++) {
         int line = y + i * SETUP_LINE, player = title_seat(t, i);
         list_line(m, i, x, line + 10);
-        if (player >= 0) {                                      // the color they will have on the map
-            shape(FLAT, x - 11, line + 2, x - 2, line + 11, ALL_ROUND, 2, PAL_INK);
-            shape(FLAT, x - 10, line + 3, x - 3, line + 10, ALL_ROUND, 1, team(TEAM, player));
-        }
-        const char *value = strchr(m->lines[i].text, '\t');
-        if (i != m->at || !value || !m->lines[i].on) continue;
-        text(x + (SETUP_VALUE - 1) * LETTER - 3, line + 10, STYLE_GOLD, "<");
-        text(x + (SETUP_VALUE + (int)strlen(value + 1)) * LETTER + 2, line + 10, STYLE_GOLD, ">");
+        if (player < 0) continue;
+        shape(FLAT, x - 11, line + 1, x - 2, line + 10, ALL_ROUND, 2, PAL_INK);
+        shape(FLAT, x - 10, line + 2, x - 3, line + 9, ALL_ROUND, 1, team(TEAM, player));
+    }
+}
+
+// Their leader. The picture itself has to come after everything else.
+static void setup_leader(int who, int color, int x, int y)
+{
+    int beside = x + PORTRAIT_SIZE + 4;
+    shape(FLAT, x - 3, y - 3, x + PORTRAIT_SIZE + 3, y + PORTRAIT_SIZE + 3, ALL_ROUND, 2, PAL_INK);
+    shape(FLAT, x - 2, y - 2, x + PORTRAIT_SIZE + 2, y + PORTRAIT_SIZE + 2, ALL_ROUND, 1, team(TEAM, color));
+    small(beside, y + 10, STYLE_GOLD, who < PEOPLES ? PEOPLE[who].name : "Anyone");
+    if (who >= PEOPLES) return;
+    small(beside, y + 24, STYLE_SOFT, LEADERS[who].title);
+    small(beside, y + 34, STYLE_PLAIN, LEADERS[who].name);
+}
+
+static void draw_setup(const Title *t)
+{
+    const Menu *m = &t->menu;
+    int who = title_shown(t), seat = title_seat(t, m->at), color = seat < 0 ? 0 : seat, x = SETUP_LEFT + 20, y = SETUP_TOP + 21;
+    frame(SETUP_LEFT, SETUP_TOP, SETUP_RIGHT, SETUP_END, ALL_ROUND, PAL_FOG_LT, PAL_FOG);
+    heading(SETUP_LEFT, SETUP_TOP, SETUP_RIGHT, SETUP_TOP + HEADING, color, "New game");
+    setup_list(t, CARD_LEFT - 5, x, y);
+    const char *value = strchr(m->lines[m->at].text, '\t');
+    if (value && m->lines[m->at].on) {
+        text(x + (SETUP_VALUE - 1) * LETTER - 3, y + m->at * SETUP_LINE + 10, STYLE_GOLD, "<");
+        text(x + (SETUP_VALUE + (int)strlen(value + 1)) * LETTER + 2, y + m->at * SETUP_LINE + 10, STYLE_GOLD, ">");
     }
 
     box(CARD_LEFT - 1, SETUP_TOP + HEADING + 4, CARD_LEFT, ABOUT_TOP - 4, PAL_STONE_DK);
     x = CARD_LEFT + 5, y = SETUP_TOP + 24;
-    shape(FLAT, x - 3, y - 3, x + PORTRAIT_SIZE + 3, y + PORTRAIT_SIZE + 3, ALL_ROUND, 2, PAL_INK);
-    shape(FLAT, x - 2, y - 2, x + PORTRAIT_SIZE + 2, y + PORTRAIT_SIZE + 2, ALL_ROUND, 1, team(TEAM, color));
-    int beside = x + PORTRAIT_SIZE + 4;
-    small(beside, y + 10, STYLE_GOLD, known ? PEOPLE[who].name : "Anyone");
-    if (known) {
-        small(beside, y + 24, STYLE_SOFT, LEADERS[who].title);
-        small(beside, y + 34, STYLE_PLAIN, LEADERS[who].name);
-    }
-    if (!known) wrapped(x - 2, y + PORTRAIT_SIZE + 13, STYLE_PLAIN, "Whoever comes along", 20, 2);
-    else for (int i = 0; i < 2; i++) small(x - 2, y + PORTRAIT_SIZE + 13 + i * 9, STYLE_GOLD, TRAIT[PEOPLE[who].traits[i]].name);
-    if (known) {
+    setup_leader(who, color, x, y);
+    if (who < PEOPLES) {
+        for (int i = 0; i < 2; i++) small(x - 2, y + PORTRAIT_SIZE + 13 + i * 9, STYLE_GOLD, TRAIT[PEOPLE[who].traits[i]].name);
         small(x - 2, y + PORTRAIT_SIZE + 33, STYLE_PLAIN, OWN_UNIT[who].info.name);
         small(x - 2, y + PORTRAIT_SIZE + 42, STYLE_PLAIN, OWN_BUILDING[who].info.name);
     }
     box(SETUP_LEFT + 8, ABOUT_TOP - 4, SETUP_RIGHT - 8, ABOUT_TOP - 3, PAL_STONE_DK);
-    if (m->about[2][0]) for (int i = 0; i < 4; i++) small(SETUP_LEFT + PAD, ABOUT_TOP + 7 + i * 9, STYLE_PLAIN, m->about[i]);      // much to tell
-    else for (int i = 0; i < 2; i++) text(SETUP_LEFT + PAD, ABOUT_TOP + 10 + i * 11, STYLE_PLAIN, m->about[i]);
+    for (int i = 0; i < 2; i++) text(SETUP_LEFT + PAD, ABOUT_TOP + 10 + i * 11, STYLE_PLAIN, m->about[i]);
     text(SETUP_LEFT + PAD, SETUP_END - 7, STYLE_GOLD, m->foot);
     show_items();
     portrait_leader(who, x, y);
-    map_view_scene(color, known ? who : PEOPLES, WITH[known ? who : PEOPLES], false, CARD_LEFT + 7, ABOUT_TOP - 46);
+    people_scene(who, color, CARD_LEFT + 7, ABOUT_TOP - 45);
+}
+
+// All the peoples on the left, and what the chosen one is good at on the right.
+static void draw_peoples(const Title *t)
+{
+    const Menu *m = &t->menu;
+    int who = title_shown(t), x = PEOPLE_LEFT + 8, y = SETUP_TOP + 24;
+    frame(SETUP_LEFT, SETUP_TOP, SETUP_RIGHT, SETUP_END, ALL_ROUND, PAL_FOG_LT, PAL_FOG);
+    heading(SETUP_LEFT, SETUP_TOP, SETUP_RIGHT, SETUP_TOP + HEADING, t->chooser, m->title);
+    setup_list(t, PEOPLE_LEFT - 5, SETUP_LEFT + 20, SETUP_TOP + 21);
+    box(PEOPLE_LEFT - 1, SETUP_TOP + HEADING + 4, PEOPLE_LEFT, SETUP_END - 20, PAL_STONE_DK);
+    setup_leader(who, t->chooser, x, y);
+    if (m->note[0]) wrapped(x + PORTRAIT_SIZE + 48, y + 24, STYLE_SOFT, m->note, 15, 3);
+    if (who >= PEOPLES) wrapped(x - 2, y + PORTRAIT_SIZE + 14, STYLE_PLAIN, "Whoever comes along. You will find out when you meet.", 34, 3);
+    for (int i = 0; i < 4 && m->about[i][0]; i++) {
+        char name[MENU_WIDTH + 2];
+        int tab = strcspn(m->about[i], "\t"), line = y + PORTRAIT_SIZE + 14 + i * 21;
+        snprintf(name, sizeof name, "%.*s", tab, m->about[i]);
+        small(x - 2, line, STYLE_GOLD, name);
+        small(x - 2, line + SMALL_LINE, STYLE_PLAIN, m->about[i] + tab + 1);
+    }
+    text(SETUP_LEFT + PAD, SETUP_END - 7, STYLE_GOLD, m->foot);
+    show_items();
+    portrait_leader(who, x, y);
+    people_scene(who, t->chooser, SETUP_RIGHT - 106, SETUP_END - 54);
 }
 
 void hud_draw_title(const Title *t)
 {
     if (t->page == PAGE_SETUP) { draw_setup(t); return; }
+    if (t->page == PAGE_PEOPLES) { draw_peoples(t); return; }
     int rows = t->menu.count + (t->page == PAGE_GAMES && t->newest >= 0);       // one more for what the buttons do
     int y = 222 - rows * TITLE_LINE;
     int left = TITLE_MIDDLE - TITLE_WIDTH * TITLE_LETTER / 2, right = left + TITLE_WIDTH * TITLE_LETTER, bottom = y + rows * TITLE_LINE;

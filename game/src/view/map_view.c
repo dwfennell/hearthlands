@@ -501,7 +501,7 @@ static void draw_arrow(const MapPicture *p)
 }
 
 // The marked land in the picture, found once and drawn in several passes.
-static struct { Point at; int16_t x, y; } marked[MAX_CELLS];
+static struct { Point at; int16_t x, y; uint8_t mark, gives[3]; } marked[MAX_CELLS];        // gives: food, production, trade
 static int marked_count;
 
 static void find_marked(const MapPicture *p, int row0, int row1, int col0, int col1, int origin_x, int origin_y)
@@ -510,8 +510,12 @@ static void find_marked(const MapPicture *p, int row0, int row1, int col0, int c
     if (p->land.mode == LAND_PLAIN) return;
     for (int row = row0; row <= row1; row++)
         EACH_COLUMN(row, x, y) {
-            if (!map_inside(x, y) || !land_mark(p->game, p->land, x, y)) continue;
+            LandMark mark = map_inside(x, y) ? land_mark(p->game, p->land, x, y) : MARK_NONE;
+            if (!mark) continue;
+            Yield gives = land_dots(p->game, p->land, (Point){x, y});
             marked[marked_count].at = (Point){x, y};
+            marked[marked_count].mark = mark;
+            marked[marked_count].gives[0] = gives.food, marked[marked_count].gives[1] = gives.production, marked[marked_count].gives[2] = gives.trade;
             marked[marked_count].x = SCREEN_X;
             marked[marked_count++].y = SCREEN_Y;
         }
@@ -522,17 +526,17 @@ static void draw_yields(const MapPicture *p)
 {
     if (!marked_count) return;
     static const uint32_t COLORS[] = {PAL_FOOD, PAL_PRODUCTION, PAL_TRADE};
-    // A city marks many tiles, so its dots are small, each with only a shadow.
-    bool small = p->land.mode == LAND_CITY;
-    int size = small ? 2 : 3, step = 4;
+    const int step = 4;
     rdpq_set_mode_fill(RGBA32(0, 0, 0, 255));
     for (int ink = 1; ink >= 0; ink--) {
         for (int kind = 0; kind < 3; kind++) {
             uint32_t c = ink ? PAL_INK : COLORS[kind];
             rdpq_set_fill_color(RGBA32(c >> 16 & 255, c >> 8 & 255, c & 255, 255));
             for (int m = 0; m < marked_count; m++) {
-                Yield gives = land_dots(p->game, p->land, marked[m].at);
-                int amounts[] = {gives.food, gives.production, gives.trade}, all = amounts[0] + amounts[1] + amounts[2];
+                // Where there are many, the dots are small, each with only a shadow.
+                bool small = marked[m].mark == MARK_WORKED || marked[m].mark == MARK_GIVES_FAR;
+                const uint8_t *amounts = marked[m].gives;
+                int size = small ? 2 : 3, all = amounts[0] + amounts[1] + amounts[2];
                 int left = marked[m].x + 16 - all * step / 2, top = marked[m].y + (small ? 8 : 7);
                 for (int k = 0; k < kind; k++) left += amounts[k] * step;
                 if (!amounts[kind] || left < 1 || left + amounts[kind] * step > 319 || top < 1 || top > 235) continue;

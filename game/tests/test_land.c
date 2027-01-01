@@ -552,6 +552,9 @@ static void settlers_show_what_a_city_would_live_from(void)
     p.focus.cursor = (Point){27, 20};
     LandView v = player_land(&p, &g);
     CHECK(v.mode == LAND_SETTLE && count(v, MARK_GIVES) == 24 && land_mark(&g, v, 27, 20) == MARK_NONE);
+    // The rest of the land they have seen shows too, but not as land of that city.
+    g.tiles[20][31].seen = 1, g.tiles[20][32].seen = 0;
+    CHECK(land_mark(&g, v, 31, 20) == MARK_GIVES_FAR && land_mark(&g, v, 32, 20) == MARK_NONE);
     CHECK(land_dots(&g, v, (Point){29, 20}).food == tile_yield(&g, 0, &g.tiles[20][29]).food);
     press((Input){.dir = {1, 0}});                      // the dots go along to where they point
     v = player_land(&p, &g);

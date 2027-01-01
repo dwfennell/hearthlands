@@ -101,20 +101,20 @@ static void bench_world(const char *name, int map, int world, int turns)
         if (i == 60) still = (BenchTimes){0};       // the picture took long to write
     }
     bench_say("still", &still);
-    // With workers waiting for orders, and on a city's own screen, the land is marked.
-    for (int scene = 0; scene < 2; scene++) {
+    // With workers or settlers waiting for orders, and on a city's own screen, the land is marked.
+    for (int scene = 0; scene < 3; scene++) {
         BenchTimes marks = {0};
-        bench_land = scene ? (LandView){.mode = LAND_CITY, .city = capital} : (LandView){.mode = LAND_WORK};
+        bench_land = scene == 1 ? (LandView){.mode = LAND_CITY, .city = capital} : (LandView){.mode = scene ? LAND_SETTLE : LAND_WORK, .around = player->focus.cursor};
         for (int i = 0; i < game.unit_count && !scene; i++) if (game.units[i].active && !game.units[i].owner && game.units[i].type == U_WORKER) bench_selected = i;
         if (capital < 0) break;
         for (int i = 0; i < 60; i++) {
             uint32_t start = bench_ready = TICKS_READ();
-            snprintf(shot, sizeof shot, "%s-%s", name, scene ? "city" : "worker");
+            snprintf(shot, sizeof shot, "%s-%s", name, scene == 1 ? "city" : scene ? "settler" : "worker");
             if (i == 30) auto_shot = shot;
             bench_frame(&marks, start, player, cam, NULL);
             if (i == 30) marks = (BenchTimes){0};
         }
-        bench_say(scene ? "city land" : "worker", &marks);
+        bench_say(scene == 1 ? "city land" : scene ? "settler" : "worker", &marks);
         bench_selected = -1;
     }
     bench_land = (LandView){0};
