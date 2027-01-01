@@ -28,6 +28,7 @@
 #define WANT_ARMY_SOON 66
 #define WANT_ARMY_PEACE 34
 
+#define OWN_WORTH 24                // more for the building that only its people know how to make
 #define WIDE_ENOUGH 17              // tiles before a rival's city is told to build up
 #define RAID_ARMY 11                // wish for soldiers in peace, until RAID_UNTIL
 #define RIDERS 14                   // more for quick soldiers, to raiders
@@ -39,6 +40,7 @@
 #define GUNS 45                     // percent of its soldiers that shoot
 #define GUNS_BUILDS 57              // the builders bring more engines to a siege
 #define GUNS_RAIDS 20               // and the raiders would rather ride
+#define GUNS_OWN 10                 // more for those whose own engines are better than any others
 #define GUNS_SHIFT 12               // more against a city that is held well, or fewer for one that is nearly open
 #define KEEP_UP 158                 // how much more it wants soldiers when a neighbor has many more
 #define FEW_SEEN 60                 // strength in sight that counts for half: one rider changes little
@@ -56,7 +58,7 @@
 #define WONDER_WORTH 72             // against the scores in ai_pick_item
 #define FLEET_LEAST 2               // for a war, and enough for all soldiers who may leave
 #define FLEET_MOST 4                // and one more for each two cities
-#define ESCORTS 50                  // warships for each hundred galleys, and one more
+#define ESCORTS 3                   // warships for each boat that carries others, and one more: they clear the sea and the shore
 #define CARAVAN_HELP 41             // against the scores in ai_pick_item, when there is a wonder to help with
 #define CARAVAN_TRADE 2             // for each ten gold it would bring
 #define OFFICE_SCORE 144            // while it still needs offices for the Trade League
@@ -84,6 +86,7 @@
 #define GRUDGE 50
 #define GROW_PEACE 10
 #define WAIT_PEACE 20
+#define PRIME_WISH 25               // while its own soldiers are better than those of others
 #define PREY_AT 150                 // percent of the other's strength
 #define PREY_WISH 35
 #define BORDER_TILES 8              // cities this close share a border
@@ -106,6 +109,8 @@
 #define MAKE_UP 60                  // how much readier for peace while someone else builds a ship
 #define SEA_TIRED 75                // percent, where 200 is as on land
 #define KEEP_SHUT 100               // no peace with someone it would let win
+#define PEACE_KEEPS 50              // gold that it does not spend on a peace
+#define HELP_KEEPS 100              // nor on help in a war
 #define PRICE_LEAST 30
 #define PRICE_FRESH 5               // how much more it lacks for each turn before PEACE_SOONEST
 #define PRICE_TURNS 40              // the price of the first turn doubles in this many
@@ -201,6 +206,7 @@
 
 // --- What it learns ---
 
+#define OWN_PULL 45                 // more for what its own unit takes
 #define PRIZE_PULL 45               // more for being the first
 
 // --- Shared by several parts ---

@@ -57,6 +57,22 @@ void ai_weigh_foes(const Game *g)
     ai.catch_worth = CATCH_GUNS * guns / (all + 4);
 }
 
+const OwnUnit *ai_own_soldier(const Game *g, int player)
+{
+    const OwnUnit *own = own_unit(g, player);
+    if (!own || !unit_is_soldier(own->type) || !tech_known(g, player, own->info.tech)) return NULL;
+    return own->info.becomes != own->type && tech_known(g, player, UNITS[own->info.becomes].tech) ? NULL : own;
+}
+
+// Its own soldiers hit harder, ride further or come cheaper than those of others: now is the time to use them.
+bool ai_in_its_prime(const Game *g, int player)
+{
+    const OwnUnit *own = ai_own_soldier(g, player);
+    if (!own) return false;
+    const UnitInfo *t = &own->info, *common = &UNITS[own->type];
+    return t->attack > common->attack || t->moves > common->moves || (t->cost < common->cost && t->attack > t->defense);
+}
+
 // The best soldier this player can make: for holding, or for taking.
 static int best_soldier(const Game *g, int city, bool attack, bool siege)
 {
@@ -82,6 +98,8 @@ static int guns_wanted(const Game *g, int player)
 {
     const Player_State *p = &g->players[player];
     int share = habit(g, player, INDUSTRIOUS) ? GUNS_BUILDS : habit(g, player, FIERCE) ? GUNS_RAIDS : GUNS;
+    const OwnUnit *own = ai_own_soldier(g, player);
+    if (own && own->info.range > 1 && ai_in_its_prime(g, player)) share += GUNS_OWN;
     if (p->target_city == NO_CITY || p->stance != STANCE_ATTACK) return share;
     int best = 1, defense = center_defense(g, p->target_city);
     for (int u = U_WARRIOR; u < UNIT_TYPES; u++) if (unit_is_soldier(u) && UNITS[u].range < 2 && unit_info(g, player, u)->attack > best && tech_known(g, player, UNITS[u].tech)) best = unit_info(g, player, u)->attack;
@@ -264,6 +282,7 @@ static int building_worth(const Game *g, int city, int b)
     if (habit(g, owner, FERTILE) && (b == B_GRANARY || b == B_TEMPLE || b == B_MONUMENT || b == B_AQUEDUCT || b == B_HOSPITAL)) worth += GROW_WORTH;
     if (habit(g, owner, INDUSTRIOUS) && (b == B_WORKSHOP || b == B_FACTORY || b == B_POWER || b == B_WALLS || b == B_MONUMENT || b == B_TEMPLE)) worth += 15;
     if (habit(g, owner, STEADFAST) && b == B_WALLS) worth += HOLD_WALLS;
+    if (own_building(g, owner) && own_building(g, owner)->type == b) worth += OWN_WORTH;
     return worth;
 }
 
@@ -376,11 +395,13 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
     if (soldiers) {
         bool danger = ai.danger[c->center.y][c->center.x] > 0;
         int settlers = have.of[U_SETTLER];
-        int galleys = boats_in(&have), fleet = galleys_wanted(g, p, cities);
-        for (int boat = U_GALLEY; boat < UNIT_TYPES && galleys < fleet && !danger; boat++) if (unit_capacity(boat)) OFFER(ITEM_UNIT(boat), galleys ? WANT_BOAT : WANT_FIRST_BOAT);
+        int galleys = boats_in(&have), fleet = galleys_wanted(g, p, cities), seats = 0;
+        for (int boat = U_GALLEY; boat < UNIT_TYPES; boat++) seats += have.of[boat] * unit_capacity(boat);
+        int stranded = ai.overseas && ai.to_come > seats ? KEEP_UP : 0;       // soldiers wait on the shore: more of them would not help
+        for (int boat = U_GALLEY; boat < UNIT_TYPES && galleys < fleet && !danger; boat++) if (unit_capacity(boat)) OFFER(ITEM_UNIT(boat), (galleys ? WANT_BOAT : WANT_FIRST_BOAT) + stranded);
         int warships = have.of[U_WAR_GALLEY] + have.of[U_FRIGATE] + have.of[U_IRONCLAD] + have.of[U_DESTROYER] + have.of[U_BATTLESHIP];
         int urge = ai.foe_boats * FLEET_URGE > 20 ? 20 : ai.foe_boats * FLEET_URGE;
-        if ((ai.overseas || ai.sea_foes) && warships < 1 + galleys * ESCORTS / 100 + fleet_answer(cities) && can_afford(g, c->owner)) {
+        if ((ai.overseas || ai.sea_foes) && warships < 1 + galleys * ESCORTS + fleet_answer(cities) && can_afford(g, c->owner)) {
             OFFER(ITEM_UNIT(U_WAR_GALLEY), WANT_WARSHIP + urge);
             OFFER(ITEM_UNIT(U_FRIGATE), WANT_WARSHIP + 2 + urge);
             OFFER(ITEM_UNIT(U_IRONCLAD), WANT_WARSHIP + 4 + urge);

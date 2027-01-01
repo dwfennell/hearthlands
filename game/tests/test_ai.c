@@ -692,8 +692,106 @@ static void settlers_like_hills_among_the_grass(void)
     CHECK_MSG(g.cities[before].center.x > 20, "it went to %d, %d", g.cities[before].center.x, g.cities[before].center.y);
 }
 
+// Three rivals beside each other: 1 is at war with 2 and tired of it, and 3 has no war.
+static void three_rivals(int gold)
+{
+    world();
+    g.player_count = 4;
+    g.turn = 90;
+    for (int p = 1; p < 4; p++) {
+        g.players[p] = (Player_State){.alive = 1, .researching = NO_TECH, .target_city = NO_CITY, .gold = 20, .nature = OAKHOLDERS};
+        settle_at(p, p * 12, 20);
+        unit_reveal(&g, p, (Point){24, 20}, 24);
+        for (int i = 0; i < 4; i++) put(U_SWORDSMAN, p, p * 12 + i % 2, 20 + i / 2);
+    }
+    for (int a = 0; a < 4; a++) for (int b = 0; b < 4; b++) g.players[a].relation[b] = a && b ? PEACE : UNMET, g.players[a].since[b] = 40;
+    g.players[1].relation[2] = g.players[2].relation[1] = WAR;
+    g.players[1].gold = gold;
+    units_see(&g);
+}
+
+// The other wants to fight on, until it is paid to stop.
+static void a_tired_rival_buys_peace(void)
+{
+    for (int rich = 0; rich < 2; rich++) {
+        three_rivals(0);
+        g.players[1].nature = TIDEWARDENS, g.players[2].nature = FROSTMERE;
+        g.players[1].since[2] = g.players[2].since[1] = 30;
+        for (int i = 0; i < 6; i++) put(U_SWORDSMAN, 2, 22 + i, 23);
+        int price = ai_peace_price(&g, 2, 1);
+        CHECK_MSG(ai_accepts_peace(&g, 1, 2) && price > 0 && price != PEACE_NEVER, "price %d", price);
+        g.players[1].gold = rich ? price + 50 : price;
+        one_ai_turn();
+        CHECK_MSG(at_war(&g, 1, 2) == !rich, "rich %d", rich);
+        if (rich) CHECK_MSG(g.players[2].gold == 20 + price, "the other has %d", g.players[2].gold);
+    }
+}
+
+// With gold to spare it gives a neighbor a present, and asks that one to join its war.
+static void a_rich_rival_finds_help_in_its_war(void)
+{
+    for (int rich = 0; rich < 2; rich++) {
+        three_rivals(rich ? 2000 : 30);
+        g.players[1].nature = FROSTMERE;
+        g.players[1].since[2] = g.players[2].since[1] = 1;
+        ties_warm(&g, 3, 1, 4);
+        one_ai_turn();
+        CHECK_MSG(at_war(&g, 1, 2) && at_war(&g, 3, 2) == rich, "rich %d", rich);
+        CHECK(!at_war(&g, 1, 3));
+        CHECK(rich == (g.players[3].gold > 20));
+        bool told = !rich;
+        for (int i = 0; i < g.event_count; i++) told |= g.events[i].kind == EVENT_WAR && g.events[i].who == 3 && g.events[i].what == CAUSE_PAID;
+        CHECK(told);
+    }
+}
+
+// Now is the time for the Ashfolk once they ride, but no longer when everyone else has better riders too.
+static void a_people_knows_its_best_years(void)
+{
+    world();
+    g.players[1].people = ASHFOLK + 1;
+    CHECK(!ai_own_soldier(&g, 1) && !ai_in_its_prime(&g, 1));
+    g.players[1].techs = 1 << K_RIDING;
+    CHECK(ai_own_soldier(&g, 1) && ai_in_its_prime(&g, 1));
+    g.players[1].techs |= 1 << K_CHIVALRY;
+    CHECK(!ai_own_soldier(&g, 1) && !ai_in_its_prime(&g, 1));
+    g.players[1] = (Player_State){.alive = 1, .people = FROSTMERE + 1, .techs = 1 << K_BRONZE};
+    CHECK(ai_own_soldier(&g, 1) && !ai_in_its_prime(&g, 1));             // its guards hold, and that is no reason to attack
+    g.players[1].people = REEDFOLK + 1;
+    CHECK(!ai_own_soldier(&g, 1));
+    // They learn what it takes sooner than others.
+    g.players[1] = (Player_State){.alive = 1, .people = ASHFOLK + 1, .nature = OAKHOLDERS, .techs = 1 << K_POTTERY | 1 << K_BRONZE | 1 << K_WRITING};
+    int own = ai_pick_tech(&g, 1);
+    g.players[1].people = 0;
+    CHECK_MSG(own == K_RIDING && ai_pick_tech(&g, 1) != K_RIDING, "%s", TECHNOLOGIES[own].name);
+}
+
+// An army waits on the shore, and its people fear a stronger neighbor: boats, not still more soldiers.
+static void soldiers_on_the_shore_get_boats(void)
+{
+    world();
+    g.turn = 60;
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 21; x < 28; x++) g.tiles[y][x].terrain = T_OCEAN;
+    for (int i = 0; i < MAP_SIZE; i++) g.tiles[i][0].terrain = g.tiles[i][MAP_SIZE - 1].terrain = g.tiles[0][i].terrain = g.tiles[MAP_SIZE - 1][i].terrain = T_OCEAN;
+    map_mark_sea(&g);
+    int city = settle_at(1, 20, 20), theirs = settle_at(0, 30, 20);
+    crowd(city, 2);
+    g.cities[city].buildings = 0xFFFF & ~(1 << B_LAUNCH);
+    g.players[1].nature = OAKHOLDERS;
+    g.players[1].techs = 1u << K_BRONZE | 1u << K_IRON | 1u << K_SAILING;
+    for (int i = 0; i < 3; i++) put(U_WORKER, 1, 16 + i, 24);
+    for (int i = 0; i < 8; i++) put(U_SWORDSMAN, 1, 20 - i % 4, 20 + i / 4);
+    for (int i = 0; i < 20; i++) put(U_SWORDSMAN, 0, 40 + i % 5, 30 + i / 5);
+    unit_reveal(&g, 1, g.cities[theirs].center, 2);
+    units_see(&g);
+    one_ai_turn();
+    CHECK(ai.outarmed && ai.overseas);
+    CHECK_MSG(g.cities[city].item == ITEM_UNIT(U_GALLEY), "%s", item_name(&g, 1, g.cities[city].item));
+}
+
 int main(void)
 {
+    RUN(a_tired_rival_buys_peace); RUN(a_rich_rival_finds_help_in_its_war); RUN(a_people_knows_its_best_years); RUN(soldiers_on_the_shore_get_boats);
     RUN(fears_are_not_passed_on); RUN(gold_for_arms_is_kept); RUN(cities_make_what_pays_back); RUN(gold_goes_where_it_saves_most); RUN(workers_give_a_city_what_it_lacks); RUN(settlers_like_hills_among_the_grass); RUN(rivals_answer_what_they_see); RUN(guards_in_danger_get_better_arms); RUN(arms_go_where_they_matter);
     RUN(engines_go_where_the_walls_are); RUN(a_fleet_is_answered_with_warships);
     RUN(riders_raid_a_city_that_is_too_strong); RUN(a_few_in_front_of_many_go_back);

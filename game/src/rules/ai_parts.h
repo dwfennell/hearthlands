@@ -95,6 +95,10 @@ static inline int center_defense(const Game *g, int city)
     return combat_defense_strength(g, U_SWORDSMAN, g->cities[city].center) / 100;
 }
 
+// ai_cities.c: a people's own kind of soldier, while it knows nothing better, or NULL
+const OwnUnit *ai_own_soldier(const Game *g, int player);
+bool ai_in_its_prime(const Game *g, int player);           // and that one is made for attacking
+
 // ai_slips.c: what makes rivals easier below Hard
 typedef enum { SLIP_ITEM, SLIP_TECH, SLIP_GOLD, SLIP_WORK, SLIP_BATTLE, SLIP_SETTLE, SLIP_ORDERS, SLIP_PLAN, SLIPS } SlipKind;
 int ai_misjudges(const Game *g, int player, SlipKind kind, int about);     // how far off it rates a choice; 0 on Hard and for people

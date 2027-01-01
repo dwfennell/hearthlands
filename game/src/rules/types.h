@@ -205,7 +205,7 @@ typedef enum {
 typedef struct { uint8_t kind, who, other, what, extra, foe; Point from, at; } Event;
 
 // Why a rival declares war: what weighed most.
-typedef enum { CAUSE_NONE, CAUSE_BORDER, CAUSE_ROOM, CAUSE_GRUDGE, CAUSE_WEAK, CAUSE_FEAR, CAUSE_CAPITALS, CAUSES } WarCause;
+typedef enum { CAUSE_NONE, CAUSE_BORDER, CAUSE_ROOM, CAUSE_GRUDGE, CAUSE_WEAK, CAUSE_FEAR, CAUSE_CAPITALS, CAUSE_PAID, CAUSES } WarCause;
 
 typedef enum { WIN_NONE, WIN_DOMINION, WIN_CONQUEST, WIN_EXHIBITION, WIN_SCORE, WIN_SPACE, WIN_LEAGUE } WinKind;
 

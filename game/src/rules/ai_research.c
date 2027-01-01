@@ -33,6 +33,7 @@ int ai_pick_tech(const Game *g, int player)
             const uint8_t *helps = g->world != WORLD_LAND && AT_SEA[n][0] ? AT_SEA[n] : HELPS[n];
             int worth = helps[0] * war + helps[1] * (nature->expand + 3) + helps[2] * (nature->science + 4), score = worth * 1000 / tech_cost(g, n);
             if (tech_prize(g, n).kind) worth += PRIZE_PULL;
+            if (own_unit(g, player) && own_unit(g, player)->info.tech == n) worth += OWN_PULL;
             total += worth; cost += tech_cost(g, n);
             if (tech_available(g, player, n) && score > first_score) first_score = score, first = n;
         }

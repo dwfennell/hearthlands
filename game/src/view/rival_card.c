@@ -35,7 +35,8 @@ const char *cause_words(int cause)
 {
     static const char *SAYS[CAUSES] = {[CAUSE_BORDER] = "Your cities stand too close to ours.", [CAUSE_ROOM] = "Our people need more land. We will take yours.",
         [CAUSE_GRUDGE] = "We have endured you long enough.", [CAUSE_WEAK] = "You are weak. Your cities are ours to take.",
-        [CAUSE_FEAR] = "You will not win this world while we can fight.", [CAUSE_CAPITALS] = "One capital after another. Now it is yours."};
+        [CAUSE_FEAR] = "You will not win this world while we can fight.", [CAUSE_CAPITALS] = "One capital after another. Now it is yours.",
+        [CAUSE_PAID] = "Others pay us well to fight you."};
     return cause > CAUSE_NONE && cause < CAUSES ? SAYS[cause] : "The time for talk is over.";
 }
 

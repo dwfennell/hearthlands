@@ -154,7 +154,7 @@ static int wish_for_war(const Game *g, int other, WarCause *why)
         [CAUSE_BORDER] = (border < BORDER_MOST ? border : BORDER_MOST) * BORDER_WISH, [CAUSE_ROOM] = ai.sites ? 0 : ROOM_WISH,
         [CAUSE_GRUDGE] = old_scores(g, me, other) - feeling * FEELING_WISH, [CAUSE_WEAK] = (ratio - 100) / 3,
         [CAUSE_FEAR] = menace(g, other) + alarm, [CAUSE_CAPITALS] = greed};
-    int wish = (feeling < COOL_BELOW ? restless(g, me) : 0) + temper + fierce + ai_riches(g, me) - gap;
+    int wish = (feeling < COOL_BELOW ? restless(g, me) : 0) + temper + fierce + ai_riches(g, me) - gap + (ai_in_its_prime(g, me) ? PRIME_WISH : 0);
     WarCause most = CAUSE_BORDER;
     for (int i = CAUSE_BORDER; i < CAUSES; i++) {
         wish += parts[i];
@@ -294,6 +294,24 @@ static bool ask_for_gold(Game *g, int target)
     return true;
 }
 
+// Gold that is left over wins a neighbor to its side: first a present, and then it asks for help in its war.
+static void seek_help(Game *g)
+{
+    int me = ai.player, sites = ai.sites, foe = -1;
+    if (ai_forgets(g, me, SLIP_GOLD, 1)) return;
+    for (int o = 0; o < g->player_count; o++) if (g->players[o].alive && at_war(g, me, o) && (foe < 0 || player_strength(g, o) > player_strength(g, foe))) foe = o;
+    for (int o = 0; o < g->player_count && foe >= 0; o++) {
+        if (o == me || !g->players[o].alive || g->players[o].human || g->players[me].relation[o] != PEACE || !war_allowed(g, o, foe)) continue;
+        if (ties_content(g, o, me) || ties_gift_price(g, me, o) + HELP_KEEPS > g->players[me].gold) continue;
+        ties_give(g, me, o);
+        bool joins = ai_joins_war(g, o, me, foe) == JOIN_YES;
+        ai.player = me, ai.sites = sites;                   // it looked through the other's eyes
+        ai_look_at_lands(g);
+        if (joins) war_declare(g, o, foe, CAUSE_PAID);
+        return;
+    }
+}
+
 void ai_talk(Game *g)
 {
     int me = ai.player;
@@ -310,9 +328,15 @@ void ai_talk(Game *g)
             if (!ai_accepts_peace(g, me, o)) continue;
             if (g->players[o].human) { if (!p->patience) p->offers |= 1 << o; }
             else if (ai_accepts_peace(g, o, me)) { peace_make(g, me, o); wars--; }
+            else {                                          // it has had enough, and they have not: that can be bought
+                int price = ai_peace_price(g, o, me);
+                if (price == PEACE_NEVER || p->gold - price < PEACE_KEEPS) continue;
+                peace_buy(g, me, o, price);
+                wars--;
+            }
         }
     }
-    if (wars) { join_the_race(g); return; }
+    if (wars) { join_the_race(g); seek_help(g); return; }
     int target = -1, most = 0, army = 0;
     WarCause why = CAUSE_NONE, cause;
     for (int i = 0; i < g->unit_count; i++) if (ai_is_army(g, i)) army += unit_of(g, &g->units[i])->attack * unit_men(&g->units[i]);
