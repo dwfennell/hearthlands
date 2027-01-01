@@ -10,6 +10,7 @@
 #include "../src/view/player.h"
 #include "../src/view/say.h"
 #include "../src/view/seats.h"
+#include "../src/view/standings.h"
 #include "check.h"
 
 static Game g;
@@ -123,6 +124,14 @@ static void the_menus_fit(void)
                 m.at = at; menu_cities(&m, &g); fits("cities");
                 m.at = at; menu_world(&m, &g); fits("world");
             }
+            for (int leader = 0; leader < 3; leader++)
+                for (int land = 10; land <= 90; land += 10)         // just ahead, well ahead and about to win
+                    for (int met = 0; met < 2; met++) {
+                        g.land = 1000;
+                        for (int o = 0; o < 3; o++) g.players[o].land = o == leader ? land * 10 : 90;
+                        g.players[2].relation[0] = met ? PEACE : UNMET;
+                        menu_standings(&m, &g); fits("standings");
+                    }
             for (int at = 0; at < 40; at++) {
                 m.at = at; menu_wonders(&m, &g); fits("wonders");
                 m.at = at; menu_city(&m, &g, 0); fits("city");

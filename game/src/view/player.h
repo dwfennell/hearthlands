@@ -21,7 +21,7 @@ typedef struct {
 typedef enum {
     SCREEN_MAP, SCREEN_ORDERS, SCREEN_CITY, SCREEN_RESEARCH, SCREEN_GAME, SCREEN_RIVALS, SCREEN_CITIES, SCREEN_HELP,
     SCREEN_GOTO, SCREEN_LETTER, SCREEN_DISBAND, SCREEN_ENDING, SCREEN_WONDERS, SCREEN_GOVERNMENT,
-    SCREEN_WORLD,
+    SCREEN_WORLD, SCREEN_STANDINGS,
     SCREEN_TALK                 // with one rival, from the list of them
 } Screen;
 
@@ -66,6 +66,7 @@ typedef struct {
     Event heard[MAX_EVENTS];    // what happened since this player last looked, for the news
     int heard_count;
     bool ended;                 // the ending has been shown
+    int stood;                  // the turn of the last standings they were shown
     uint8_t screen;
     uint8_t made[MAX_CITIES];   // what each city has finished since its last orders, or ITEM_NONE
     int city, offer;            // the city or the player that a screen is about; offer: -1 if none

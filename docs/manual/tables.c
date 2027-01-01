@@ -3,6 +3,7 @@
 #include "../../game/src/rules/aim.h"
 #include "../../game/src/rules/city.h"
 #include "../../game/src/rules/rules.h"
+#include "../../game/src/view/standings.h"
 
 #define COUNT(a) (int)(sizeof (a) / sizeof (a)[0])
 #define N(name) printf(",\n\"" #name "\": %d", name)
@@ -71,7 +72,7 @@ int main(void)
     static const int ages[AGES - 1] = AGE_TABLE;
     printf(",\n\"SALTPETER_TECH\": \"%s\", \"COAL_TECH\": \"%s\", \"OIL_TECH\": \"%s\", \"LEAGUE_TECH\": \"%s\", \"PORT_TECH\": \"%s\", \"BORDER_TECH\": \"%s\", \"AGE1\": \"%s\", \"AGE2\": \"%s\", \"AGE3\": \"%s\", \"LAUNCH_TECH\": \"%s\", \"ENGINE_TECH\": \"%s\", \"GUIDANCE_TECH\": \"%s\", \"LIFE_TECH\": \"%s\"", tech(shown_by[GOOD_SALTPETER]), tech(shown_by[GOOD_COAL]), tech(shown_by[GOOD_OIL]), tech(LEAGUE_TECH), tech(PORT_TECH), tech(BORDER_TECH), tech(ages[0]), tech(ages[1]), tech(ages[2]), tech(buildings[B_LAUNCH].tech), tech(ship[PART_ENGINE].tech), tech(ship[PART_GUIDANCE].tech), tech(ship[PART_LIFE].tech));
     N(ENGINEERING_MORE); N(AGRICULTURE_MORE); N(PRINTING_MORE); N(POWER_PERCENT); N(HOSPITAL_GROWTH);
-    N(LAST_TURN); N(AIM_SHOWS); N(CITY_SPACING); N(FIELD_RANGE); N(CONTENT_BASE); N(CONTENT_TEMPLE); N(CONTENT_LANDMARK); N(CONTENT_LINK); N(LINKS_MAX);
+    N(LAST_TURN); N(AIM_SHOWS); N(STANDINGS_EVERY); N(STANDINGS_FROM); N(WELL_AHEAD); N(CITY_SPACING); N(FIELD_RANGE); N(CONTENT_BASE); N(CONTENT_TEMPLE); N(CONTENT_LANDMARK); N(CONTENT_LINK); N(LINKS_MAX);
     N(DRY_POPULATION); N(SETTLER_PEOPLE); N(SETTLER_CITY_MIN); N(BUY_GOLD); N(BUY_WONDER); N(BUY_FEE); N(WEALTH_PERCENT); N(IMPROVE_TURNS); N(POST_TRADE); N(POST_RIVER_TRADE);
     N(RAIL_TURNS); N(RAIL_BARE_TURNS); N(RAIL_TIMES); N(CANAL_MOVES);
     N(ROAD_TURNS); N(FORT_TURNS); N(LINK_TRADE); N(GOODS_SAVE); N(HELP_PRODUCTION); N(TOUCHING_TRADE); N(FREE_UNITS); N(UNIT_LIMIT); N(START_GOLD);

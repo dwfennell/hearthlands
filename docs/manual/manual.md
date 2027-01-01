@@ -25,13 +25,13 @@ You lead one people from their first huts to the age of flight. Your cities spre
 
 # How to win
 
-Five ways to win. Rivals can win too.
+Five ways to win. Rivals can win too. From turn {STANDINGS_FROM}, a note every {STANDINGS_EVERY} turns ranks all you have met by land. An {WELL_AHEAD}% lead often wins.
 
 ## Dominion
 Hold enough of all the land: {DOM_LAND}% of one land and {DOM_CONTINENTS}% of continents, or {DOM_LAND_LARGE}% and {DOM_CONTINENTS_LARGE}% of large ones. Among islands it is {DOM_ISLANDS}%, or {DOM_ISLANDS_LARGE}% when they are large. Houses and worked land count. Hold it for {DOMINION_TURNS} more turns in all, and you win. Others worry before that.
 
 ## Conquest
-Hold every capital, your own included: the first city of each people, with a star by its name.
+Hold every capital, yours too: the first city of each people.
 
 ## The space race
 Learn {LAUNCH_TECH} and build a Launch Site. Then any of your cities can make the three parts of a ship: the Engine ({ENGINE_TECH}), Guidance ({GUIDANCE_TECH}) and Life Support ({LIFE_TECH}). Each takes {PART_COST} production, and nothing can hurry it. With the third part the ship leaves, and you win when it arrives {SHIP_TURNS} turns later. Lose the city with the Launch Site before that, and it is all lost. Everyone hears how far you are, and all but your friends come to stop you.
@@ -420,7 +420,7 @@ You are at peace with everyone you meet. For {TRUCE_TURNS} turns after that, or 
 - **Mix your army.** Spearmen to stand, catapults to break walls, swordsmen to walk in.
 - **Hold a pass.** A fort on a hill with one good soldier in it can hold up an army.
 - **Keep some gold.** It buys walls on the day you need them.
-- **Look at the Rivals screen** every ten turns. Someone may be close to winning.
+- **Look at the Rivals screen** between the notes on how the world stands. Someone may be close to winning.
 
 ## Playing together
 

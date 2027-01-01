@@ -29,6 +29,7 @@
 #include "../rules/units.h"
 
 #include "say.h"
+#include "standings.h"
 
 #define MOVE_ON_WAIT 0.4f           // to see what the last unit did
 #define LOOK_WAIT 1.0f              // and to look around the map before that
@@ -626,6 +627,7 @@ static void update_menu(Player *p, Game *g)
     case SCREEN_GOVERNMENT: menu_government(m, g); break;
     case SCREEN_HELP: menu_help(m); break;
     case SCREEN_ENDING: menu_ending(m, g); break;
+    case SCREEN_STANDINGS: menu_standings(m, g); break;
     case SCREEN_LETTER:
         menu_clear(m, p->letter[0]);
         SAY(m->info[0], "%s", p->letter[1]);
@@ -769,7 +771,7 @@ static void choose(Player *p, Game *g)
         p->offer = -1;
         p->screen = SCREEN_MAP;
         break;
-    case SCREEN_ENDING: p->screen = SCREEN_MAP; break;
+    case SCREEN_ENDING: case SCREEN_STANDINGS: p->screen = SCREEN_MAP; break;
     case SCREEN_HELP: case SCREEN_WONDERS: case SCREEN_MAP: case SCREEN_GOTO: break;
     case SCREEN_DISBAND:
         unit_remove(g, p->selected);
@@ -865,7 +867,8 @@ static void raise_matters(Player *p, Game *g)
             p->demand = true;
             return;
         }
-    if (p->learned[0]) open_research(p, g);
+    if (p->learned[0]) { open_research(p, g); return; }
+    if (standings_due(g) && p->stood != g->turn) { p->stood = g->turn; open_screen(p, SCREEN_STANDINGS); }
 }
 
 // Moves a city's marker to the nearest place it can build that way on the screen.

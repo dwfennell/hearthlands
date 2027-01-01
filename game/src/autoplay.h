@@ -40,7 +40,7 @@
 #define AUTO_SIZE 0
 #endif
 
-typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_LATE_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_TIES, SIGHT_CROWD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME, SIGHT_RAIL, SIGHT_SQUAD, SIGHT_AIR, SIGHT_FLEET, SIGHT_SHIP, SIGHT_LAUNCH, SIGHT_LEAGUE } Sight;
+typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_LATE_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_TIES, SIGHT_CROWD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME, SIGHT_RAIL, SIGHT_SQUAD, SIGHT_AIR, SIGHT_FLEET, SIGHT_SHIP, SIGHT_LAUNCH, SIGHT_LEAGUE, SIGHT_STANDINGS } Sight;
 
 typedef struct {
     float at;               // seconds since power-on, or with SIGHTS since the last step
@@ -115,7 +115,7 @@ static const AutoStep AUTO_STEPS[] = {
     {2, "begin", .start = true},
     {1.5f, "robot", .robot = 1, .mash = true},
 #ifdef AUTO_MENUS                       // "MENUS=1" as well: only the menu
-    REST(70, 0, "menus"), {0.3f, "ties", .find = SIGHT_TIES}, {0.8f, "demand", .shot = true}, {0.4f, "refuse", .b = true}, {0.6f, "close", .b = true}, {0.4f, "close", .b = true}, {0.4f, "close", .b = true}, {0.5f, "menu", .l = true}, {0.6f, "game-menu", .shot = true}, {1, "still"}, PAGES,
+    REST(75, 0, "menus"), {0.3f, "standings", .find = SIGHT_STANDINGS}, {0.8f, "standings", .shot = true}, {0.4f, "go-on", .a = true}, {0.3f, "ties", .find = SIGHT_TIES}, {0.8f, "demand", .shot = true}, {0.4f, "refuse", .b = true}, {0.6f, "close", .b = true}, {0.4f, "close", .b = true}, {0.4f, "close", .b = true}, {0.5f, "menu", .l = true}, {0.6f, "game-menu", .shot = true}, {1, "still"}, PAGES,
     {1.2f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true}, {0.5f, "crowd", .find = SIGHT_CROWD}, {0.5f, "orders", .a = true}, {0.6f, "too-close", .shot = true}, {0.5f, "back", .b = true},
     {0.4f, "air", .find = SIGHT_AIR}, {1, "air-aim", .shot = true}, {1, "strike", .a = true}, {0.35f, "air-strike", .shot = true}, {2, "still"},
     {0.4f, "fleet", .find = SIGHT_FLEET}, {1, "air-fleet", .shot = true}, {0.5f, "orders", .a = true}, {0.6f, "air-orders", .shot = true}, {0.5f, "back", .b = true}, {0.4f, "back", .b = true},
@@ -431,6 +431,11 @@ static void autoplay_look(Game *g, Player *p)
         player_news(p, g);
         p->selected = -1, p->asked = 0, p->plan = (Plan){0}, p->screen = SCREEN_MAP, p->moving_on = 0;
         focus_set(&p->focus, space_spot(g, mine));
+        auto_find = 0;
+        return;
+    }
+    if (auto_find == SIGHT_STANDINGS) {
+        p->screen = SCREEN_STANDINGS;
         auto_find = 0;
         return;
     }

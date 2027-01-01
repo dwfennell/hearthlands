@@ -45,6 +45,7 @@ SummerCart64.
 - **Villages with gifts, and raider camps** that send trouble until someone clears them.
 - **A technology tree** that shows what each idea gives you and where it leads, with a prize
   for the first people to learn some of them.
+- **A note on how the world stands** every 25 turns: who has the most land, and who is likely to win.
 - **Rivals worth playing against.** Twelve peoples with different temperaments scout,
   settle, gather armies, lay siege, make peace and land troops from the sea. Each picks a way
   to win, builds what beats the armies it sees, and plays a siege through in its head before it
