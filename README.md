@@ -132,6 +132,7 @@ The rules make no N64 calls, so they can be tested without an emulator:
     game/tools/balance.sh           # who wins, and how, when rivals play each other
     game/tools/match.sh             # do they play better than in the last commit?
     game/tools/n64check.sh          # builds and tries everything on the N64 side, in 10 minutes
+    game/tools/read_save.sh <save>  # how the games in a save from a cartridge are going
     game/tools/to_cart.sh <md5>     # puts it on a SummerCart64, and keeps the old one and the saves
 
 Each of them says at its top what else it can do. They are made for a Mac. `make -C game league GAMES=200`

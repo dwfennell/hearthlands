@@ -129,6 +129,9 @@ static bool think(Camera cam, bool watch)
 #ifdef AUTO_BENCH
 #include "bench.h"
 #endif
+#ifdef AUTO_REPORT
+#include "report.h"
+#endif
 
 // --- The title, over a world of rivals ---
 
@@ -386,6 +389,10 @@ int main(void)
     sound_set(!settings.no_music, !settings.no_sounds);
 #ifdef AUTO_BENCH
     bench();
+#endif
+#ifdef AUTO_REPORT
+    report();
+    while (1) sound_poll();                     // nothing is played, so nothing is saved
 #endif
     while (1) {
         title_screen();
