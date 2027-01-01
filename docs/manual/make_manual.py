@@ -21,7 +21,7 @@ PLANES = ("Fighter", "Bomber")
 LAND = ["Ocean", "Shore", "Grassland", "Plains", "Forest", "Hills", "Mountains"]
 BETTER = {"Shore": "Fishery", "Grassland": "Farm", "Plains": "Farm", "Forest": "Lumber camp", "Hills": "Mine"}
 # Where the numbers go on the picture of the screen, in percent.
-SCREEN, MARKS = "hero.png", [(2.4, 4), (23, 4), (56.5, 4), (43, 13), (39, 55), (76, 74), (45, 95)]
+SCREEN, MARKS = "screen.png", [(2.4, 4), (22.5, 4), (54.8, 4), (50, 12.5), (74, 48.5), (61, 78), (31, 95)]
 
 
 def stop(why):

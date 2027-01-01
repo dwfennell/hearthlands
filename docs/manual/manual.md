@@ -109,7 +109,7 @@ Press L to open it. Left and right turn its pages. **Realm** has what you learn,
 
 > A city with no soldiers still defends itself, but not well. Keep at least one in each.
 
-![Workers know what the land is good for](land.png)
+![The box tells what the land gives](land.png)
 
 # The land
 

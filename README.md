@@ -4,7 +4,7 @@ A turn-based strategy game for the **Nintendo 64**, in the spirit of the first t
 Civilizations. Found cities, watch them spread over the land, and hold
 the land against up to three rivals who have plans of their own.
 
-![Turn 56: the red capital Duskhold on a river, joined by roads to three other cities, each with what it is making and the turns left](docs/demo/shots/hero.png)
+![Turn 83: red cities among hills with mines, fields, trading posts on a river and a marching army](docs/demo/shots/hero.png)
 
 **[Read the manual](docs/manual/posterity-manual.pdf)**: 28 pages, from your first turns to every unit and wonder.
 
@@ -80,10 +80,10 @@ There are five ways to win:
 
 | | |
 |---|---|
-| ![Red cities grown together among fields, mines and castles, with their sizes and what they make](docs/demo/shots/rise.png) | ![A teal army gathers near the red border, and the news warns of cities without walls](docs/demo/shots/war.png) |
+| ![Three red cities grown together from shore to shore among golden fields](docs/demo/shots/rise.png) | ![Red planes and tanks fight a purple army at Oakheart](docs/demo/shots/war.png) |
 | ![An island full of fields and houses, with surf along its shore](docs/demo/shots/sea.png) | ![The city screen, with units and buildings to make](docs/demo/shots/city.png) |
 | ![A great person in a long robe stands in Winterwell, under a yellow arrow](docs/demo/shots/great.png) | ![Two stone castles beside red Nightfall, facing teal soldiers](docs/demo/shots/fort.png) |
-| ![The title screen, with gold letters and a cartridge sticker](docs/demo/shots/title.png) | ![The setup screen, with the leader of the Ashfolk, their two traits and what those do, and some of their units](docs/demo/shots/setup.png) |
+| ![The title screen, with gold letters and a cartridge sticker](docs/demo/shots/title.png) | ![The setup screen, with the leader of the Brasshaven, their two traits, their own unit and building, and some of their units](docs/demo/shots/setup.png) |
 | ![The orders of a unit of warriors: a portrait, strength, health, experience, and what they can become](docs/demo/shots/soldier.png) | ![The orders of a caravan, and the cities it can trade with](docs/demo/shots/caravan.png) |
 
 ## Play it
