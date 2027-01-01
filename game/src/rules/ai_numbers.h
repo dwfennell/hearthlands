@@ -30,15 +30,15 @@
 
 #define OWN_WORTH 24                // more for the building that only its people know how to make
 #define WIDE_ENOUGH 17              // tiles before a rival's city is told to build up
+#define WIDE_BUILDERS 11            // sooner for the builders
 #define RAID_ARMY 11                // wish for soldiers in peace, until RAID_UNTIL
 #define RIDERS 14                   // more for quick soldiers, to raiders
 #define GROW_WORTH 15               // more for all that makes room for people
 #define WAIT_ARMY 6                 // how much more it wants soldiers in peace
 #define SETTLERS 4                  // under way at once, at the least, where there is land for them
 #define HOLD_WALLS 20
-#define FEW_CITIES (map_size * map_size / 384)  // enough for the builders: 6 on a map of the usual size
 #define GUNS 45                     // percent of its soldiers that shoot
-#define GUNS_BUILDS 57              // the builders bring more engines to a siege
+#define GUNS_BUILDS 35              // the builders would rather build than lay siege
 #define GUNS_RAIDS 20               // and the raiders would rather ride
 #define GUNS_OWN 10                 // more for those whose own engines are better than any others
 #define GUNS_SHIFT 12               // more against a city that is held well, or fewer for one that is nearly open

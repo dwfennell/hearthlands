@@ -193,7 +193,7 @@ static bool can_afford(const Game *g, int player)
 bool ai_wants_tall(const Game *g, int city)
 {
     const City *c = &g->cities[city];
-    return (habit(g, c->owner, INDUSTRIOUS) || c->tiles >= WIDE_ENOUGH) && (c->tall ? c->food > 0 : c->food > 2);
+    return c->tiles >= (habit(g, c->owner, INDUSTRIOUS) ? WIDE_BUILDERS : WIDE_ENOUGH) && (c->tall ? c->food > 0 : c->food > 2);
 }
 
 // How many of its owner's cities make more than this one, and are not at work on the ship already.
@@ -295,7 +295,7 @@ static int wonder_worth(const Game *g, int city, int wonder)
     int at_once = habit(g, c->owner, INDUSTRIOUS) ? 2 : 1;
     for (int i = 0; i < g->city_count; i++)
         if (g->cities[i].owner == c->owner && i != city && ((ITEM_IS_WONDER(g->cities[i].item) && --at_once <= 0) || (g->cities[i].production > c->production && !wonder_in(g, i)))) return 0;
-    int worth = WONDER_WORTH + (habit(g, c->owner, INDUSTRIOUS) ? 14 : 0);
+    int worth = WONDER_WORTH + (habit(g, c->owner, INDUSTRIOUS) ? 7 : 0);
     switch ((Wonder)wonder) {
     case W_WALL: return worth - n->war;
     case W_LIGHTHOUSE: return g->world != WORLD_LAND ? worth : worth - 25;
@@ -408,9 +408,8 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
             OFFER(ITEM_UNIT(U_DESTROYER), WANT_WARSHIP + 6 + urge);
             OFFER(ITEM_UNIT(U_BATTLESHIP), WANT_WARSHIP + 8 + urge);
         }
-        bool few = (habit(g, c->owner, INDUSTRIOUS) || habit(g, c->owner, FERTILE)) && cities >= FEW_CITIES, room = ai.sites || (ai.far_sites && galleys);
+        bool room = ai.sites || (ai.far_sites && galleys);
         int fit = ai.rooms + (ai.far_sites && galleys ? SETTLERS : 0), most = SETTLERS + (ai.sites && g->world != WORLD_ISLANDS ? cities / 3 : 0);
-        room = room && !few;
         if (room && settlers < (fit < most ? fit : most) && c->population >= SETTLER_CITY_MIN - 1 && !danger && !ai.worry[city] && !ai_forgets(g, c->owner, SLIP_SETTLE, city))
             OFFER(ITEM_UNIT(U_SETTLER), WANT_SETTLER + n->expand * 2 + (p->aim == WAY_LAND ? 8 : 0) + (cities < 3 ? 15 : 0));
         if (strangers_left(g) && !have.of[U_SCOUT]) OFFER(ITEM_UNIT(U_SCOUT), WANT_SCOUT);

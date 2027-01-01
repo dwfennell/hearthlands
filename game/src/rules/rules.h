@@ -166,10 +166,10 @@ extern const TraitInfo TRAIT[TRAITS];
     [FIERCE]      = {"Fierce", 7, "Soldiers attack harder", "Raids early, and burns houses"}, \
     [MERCHANT]    = {"Merchant", 15, "Cities earn more gold", "Would rather trade than fight"}, \
     [SCHOLARLY]   = {"Scholarly", 20, "Cities learn faster", "Races to learn everything"}, \
-    [INDUSTRIOUS] = {"Industrious", 16, "Cities make things faster", "A few tall cities, and wonders"}, \
+    [INDUSTRIOUS] = {"Industrious", 16, "Cities make things faster", "Tall cities, and wonders"}, \
     [PIONEERING]  = {"Pioneering", 9, "Settlers and workers cost less", "Settles every open place"}, \
     [STEADFAST]   = {"Steadfast", 20, "Soldiers defend harder", "Slow to anger, slow to forgive"}, \
-    [FERTILE]     = {"Fertile", 10, "Cities need less food to grow", "A few big cities, all well fed"}, \
+    [FERTILE]     = {"Fertile", 10, "Cities need less food to grow", "Big cities, all well fed"}, \
     [DISCIPLINED] = {"Disciplined", 13, "Soldiers cost less to make", "Waits, then takes from the weak"} }
 
 // Each people has two. The first is also what they are known for, and how they play as rivals.
