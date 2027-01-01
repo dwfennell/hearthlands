@@ -22,6 +22,7 @@ typedef enum {
     SCREEN_MAP, SCREEN_ORDERS, SCREEN_CITY, SCREEN_RESEARCH, SCREEN_GAME, SCREEN_RIVALS, SCREEN_CITIES, SCREEN_HELP,
     SCREEN_LETTER, SCREEN_DISBAND, SCREEN_ENDING, SCREEN_WONDERS, SCREEN_GOVERNMENT,
     SCREEN_WORLD, SCREEN_STANDINGS,
+    SCREEN_HISTORY,             // behind the world, with Z
     SCREEN_TALK                 // with one rival, from the list of them
 } Screen;
 
@@ -55,6 +56,8 @@ typedef struct {
     int selected;               // unit, or -1
     bool built;                 // the city screen shows what stands there, not what it could make
     bool from_book;             // the tree was opened from the menu, and goes back there
+    bool from_end;              // the history was opened from the ending, and goes back there
+    uint8_t show;               // what the history draws: a Show
     float moving_on;            // seconds until the next city or unit comes, or 0
     Plan plan;                  // the way that A would go
     bool pushed;                // the stick has made its step, and has not been let go since

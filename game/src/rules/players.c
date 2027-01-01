@@ -6,6 +6,7 @@
 #include "city.h"
 #include "government.h"
 #include "great.h"
+#include "history.h"
 #include "league.h"
 #include "rules.h"
 #include "space.h"
@@ -70,6 +71,7 @@ bool at_war(const Game *g, int a, int b)
 // When full, the oldest event makes room.
 void event_add(Game *g, Event e)
 {
+    history_hear(g, &e);
     if (g->event_count == MAX_EVENTS) {
         memmove(g->events, g->events + 1, sizeof g->events - sizeof g->events[0]);
         g->event_count--;

@@ -13,6 +13,8 @@
 #include "unit_card.h"
 #include "../n64/portraits.h"
 #include "world_map.h"
+#include "history_page.h"
+#include "../rules/history.h"
 #include "../n64/replay.h"
 #include "../rules/players.h"
 #include "../palette.h"
@@ -496,16 +498,52 @@ static void draw_help(const Menu *m, const Game *g)
 
 #define WORLD_LEFT ((320 - WORLD_MAP_W) / 2)
 #define WORLD_TOP (BOOK_PAGE + 11)
-static struct { uint8_t dots[WORLD_MAP_H][WORLD_MAP_W / 2] __attribute__((aligned(16))); uint16_t colors[16] __attribute__((aligned(16))); bool ready, shown; } world;
+static struct { uint8_t dots[WORLD_MAP_H][WORLD_MAP_W / 2] __attribute__((aligned(16))); uint16_t colors[16] __attribute__((aligned(16))); int shows; bool shown; } world;       // shows: 1 for the world, and up: 1 + a menu's chart; 0 for nothing
 
 // The picture is made when the page opens: nothing in it moves while it is open.
-static void draw_world(const Menu *m, const Game *g)
+static void world_picture(const Menu *m, const Game *g)
 {
-    if (!world.ready) {
-        world_map_paint(g, world.dots);
+    if (world.shows != 1 + m->chart) {
+        if (m->chart) history_paint(g, m->chart - 1, world.dots);
+        else world_map_paint(g, world.dots);
         data_cache_hit_writeback(world.dots, sizeof world.dots);
     }
-    world.ready = world.shown = true;
+    world.shows = 1 + m->chart;
+    world.shown = true;
+}
+
+// The words around the chart. The chart itself is the picture.
+static void draw_history(const Menu *m, const Game *g)
+{
+    int show = m->chart - 1, most = history_most(g, show), names = WORLD_LEFT + CHART_RIGHT + 10, y = WORLD_TOP + CHART_TOP + 4;
+    char number[8];
+    text(WORLD_LEFT + CHART_LEFT, WORLD_TOP + 3, STYLE_GOLD, m->title);
+    for (int i = 0; i < 2; i++) {
+        snprintf(number, sizeof number, "%d%s", i ? most / 2 : most, show == SHOW_LAND ? "%" : "");
+        small(WORLD_LEFT + CHART_LEFT - 4 - small_width(number), WORLD_TOP + (i ? (CHART_TOP + CHART_BOTTOM) / 2 : CHART_TOP) + 3, STYLE_SOFT, number);
+    }
+    bool wars = false;
+    for (int o = 0; o < g->player_count; o++) wars |= o != g->now && history_count(g, NOTE_WAR, o, g->now) + history_count(g, NOTE_WAR, g->now, o) > 0;
+    if (wars) small(WORLD_LEFT + CHART_LEFT - 4 - small_width("War"), WORLD_TOP + CHART_WARS + 6, STYLE_SOFT, "War");
+    for (int turn = history_step(g); turn <= g->turn; turn += history_step(g)) {
+        snprintf(number, sizeof number, "%d", turn);
+        small(WORLD_LEFT + history_x(g, turn) - small_width(number) / 2, WORLD_TOP + CHART_WARS + (MAX_PLAYERS - 1) * WAR_HIGH + 8, STYLE_SOFT, number);
+    }
+    for (int i = 0; i < m->count; i++, y += 2 * SMALL_LINE + 5) {
+        const char *value = strchr(m->lines[i].text, '\t');
+        char name[MENU_WIDTH + 2];
+        snprintf(name, sizeof name, "%.*s", (int)(value - m->lines[i].text), m->lines[i].text);
+        box(names, y - 7, names + 5, y + 10, PAL_INK);
+        box(names + 1, y - 6, names + 4, y + 9, team(TEAM, m->lines[i].value));
+        small(names + 9, y, STYLE_PLAIN, name);
+        small(names + 9, y + SMALL_LINE, STYLE_SOFT, value + 1);
+    }
+}
+
+static void draw_world(const Menu *m, const Game *g)
+{
+    world_picture(m, g);
+    if (m->chart) { draw_history(m, g); return; }
     for (int i = 0; i < m->count; i++) {                        // one in each corner, where the slanted world leaves room
         const char *percent = strchr(m->lines[i].text, '\t');
         char name[MENU_WIDTH + 2];
@@ -523,7 +561,8 @@ static void draw_world(const Menu *m, const Game *g)
 // On top of the page: the picture, and a frame around what the big map shows.
 static void show_world(Camera cam)
 {
-    if (!world.shown) { world.ready = false; return; }
+    if (!world.shown) { world.shows = 0; return; }
+    world.shown = false;
     if (!world.colors[DOT_CITY]) {
         static const uint32_t DOTS_PAL[DOTS] = {[DOT_LAND + T_OCEAN] = PAL_OCEAN, [DOT_LAND + T_COAST] = PAL_SAND, [DOT_LAND + T_GRASS] = PAL_GRASS, [DOT_LAND + T_PLAINS] = PAL_PLAINS,
             [DOT_LAND + T_FOREST] = PAL_FOREST, [DOT_LAND + T_HILLS] = PAL_HILL, [DOT_LAND + T_MOUNTAIN] = PAL_ROCK, [DOT_TEAM] = PAL_TEAM0, PAL_TEAM1, PAL_TEAM2, PAL_TEAM3,
@@ -538,6 +577,7 @@ static void show_world(Camera cam)
     rdpq_tex_upload_tlut(world.colors, 0, 16);
     rdpq_tex_blit(&picture, WORLD_LEFT, WORLD_TOP, NULL);
     rdpq_mode_tlut(TLUT_NONE);
+    if (world.shows > 1) return;                // a chart
     int x, y, half = cam.close ? 10 : 20, high = cam.close ? 7 : 14;
     world_map_place(cam.x, cam.y, &x, &y);
     int x0 = WORLD_LEFT + x - half, x1 = x0 + 2 * half, y0 = WORLD_TOP + y - high, y1 = y0 + 2 * high;
@@ -550,7 +590,6 @@ static void show_world(Camera cam)
     rdpq_fill_rectangle(x0, y1 - 1, x1, y1);
     rdpq_fill_rectangle(x0, y0, x0 + 1, y1);
     rdpq_fill_rectangle(x1 - 1, y0, x1, y1);
-    world.shown = false;
 }
 
 static void draw_book(const Menu *m, const Game *g)

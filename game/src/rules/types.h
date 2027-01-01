@@ -209,6 +209,24 @@ typedef enum { CAUSE_NONE, CAUSE_BORDER, CAUSE_ROOM, CAUSE_GRUDGE, CAUSE_WEAK, C
 
 typedef enum { WIN_NONE, WIN_DOMINION, WIN_CONQUEST, WIN_EXHIBITION, WIN_SCORE, WIN_SPACE, WIN_LEAGUE } WinKind;
 
+// How a player did at one moment, and what happened between two of them; see history.h. Both are saved.
+#define HISTORY_EVERY 10            // turns
+#define HISTORY_MOMENTS 20          // up to the last turn
+#define HISTORY_NOTES 160
+typedef struct { uint16_t people, science, strength; uint8_t land, cities, soldiers, techs; } Moment;      // land: in half percents
+typedef enum {
+    NOTE_NONE,
+    NOTE_WAR,                       // what = a WarCause
+    NOTE_PEACE,
+    NOTE_CITY,                      // taken: what = the city
+    NOTE_FOUNDED,                   // what = the city
+    NOTE_BEATEN, NOTE_SEIZED,       // what = how many units of the other's in this war
+    NOTE_GONE
+} NoteKind;
+typedef struct { uint8_t turn, kind, pair, what; } Note;    // pair: who did it, and to whom
+#define NOTE_WHO(n) ((n)->pair >> 4)
+#define NOTE_OTHER(n) ((n)->pair & 15)
+
 typedef struct {
     uint32_t seed, rng;
     uint16_t turn, claims, land;        // land: tiles anyone could build on
@@ -222,6 +240,8 @@ typedef struct {
     Tile tiles[MAP_MAX][MAP_MAX];       // [y][x], as far as map_size
     City cities[MAX_CITIES];
     Unit units[MAX_UNITS];
+    Moment moments[HISTORY_MOMENTS][MAX_PLAYERS];
+    Note notes[HISTORY_NOTES];          // in order; the first without a kind ends them
     // Not saved.
     uint8_t now;                        // the person at the controller; the screens show what they know
     // What the last turn did, in order.

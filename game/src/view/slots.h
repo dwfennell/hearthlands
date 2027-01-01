@@ -23,7 +23,7 @@ typedef struct { uint16_t turn; uint8_t used, ended, world, difficulty, rivals, 
 typedef struct {
     uint32_t magic, version, order, bytes, sum;     // order: higher is newer, over all slots
     SlotInfo info;
-    uint16_t slot;
+    uint8_t later, slot;                            // later: parts that games did not have at first. Together one number once, so this was 0
 } SlotHeader;
 
 typedef struct {

@@ -67,6 +67,7 @@ SummerCart64.
   Scholarly cities learn faster, and so on. The first trait also decides how they play as rivals.
   Each also has one unit and one building of its own, like the Wolf Riders of the Ashfolk, who go
   further than other horsemen, or the Star Tower of the Lampwrights, a library that teaches more.
+- **A history of your game**: a chart of land, people, science and soldiers, and of your wars. When the game is over it shows everyone.
 - **Three save slots**, saved after every turn. Z on the title screen deletes a saved game.
 
 There are five ways to win:

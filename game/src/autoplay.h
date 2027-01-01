@@ -40,7 +40,7 @@
 #define AUTO_SIZE 0
 #endif
 
-typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_LATE_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_TIES, SIGHT_CROWD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME, SIGHT_RAIL, SIGHT_SQUAD, SIGHT_AIR, SIGHT_FLEET, SIGHT_SHIP, SIGHT_LAUNCH, SIGHT_LEAGUE, SIGHT_STANDINGS } Sight;
+typedef enum { SIGHT_NONE, SIGHT_VILLAGE, SIGHT_CAMP, SIGHT_RAIDER, SIGHT_GOOD, SIGHT_LATE_GOOD, SIGHT_ROAD, SIGHT_POST, SIGHT_TIES, SIGHT_CROWD, SIGHT_FORT, SIGHT_LAWS, SIGHT_GALLEON, SIGHT_IRONCLAD, SIGHT_WONDER, SIGHT_GREAT, SIGHT_CARAVAN, SIGHT_HOME, SIGHT_RAIL, SIGHT_SQUAD, SIGHT_AIR, SIGHT_FLEET, SIGHT_SHIP, SIGHT_LAUNCH, SIGHT_LEAGUE, SIGHT_STANDINGS, SIGHT_ENDING } Sight;
 
 typedef struct {
     float at;               // seconds since power-on, or with SIGHTS since the last step
@@ -103,7 +103,7 @@ static const AutoStep AUTO_STEPS[] = {
 #define TALKS
 #endif
 // Through every page of the menu, from the first.
-#define PAGES RIGHT, {0.6f, "world", .shot = true}, {0.4f, "still"}, RIGHT, {0.6f, "city-list", .shot = true}, {0.4f, "still"}, RIGHT, {0.6f, "rival-list", .shot = true}, {0.4f, "still"}, TALKS \
+#define PAGES RIGHT, {0.6f, "world", .shot = true}, {0.4f, "over", .z = true}, {0.6f, "history", .shot = true}, {0.4f, "still"}, DOWN, {0.6f, "history-people", .shot = true}, {0.4f, "back", .z = true}, {0.4f, "still"}, RIGHT, {0.6f, "city-list", .shot = true}, {0.4f, "still"}, RIGHT, {0.6f, "rival-list", .shot = true}, {0.4f, "still"}, TALKS \
     RIGHT, {0.6f, "wonder-list", .shot = true}, {0.4f, "still"}, RIGHT, {0.6f, "rule", .shot = true}, {0.4f, "still"}, RIGHT, {0.6f, "help", .shot = true}, {0.4f, "still"}, \
     DOWN, {0.6f, "help-winning", .shot = true}, {0.4f, "still"}, DOWN, DOWN, DOWN, {0.6f, "help-land", .shot = true}, {0.4f, "still"}, \
     DOWN, DOWN, DOWN, DOWN, DOWN, {0.6f, "help-buttons", .shot = true}
@@ -125,7 +125,9 @@ static const AutoStep AUTO_STEPS[] = {
     {0.4f, "launch", .find = SIGHT_LAUNCH}, {1, "ship-away", .shot = true},
     {0.4f, "league", .find = SIGHT_LEAGUE}, {1, "league-news", .shot = true}, {0.5f, "orders", .a = true}, {0.6f, "league-trade", .shot = true}, {0.5f, "back", .b = true}, {0.4f, "back", .b = true},
     {0.5f, "menu", .l = true}, {0.4f, "still"}, RIGHT, {0.4f, "still"}, RIGHT, {0.4f, "still"}, RIGHT, {0.6f, "league-rivals", .shot = true},
-    {0.4f, "still"}, RIGHT, {0.4f, "still"}, RIGHT, {0.4f, "government", .a = true}, DOWN, DOWN, DOWN, DOWN, {0.6f, "government-democracy", .shot = true}, {0.5f, "done"},
+    {0.4f, "still"}, RIGHT, {0.4f, "still"}, RIGHT, {0.4f, "government", .a = true}, DOWN, DOWN, DOWN, DOWN, {0.6f, "government-democracy", .shot = true},
+    {0.5f, "back", .b = true}, {0.4f, "back", .b = true}, {0.4f, "back", .b = true},
+    {0.5f, "ending", .find = SIGHT_ENDING}, {0.8f, "ending", .shot = true}, {0.5f, "over", .z = true}, {0.4f, "still"}, DOWN, {0.6f, "history-science", .shot = true}, {0.4f, "still"}, DOWN, {0.6f, "history-soldiers", .shot = true}, {0.5f, "done"},
 #else
     REST(1, SIGHT_VILLAGE, "early"), LOOK(SIGHT_VILLAGE, "village"), PLAY,
     REST(5, SIGHT_CAMP, "camps"), LOOK(SIGHT_CAMP, "camp"), PLAY,
@@ -444,6 +446,13 @@ static void autoplay_look(Game *g, Player *p)
     }
     if (auto_find == SIGHT_STANDINGS) {
         p->screen = SCREEN_STANDINGS;
+        auto_find = 0;
+        return;
+    }
+    if (auto_find == SIGHT_ENDING) {
+        g->win_kind = WIN_SCORE, g->winner = 0;
+        p->ended = true;
+        p->screen = SCREEN_ENDING;
         auto_find = 0;
         return;
     }

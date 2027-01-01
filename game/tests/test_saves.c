@@ -7,6 +7,7 @@
 #include "../src/rules/players.h"
 #include "../src/view/pack.h"
 #include "old_save.h"
+#include "first_parts.h"
 #include "../src/view/slots.h"
 #include "../src/view/settings.h"
 
@@ -226,7 +227,8 @@ static void put_in_block(const Game *game, int block, int order)
     empty();
     CHECK(slots_write(&slots, 0, game));
     SlotHeader h = {0};
-    for (int i = 0; i < SLOT_AREAS; i++) if (slots.copies[i].order) { h = slots.copies[i]; memcpy(payload, memory + i * SLOT_BLOCK + sizeof h, h.bytes); }
+    for (int i = 0; i < SLOT_AREAS; i++) if (slots.copies[i].order) h = slots.copies[i];
+    h.later = 0, h.bytes = pack_first_parts((Game *)game, payload, sizeof payload);
     CHECK_MSG(h.bytes > 0 && h.bytes <= 5456 - sizeof h, "%u bytes", (unsigned)h.bytes);
     h.version = 1, h.order = order, h.slot = 0, h.sum = 0;
     uint32_t sum = 2166136261u;

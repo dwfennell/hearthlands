@@ -9,14 +9,15 @@
 #include "save_format.h"
 
 #define SLOT_MAGIC 0x48534C54
-#define PARTS 5
+#define PARTS 7
+#define FIRST_PARTS 5               // those that every save has; the rest came later, and may be missing
 #define ROOM (SLOT_BLOCK - sizeof(SlotHeader))
 
 _Static_assert(SLOT_AREAS * SLOT_BLOCK <= SAVE_SPACE, "the slots do not fit in the save memory");
 _Static_assert(sizeof(SlotHeader) == 32 && sizeof(SlotHeader) % 16 == 0, "copies must start on even addresses");
 _Static_assert(sizeof(Player_State) == 64, "games saved on cartridges could not be opened any more");
 _Static_assert(sizeof(Player_State) <= PACK_RECORD && sizeof(City) <= PACK_RECORD && sizeof(Tile) <= PACK_RECORD
-               && sizeof(Unit) <= PACK_RECORD && offsetof(Game, players) <= PACK_RECORD, "a record is too big to pack");
+               && sizeof(Unit) <= PACK_RECORD && offsetof(Game, players) <= PACK_RECORD && sizeof ((Game *)0)->moments[0] <= PACK_RECORD, "a record is too big to pack");
 
 // Each slot once had two copies in blocks of its own, too small for large worlds.
 #define OLD_VERSION 1
@@ -50,6 +51,8 @@ static void game_parts(Game *g, int across, int cities, int units, PackPart part
     parts[2] = (PackPart){g->tiles, sizeof(Tile), across * across, across, MAP_MAX - across};
     parts[3] = (PackPart){g->cities, sizeof(City), cities, 0};
     parts[4] = (PackPart){g->units, sizeof(Unit), units, 0};
+    parts[5] = (PackPart){g->moments, sizeof g->moments[0], HISTORY_MOMENTS, 0};
+    parts[6] = (PackPart){g->notes, sizeof(Note), HISTORY_NOTES, 0};
 }
 
 // Games saved before there was wheat, horses and iron, or before coal and oil, have none, so they get some.
@@ -84,7 +87,7 @@ static bool load(const Slots *s, uint32_t at, uint32_t version, SlotHeader *h)  
 static bool load_copy(Slots *s, int copy)
 {
     SlotHeader h;
-    if (!load(s, copy_at(copy), SLOT_VERSION, &h) || h.slot >= SLOTS) return false;
+    if (!load(s, copy_at(copy), SLOT_VERSION, &h) || h.slot >= SLOTS || h.later > PARTS - FIRST_PARTS) return false;
     s->copies[copy] = h;
     return true;
 }
@@ -153,7 +156,7 @@ static void move_old_games(Slots *s)
             if (free) to = a;
         }
         if (to < 0 || old_block(s, slot, &h) < 0) return;
-        h.slot = slot;
+        h.slot = slot, h.later = 0;
         if (!store(s, to, h)) return;
     }
     // What is left of them must not come back once a game is deleted.
@@ -184,7 +187,7 @@ bool slots_write(Slots *s, int slot, const Game *g)
     game_parts((Game *)g, map_across(g), g->city_count, g->unit_count, parts);     // packing leaves the game as it is
     size_t bytes = pack(parts, PARTS, packed, sizeof packed);
     if (!bytes) return false;
-    SlotHeader h = {.magic = SLOT_MAGIC, .order = 1, .bytes = bytes, .slot = slot};
+    SlotHeader h = {.magic = SLOT_MAGIC, .order = 1, .bytes = bytes, .later = PARTS - FIRST_PARTS, .slot = slot};
     h.info = (SlotInfo){.turn = g->turn, .used = true, .ended = g->win_kind != WIN_NONE, .world = g->world,
                         .difficulty = g->difficulty, .rivals = g->player_count - 1, .people = g->players[0].people, .size = g->size};
     for (int i = 0; i < SLOT_AREAS; i++) if (s->copies[i].order >= h.order) h.order = s->copies[i].order + 1;
@@ -201,7 +204,7 @@ bool slots_read(Slots *s, int slot, Game *g)
         int across = s->copies[copy].info.size ? s->copies[copy].info.size : MAP_SIZE;
         if (across > MAP_MAX) continue;
         game_parts(g, across, MAX_CITIES, MAX_UNITS, parts);
-        if (!unpack(parts, PARTS, packed, s->copies[copy].bytes)) continue;
+        if (!unpack(parts, FIRST_PARTS + s->copies[copy].later, packed, s->copies[copy].bytes)) continue;
         map_use(g);
         add_goods(g);
         move_exhibition(g);

@@ -3,6 +3,7 @@
 #ifndef REPORT_H
 #define REPORT_H
 #include "rules/city.h"
+#include "rules/history.h"
 #include "rules/players.h"
 #include "rules/ties.h"
 #include "rules/units.h"
@@ -45,6 +46,28 @@ static void report_city(const Game *g, int city)
     for (int b = 0; b < BUILDING_TYPES; b++) if (city_has(c, b)) tell_line("      has %s\n", building_info(g, c->owner, b)->name);
 }
 
+static void report_history(const Game *g)
+{
+    static const char *KINDS[] = {[NOTE_WAR] = "declares war on", [NOTE_PEACE] = "makes peace with", [NOTE_CITY] = "takes a city from", [NOTE_BEATEN] = "beats units of",
+                                  [NOTE_SEIZED] = "captures workers of"};
+    for (int i = 0; i < HISTORY_MOMENTS; i++) {
+        if (!history_has(g, i)) continue;
+        tell_line("turn %d\n", (i + 1) * HISTORY_EVERY);
+        for (int p = 0; p < g->player_count; p++) {
+            const Moment *m = &g->moments[i][p];
+            tell_line("   %-12s land %2d%%, %2d cities, %3d people, science %3d, knows %2d, %2d soldiers, strength %d\n", people_name(g, p), m->land / 2, m->cities, m->people, m->science,
+                      m->techs, m->soldiers, m->strength);
+        }
+    }
+    for (int i = 0; i < HISTORY_NOTES && g->notes[i].kind != NOTE_NONE; i++) {
+        const Note *n = &g->notes[i];
+        const char *who = NOTE_WHO(n) == WILD ? "Raiders" : people_name(g, NOTE_WHO(n)), *other = NOTE_OTHER(n) == WILD ? "Raiders" : people_name(g, NOTE_OTHER(n));
+        if (n->kind == NOTE_FOUNDED) tell_line("turn %d: %s found %s\n", n->turn, who, city_name(g, n->what));
+        else if (n->kind == NOTE_GONE) tell_line("turn %d: %s are no more\n", n->turn, who);
+        else tell_line("turn %d: %s %s %s (%d)\n", n->turn, who, KINDS[n->kind], other, n->what);
+    }
+}
+
 static void report(void)
 {
     for (int s = 0; s < SLOTS; s++) {
@@ -64,6 +87,7 @@ static void report(void)
             }
             for (int t = 0; t < TECHS; t++) if (tech_known(g, p, t)) tell_line("   knows %s\n", TECHNOLOGIES[t].name);
         }
+        report_history(g);
         for (int w = 0; w < WONDERS; w++) if (wonder_city(g, w) >= 0) tell_line("wonder %s in %s\n", WONDERS_OF_THE_WORLD[w].name, city_name(g, wonder_city(g, w)));
     }
     tell_line("END\n");

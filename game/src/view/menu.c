@@ -28,7 +28,7 @@
 
 void menu_clear(Menu *m, const char *title)
 {
-    m->count = m->column = 0;
+    m->count = m->column = m->chart = 0;
     m->info[0][0] = m->info[1][0] = m->about[0][0] = m->about[1][0] = m->about[2][0] = m->about[3][0] = m->note[0] = m->foot[0] = 0;
     SAY(m->title, "%s", title);
 }
@@ -401,7 +401,7 @@ void menu_world(Menu *m, const Game *g)
     }
     menu_move(m, 0);
     if (!say_no_office(m, g)) SAY(m->note, "You have seen %d%% of the world.", world_map_seen(g));
-    SAY(m->foot, "C:look  A:go there  B:close");
+    SAY(m->foot, "C:look  A:go there  Z:history  B:close");
 }
 
 // --- Other players ---
@@ -624,5 +624,5 @@ void menu_ending(Menu *m, const Game *g)
                  g->players[pick].land * 100 / (g->land ? g->land : 1));
     }
     m->at = -1;
-    SAY(m->foot, "A:keep playing  START:title");
+    SAY(m->foot, "A:keep playing  Z:history  START:title");
 }

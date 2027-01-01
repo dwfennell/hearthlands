@@ -26,6 +26,7 @@
 #include "../rules/space.h"
 #include "../rules/ties.h"
 #include "rival_card.h"
+#include "history_page.h"
 #include "../rules/units.h"
 
 #include "say.h"
@@ -86,6 +87,7 @@ const char *book_tab(int tab) { return BOOK[tab].name; }
 
 static int book_place(int screen)       // or -1 for the other screens
 {
+    if (screen == SCREEN_HISTORY) screen = SCREEN_WORLD;
     for (int i = 0; i < BOOK_TABS; i++) if (BOOK[i].screen == screen) return i;
     return -1;
 }
@@ -93,6 +95,7 @@ static int book_place(int screen)       // or -1 for the other screens
 static void open_screen(Player *p, Screen screen)
 {
     p->from_book = p->screen == SCREEN_GAME && screen == SCREEN_RESEARCH;
+    p->from_end = p->screen == SCREEN_ENDING && screen == SCREEN_HISTORY;
     p->screen = screen;
     p->menu.at = p->menu.top = 0;
 }
@@ -628,6 +631,7 @@ static void update_menu(Player *p, Game *g)
     case SCREEN_RESEARCH: menu_research(m, g, p->learned); break;
     case SCREEN_GAME: menu_game(m, g); break;
     case SCREEN_WORLD: menu_world(m, g); break;
+    case SCREEN_HISTORY: menu_history(m, g, p->show); break;
     case SCREEN_RIVALS: menu_rivals(m, g); break;
     case SCREEN_TALK: menu_talk(m, g, p->talk); break;
     case SCREEN_CITIES: menu_cities(m, g); break;
@@ -780,7 +784,7 @@ static void choose(Player *p, Game *g)
         p->screen = SCREEN_MAP;
         break;
     case SCREEN_ENDING: case SCREEN_STANDINGS: p->screen = SCREEN_MAP; break;
-    case SCREEN_HELP: case SCREEN_WONDERS: case SCREEN_MAP: break;
+    case SCREEN_HELP: case SCREEN_WONDERS: case SCREEN_HISTORY: case SCREEN_MAP: break;
     case SCREEN_DISBAND:
         unit_remove(g, p->selected);
         after_order(p, g);
@@ -798,6 +802,7 @@ static void back(Player *p, Game *g)
     p->offer = -1;
     if (p->screen == SCREEN_RESEARCH) p->learned[0] = 0;        // it may still wait behind a letter
     if (p->screen == SCREEN_RESEARCH && p->from_book) open_screen(p, SCREEN_GAME);
+    else if (p->from_end && p->screen == SCREEN_HISTORY) open_screen(p, SCREEN_ENDING);
     else if (p->screen == SCREEN_TALK) {                // back to the same line of the list
         open_screen(p, SCREEN_RIVALS);
         menu_rivals(&p->menu, g);
@@ -920,6 +925,9 @@ static bool update_screen(Player *p, Game *g, Input in, float dt)
         else p->built = true, p->menu.at = p->menu.top = 0;
         in.a = in.b = false;
     }
+    if (in.z && (p->screen == SCREEN_WORLD || p->screen == SCREEN_ENDING)) open_screen(p, SCREEN_HISTORY);
+    else if (in.z && p->screen == SCREEN_HISTORY) open_screen(p, SCREEN_WORLD);
+    if (p->screen == SCREEN_HISTORY) p->show = (p->show + step.y + SHOWS) % SHOWS;
     update_menu(p, g);
     if (tree && (step.x || step.y)) p->menu.at = tree_move(p->menu.at, step);
     else if (step.y && p->menu.at >= 0) menu_move(&p->menu, step.y);

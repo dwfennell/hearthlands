@@ -40,7 +40,7 @@ Learn {LAUNCH_TECH} and build a Launch Site. Then any of your cities can make th
 Learn {LEAGUE_TECH}, and have open trade offices in half of all foreign cities, but at least {LEAGUE_LEAST}. Lead for {LEAGUE_TURNS} turns in all, and you win. War shuts offices until there is peace. If that costs you the lead, you lose a turn of it every {LEAGUE_FADES}. After {LEAGUE_NEAR} turns others go to war for that. See *Caravans*.
 
 ## Score
-If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each person, 1 for each tile of land and {TECH_SCORE} for each technology.
+If nobody has won by turn {LAST_TURN}, the best score wins: 2 points a person, 1 a tile, {TECH_SCORE} a technology. Z then shows the history.
 
 # The controller
 
@@ -93,7 +93,7 @@ Choose **New game**. Left and right change a line, and START begins.
 
 ## The menu
 
-Press L to open it. Left and right turn its pages. **Realm** has what you learn, where trade goes, how you rule, and *Save and leave*. **World** is a map of all you have seen. **Cities**, **Rivals**, **Wonders** and **Rule** each have a page, and **Help** has the best of this book.
+Press L to open it. Left and right turn its pages. **Realm** has your research, trade, rule and *Save and leave*. **World** is a map of what you have seen. Z there shows your **history** as a chart, with a bar for each war, and only the land of rivals until the end.
 
 ![Help on every part of the game](help.png)
 

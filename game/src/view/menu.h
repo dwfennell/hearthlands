@@ -19,6 +19,7 @@ typedef struct {
     uint8_t team;                   // whose color the panel has
     uint8_t tab;                    // 1 + its place in the book that L opens, or 0 for a panel of its own
     uint8_t column;                 // letters before the second part of a line, which comes after a tab
+    uint8_t chart;                  // 1 + the Show that the history draws, or 0 for any other page
     Trip trips[MENU_TRIPS];         // for a caravan's
     uint8_t trip_count;
 } Menu;

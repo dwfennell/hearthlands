@@ -7,6 +7,7 @@
 #include "city.h"
 #include "combat.h"
 #include "great.h"
+#include "history.h"
 #include "map.h"
 #include "players.h"
 #include "roads.h"
@@ -280,6 +281,7 @@ bool turn_step(Game *g, TurnWork *w)
         players_check_win(g);
         new_round(g);
         g->turn++;
+        history_take(g);
         w->phase++;
         return false;
     case TURN_DONE: break;
