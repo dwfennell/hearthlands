@@ -179,6 +179,20 @@ static int my_unit_at(const Game *g, Point at)
     return soldier >= 0 ? soldier : other;
 }
 
+// The city's list of what it could make, at what it makes now.
+static void show_makes(Player *p, const Game *g)
+{
+    int city = p->city;
+    p->built = false;
+    p->menu.at = p->menu.top = 0;
+    menu_city(&p->menu, g, city);
+    int row = 0;
+    while (row < p->menu.count - 1 && !p->menu.lines[row].on) row++;                // the first that can be made
+    int item = g->cities[city].item == ITEM_NONE ? ai_pick_item(g, city, false) : g->cities[city].item;             // or what it would choose by itself
+    for (int i = 0; i < p->menu.count; i++) if (p->menu.lines[i].value == item && p->menu.lines[i].on) row = i;
+    menu_move(&p->menu, row);
+}
+
 static void open_city(Player *p, const Game *g, int city)
 {
     p->city = city;
@@ -188,12 +202,7 @@ static void open_city(Player *p, const Game *g, int city)
     focus_set(&p->focus, g->cities[city].center);       // at once: sliding there under a new screen only flickers
     p->aside = 1;
     open_screen(p, SCREEN_CITY);
-    menu_city(&p->menu, g, city);
-    int row = 0;
-    while (row < p->menu.count - 1 && !p->menu.lines[row].on) row++;                // the first that can be made
-    int item = g->cities[city].item == ITEM_NONE ? ai_pick_item(g, city, false) : g->cities[city].item;             // or what it would choose by itself
-    for (int i = 0; i < p->menu.count; i++) if (p->menu.lines[i].value == item && p->menu.lines[i].on) row = i;
-    menu_move(&p->menu, row);
+    show_makes(p, g);
 }
 
 // Whether A picks this one up before it opens the city. Someone on the way too: they may be needed here.
@@ -615,7 +624,7 @@ static void update_menu(Player *p, Game *g)
     m->tab = book_place(p->screen) + 1;
     switch ((Screen)p->screen) {
     case SCREEN_ORDERS: menu_orders(m, g, p->selected); break;
-    case SCREEN_CITY: menu_city(m, g, p->city); break;
+    case SCREEN_CITY: if (p->built) menu_built(m, g, p->city); else menu_city(m, g, p->city); break;
     case SCREEN_RESEARCH: menu_research(m, g, p->learned); break;
     case SCREEN_GAME: menu_game(m, g); break;
     case SCREEN_WORLD: menu_world(m, g); break;
@@ -904,8 +913,13 @@ static bool update_screen(Player *p, Game *g, Input in, float dt)
     // Sideways turns to the next tab, or does nothing in a list; diagonals still count as up or down.
     bool tree = p->screen == SCREEN_RESEARCH;
     int tab = book_place(p->screen);
-    Point step = stepper_update(&p->stepper, (Point){tree || (tab >= 0 && !in.dir.y) ? in.dir.x : 0, in.dir.y}, dt);
+    Point step = stepper_update(&p->stepper, (Point){tree || ((tab >= 0 || p->screen == SCREEN_CITY) && !in.dir.y) ? in.dir.x : 0, in.dir.y}, dt);
     if (tab >= 0 && step.x) open_screen(p, BOOK[(tab + step.x + BOOK_TABS) % BOOK_TABS].screen);
+    if (p->screen == SCREEN_CITY && (step.x || (p->built && (in.b || in.a)))) {        // its other page; A and B also lead back
+        if (p->built) show_makes(p, g);
+        else p->built = true, p->menu.at = p->menu.top = 0;
+        in.a = in.b = false;
+    }
     update_menu(p, g);
     if (tree && (step.x || step.y)) p->menu.at = tree_move(p->menu.at, step);
     else if (step.y && p->menu.at >= 0) menu_move(&p->menu, step.y);
@@ -1250,6 +1264,44 @@ static bool can_land_someone(const Game *g, int boat)
     return false;
 }
 
+// Somebody to capture at the end of the way, or -1. Scouts take nobody.
+static int capture_at(const Player *p, const Game *g, Aim aim)
+{
+    if (p->selected < 0 || aim.kind != AIM_GO || !(g->tiles[aim.at.y][aim.at.x].visible >> g->now & 1)) return -1;
+    int type = g->units[p->selected].type, other = unit_civilian_at(g, aim.at);
+    return other >= 0 && !unit_is_civilian(type) && type != U_SCOUT && !unit_is_boat(type) && !unit_is_plane(type) && at_war(g, g->now, g->units[other].owner) ? other : -1;
+}
+
+// "{ 5 } 3 ` 1 | 10": hud.c draws the signs. Moves are those it has left, but what it has each turn for someone else's.
+static void unit_worth(const Game *g, const Unit *u, char *out, int size)
+{
+    const UnitInfo *t = unit_of(g, u);
+    if (unit_is_plane(u->type)) say_words(out, size, "{ %d } %d \\ %d | %d", t->attack, t->defense, t->range, HEALTH - u->damage);
+    else say_words(out, size, "{ %d } %d ` %d | %d", t->attack, t->defense, u->owner == g->now ? u->moves : t->moves, HEALTH - u->damage);
+}
+
+// Someone else's unit, with all that can be seen of it. What does not fit is left out, the least needed first.
+static void their_unit(const Game *g, int unit, char *out, int size)
+{
+    const Unit *u = &g->units[unit];
+    const UnitInfo *t = unit_of(g, u);
+    const Tile *here = &g->tiles[u->at.y][u->at.x];
+    Rank rank = unit_rank(u);
+    char name[MENU_WIDTH], where[24] = "", worth[24], full[96];
+    SAY(name, "%s%s %s%s", player_name(g, u->owner), u->owner == WILD ? ":" : "", t->name, squad_word(u));
+    if (unit_is_civilian(u->type)) {
+        say_words(out, size, at_war(g, g->now, u->owner) ? "%s: can be captured" : "%s  ` %d", name, t->moves);
+        return;
+    }
+    if (here->density) SAY(where, " in %s", city_name(g, here->city));
+    unit_worth(g, u, worth, sizeof worth);
+    for (int less = 0; less < 3; less++) {
+        snprintf(full, sizeof full, "%s%s  %s%s%s", name, less < 2 ? where : "", worth, rank && !less ? "  " : "", rank && !less ? rank_name(rank) : "");
+        if (strlen(full) <= MENU_WIDTH) break;
+    }
+    say_words(out, size, "%s", full);
+}
+
 const char *player_hint(const Player *p, const Game *g)
 {
     static char hint[MENU_WIDTH + 2];
@@ -1266,7 +1318,7 @@ const char *player_hint(const Player *p, const Game *g)
     }
     switch ((AimKind)player_aim(p, g).kind) {
     case AIM_NONE: break;
-    case AIM_GO: return "A:move  B:cancel";
+    case AIM_GO: return capture_at(p, g, player_aim(p, g)) >= 0 ? "A:capture  B:cancel" : "A:move  B:cancel";
     case AIM_BOARD: return "A:go aboard  B:cancel";
     case AIM_LAND: return "A:land here  B:cancel";
     case AIM_ATTACK: return is_flying(p, g) ? "A:strike  B:cancel" : unit_of(g, &g->units[p->selected])->range > 1 ? "A:shoot  B:cancel" : "A:attack  B:cancel";
@@ -1324,34 +1376,44 @@ void player_info(const Player *p, const Game *g, char *out, int size)
         else say_words(out, size, "%s against %s: %d%% to win", t->name, name, odds);
         return;
     }
-    static const char *DOING[] = {"", "  holding", "  building", "  road", "  automatic", "  resting", "  on the way", "  road to a city", "  building", "  off to trade", "  to a wonder", "  building", "  railroad"};
+    int prize = capture_at(p, g, aim), foreign = aim.kind == AIM_PEACE && (g->tiles[aim.at.y][aim.at.x].visible >> g->now & 1) ? unit_at(g, aim.at) : -1;
+    if (prize >= 0) {
+        const Unit *u = &g->units[prize];
+        say_words(out, size, "Capture the %s%s", unit_of(g, u)->name, u->type == U_SETTLER ? ": they become workers" : ": they will be yours");
+        return;
+    }
+    if (foreign >= 0 && g->units[foreign].owner != g->now) { their_unit(g, foreign, out, size); return; }
+    static const char *DOING[] = {"", "  holding", "  building", "  road", "  automatic", "  resting", "  on the way", "  road to city", "  building", "  off to trade", "  to a wonder", "  building", "  railroad"};
     Point at = p->focus.cursor;
     const Tile *t = &g->tiles[at.y][at.x];
     int unit = p->selected >= 0 ? p->selected : my_unit_at(g, at);
     if (unit < 0 && (t->visible >> g->now & 1)) unit = unit_at(g, at);
     bool intruder = unit >= 0 && t->density && g->units[unit].owner != g->cities[t->city].owner;
-    if (unit >= 0 && (p->selected >= 0 || !t->density || intruder)) {
+    if (unit >= 0 && g->units[unit].owner != g->now) their_unit(g, unit, out, size);
+    else if (unit >= 0 && (p->selected >= 0 || !t->density || intruder)) {
         const Unit *u = &g->units[unit];
         Rank rank = unit_rank(u);
-        if (u->owner != g->now) say_words(out, size, "%s: %s%s  Health %d%s%s", player_name(g, u->owner), unit_of(g, u)->name, squad_word(u), HEALTH - u->damage, rank ? "  " : "", rank ? rank_name(rank) : "");
-        else if (u->type == U_WORKER && p->selected >= 0) {
+        char worth[24], aboard[16] = "";
+        unit_worth(g, u, worth, sizeof worth);
+        if (unit_cargo_count(g, unit)) SAY(aboard, "  %d aboard", unit_cargo_count(g, unit));
+        if (u->type == U_WORKER && p->selected >= 0) {
             char gives[MENU_WIDTH + 2];
             const Tile *here = &g->tiles[u->at.y][u->at.x];
             yield_words(gives, sizeof gives, improve_yield(g, u->owner, here, false));
             if (here->density && u->order == ORDER_FORTIFY) say_words(out, size, "%s  helping in town", unit_of(g, u)->name);
-            else if (here->density) say_words(out, size, "%s  Moves %d  Can't build on houses", unit_of(g, u)->name, u->moves);
-            else if (here->improved || here->fort) say_words(out, size, "%s  Moves %d", unit_of(g, u)->name, u->moves);
-            else say_words(out, size, "%s  Moves %d  A %s: +%s", unit_of(g, u)->name, u->moves, improve_name(here), gives);
+            else if (here->density) say_words(out, size, "%s  ` %d  Can't build on houses", unit_of(g, u)->name, u->moves);
+            else if (here->improved || here->fort) say_words(out, size, "%s  ` %d", unit_of(g, u)->name, u->moves);
+            else say_words(out, size, "%s  ` %d  A %s: +%s", unit_of(g, u)->name, u->moves, improve_name(here), gives);
         }
-        else if (unit_is_civilian(u->type)) say_words(out, size, "%s  Moves %d%s", unit_of(g, u)->name, u->moves, DOING[u->order]);
-        else if (unit_is_plane(u->type)) say_words(out, size, "%s  Health %d  %s%s", unit_of(g, u)->name, HEALTH - u->damage, u->moves ? "Ready to fly" : "Flew this turn", DOING[u->order]);
-        else if ((unit_capacity(u->type) || u->type == U_CARRIER) && u->order == ORDER_NONE) say_words(out, size, "%s  Health %d  Moves %d  %d aboard", unit_of(g, u)->name, HEALTH - u->damage, u->moves, unit_cargo_count(g, unit));
-        else if (unit_capacity(u->type) || u->type == U_CARRIER) say_words(out, size, "%s  Health %d  %d aboard%s", unit_of(g, u)->name, HEALTH - u->damage, unit_cargo_count(g, unit), DOING[u->order]);
-        else if (rank && u->order == ORDER_NONE) say_words(out, size, "%s%s  Health %d  Moves %d  %s", unit_of(g, u)->name, squad_word(u), HEALTH - u->damage, u->moves, rank_name(rank));
-        else say_words(out, size, "%s%s  Health %d  Moves %d%s", unit_of(g, u)->name, squad_word(u), HEALTH - u->damage, u->moves, DOING[u->order]);
+        else if (unit_is_civilian(u->type)) say_words(out, size, "%s  ` %d%s", unit_of(g, u)->name, u->moves, DOING[u->order]);
+        else if (unit_is_plane(u->type)) say_words(out, size, "%s  %s  %s%s", unit_of(g, u)->name, worth, u->moves ? "Ready to fly" : "Flew this turn", DOING[u->order]);
+        else if ((unit_capacity(u->type) || u->type == U_CARRIER) && u->order == ORDER_NONE) say_words(out, size, "%s %s%s", unit_of(g, u)->name, worth, aboard);
+        else if (unit_capacity(u->type) || u->type == U_CARRIER) say_words(out, size, "%s %s%s%s", unit_of(g, u)->name, worth, aboard, DOING[u->order]);
+        else if (rank && u->order == ORDER_NONE) say_words(out, size, "%s%s  %s  %s", unit_of(g, u)->name, squad_word(u), worth, rank_name(rank));
+        else say_words(out, size, "%s%s  %s%s", unit_of(g, u)->name, squad_word(u), worth, DOING[u->order]);
     } else if ((t->seen >> g->now & 1) && t->density) {
         const City *c = &g->cities[t->city];
-        if (c->owner != g->now) say_words(out, size, "%s  (%s)%s", city_name(g, t->city), player_name(g, c->owner), league_office(g, g->now, t->city) ? league_open(g, g->now, t->city) ? "  Your office" : "  Office shut" : "");
+        if (c->owner != g->now) say_words(out, size, "%s, %s city%s", city_name(g, t->city), player_name(g, c->owner), league_office(g, g->now, t->city) ? league_open(g, g->now, t->city) ? "  Your office" : "  Office shut" : "");
         else {
             int turns = c->item == ITEM_NONE || c->item == ITEM_WEALTH ? -1 : city_turns_to_make(g, t->city, c->item);
             int n = snprintf(out, size, "%s %d: %s", city_name(g, t->city), c->population, c->item == ITEM_NONE ? "making nothing" : item_name(g, c->owner, c->item));

@@ -19,27 +19,53 @@ int city_held(const Game *g, int city, int after)
     return -1;
 }
 
+// A full city: the first thing its people could do about it.
+static void more_room(const Game *g, int city, char *out, int size)
+{
+    static const uint8_t ROOMY[] = {B_TEMPLE, B_MONUMENT, B_WALLS};
+    const City *c = &g->cities[city];
+    int cities = 0, learn = NO_TECH;
+    if (city_limit(g, c) == LIMIT_WATER) {
+        int tech = building_info(g, c->owner, B_AQUEDUCT)->tech;
+        if (tech_known(g, c->owner, tech)) say_words(out, size, "Full: it needs an aqueduct");
+        else say_words(out, size, "Full: learn %s", TECHNOLOGIES[tech].name);
+        return;
+    }
+    for (int i = 0; i < 3; i++) {
+        const BuildingInfo *b = building_info(g, c->owner, ROOMY[i]);
+        if (city_has(c, ROOMY[i])) continue;
+        if (tech_known(g, c->owner, b->tech)) { say_words(out, size, "Full. More room: %s", b->name); return; }
+        if (learn == NO_TECH) learn = b->tech;
+    }
+    for (int i = 0; i < g->city_count; i++) cities += g->cities[i].owner == c->owner;
+    if (city_links_used(c) < LINKS_MAX && cities > c->links + 1) say_words(out, size, "Full. More room: join cities");
+    else if (learn != NO_TECH) say_words(out, size, "Full: learn %s", TECHNOLOGIES[learn].name);
+    else say_words(out, size, "Full: as big as it can be");
+}
+
 void city_card(const Game *g, int city, CityCard *out)
 {
     const City *c = &g->cities[city];
-    int town = city_crafts(g, city), turns = city_turns_to_grow(g, c), buy = city_buy_cost(g, city), need = city_store_size(g, c);
+    int turns = city_turns_to_grow(g, c), buy = city_buy_cost(g, city), need = city_store_size(g, c), cost = city_item_cost(g, city, c->item);
     Point spot = city_spot(c);
-    bool room = city_can_build_at(g, city, spot);
-    CityLimit limit = city_limit(g, c);
     *out = (CityCard){.food = c->food, .production = city_production(g, c), .trade = c->trade, .stuck = true};
     out->grown = c->food_store >= need ? 100 : c->food_store * 100 / need;
+    out->made = cost <= 0 ? 0 : c->build_store >= cost ? 100 : c->build_store * 100 / cost;
     SAY(out->name, "%s%s", player_capital(g, c->name / 16) == city ? "*" : "", city_name(g, city));
-    SAY(out->size, "Size %d", c->population);
-    SAY(out->people, "Size %d of %d: %d on the land, %d in town", c->population, city_content_limit(g, c), c->population - town, town);
+    SAY(out->size, "Size %d of %d", c->population, city_room(g, c));
     if (c->food < 0) SAY(out->growth, "Starving: it needs more food");
-    else if (limit == LIMIT_WATER) SAY(out->growth, "Full: it needs an aqueduct");
-    else if (limit == LIMIT_CONTENT) SAY(out->growth, "Unrest: a temple or more trade helps");
-    else if (!room) SAY(out->growth, "No room to build");
-    else if (turns < 0) SAY(out->growth, "Not growing: no food to spare");
+    else if (city_limit(g, c) != LIMIT_NONE) more_room(g, city, out->growth, sizeof out->growth);
+    else if (!city_can_build_at(g, city, spot)) SAY(out->growth, "No land left for houses");
+    else if (turns < 0) SAY(out->growth, "No food to spare");
     else {
         out->stuck = false;
-        SAY(out->growth, "Next: %s in %d turn%s. %s", g->tiles[spot.y][spot.x].density ? "taller houses" : "new houses", turns ? turns : 1, turns > 1 ? "s" : "",
-            c->tall ? "Building up" : "Spreading out");
+        SAY(out->growth, "Size %d in %d turn%s", c->population + 1, turns ? turns : 1, turns > 1 ? "s" : "");
+    }
+    if (c->item == ITEM_NONE) SAY(out->making, "Nothing yet");
+    else if (c->item == ITEM_WEALTH) SAY(out->making, "%s", item_name(g, c->owner, c->item));
+    else {
+        int left = city_turns_to_make(g, city, c->item);
+        SAY(out->making, "%s in %d turn%s", item_name(g, c->owner, c->item), left, left == 1 ? "" : "s");
     }
     const char *mode = c->automatic ? "on" : "off";
     if (city_held(g, city, -1) >= 0) {

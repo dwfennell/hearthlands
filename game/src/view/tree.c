@@ -8,6 +8,8 @@
 #include "../rules/rules.h"
 #include "../rules/units.h"
 #include "names.h"
+#include "city_card.h"
+#include "unit_card.h"
 
 _Static_assert(SQUAD_TECH == CASTLE_TECH && BORDER_TECH == CASTLE_TECH, "they share a line");
 #include "say.h"
@@ -104,9 +106,12 @@ void tree_describe(TreeText *out, const Game *g, int tech)
         if (u->tech != tech) continue;
         if (i == U_CARAVAN) SAY(out->lines[n++], "%s: Trades far away or helps a wonder", u->name);
         else if (i == U_CARRIER) SAY(out->lines[n++], "%s: %d planes fly from it", u->name, CARRIER_ROOM);
-        else if (unit_is_plane(i)) SAY(out->lines[n++], "%s: attack %d, flies %d tiles", u->name, u->attack, u->range);
         else if (unit_capacity(i)) SAY(out->lines[n++], "%s: carries %d over the sea", u->name, unit_capacity(i));
-        else SAY(out->lines[n++], "%s: attack %d defense %d%s", u->name, u->attack, u->defense, u->range > 1 ? " shoots" : u->moves > 2 && !unit_is_boat(i) ? " fast" : "");
+        else {
+            char stats[24];
+            unit_stats(g, g->now, i, stats, sizeof stats);
+            SAY(out->lines[n++], "%s:%*s%s", u->name, strlen(u->name) < 12 ? 12 - (int)strlen(u->name) : 1, "", stats);
+        }
     }
     for (int i = 0; i < BUILDING_TYPES && n < TREE_LINES - 1; i++)
         if (building_info(g, g->now, i)->tech == tech) SAY(out->lines[n++], "%s: %s", building_info(g, g->now, i)->name, building_info(g, g->now, i)->help);
@@ -129,6 +134,13 @@ void tree_describe(TreeText *out, const Game *g, int tech)
     if (n < TREE_LINES - 1 && tech_prize(g, tech).kind && tree_prize(prize, sizeof prize, g, tech)) SAY(out->lines[n++], "First to learn it: %s", prize);
     for (int i = 0; i < TECHS; i++)
         if (TECHNOLOGIES[i].needs[0] == tech || TECHNOLOGIES[i].needs[1] == tech) add_name(out->lines[n], sizeof out->lines[n], "Leads to ", TECHNOLOGIES[i].name);
+    int rows = 0;                                               // the tree shows it too, so it goes where there is no room
+    for (int i = 0; i <= n; i++)
+        for (const char *rest = out->lines[i]; *rest; rows++) {
+            int count = wrap_words(rest, TREE_WORDS - (rest == out->lines[i] ? 0 : 2));
+            rest += count + (rest[count] == ' ');
+        }
+    if (rows > TREE_ROOM) out->lines[n][0] = 0;
 }
 
 bool research_words(const Game *g, char *out, int size)

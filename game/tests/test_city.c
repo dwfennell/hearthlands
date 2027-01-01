@@ -49,9 +49,9 @@ static void build(int city, int x, int y, int density)
 
 static void grow(int city, int times)
 {
-    g.cities[city].trade = 1000;                // no limits on size here
-    g.cities[city].buildings = 1 << B_AQUEDUCT;
-    while (times--) { g.cities[city].food = 1000; g.cities[city].food_store = 0; city_take_turn(&g, city); }
+    g.cities[city].buildings = 1 << B_AQUEDUCT | 1 << B_TEMPLE | 1 << B_WALLS | 1 << B_MONUMENT;       // as much room as there can be
+    g.wonders[W_CATHEDRAL] = city + 1;
+    while (times--) { g.cities[city].food = 1000; g.cities[city].links = LINKS_MAX; g.cities[city].food_store = 0; city_take_turn(&g, city); }
 }
 
 static int count_worked(int city)

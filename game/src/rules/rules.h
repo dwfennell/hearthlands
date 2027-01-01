@@ -105,7 +105,7 @@
 
 // Limits on how big a city gets. A city at a limit waits; it does not shrink.
 #ifndef CONTENT_BASE
-#define CONTENT_BASE 12             // plus trade
+#define CONTENT_BASE 12
 #endif
 #define CONTENT_TEMPLE 6
 #ifndef TEMPLE_TRADE

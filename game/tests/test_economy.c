@@ -92,6 +92,12 @@ static void limits_pause_growth(void)
     CHECK(g.cities[c].population == people + 1);
     g.cities[c].population = DRY_POPULATION;
     CHECK(city_limit(&g, &g.cities[c]) == LIMIT_WATER);
+    // Room is what really stops it: trade brings none, and without an aqueduct nothing helps past DRY_POPULATION.
+    CHECK(city_room(&g, &g.cities[c]) == DRY_POPULATION && city_content_limit(&g, &g.cities[c]) == CONTENT_BASE + CONTENT_LANDMARK);
+    g.cities[c].trade = 50;
+    CHECK(city_content_limit(&g, &g.cities[c]) == CONTENT_BASE + CONTENT_LANDMARK);
+    g.cities[c].buildings |= 1 << B_AQUEDUCT;
+    CHECK(city_room(&g, &g.cities[c]) == CONTENT_BASE + CONTENT_LANDMARK);
 }
 
 static void trade_becomes_gold_and_science(void)
@@ -123,7 +129,7 @@ static void a_temple_comes_later_and_brings_trade(void)
     g.cities[c].buildings |= 1 << B_TEMPLE;
     city_assign_workers(&g);
     CHECK(g.cities[c].trade == before + TEMPLE_TRADE);
-    CHECK(city_content_limit(&g, &g.cities[c]) == room + CONTENT_TEMPLE + TEMPLE_TRADE);
+    CHECK(city_content_limit(&g, &g.cities[c]) == room + CONTENT_TEMPLE);
 }
 
 static void what_a_turn_brings_is_known_before_it(void)

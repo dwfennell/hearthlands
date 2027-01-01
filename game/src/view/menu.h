@@ -39,6 +39,7 @@ typedef enum { GAME_RESEARCH, GAME_FOCUS, GAME_GOVERNMENT, GAME_NEXT, GAME_WORK,
 
 void menu_orders(Menu *m, const Game *g, int unit);
 void menu_city(Menu *m, const Game *g, int city);
+void menu_built(Menu *m, const Game *g, int city);      // what stands there, and how many people each has room for
 void menu_research(Menu *m, const Game *g, const char *news);
 void menu_world(Menu *m, const Game *g);         // the words around the picture, see world_map.h
 void menu_rivals(Menu *m, const Game *g);

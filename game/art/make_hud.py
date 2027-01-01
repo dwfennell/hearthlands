@@ -92,7 +92,13 @@ glyph("*", "..#.. ..#.. ##### .###. .###. ##.## #...#")        # a star marks a 
 glyph("#", ".#.#. ##### .#.#. .#.#. ##### .#.#. .....")
 glyph("^", "..... ..#.. .###. ##### ..... ..... .....")
 glyph("_", "..... ..... ..... ..... ..... ..... #####")
-glyph("|", ".##.. .##.. .##.. .##.. .##.. .##.. .##..")
+# Pictures among the letters, 7 wide: what a unit is worth. The game draws them in colors of their own.
+glyph("{", "...#... ..###.. ..###.. ..###.. ####### ...#... ..###..")       # attack: a sword
+glyph("}", "####### ##...## ##...## ##...## ##...## .##.##. ..###..")       # defense: a shield
+glyph("|", ".##.##. ####### ####### ####### .#####. ..###.. ...#...")        # health: a heart
+glyph("`", ".###... .###... .###... .###... .#####. ####### #######")        # moves: a boot
+glyph("~", "..###.. .#...#. #..#..# #.###.# #..#..# .#...#. ..###..")        # shoots: a target
+glyph("\\", "...#... ...#... ..###.. ####### ####### ...#... ..###..")     # flies: a plane
 
 # The small letters, for what lies on the map: city names, news and the card about the land.
 # Each is as wide as it is drawn. Row 0 is the top of a capital, 5 the line, 6 and 7 hang below.

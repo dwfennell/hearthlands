@@ -32,3 +32,11 @@ void unit_card(const Game *g, int unit, UnitCard *out)
     if (better) SAY(out->rank, "%s +%d%%", rank_name(rank), better);
     else SAY(out->rank, "%s", rank_name(rank));
 }
+
+void unit_stats(const Game *g, int player, int type, char *out, int size)
+{
+    const UnitInfo *t = unit_info(g, player, type);
+    if (unit_is_plane(type)) say_words(out, size, "{ %d  } %d  \\ %d", t->attack, t->defense, t->range);
+    else if (t->range > 1) say_words(out, size, "{ %d  } %d  ` %d  ~ %d", t->attack, t->defense, t->moves, t->range);
+    else say_words(out, size, "{ %d  } %d  ` %d", t->attack, t->defense, t->moves);
+}

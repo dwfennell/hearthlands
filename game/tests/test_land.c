@@ -155,13 +155,16 @@ static void people_without_land_work_in_town(void)
     CHECK(g.cities[c].food == food - 3);
     CityCard card;
     city_card(&g, c, &card);
-    CHECK(strstr(card.people, "1 on the land, 3 in town"));
-    CHECK(strstr(card.people, "Size 4 of ") && !strcmp(card.size, "Size 4"));
+    static Menu built;
+    built.at = 1;
+    menu_built(&built, &g, c);
+    CHECK_MSG(strstr(built.note, "1 work the land, 3 work in town"), "%s", built.note);
+    CHECK(!strncmp(card.size, "Size 4 of ", 10) && atoi(card.size + 10) == city_room(&g, &g.cities[c]));
     g.cities[c].population = 99;
     for (int i = 0; i < MAX_CITIES; i++) {              // turn and gold are on the right of the same line
         g.city_count = i + 1, g.cities[i] = g.cities[c];
         city_card(&g, i, &card);
-        CHECK_MSG(strlen(card.name) + strlen(card.size) <= 21, "%s %s", card.name, card.size);
+        CHECK_MSG(strlen(card.name) + strlen(card.size) <= 27, "%s %s", card.name, card.size);
     }
 }
 
@@ -302,7 +305,7 @@ static void a_city_goes_on_the_way_last_picked(void)
     CHECK(!g.cities[c].tall);
 }
 
-static void sideways_does_nothing_to_a_city(void)
+static void sideways_turns_the_page_of_a_city(void)
 {
     int w = town();
     g.units[w].active = false;
@@ -311,7 +314,12 @@ static void sideways_does_nothing_to_a_city(void)
     CHECK(p.screen == SCREEN_CITY && !g.cities[0].tall);
     Point spot = city_spot(&g.cities[0]);
     int at = p.menu.at;
-    press((Input){.dir = {1, 0}});
+    for (int way = 0; way < 3; way++) {                         // back again with the stick, B or A, which makes nothing
+        press((Input){.dir = {1, 0}});
+        CHECK(p.screen == SCREEN_CITY && p.built && strstr(p.menu.lines[0].text, "Room in all"));
+        press(way == 0 ? (Input){.dir = {-1, 0}} : way == 1 ? (Input){.b = true} : (Input){.a = true});
+        CHECK(p.screen == SCREEN_CITY && !p.built && g.cities[0].item == ITEM_NONE);
+    }
     CHECK(!g.cities[0].tall && city_spot(&g.cities[0]).x == spot.x && city_spot(&g.cities[0]).y == spot.y && p.menu.at == at);
     press((Input){.dir = {1, 1}});                              // a sloppy push down is still just down
     CHECK(p.menu.at != at);
@@ -350,7 +358,7 @@ static void the_city_screen_says_what_comes_next(void)
         if (!city_can_build_at(&g, c, (Point){x, y})) continue;
         city_steer(&g, c, (Point){x, y});
         city_card(&g, c, &card);
-        CHECK(!card.stuck && strstr(card.growth, g.cities[c].tall ? "Building up" : "Spreading out") && strstr(card.growth, g.tiles[y][x].density ? "taller houses in" : "new houses in"));
+        CHECK(!card.stuck && strstr(card.growth, "Size 7 in "));
         if (g.tiles[y][x].density) up = true; else out = true;
     }
     CHECK(up && out);
@@ -368,17 +376,24 @@ static void the_city_screen_fits(void)
     while (g.turn < 150 && !g.win_kind) {
         game_end_turn(&g);
         for (int c = 0; c < g.city_count; c++) {
-            menu_city(&m, &g, c);
             city_card(&g, c, &card);
-            for (int i = 0; i < m.count; i++) {
-                CHECK_MSG(strlen(m.lines[i].text) <= CITY_LIST_WIDTH, "%s", m.lines[i].text);
+            for (int page = 0; page < 2; page++) for (int i = m.at = 0; i == 0 || i < m.count; i++) {
+                void (*show)(Menu *, const Game *, int) = page ? menu_built : menu_city;
                 m.at = i;
-                menu_city(&m, &g, c);
+                show(&m, &g, c);
+                CHECK_MSG(strlen(m.lines[i].text) <= CITY_LIST_WIDTH, "%s", m.lines[i].text);
                 int n = wrap_words(m.note, CITY_LIST_WIDTH);            // two lines at most
                 CHECK_MSG(strlen(m.note + n) <= CITY_LIST_WIDTH + 1, "%s", m.note);
             }
-            CHECK_MSG(strlen(card.people) <= CITY_LINE && strlen(card.growth) <= CITY_LINE && strlen(card.buttons) <= CITY_LINE, "%s|%s", card.people, card.buttons);
-            CHECK(card.grown >= 0 && card.grown <= 100);
+            CHECK_MSG(strlen(card.making) <= CITY_BAR_WORDS && strlen(card.growth) <= CITY_BAR_WORDS && strlen(card.buttons) <= CITY_LINE, "%s|%s|%s", card.making, card.growth, card.buttons);
+            CHECK(card.grown >= 0 && card.grown <= 100 && card.made >= 0 && card.made <= 100);
+            // The rooms on the page add up to what the city can hold.
+            int sum = 0;
+            m.at = 0;
+            menu_built(&m, &g, c);
+            CHECK(atoi(m.lines[0].text + 18) == city_room(&g, &g.cities[c]));
+            for (int i = 1; i < m.count; i++) if (m.lines[i].on && strlen(m.lines[i].text) == 21) sum += atoi(m.lines[i].text + 18);
+            CHECK_MSG(sum == city_content_limit(&g, &g.cities[c]), "%d of %d", sum, city_content_limit(&g, &g.cities[c]));
         }
     }
 }
@@ -647,7 +662,7 @@ static void a_workers_orders_begin_with_the_land(void)
         if (p.menu.lines[i].value == DO_SKIP) wait = i;
         CHECK(!strstr(p.menu.lines[i].text, "Road to"));
     }
-    CHECK(automatic == p.menu.count - 2 && automatic == wait + 1 && p.menu.lines[p.menu.at].value != DO_AUTO);
+    CHECK(automatic == p.menu.count - 2 && automatic == wait + 2 && p.menu.lines[p.menu.at].value != DO_AUTO);
 }
 
 static void the_card_names_the_city_that_works_it(void)
@@ -678,7 +693,7 @@ static void the_card_describes_the_land(void)
     CHECK(!c.gives.food && !c.gives.production && !c.gives.trade && !c.cover);
     g.tiles[24][30].seen = 0;
     CHECK(!land_card(&g, at, &c));
-    CHECK(land_card(&g, (Point){20, 20}, &c) && !strcmp(c.built, "Houses"));
+    CHECK(land_card(&g, (Point){20, 20}, &c) && strstr(c.built, ", size "));
     CHECK(!c.gives.food && !c.gives.production && !c.gives.trade && c.cover == HOUSES_PERCENT);     // nobody farms there
 }
 
@@ -852,24 +867,77 @@ static bool described(int tech, const char *text)
     return false;
 }
 
+// What is done most often comes first. A lone unit in the open, in good health.
+static void waiting_comes_first(void)
+{
+    static const struct { uint8_t type, first; } ORDERS[] = {
+        {U_WARRIOR, DO_SKIP}, {U_HORSEMAN, DO_SKIP}, {U_CATAPULT, DO_SKIP}, {U_SCOUT, DO_AUTO}, {U_SETTLER, DO_FOUND}};
+    for (unsigned i = 0; i < sizeof ORDERS / sizeof *ORDERS; i++) {
+        static Menu m;
+        world();
+        int unit = put(ORDERS[i].type, 0, 20, 20);
+        menu_orders(&m, &g, unit);
+        CHECK_MSG(m.lines[0].value == ORDERS[i].first, "%s: %s", unit_info(&g, 0, ORDERS[i].type)->name, m.lines[0].text);
+        g.units[unit].damage = 5;
+        menu_orders(&m, &g, unit);
+        if (ORDERS[i].first == DO_SKIP) CHECK(m.lines[0].value == DO_SKIP && m.lines[1].value == DO_HEAL && m.lines[2].value == DO_FORTIFY);
+        CHECK(m.lines[m.count - 1].value == DO_DISBAND);
+    }
+}
+
+// Pointing at someone else's unit tells what it is worth, in their city too, and when it could be captured.
+static void other_units_are_told_in_full(void)
+{
+    world();
+    int mine = put(U_WARRIOR, 0, 20, 20), city = settle_at(1, 24, 20), archer = put(U_ARCHER, 1, 24, 20);
+    put(U_WORKER, 1, 21, 20);
+    for (int y = 10; y < 30; y++) for (int x = 10; x < 30; x++) g.tiles[y][x].seen = g.tiles[y][x].visible = 0xF;
+    g.players[0].researching = K_WRITING;
+    player_start(&p, &g);
+    p.selected = -1;
+    focus_set(&p.focus, (Point){24, 20});
+    const UnitInfo *u = unit_info(&g, 1, U_ARCHER);
+    char words[80];
+    snprintf(words, sizeof words, "%s %s in %s  { %d } %d ` %d | %d", player_name(&g, 1), u->name, city_name(&g, city), u->attack, u->defense, u->moves, HEALTH);
+    CHECK_MSG(info_has(words), "%s, not %s", info, words);
+    TileCard c;
+    int own = settle_at(0, 14, 20);
+    CHECK(land_card(&g, (Point){24, 20}, &c) && strstr(c.built, city_name(&g, city)) && strstr(c.user, player_name(&g, 1)));
+    CHECK(land_card(&g, (Point){14, 20}, &c) && strstr(c.built, city_name(&g, own)) && strstr(c.user, "No soldiers"));
+    put(U_ARCHER, 0, 14, 20);
+    CHECK(land_card(&g, (Point){14, 20}, &c) && strstr(c.user, "Held by") && strstr(c.user, unit_info(&g, 0, U_ARCHER)->name));
+    g.units[archer].active = false;
+    CHECK_MSG(info_has(" city") && info_has(city_name(&g, city)), "%s", info);
+    focus_set(&p.focus, (Point){21, 20});
+    CHECK_MSG(info_has("can be captured"), "%s", info);
+    g.players[0].relation[1] = g.players[1].relation[0] = PEACE;
+    CHECK_MSG(!info_has("captured"), "%s", info);
+    p.selected = mine;
+    p.plan = (Plan){.step = {{1, 0}}, .count = 1};
+    CHECK_MSG(hint_has("At peace") && info_has(unit_info(&g, 1, U_WORKER)->name), "%s", info);
+    g.players[0].relation[1] = g.players[1].relation[0] = WAR;
+    CHECK_MSG(hint_has("A:capture") && info_has("Capture"), "%s", info);
+}
+
 static void technologies_say_what_they_do(void)
 {
     town();
-    CHECK(described(K_BRONZE, "Spearmen: attack 5 defense 8") && described(K_BRONZE, "Barracks: Soldiers fight 25% better"));
+    CHECK(described(K_BRONZE, "Spearmen:    { 5  } 8  ` ") && described(K_BRONZE, "Barracks: Soldiers fight 25% better"));
     CHECK(described(K_WRITING, "Library: +50% science") && described(K_WRITING, "Leads to Philosophy, Mathematics"));
     CHECK(described(K_MATHEMATICS, "Catapult") && described(K_MATHEMATICS, "Aqueduct") && described(K_MATHEMATICS, "Needs Writing, Masonry"));
     CHECK(described(K_SAILING, "carries 4") && described(K_POTTERY, "Known"));
-    for (int t = 0; t < TECHS; t++) {
+    for (int t = 0; t < TECHS * PEOPLES; t++) {            // their own units and buildings have other words
+        g.players[0].nature = t / TECHS;
         TreeText words;
-        tree_describe(&words, &g, t);
-        for (int i = 0; i < TREE_LINES; i++) CHECK_MSG(strlen(words.lines[i]) <= MENU_WIDTH, "%s: %s", TECHNOLOGIES[t].name, words.lines[i]);
+        tree_describe(&words, &g, t % TECHS);
+        for (int i = 0; i < TREE_LINES; i++) CHECK_MSG(strlen(words.lines[i]) <= MENU_WIDTH, "%s: %s", TECHNOLOGIES[t % TECHS].name, words.lines[i]);
         int rows = 0;                           // beside the picture they take more lines
         for (int i = 0; i < TREE_LINES; i++)
             for (const char *rest = words.lines[i]; *rest; rows++) {
                 int n = wrap_words(rest, TREE_WORDS - (rest == words.lines[i] ? 0 : 2));
                 rest += n + (rest[n] == ' ');
             }
-        CHECK_MSG(rows <= TREE_ROOM, "%s: %d rows", TECHNOLOGIES[t].name, rows);
+        CHECK_MSG(rows <= TREE_ROOM, "%s for the %s: %d rows", TECHNOLOGIES[t % TECHS].name, PEOPLE[t / TECHS].name, rows);
     }
 }
 
@@ -931,7 +999,7 @@ int main(void)
     RUN(a_covered_farm_moves); RUN(it_looks_for_fertile_land); RUN(it_keeps_to_land_that_suits_it);
     RUN(it_leaves_the_middle_and_other_farms_alone); RUN(with_nowhere_to_go_it_is_lost); RUN(people_without_land_work_in_town);
     RUN(tall_cities_take_less_land); RUN(houses_keep_off_good_land); RUN(it_builds_up_before_it_covers_good_land); RUN(a_pick_on_good_land_stands); RUN(it_grows_where_the_marker_is); RUN(the_marker_can_be_moved);
-    RUN(someone_in_the_way_does_not_move_the_marker); RUN(the_choice_moves_the_marker); RUN(a_city_goes_on_the_way_last_picked); RUN(sideways_does_nothing_to_a_city);
+    RUN(someone_in_the_way_does_not_move_the_marker); RUN(the_choice_moves_the_marker); RUN(a_city_goes_on_the_way_last_picked); RUN(sideways_turns_the_page_of_a_city);
     RUN(the_c_buttons_move_the_marker); RUN(rivals_go_up_and_wide);
     RUN(the_city_screen_says_what_comes_next); RUN(the_city_screen_fits); RUN(long_words_wrap); RUN(the_camera_makes_room_for_the_list); RUN(a_farm_is_all_that_worked_land_wants); RUN(joined_cities_trade); RUN(the_card_says_which_land_is_in_reach);
     RUN(workers_in_town_help); RUN(the_menu_offers_to_help); RUN(idle_workers_go_and_help);
@@ -941,5 +1009,6 @@ int main(void)
     RUN(a_new_split_shows_at_once); RUN(a_city_opens_in_its_place);
     RUN(the_tree_is_drawn_soundly); RUN(the_lines_of_the_tree_can_be_told_apart); RUN(the_stick_reaches_every_technology); RUN(technologies_say_what_they_do);
     RUN(picking_a_far_idea_starts_with_what_it_needs); RUN(turns_left_are_counted);
+    RUN(waiting_comes_first); RUN(other_units_are_told_in_full);
     return FINISH();
 }

@@ -6,11 +6,12 @@
 
 #define CITY_LIST_WIDTH 21          // letters in a line of the list
 #define CITY_LINE 48                // letters across the screen
+#define CITY_BAR_WORDS 28           // letters beside a bar
 
 typedef struct {
-    char name[24], size[12], people[CITY_LINE + 2], growth[CITY_LINE + 2], buttons[CITY_LINE + 2];
+    char name[24], size[20], growth[CITY_LINE + 2], making[CITY_LINE + 2], buttons[CITY_LINE + 2];
     int food, production, trade;
-    int grown;                      // percent of the food for the next houses
+    int grown, made;                // percent of the food for the next houses, and of what it makes
     bool stuck;                     // it cannot grow, and `growth` says why
 } CityCard;
 

@@ -238,7 +238,7 @@ static int building_gain(const Game *g, int city, int b)
     switch ((BuildingType)b) {
     case B_GRANARY: return (coming < left ? coming : left) * (GRANARY_KEEPS + building_more(g, c->owner, b)) / GRANARY_KEEPS * PERSON / 200 - UPKEEP(b);
     case B_HOSPITAL: return (coming / 3 < left ? coming / 3 : left) * PERSON / 200 - UPKEEP(b);
-    case B_TEMPLE: return room_gain(CONTENT_TEMPLE + TEMPLE_TRADE < to_dry ? CONTENT_TEMPLE + TEMPLE_TRADE : to_dry, held) + TEMPLE_TRADE * 12 + science * building_more(g, c->owner, b) / 100 - UPKEEP(b);
+    case B_TEMPLE: return room_gain(CONTENT_TEMPLE < to_dry ? CONTENT_TEMPLE : to_dry, held) + TEMPLE_TRADE * 12 + science * building_more(g, c->owner, b) / 100 - UPKEEP(b);
     case B_MONUMENT: return room_gain(CONTENT_LANDMARK < to_dry ? CONTENT_LANDMARK : to_dry, held);
     case B_WALLS: return room_gain(CONTENT_LANDMARK < to_dry ? CONTENT_LANDMARK : to_dry, held);
     case B_AQUEDUCT: return content > DRY_POPULATION ? room_gain(content - DRY_POPULATION, held) - UPKEEP(b) : 0;

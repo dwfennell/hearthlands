@@ -17,4 +17,6 @@ void unit_card(const Game *g, int unit, UnitCard *out);
 const char *rank_name(Rank rank);
 const char *squad_word(const Unit *u);       // to put after its name
 
+void unit_stats(const Game *g, int player, int type, char *out, int size);      // "{ 5  } 4  ` 2": hud.c draws those signs as a sword, a shield and a boot
+
 #endif

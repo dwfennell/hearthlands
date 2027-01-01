@@ -53,6 +53,7 @@ typedef struct {
     uint32_t passed_units[(MAX_UNITS + 31) / 32];       // visited this turn, as bits
     uint64_t passed_cities;
     int selected;               // unit, or -1
+    bool built;                 // the city screen shows what stands there, not what it could make
     bool from_book;             // the tree was opened from the menu, and goes back there
     float moving_on;            // seconds until the next city or unit comes, or 0
     Plan plan;                  // the way that A would go

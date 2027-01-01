@@ -636,7 +636,7 @@ static void cities_make_what_pays_back(void)
     memset(ai.danger, 0, sizeof ai.danger); memset(ai.worry, 0, sizeof ai.worry);
     g.players[1].nature = OAKHOLDERS;
     g.players[1].techs = 1ull << K_POTTERY | 1ull << K_BANKING | 1ull << K_MATHEMATICS;
-    *c = (City){.owner = 1, .center = c->center, .low = c->low, .high = c->high, .tiles = c->tiles, .population = DRY_POPULATION, .food = 20, .production = 5, .trade = 50};
+    *c = (City){.owner = 1, .center = c->center, .low = c->low, .high = c->high, .tiles = c->tiles, .population = DRY_POPULATION, .food = 20, .production = 5, .trade = 50, .links = LINKS_MAX};
     for (int i = 0; i < 3; i++) put(U_WORKER, 1, 25 + i, 25);
     CHECK_MSG(ai_pick_item(&g, city, false) == ITEM_BUILDING(B_AQUEDUCT), "%s for a full city", item_name(&g, 0, ai_pick_item(&g, city, false)));
     c->population = 5;

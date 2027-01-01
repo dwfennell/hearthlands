@@ -23,7 +23,9 @@ void city_steer(Game *g, int city, Point at);   // moves the marker; onto a hous
 void city_set_tall(Game *g, int city, bool tall);
 int  city_crafts(const Game *g, int city);       // people with no land to work, who make things in town
 int  city_store_size(const Game *g, const City *c);            // food needed for the next growth
-int  city_content_limit(const Game *g, const City *c);         // people it can hold before unrest
+int  city_content_limit(const Game *g, const City *c);         // people it has room for, with water enough
+int  city_room(const Game *g, const City *c);                  // and without an aqueduct, no more than DRY_POPULATION
+int  city_links_used(const City *c);                           // cities joined to it, as far as they count
 CityLimit city_limit(const Game *g, const City *c);            // what stops it growing now
 int  city_turns_to_grow(const Game *g, const City *c);         // 0: no room, -1: not enough food
 void city_assign_workers(Game *g);              // every city; also refreshes their yields

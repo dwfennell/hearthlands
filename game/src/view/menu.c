@@ -233,7 +233,8 @@ static void describe_order(Menu *m, const Game *g, int unit)
     }
 }
 
-// Short lines, for a narrow list: `note` says more about the chosen one.
+// Short lines, for a narrow list: `note` says more about the chosen one. What is done most often comes first:
+// what only this unit does here, then waiting, and what cannot be undone last.
 void menu_orders(Menu *m, const Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
@@ -255,18 +256,21 @@ void menu_orders(Menu *m, const Game *g, int unit)
     if (u->type == U_CARAVAN) caravan_orders(m, g, unit);
     if (!m->info[0][0] && u->type == U_SETTLER) SAY(m->info[0], "Rivers and the sea make good homes.");
     if (!m->info[0][0] && u->type == U_WORKER) SAY(m->info[0], "Farms, mines and roads.");
-    if ((u->type == U_SCOUT || boat) && !unit_aboard(g, unit)) menu_add(m, DO_AUTO, true, "Explore by itself");
+    bool explores = (u->type == U_SCOUT || boat) && !unit_aboard(g, unit), works = u->type == U_WORKER || u->type == U_SETTLER;
+    if (explores && !boat) menu_add(m, DO_AUTO, true, "Explore by itself");
+    if (!works) menu_add(m, DO_SKIP, true, "Wait this turn");
+    if (explores && boat) menu_add(m, DO_AUTO, true, "Explore by itself");
     if (!unit_is_civilian(u->type)) {
-        menu_add(m, DO_FORTIFY, true, boat || plane ? "Hold until called" : "Hold and dig in");
         if (u->damage) menu_add(m, DO_HEAL, true, "Rest until healed");
+        menu_add(m, DO_FORTIFY, true, boat || plane ? "Hold until called" : "Hold and dig in");
         if (unit_is_soldier(u->type) && !u->squad && tech_known(g, u->owner, SQUAD_TECH)) menu_add(m, DO_JOIN, unit_can_join(g, unit), "Form a squad");
         add_upgrades(m, g, unit);
     }
     if (u->type == U_WORKER && unit_can_fort(g, unit))              // below, so that nobody loses a farm by pressing A
         menu_add(m, DO_FORT, u->moves, "Build a %s", tech_known(g, u->owner, CASTLE_TECH) ? "castle" : "fort");
     if (u->type == U_WORKER) change_orders(m, g, unit);
+    if (works) menu_add(m, DO_SKIP, true, "Wait this turn");
     if (unit_is_civilian(u->type)) menu_add(m, DO_FORTIFY, true, "Hold until called");
-    menu_add(m, DO_SKIP, true, "Wait this turn");
     if (u->type == U_WORKER && !unit_aboard(g, unit)) menu_add(m, DO_AUTO, true, "Work by themselves");
     menu_add(m, DO_DISBAND, true, "Disband");
     describe_order(m, g, unit);
@@ -278,7 +282,6 @@ void menu_orders(Menu *m, const Game *g, int unit)
 static void describe(Menu *m, const Game *g, int player, int item)
 {
     if (ITEM_IS_UNIT(item)) {
-        const UnitInfo *t = unit_info(g, player, item - 1);
         const OwnUnit *own = own_unit(g, player);
         if (own && own->type == item - 1 && unit_is_civilian(item - 1)) SAY(m->note, "%s.", own->better);
         else if (item - 1 == U_SETTLER) SAY(m->note, "Founds a city. Takes %d people along.", SETTLER_PEOPLE);
@@ -286,8 +289,7 @@ static void describe(Menu *m, const Game *g, int player, int item)
         else if (item - 1 == U_CARAVAN) SAY(m->note, "Trades far away, or adds %d to a wonder.", CARAVAN_COST);
         else if (unit_capacity(item - 1)) SAY(m->note, "Carries %d units over the sea.", unit_capacity(item - 1));
         else if (item - 1 == U_CARRIER) SAY(m->note, "Carries %d planes. They fly from it.", CARRIER_ROOM);
-        else if (unit_is_plane(item - 1)) SAY(m->note, "Attack %d  Defense %d  Flies %d tiles", t->attack, t->defense, t->range);
-        else SAY(m->note, "Attack %d  Defense %d  Moves %d%s", t->attack, t->defense, t->moves, t->range > 1 ? "  Shoots" : "");
+        else unit_stats(g, player, item - 1, m->note, sizeof m->note);
     } else if (ITEM_IS_BUILDING(item)) SAY(m->note, "%s", building_info(g, player, BUILDING_OF(item))->help);
     else if (ITEM_IS_WONDER(item)) SAY(m->note, "Wonder: %s.", WONDERS_OF_THE_WORLD[WONDER_OF(item)].help);
     else if (ITEM_IS_PART(item)) SAY(m->note, "%s.", SHIP[item - ITEM_PART(0)].help);
@@ -319,6 +321,40 @@ void menu_city(Menu *m, const Game *g, int city)
     int chosen = m->lines[m->at].value;
     if (chosen == ITEM_UNIT(U_SETTLER) && !m->lines[m->at].on) SAY(m->note, "Needs a city of %d people.", SETTLER_CITY_MIN);
     else if (city_lacks(g, city, chosen)) SAY(m->note, "It needs %s first.", city_lacks(g, city, chosen));
+    else describe(m, g, c->owner, chosen);
+}
+
+// The room adds up to what the city can hold, so that the page also explains that.
+void menu_built(Menu *m, const Game *g, int city)
+{
+    enum { ALL = 1000, THE_CITY, JOINED, DRY };
+    const City *c = &g->cities[city];
+    int links = city_links_used(c), town = city_crafts(g, city);
+    menu_clear(m, city_name(g, city));
+    m->team = c->owner;
+    menu_add(m, ALL, true, " %-16s %3d", "Room in all", city_room(g, c));
+    menu_add(m, THE_CITY, true, " %-16s %3d", "To start with", CONTENT_BASE);
+    char joined[20];
+    SAY(joined, "%d joined cit%s", links, links == 1 ? "y" : "ies");
+    menu_add(m, JOINED, true, " %-16s %3d", joined, links * CONTENT_LINK);
+    for (int b = 0; b < BUILDING_TYPES; b++) {
+        int room = b == B_TEMPLE ? CONTENT_TEMPLE : b == B_WALLS || b == B_MONUMENT ? CONTENT_LANDMARK : 0, item = ITEM_BUILDING(b);
+        if (!city_has(c, b)) continue;
+        if (room) menu_add(m, item, true, " %-16s %3d", item_name(g, c->owner, item), room);
+        else menu_add(m, item, true, " %s", item_name(g, c->owner, item));
+    }
+    for (int w = 0; w < WONDERS; w++) {
+        if (!wonder_here(g, city, w)) continue;
+        if (w == W_CATHEDRAL) menu_add(m, ITEM_WONDER(w), true, " %-16s %3d", item_name(g, c->owner, ITEM_WONDER(w)), CATHEDRAL_ROOM);
+        else menu_add(m, ITEM_WONDER(w), true, " %s", item_name(g, c->owner, ITEM_WONDER(w)));
+    }
+    if (!city_has(c, B_AQUEDUCT)) menu_add(m, DRY, false, " %-13s max %2d", "No aqueduct", DRY_POPULATION);
+    menu_move(m, 0);
+    int chosen = m->lines[m->at].value;
+    if (chosen == ALL) SAY(m->note, "A full city stops growing.");
+    else if (chosen == THE_CITY) SAY(m->note, "%d work the land, %d work in town.", c->population - town, town);
+    else if (chosen == JOINED) SAY(m->note, "Room for %d each, up to %d. Use roads.", CONTENT_LINK, LINKS_MAX);
+    else if (chosen == DRY) SAY(m->note, "Without one, never more than %d people.", DRY_POPULATION);
     else describe(m, g, c->owner, chosen);
 }
 

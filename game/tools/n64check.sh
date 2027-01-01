@@ -26,7 +26,7 @@ memory() {
 }
 {
     memory &
-    watch game-auto-sights 310 & watch game-auto-moves 104 & watch game-auto 175 & watch game-auto-tour 64 &
+    watch game-auto-sights 310 & watch game-auto-moves 104 & watch game-auto 175 & watch game-auto-tour 72 &
     wait
     watch game-auto-sights-menus 200
     watch game-auto-bench 180                       # alone, so that nothing else slows it down

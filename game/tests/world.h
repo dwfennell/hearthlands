@@ -39,8 +39,13 @@ static inline int settle_at(int player, int x, int y) { return unit_found(&g, pu
 static inline void crowd(int city, int people)
 {
     g.cities[city].trade = 1000;
-    g.cities[city].buildings |= 1 << B_AQUEDUCT;
-    while (g.cities[city].population < people) { g.cities[city].food = 1000; city_take_turn(&g, city); }
+    int buildings = g.cities[city].buildings | 1 << B_AQUEDUCT, links = g.cities[city].links;
+    for (int i = 0; i < 1000 && g.cities[city].population < people; i++) {
+        g.cities[city].food = 1000, g.cities[city].links = LINKS_MAX;       // room for them all, while they come
+        g.cities[city].buildings = buildings | 1 << B_TEMPLE | 1 << B_WALLS | 1 << B_MONUMENT;
+        city_take_turn(&g, city);
+    }
+    g.cities[city].buildings = buildings, g.cities[city].links = links;
     city_assign_workers(&g);
 }
 

@@ -102,7 +102,7 @@ int city_crafts(const Game *g, int city)
     return people;
 }
 
-static int links_used(const City *c) { return c->links < LINKS_MAX ? c->links : LINKS_MAX; }
+int city_links_used(const City *c) { return c->links < LINKS_MAX ? c->links : LINKS_MAX; }
 
 void change_add(Game *g, ChangeKind kind, Point at, int city)
 {
@@ -179,7 +179,7 @@ void workers_city(Game *g, int city)
     }
 
     int food = CENTER_YIELD.food - c->population, production = CENTER_YIELD.production + (helped[city] ? HELP_PRODUCTION : 0);
-    int trade = CENTER_YIELD.trade + TOUCHING_TRADE * touching[city] + LINK_TRADE * links_used(c) + (city_has(c, B_TEMPLE) ? TEMPLE_TRADE : 0);
+    int trade = CENTER_YIELD.trade + TOUCHING_TRADE * touching[city] + LINK_TRADE * city_links_used(c) + (city_has(c, B_TEMPLE) ? TEMPLE_TRADE : 0);
     Point dock;
     if (wonder_holder(g, W_GARDENS) == c->owner) food += GARDEN_FOOD;
     if (wonder_holder(g, W_LIGHTHOUSE) == c->owner && city_dock(g, city, false, &dock)) trade += HARBOR_TRADE;
@@ -507,9 +507,15 @@ void city_shrink(Game *g, int city, bool ruins)
 
 int city_content_limit(const Game *g, const City *c)
 {
-    return CONTENT_BASE + (c->trade > 0 ? c->trade : 0) + CONTENT_LINK * links_used(c) + (city_has(c, B_TEMPLE) ? CONTENT_TEMPLE : 0) +
+    return CONTENT_BASE + CONTENT_LINK * city_links_used(c) + (city_has(c, B_TEMPLE) ? CONTENT_TEMPLE : 0) +
            (city_has(c, B_WALLS) ? CONTENT_LANDMARK : 0) + (city_has(c, B_MONUMENT) ? CONTENT_LANDMARK : 0) +
            (wonder_here(g, c - g->cities, W_CATHEDRAL) ? CATHEDRAL_ROOM : 0);
+}
+
+int city_room(const Game *g, const City *c)
+{
+    int content = city_content_limit(g, c);
+    return content > DRY_POPULATION && !city_has(c, B_AQUEDUCT) ? DRY_POPULATION : content;
 }
 
 CityLimit city_limit(const Game *g, const City *c)

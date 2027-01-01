@@ -9,6 +9,7 @@
 #include "../rules/map.h"
 #include "../rules/players.h"
 #include "../rules/rules.h"
+#include "../rules/units.h"
 
 bool land_for_houses(const Game *g, Point at)
 {
@@ -52,10 +53,16 @@ bool land_card(const Game *g, Point at, TileCard *out)
     if (!(t->seen >> g->now & 1)) return false;
     int good = good_seen(g, g->now, t);
     snprintf(out->name, sizeof out->name, "%s%s%s%s", terrain_name(t), t->river ? ", river" : "", good ? ", " : "", good_name(good));
-    const char *built = t->density ? "houses" : t->castle ? "castle" : t->fort ? "fort" : t->camp ? "raider camp" : t->hut ? "village" : t->improved ? built_name(t) : "";
+    const char *built = t->density ? "" : t->castle ? "castle" : t->fort ? "fort" : t->camp ? "raider camp" : t->hut ? "village" : t->improved ? built_name(t) : "";
     snprintf(out->built, sizeof out->built, "%s%s%s", built, built[0] && t->road ? ", " : "", t->rail ? "railroad" : t->road ? "road" : "");
     out->built[0] = toupper((unsigned char)out->built[0]);
-    if (land_user(g, at) >= 0) snprintf(out->user, sizeof out->user, "Worked by %s", city_name(g, t->city));
+    if (t->density) snprintf(out->built, sizeof out->built, "%s, size %d", city_name(g, t->city), g->cities[t->city].population);
+    if (t->density && g->cities[t->city].owner != g->now) snprintf(out->user, sizeof out->user, "City of the %s", player_name(g, g->cities[t->city].owner));
+    else if (t->density && g->cities[t->city].center.x == at.x && g->cities[t->city].center.y == at.y) {
+        int guard = unit_soldier_at(g, at);
+        snprintf(out->user, sizeof out->user, "%s%s", guard < 0 ? "No soldiers here" : "Held by ", guard < 0 ? "" : unit_info(g, g->now, g->units[guard].type)->name);
+    }
+    else if (land_user(g, at) >= 0) snprintf(out->user, sizeof out->user, "Worked by %s", city_name(g, t->city));
     else {
         int city = city_reaching(g, at.x, at.y);
         if (city != NO_CITY && g->cities[city].owner == g->now) snprintf(out->user, sizeof out->user, "In reach of %s", city_name(g, city));

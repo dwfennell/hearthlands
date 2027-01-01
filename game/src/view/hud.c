@@ -29,8 +29,8 @@
 #define BOTTOM_WORDS 221    // and the first of the two in the bottom one
 #define RGB(pal) RGBA32((pal) >> 16 & 255, (pal) >> 8 & 255, (pal) & 255, 255)
 
-enum { STYLE_PLAIN, STYLE_FAINT, STYLE_GOLD, STYLE_FOOD, STYLE_PRODUCTION, STYLE_TRADE, STYLE_INK, STYLE_SOFT, STYLE_LOCKED };
-static const uint32_t STYLE[] = {PAL_SNOW, PAL_FAINT, PAL_CURSOR, PAL_FOOD, PAL_PRODUCTION, PAL_TRADE, PAL_INK, PAL_SOFT, PAL_LOCKED};
+enum { STYLE_PLAIN, STYLE_FAINT, STYLE_GOLD, STYLE_FOOD, STYLE_PRODUCTION, STYLE_TRADE, STYLE_INK, STYLE_SOFT, STYLE_LOCKED, STYLE_HEART };
+static const uint32_t STYLE[] = {PAL_SNOW, PAL_FAINT, PAL_CURSOR, PAL_FOOD, PAL_PRODUCTION, PAL_TRADE, PAL_INK, PAL_SOFT, PAL_LOCKED, PAL_TEAM0};
 static const uint32_t TEAM[] = {PAL_TEAM0, PAL_TEAM1, PAL_TEAM2, PAL_TEAM3};
 static const uint32_t TEAM_DARK[] = {PAL_TEAM0_DK, PAL_TEAM1_DK, PAL_TEAM2_DK, PAL_TEAM3_DK};
 
@@ -98,13 +98,17 @@ static void draw_shape(const Item *t)
     fill(t, t->x0, t->y0 + r, t->x1, t->y1 - r);
 }
 
+// Pictures among the letters, a little wider than one: a sword, a shield, a boot, a target, a plane and a heart.
+static const char ICONS[] = "{}`~\\|";
+
 static void draw_letters(const Item *t)
 {
     int x = t->x0, y = t->y0 - 7;
     for (const char *c = &said[t->words]; *c; c++, x += LETTER) {
         int at = *c - ' ';
-        if (at > 0 && at < 96 && x >= 0 && x <= 320 - LETTER && y >= 0 && y <= 230)
-            rdpq_texture_rectangle(TILE0, x, y, x + LETTER, y + 10, at % 16 * 8, at / 16 * 10);
+        int wide = strchr(ICONS, *c) ? 8 : LETTER;
+        if (at > 0 && at < 96 && x >= 0 && x <= 320 - wide && y >= 0 && y <= 230)
+            rdpq_texture_rectangle(TILE0, x, y, x + wide, y + 10, at % 16 * 8, at / 16 * 10);
     }
 }
 
@@ -220,6 +224,13 @@ static void text(int x, int y, int style, const char *words)
     int from = 0, i = 0;
     while (words[i]) {
         uint32_t pal;
+        if (strchr(ICONS, words[i])) {
+            static const uint8_t COLORS[] = {STYLE_PRODUCTION, STYLE_TRADE, STYLE_FOOD, STYLE_SOFT, STYLE_SOFT, STYLE_HEART};
+            letters(x + from * LETTER, y, style, &words[from], i - from);
+            letters(x + i * LETTER, y, COLORS[strchr(ICONS, words[i]) - ICONS], &words[i], 1);
+            from = ++i;
+            continue;
+        }
         int n = i == 0 || words[i - 1] == ' ' ? button(&words[i], &pal) : 0;
         if (!n) { i++; continue; }
         letters(x + from * LETTER, y, style, &words[from], i - from);
@@ -664,7 +675,11 @@ static void draw_tree(const Menu *m, const Game *g)
             int inset = rest == words.lines[i] ? 0 : 2, n = wrap_words(rest, TREE_WORDS - inset);
             char line[TREE_WORDS + 1];
             snprintf(line, sizeof line, "%.*s", n, rest);
-            text(TREE_LEFT + 5 + inset * LETTER, y, i ? STYLE_PLAIN : STYLE_GOLD, line);
+            int name = !i || inset ? 0 : strcspn(line, ":");        // what it brings stands out from what that does
+            if (!name || !line[name]) name = 0;
+            text(TREE_LEFT + 5 + (inset + name) * LETTER, y, i ? STYLE_SOFT : STYLE_GOLD, line + name);
+            line[name] = 0;
+            text(TREE_LEFT + 5, y, STYLE_PLAIN, line);
             rest += n + (rest[n] == ' ');
         }
     text(TREE_LEFT + 5, 229, STYLE_GOLD, m->foot);
@@ -732,7 +747,32 @@ static void draw_top(const Game *g)
 #define LIST_X 168
 #define LAND_END 177                // the land and the list above, numbers below
 
-static void draw_city(const Menu *m, const Game *g, int city, int made)
+// What a list of things to make has lines between: units, buildings, and the rest.
+static int item_kind(int item) { return item == ITEM_WEALTH ? 3 : ITEM_IS_UNIT(item) ? 0 : ITEM_IS_BUILDING(item) ? 1 : 2; }
+
+static void city_tab(int x0, int x1, bool open, const char *words)
+{
+    if (open) {
+        shape(FLAT, x0, TOP_END + 2, x1, TOP_END + 17, TOP_LEFT | TOP_RIGHT, 3, PAL_INK);
+        shape(FLAT, x0 + 1, TOP_END + 3, x1 - 1, TOP_END + 17, TOP_LEFT | TOP_RIGHT, 2, PAL_MARK);
+        shape(CLOTH, x0 + 2, TOP_END + 4, x1 - 2, TOP_END + 17, TOP_LEFT | TOP_RIGHT, 1, PAL_FOG);
+    }
+    text(x0 + 6, TOP_END + 13, open ? STYLE_GOLD : STYLE_PLAIN, words);
+}
+
+// A name, how far along it is, and what comes of it.
+#define BAR_X 64
+#define BAR_WIDE 58
+#define BAR_WORDS 132
+static void meter(int y, const char *name, int percent, uint32_t pal, int style, const char *words)
+{
+    text(MARGIN, y, STYLE_SOFT, name);
+    shape(FLAT, BAR_X, y - 7, BAR_X + BAR_WIDE, y + 1, ALL_ROUND, 2, PAL_INK);
+    if (percent) box(BAR_X + 2, y - 5, BAR_X + 2 + (BAR_WIDE - 4) * percent / 100, y - 1, pal);
+    text(BAR_WORDS, y, style, words);
+}
+
+static void draw_city(const Menu *m, const Game *g, int city, int made, bool built)
 {
     const Player_State *p = &g->players[g->now];
     char words[CITY_LINE + 2];
@@ -745,18 +785,26 @@ static void draw_city(const Menu *m, const Game *g, int city, int made)
     shape(FLAT, left - 1, TOP_WORDS - 10, right + 1, TOP_WORDS + 3, ALL_ROUND, 3, PAL_MARK);
     shape(FLAT, left, TOP_WORDS - 9, right, TOP_WORDS + 2, ALL_ROUND, 2, PAL_INK);
     text(left + 3, TOP_WORDS, STYLE_GOLD, card.size);
-    snprintf(words, sizeof words, "Turn %d  Gold %d (%+d)", g->turn, p->gold, p->gold_rate);
+    snprintf(words, sizeof words, "Gold %d (%+d)", p->gold, p->gold_rate);
     text_right(TOP_WORDS, STYLE_GOLD, words);
 
     box(LIST_X - 2, TOP_END, LIST_X - 1, LAND_END, PAL_INK);
     box(LIST_X - 1, TOP_END, LIST_X, LAND_END, PAL_MARK);
     box(LIST_X, TOP_END, LIST_X + 1, LAND_END, PAL_INK);
-    shape(CLOTH, LIST_X + 1, TOP_END, 320, LAND_END, 0, 0, PAL_FOG);
-    int x = LIST_X + 6, y = 41;
-    text(x + LETTER, TOP_END + 13, STYLE_FAINT, "To make        turns");
+    shape(CLOTH, LIST_X + 1, TOP_END, 320, TOP_END + 16, 0, 0, team(TEAM_DARK, m->team));
+    box(LIST_X + 1, TOP_END + 16, 320, TOP_END + 17, PAL_MARK);
+    shape(CLOTH, LIST_X + 1, TOP_END + 17, 320, LAND_END, 0, 0, PAL_FOG);
+    city_tab(LIST_X + 6, LIST_X + 42, !built, "Make");
+    city_tab(LIST_X + 44, LIST_X + 86, built, "Built");
+    int x = LIST_X + 6, y = 42, end = x + CITY_LIST_WIDTH * LETTER;
+    const char *column = built ? "room" : "turns";
+    small(end - small_width(column), TOP_END + 13, STYLE_SOFT, column);
     chosen_line(LIST_X + 3, y + (m->at - m->top) * LINE - 1, 317 - 13);
-    for (int i = m->top; i < m->count && i < m->top + MENU_ROWS; i++)
-        text(x, y + (i - m->top) * LINE + 8, !m->lines[i].on ? STYLE_FAINT : i == m->at ? STYLE_GOLD : STYLE_PLAIN, m->lines[i].text);
+    for (int i = m->top; i < m->count && i < m->top + MENU_ROWS; i++) {
+        int row = y + (i - m->top) * LINE;
+        if (!built && i > m->top && item_kind(m->lines[i].value) != item_kind(m->lines[i - 1].value)) box(x + LETTER, row - 1, end, row, PAL_FOG_LT);
+        text(x, row + 8, !m->lines[i].on ? STYLE_FAINT : i == m->at ? STYLE_GOLD : STYLE_PLAIN, m->lines[i].text);
+    }
     if (m->top > 0) text(308, y + 8, STYLE_FAINT, "^");
     if (m->top + MENU_ROWS < m->count) text(308, y + (MENU_ROWS - 1) * LINE + 8, STYLE_FAINT, "v");
     y = 152;
@@ -764,7 +812,7 @@ static void draw_city(const Menu *m, const Game *g, int city, int made)
     for (int row = 0; row < 2 && *rest; row++) {
         int n = wrap_words(rest, CITY_LIST_WIDTH);
         snprintf(words, sizeof words, "%.*s", n, rest);
-        text(x, y += LINE, STYLE_SOFT, words);
+        text(x + LETTER, y += LINE, STYLE_SOFT, words);
         rest += n + (rest[n] == ' ');
     }
 
@@ -775,18 +823,18 @@ static void draw_city(const Menu *m, const Game *g, int city, int made)
     }
     shape(FLAT, 0, LAND_END - 14, LIST_X - 2, LAND_END, 0, 0, PAL_INK);
     text(MARGIN, LAND_END - 4, STYLE_GOLD, "C:pick where to grow");
+
     bottom_bar(LAND_END - 1, 320, 0);
     snprintf(words, sizeof words, "Food %+d", card.food);
-    text(MARGIN, 190, STYLE_FOOD, words);
+    text(MARGIN, 191, STYLE_FOOD, words);
     snprintf(words, sizeof words, "Production %d", card.production);
-    text(MARGIN + 66, 190, STYLE_PRODUCTION, words);
+    text(BAR_WORDS, 191, STYLE_PRODUCTION, words);
     snprintf(words, sizeof words, "Trade %d", card.trade);
-    text(MARGIN + 168, 190, STYLE_TRADE, words);
-    text(MARGIN, 201, STYLE_PLAIN, card.people);
-    text(MARGIN, 212, card.stuck ? STYLE_PRODUCTION : STYLE_PLAIN, card.growth);
-    int width = (int)strlen(card.growth) * LETTER;
-    progress(MARGIN, 214, width, card.grown, PAL_FOOD);
-    text(MARGIN, 229, STYLE_GOLD, card.buttons);
+    text_right(191, STYLE_TRADE, words);
+    meter(203, "Growing", card.grown, PAL_FOOD, card.stuck ? STYLE_PRODUCTION : STYLE_PLAIN, card.growth);
+    meter(214, "Making", card.made, PAL_PRODUCTION, STYLE_PLAIN, card.making);
+    text(MARGIN, 229, STYLE_GOLD, built ? "B:back" : card.buttons);
+    if (built) text_right(229, STYLE_FAINT, "Left, right: turn page");
 }
 
 // --- Orders: a narrow panel, so that the unit and the land around it stay in view ---
@@ -845,7 +893,7 @@ static int news_right(const Player *p, int i) { return MARGIN + small_width(p->n
 static void draw_screen(const Game *shown, const Player *p, const Game *now, Camera cam, const char *busy)
 {
     char words[64];
-    if (!busy && p->screen == SCREEN_CITY && player_menu(p)) { draw_city(player_menu(p), now, p->city, player_made(p, now)); return; }
+    if (!busy && p->screen == SCREEN_CITY && player_menu(p)) { draw_city(player_menu(p), now, p->city, player_made(p, now), p->built); return; }
     const Menu *menu = busy ? NULL : player_menu(p);
     bool asks = !busy && player_asks(p);
     static Corner corner;

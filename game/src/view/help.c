@@ -67,7 +67,7 @@ void help_page(HelpPage *p, const Game *g, int topic)
         say(p, "Spare food is stored. When there is enough, someone moves in.");
         say(p, "In a city, C picks where: a plus is new land, an arrow is a taller house.");
         say(p, "It goes on that way, out or up, until you pick again.");
-        say(p, "More trade, ways to other cities and temples make room for more people.");
+        say(p, "A full city waits. Temples, walls, monuments and roads to other cities make room. See Built.");
         break;
     case HELP_LAND:
         say(p, "People work land near their houses. The card says whose it is.");
@@ -81,17 +81,18 @@ void help_page(HelpPage *p, const Game *g, int topic)
         say(p, "With nowhere pointed at, A shows their orders.");
         say(p, "R: whoever still waits, then the next turn.");
         say(p, "Z: soldiers dig in, others wait.");
-        say(p, "A long way can take several turns.");
         say(p, "Scouts and workers can run themselves.");
+        say(p, "{ attack  } defense  ` moves");
         break;
     case HELP_WAR:
         say(p, "Point at an enemy to see your chances. A attacks.");
         say(p, "%d wins: veteran. %d: elite.", VETERAN_WINS, ELITE_WINS);
         say(p, "Cities: beat the soldier, then the townsfolk.");
-        say(p, "Hills, forests and forts protect. Digging in adds %d%%.", FORTIFY_PERCENT);
+        say(p, "Walk onto enemy workers to capture them.");
+        say(p, "Digging in adds %d%% defense.", FORTIFY_PERCENT);
         say(p, "%s: %d form a squad.", TECHNOLOGIES[SQUAD_TECH].name, SQUAD);
-        say(p, "Enemies burn your houses! Raiders: clear their camps.");
-        say(p, "Gifts win friends. Friends never attack. See Rivals.");
+        say(p, "Raiders: clear their camps.");
+        say(p, "Gifts win friends, who never attack.");
         break;
     case HELP_SEA:
         say(p, "Learn Sailing. Cities by the sea can then make galleys.");
