@@ -382,7 +382,7 @@ It works both ways. Learn {BORDER_TECH}, and nobody can walk an army up to your 
 
 ## Why there are wars
 
-Rivals fight for a reason, and the letter that declares the war says which: cities too close together, room to grow, an old grudge, your weakness, or your success. Leaders remember the worst and the best that you did to them, and tell you when you talk.
+Rivals fight for a reason, and the letter that declares the war says which: cities too close together, room to grow, an old grudge, your weakness, your success, or gold from someone who wants help against you. Leaders remember the worst and the best that you did to them, and tell you when you talk.
 
 # Caravans
 
