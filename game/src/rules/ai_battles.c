@@ -96,7 +96,7 @@ static void gather_for(const Game *g, Point at, int prize)
     if (ai.charge && city >= 0 && city == p->target_city) nerve += CHARGE_NERVE;
     battle_begin(g, at, prize, 10000 / (nerve + NERVE_MORE));
     for (int y = at.y - 1; y <= at.y + 1; y++)
-        for (int x = at.x - 1; x <= at.x + 1; x++) room += map_buildable(g, x, y) && unit_soldier_at(g, (Point){x, y}) < 0;
+        for (int x = at.x - 1; x <= at.x + 1; x++) room += map_buildable(g, x, y) && seen_soldier(g, ai.player, (Point){x, y}) < 0;
     // Those who shoot, those who stand beside it, and those who have to walk there, as far as there is room.
     for (int round = 0; round < 3; round++)
         for (int i = 0; i < g->unit_count; i++) {

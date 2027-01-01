@@ -39,7 +39,7 @@ void ai_walk_around(Game *g, int unit, PathField field)
             int open = 0;
             for (int b = to.y - 1; b <= to.y + 1; b++)
                 for (int a = to.x - 1; a <= to.x + 1; a++)
-                    open += map_inside(a, b) && field[b][a] < here && unit_soldier_at(g, (Point){a, b}) < 0;
+                    open += map_inside(a, b) && field[b][a] < here && seen_soldier(g, u->owner, (Point){a, b}) < 0;
             if (open > best) best = open, bx = w, by = v;
         }
     if (best) unit_move(g, unit, bx, by);
@@ -155,7 +155,7 @@ bool ai_man_fort(Game *g, int unit)
     static PathField field;
     Point goals[MAX_CITIES], from = g->units[unit].at;
     int count = 0;
-    for (int i = 0; i < ai_stand_count; i++) if (count < MAX_CITIES && far(from, ai_stands[i]) <= 8 && ai_own_fort(g, ai_stands[i]) && unit_soldier_at(g, ai_stands[i]) < 0) goals[count++] = ai_stands[i];
+    for (int i = 0; i < ai_stand_count; i++) if (count < MAX_CITIES && far(from, ai_stands[i]) <= 8 && ai_own_fort(g, ai_stands[i]) && seen_soldier(g, ai.player, ai_stands[i]) < 0) goals[count++] = ai_stands[i];
     if (!count) return false;
     path_for(g, unit, goals, count, 24, field);
     return ai_walk(g, unit, field);
@@ -257,8 +257,12 @@ static struct {
     struct { Point at; int16_t unit; } list[UNIT_LIMIT];
 } claims;
 
-// The same turn can be played twice, from a save.
-void ai_workers_start(void) { claims.count = 0; }
+// The same turn can be played twice, from a save, or the next one can be another game's.
+void ai_workers_start(void)
+{
+    claims.count = 0;
+    idle_for = NOBODY;
+}
 
 static bool claimed(int unit, Point at)
 {
@@ -296,7 +300,7 @@ static bool go_improve(Game *g, int unit)
             int score = gain_at[at.y][at.x] - far(u->at, at) * WORK_FAR;
             if (score + WORK_AROUND <= best || !wants_work(g, at.x, at.y)) continue;
             score += work_around(g, at);
-            if (score <= best || claimed(unit, at) || unit_civilian_at(g, at) >= 0 || ai_enemy_near(g, u->owner, at, 2)) continue;
+            if (score <= best || claimed(unit, at) || seen_civilian(g, u->owner, at) >= 0 || ai_enemy_near(g, u->owner, at, 2)) continue;
             bool again = false;
             for (int t = 0; t < tries; t++) again |= tried[t].x == at.x && tried[t].y == at.y;
             if (!again) best = score, winner = i;
@@ -343,7 +347,7 @@ bool ai_work(Game *g, int unit)
         }
         int count = 0, places = ai.fort_count;
         const Point *place = job == ROADS ? roads_wanted(&places) : ai.forts;
-        for (int i = 0; i < places; i++) if (unit_civilian_at(g, place[i]) < 0 && !ai_enemy_near(g, u->owner, place[i], 2)) goals[count++] = place[i];
+        for (int i = 0; i < places; i++) if (seen_civilian(g, u->owner, place[i]) < 0 && !ai_enemy_near(g, u->owner, place[i], 2)) goals[count++] = place[i];
         if (!count) continue;
         if (ai_set_out_for(g, unit, goals, count, 40)) return true;
     }

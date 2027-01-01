@@ -234,7 +234,7 @@ void ai_find_route(Game *g)
         const City *c = &g->cities[p->target_city];
         for (int y = c->low.y; y <= c->high.y; y++) for (int x = c->low.x; x <= c->high.x; x++) {
             Point at = {x, y};
-            if (g->tiles[y][x].density && g->tiles[y][x].city == p->target_city && far(at, c->center) > 1 && unit_soldier_at(g, at) < 0) houses[count++] = at;
+            if (g->tiles[y][x].density && g->tiles[y][x].city == p->target_city && far(at, c->center) > 1 && seen_soldier(g, ai.player, at) < 0) houses[count++] = at;
         }
     }
     if (!count) houses[count++] = goal;

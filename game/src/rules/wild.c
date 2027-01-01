@@ -31,7 +31,7 @@ static int raider_type(const Game *g)
     return TYPES[age > 3 ? 3 : age];
 }
 
-static int guard_type(const Game *g) { return g->turn < RAIDER_AGE ? U_ARCHER : g->turn < 2 * RAIDER_AGE ? U_SPEARMAN : U_PIKEMAN; }
+int wild_guard_type(const Game *g) { return g->turn < RAIDER_AGE ? U_ARCHER : g->turn < 2 * RAIDER_AGE ? U_SPEARMAN : U_PIKEMAN; }
 
 // --- A new map ---
 
@@ -47,7 +47,7 @@ static void scatter(Game *g, uint32_t *rng, bool camps, int wanted, int apart, c
         if (nearest(at, starts, count) < away || nearest(at, put, placed) < apart) continue;
         if (camps) {
             t->camp = 1;
-            unit_add(g, guard_type(g), WILD, at);
+            unit_add(g, wild_guard_type(g), WILD, at);
         } else t->hut = 1;
         put[placed++] = at;
     }
@@ -108,8 +108,8 @@ static void send_raiders(Game *g)
             Point at = {x, y};
             if ((g->turn + camp++ * 5) % RAID_TURNS) continue;          // they take turns
             int guard = unit_soldier_at(g, at);
-            if (guard < 0) { unit_add(g, guard_type(g), WILD, at); continue; }
-            if (g->units[guard].owner == WILD) g->units[guard].type = guard_type(g);
+            if (guard < 0) { unit_add(g, wild_guard_type(g), WILD, at); continue; }
+            if (g->units[guard].owner == WILD) g->units[guard].type = wild_guard_type(g);
             if (g->turn < QUIET[g->difficulty % 3] || count >= WILD_LIMIT) continue;
             for (int d = 0; d < 9; d++) {
                 Point to = {x + d % 3 - 1, y + d / 3 - 1};

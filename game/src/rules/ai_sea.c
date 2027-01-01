@@ -40,7 +40,7 @@ static int waters_off(const Game *g, bool (*fits)(const Game *, Point), Point *o
     return count;
 }
 
-static bool open_ground(const Game *g, Point p) { return !g->tiles[p.y][p.x].density && unit_soldier_at(g, p) < 0 && path_open(g, ai.player, p.x, p.y); }
+static bool open_ground(const Game *g, Point p) { return !g->tiles[p.y][p.x].density && seen_soldier(g, ai.player, p) < 0 && path_open(g, ai.player, p.x, p.y); }
 static bool own_street(const Game *g, Point p) { const Tile *t = &g->tiles[p.y][p.x]; return t->density && mine(g, t->city); }
 static bool free_street(const Game *g, Point p) { return own_street(g, p) && unit_soldier_at(g, p) < 0; }
 static bool near_rally(const Game *g, Point p) { return ai.home[region_at(p)] && far(p, g->players[ai.player].rally) <= 3 && ai.gather[p.y][p.x] != PATH_FAR; }
@@ -124,7 +124,7 @@ static bool beside_home(const Game *g, Point p)
 {
     for (int y = p.y - 1; y <= p.y + 1; y++)
         for (int x = p.x - 1; x <= p.x + 1; x++)
-            if (map_inside(x, y) && ai.home[region_at((Point){x, y})] && unit_soldier_at(g, (Point){x, y}) < 0 && path_open(g, ai.player, x, y)) return true;
+            if (map_inside(x, y) && ai.home[region_at((Point){x, y})] && seen_soldier(g, ai.player, (Point){x, y}) < 0 && path_open(g, ai.player, x, y)) return true;
     return false;
 }
 
@@ -336,12 +336,12 @@ static Raid raid_coast(Game *g, int unit, PathField field)
     for (int i = 0; i < g->city_count; i++) {
         Point c = g->cities[i].center;
         if (!at_war(g, ai.player, g->cities[i].owner) || !knows(g, ai.player, c)) continue;
-        if (g->cities[i].damage >= HEALTH - 1 && unit_soldier_at(g, c) < 0) continue;       // guns can do no more there
+        if (sees(g, c) && g->cities[i].damage >= HEALTH - 1 && unit_soldier_at(g, c) < 0) continue;       // guns can do no more there
         if (far(u->at, c) <= reach) return RAID_THERE;
         int left = RAID_SPOTS;
         for (int y = c.y - reach; y <= c.y + reach; y++)
             for (int x = c.x - reach; x <= c.x + reach && left; x++)
-                if (map_inside(x, y) && g->tiles[y][x].sea && unit_soldier_at(g, (Point){x, y}) < 0) goals[count++] = (Point){x, y}, left--;
+                if (map_inside(x, y) && g->tiles[y][x].sea && seen_soldier(g, ai.player, (Point){x, y}) < 0) goals[count++] = (Point){x, y}, left--;
     }
     if (!count) return RAID_NONE;
     path_for(g, unit, goals, count, RAID_FAR, field);

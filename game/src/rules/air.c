@@ -76,7 +76,8 @@ static int skyward(int type)
     return type == U_DESTROYER ? DESTROYER_GUNS : type == U_BATTLESHIP || type == U_CARRIER ? SHIP_GUNS : type == U_RIFLEMAN || type == U_TANK ? FIELD_GUNS : 0;
 }
 
-int air_guns(const Game *g, int player, Point at, int *shooter)
+// viewer: whose eyes it is seen with, or NOBODY for how things are
+static int guns_over(const Game *g, int player, Point at, int viewer, int *shooter)
 {
     int best = 0, under = unit_soldier_at(g, at);
     *shooter = -1;
@@ -89,11 +90,14 @@ int air_guns(const Game *g, int player, Point at, int *shooter)
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
         if (!u->active || u->owner != player || u->type != U_FIGHTER || apart(u->at, at) > FIGHTER_GUARDS) continue;
+        if (viewer != NOBODY && !(g->tiles[u->at.y][u->at.x].visible >> viewer & 1)) continue;
         int guns = UNITS[U_FIGHTER].defense * (100 + unit_rank_percent(u)) * (100 - HURT_PERCENT * u->damage) / 10000;
         if (guns > best) best = guns, *shooter = i;
     }
     return best;
 }
+
+int air_guns(const Game *g, int player, Point at, int *shooter) { return guns_over(g, player, at, NOBODY, shooter); }
 
 int air_danger(const Game *g, int unit, Point at)
 {
@@ -101,7 +105,7 @@ int air_danger(const Game *g, int unit, Point at)
     const Tile *t = &g->tiles[at.y][at.x];
     int foe = unit_soldier_at(g, at), shooter;
     if (foe < 0 && !t->density) return 0;
-    int guns = air_guns(g, foe >= 0 ? g->units[foe].owner : g->cities[t->city].owner, at, &shooter);
+    int guns = guns_over(g, foe >= 0 ? g->units[foe].owner : g->cities[t->city].owner, at, u->owner, &shooter);
     if (!guns) return 0;
     int hurt = guns * AIR_SHOT / (guns + unit_of(g, u)->defense) + 1;
     return u->damage + hurt < HEALTH ? hurt : HEALTH;

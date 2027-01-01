@@ -289,7 +289,6 @@ static bool ask_for_gold(Game *g, int target)
 {
     const Player_State *p = &g->players[ai.player];
     if (!g->players[target].human || habit(g, ai.player, FIERCE) || p->patience || ai_race_alarm(g, target) || offices_to_shut(g, ai.player, target)) return false;
-    if (!ties_demand_price(g, target)) return false;
     ties_demand(g, ai.player, target);
     return true;
 }

@@ -357,6 +357,7 @@ static void an_army_gathers_before_it_sails(void)
     for (int i = 0; i < 2; i++) put(U_SPEARMAN, 1, 19, 40 - i * 20);
     int first = g.unit_count;
     for (int i = 0; i < 5; i++) put(U_SWORDSMAN, 1, 15 + i % 3, 40 + i / 3);
+    put(U_SCOUT, 1, 28, 21);                        // sees who is in the way
     for (int turn = 0; turn < 12; turn++) { let_rival_move(1); units_refresh(&g); }
     CHECK(g.players[1].stance == STANCE_PREPARE && !at_war(&g, 1, 0));
     for (int i = first; i < first + 5; i++) far_off += abs(g.units[i].at.y - 20) > 6;

@@ -61,8 +61,8 @@ int ai_ahead(const Game *g, int city)
         }
     }
     int town = combat_defense_full(g, U_SWORDSMAN, at, -1);
-    // Behind walls nobody has looked over lately, somebody stands. New ones come sooner to a large town.
-    Man fresh = {-1, 0, town * 2, U_SPEARMAN, 0, 0};
+    // New ones come sooner to a large town.
+    Man fresh = {-1, 0, town * UNSEEN_GUARD, U_SPEARMAN, 0, 0};
     for (int i = 0; i < foe_count; i++) if (UNITS[foes[i].type].range < 2 && foes[i].defense > fresh.defense) fresh.defense = foes[i].defense, fresh.type = foes[i].type;
     int every = 2 + UNITS[fresh.type].cost / (c->population + 5);
     if (!seen) foes[holder = foe_count < THEIRS ? foe_count++ : foe_count - 1] = fresh;

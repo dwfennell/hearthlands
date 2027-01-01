@@ -5,6 +5,19 @@
 #include "city.h"
 #include "wild.h"
 
+int ai_center_defense(const Game *g, int city)
+{
+    Point c = g->cities[city].center;
+    if (sees(g, c)) return combat_defense_strength(g, U_SWORDSMAN, c) / 100;
+    int owner = g->cities[city].owner, guess = combat_defense_full(g, U_SWORDSMAN, c, -1) * UNSEEN_GUARD;
+    int known = owner < MAX_PLAYERS ? ai.best_guard[owner] : NO_UNIT;
+    if (known != NO_UNIT && g->units[known].active && g->units[known].owner == owner) {
+        int such = combat_defense_full(g, U_SWORDSMAN, c, known);
+        if (such > guess) guess = such;
+    }
+    return guess / 100;
+}
+
 // Strangers' soldiers near its cities, even in peace. Those at home in their own towns do not count.
 void ai_look_for_gathering(Game *g)
 {
@@ -16,11 +29,14 @@ void ai_look_for_gathering(Game *g)
     memset(from, 0, sizeof from);
     memset(ai.seen_men, 0, sizeof ai.seen_men);
     memset(ai.open_guns, 0, sizeof ai.open_guns);
+    for (int p = 0; p < MAX_PLAYERS; p++) ai.best_guard[p] = NO_UNIT;
     for (int i = 0; i < g->unit_count; i++) {
         const Unit *u = &g->units[i];
         if (!u->active || u->owner == ai.player || unit_is_civilian(u->type) || !sees(g, u->at) || unit_aboard(g, i) || wild_guard(g, u)) continue;
         ai.seen_men[u->owner][u->type] += unit_men(u);
         if (u->owner >= MAX_PLAYERS || !unit_is_soldier(u->type)) continue;
+        int16_t *guard = &ai.best_guard[u->owner];
+        if (unit_of(g, u)->range < 2 && (*guard == NO_UNIT || unit_of(g, u)->defense > unit_of(g, &g->units[*guard])->defense)) *guard = i;
         const Tile *t = &g->tiles[u->at.y][u->at.x];
         if (t->density && g->cities[t->city].owner == u->owner) continue;
         if (unit_of(g, u)->range > 1) ai.open_guns[u->owner] += unit_men(u);

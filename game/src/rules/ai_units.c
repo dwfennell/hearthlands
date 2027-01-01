@@ -5,6 +5,7 @@
 #include <string.h>
 #include "city.h"
 #include "known.h"
+#include "wild.h"
 
 static bool near_city(const Game *g, Point p, int range)
 {
@@ -100,8 +101,10 @@ static bool go_find(Game *g, int unit, bool camps, int range)
         Point at = finds[i];
         const Tile *t = &g->tiles[at.y][at.x];
         if (far(from, at) > range || !(camps ? t->camp : t->hut) || !knows(g, ai.player, at) || !path_open(g, ai.player, at.x, at.y)) continue;
-        int guard = camps ? unit_soldier_at(g, at) : -1;
-        if (guard < 0 || unit_of(g, &g->units[unit])->attack > unit_of(g, &g->units[guard])->defense) goals[count++] = at;
+        int guard = camps ? seen_soldier(g, ai.player, at) : -1;
+        // Out of sight, it counts on one like those in other camps.
+        int defense = guard >= 0 ? unit_of(g, &g->units[guard])->defense : camps && !sees(g, at) ? UNITS[wild_guard_type(g)].defense : -1;
+        if (unit_of(g, &g->units[unit])->attack > defense) goals[count++] = at;
     }
     if (!count) return false;
     path_for(g, unit, goals, count, range * 2, field);

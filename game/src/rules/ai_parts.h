@@ -47,6 +47,7 @@ typedef struct {
     int16_t worry[MAX_CITIES];              // strength of soldiers in sight who stand near it, at war or not
     int wary;                               // the city with most reason to worry, or -1
     int16_t seen_men[SEATS][UNIT_TYPES];    // soldiers, boats and planes of others in sight now
+    int16_t best_guard[MAX_PLAYERS];    // the soldier on foot of each that would hold a city best, of those it sees, or NO_UNIT
     int16_t open_guns[SEATS];               // and how many of them shoot, and stand outside their towns
     uint8_t held_more[UNIT_TYPES];          // percent more that a soldier of each type is worth against those it may fight, when they come,
     uint8_t met_more[UNIT_TYPES];           // and percent more that they have when it goes to them
@@ -90,10 +91,15 @@ static inline bool sees(const Game *g, Point p) { return g->tiles[p.y][p.x].visi
 static inline int region_at(Point p) { return ai.region[p.y][p.x]; }
 static inline bool knows(const Game *g, int player, Point p) { return g->tiles[p.y][p.x].seen >> player & 1; }
 
-static inline int center_defense(const Game *g, int city)
-{
-    return combat_defense_strength(g, U_SWORDSMAN, g->cities[city].center) / 100;
-}
+// Who stands there, as far as that player can tell: nobody, where it cannot see.
+static inline int seen_soldier(const Game *g, int player, Point p) { return g->tiles[p.y][p.x].visible >> player & 1 ? unit_soldier_at(g, p) : -1; }
+static inline int seen_civilian(const Game *g, int player, Point p) { return g->tiles[p.y][p.x].visible >> player & 1 ? unit_civilian_at(g, p) : -1; }
+
+// Behind walls nobody is looking over, somebody stands: with them it is about this many times as strong as its
+// people alone. And if good soldiers are about, one of those.
+#define UNSEEN_GUARD 2
+int ai_center_defense(const Game *g, int city);            // ai_look.c: as far as it can tell
+static inline int center_defense(const Game *g, int city) { return ai_center_defense(g, city); }
 
 // ai_cities.c: a people's own kind of soldier, while it knows nothing better, or NULL
 const OwnUnit *ai_own_soldier(const Game *g, int player);

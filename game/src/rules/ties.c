@@ -239,8 +239,10 @@ void ties_demand_answer(Game *g, int rival, int person, bool pays)
         g->players[rival].since[person] = g->players[person].since[rival] = 0;      // a new treaty
         ties_warm(g, rival, person, 1);
     } else {
-        ties_warm(g, rival, person, -REFUSED_GRUDGE);
-        ties_remember(g, rival, person, DEED_REFUSED);
+        if (ties_demand_price(g, person)) {                 // nobody is blamed for an empty purse
+            ties_warm(g, rival, person, -REFUSED_GRUDGE);
+            ties_remember(g, rival, person, DEED_REFUSED);
+        }
         g->players[rival].patience = PATIENCE_TURNS;
     }
 }

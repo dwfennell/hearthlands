@@ -480,6 +480,7 @@ static int engines_for(bool strong)
     for (int i = 0; i < 16; i++) put(U_WORKER, 1, 4 + i, 24);
     for (int i = 0; i < 6; i++) put(i < 4 ? U_SWORDSMAN : U_CATAPULT, 1, 12 + i % 2, 20 - i / 2);       // a third of them shoot
     if (strong) { g.cities[theirs].buildings |= 1 << B_WALLS; unit_order(&g, put(U_PIKEMAN, 0, 30, 20), ORDER_FORTIFY); }
+    put(U_SCOUT, 1, 28, 21);                        // has a look at who is there
     unit_reveal(&g, 1, g.cities[theirs].center, 2);
     units_see(&g);
     one_ai_turn();
@@ -586,6 +587,7 @@ static void a_few_in_front_of_many_go_back(void)
     put(U_SPEARMAN, 1, 10, 20);
     int ours[2];
     for (int i = 0; i < 2; i++) ours[i] = put(U_SWORDSMAN, 1, 21, 19 + i);
+    put(U_SCOUT, 1, 24, 22);                        // sees who is in the city
     g.players[1].target_city = city;
     g.players[1].marching = 5;
     unit_reveal(&g, 1, (Point){26, 20}, 6);
