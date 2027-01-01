@@ -170,10 +170,10 @@ int ai_galleys_making(const Game *g, int player)
     return boats_in(&have);
 }
 
-// Does anyone this player is at war with know how to fly?
+// Might anyone this player is at war with know how to fly? It has seen their planes, or can build its own.
 static bool planes_feared(const Game *g, int player)
 {
-    for (int o = 0; o < g->player_count; o++) if (g->players[o].alive && at_war(g, player, o) && tech_known(g, o, K_FLIGHT)) return true;
+    for (int o = 0; o < g->player_count; o++) if (g->players[o].alive && at_war(g, player, o) && (ai.foe_planes || tech_known(g, player, K_FLIGHT))) return true;
     return false;
 }
 

@@ -78,12 +78,13 @@ int combat_cover(const Tile *t)
 }
 
 // How well the people of a city fight when no soldier stands in front of them.
-static int militia(const Game *g, const City *c)
+// maker: who made their weapons, which is their owner unless somebody has to guess
+static int militia(const Game *g, const City *c, int maker)
 {
     static const uint8_t FOOT[] = {U_RIFLEMAN, U_MUSKETEER, U_PIKEMAN, U_SPEARMAN};
     int arms = UNITS[U_WARRIOR].defense;
-    for (int i = 0; c->owner < MAX_PLAYERS && i < (int)sizeof FOOT; i++)
-        if (tech_known(g, c->owner, UNITS[FOOT[i]].tech)) { arms = UNITS[FOOT[i]].defense; break; }
+    for (int i = 0; maker < MAX_PLAYERS && i < (int)sizeof FOOT; i++)
+        if (tech_known(g, maker, UNITS[FOOT[i]].tech)) { arms = UNITS[FOOT[i]].defense; break; }
     return arms * MILITIA_ARMS / 100 + c->population / MILITIA_PEOPLE;
 }
 
@@ -101,9 +102,15 @@ int combat_defense_full(const Game *g, int attacker_type, Point at, int soldier)
         if (u->order == ORDER_FORTIFY && !unit_is_boat(u->type)) bonus += FORTIFY_PERCENT;
         bonus += unit_rank_percent(u) + (u->squad ? SQUAD_PERCENT : 0) + player_trait(g, u->owner, STEADFAST) + government_percent(g, u->owner, EFFECT_FIGHT);
         bonus += combat_against(attacker_type, u->type);
-    } else if (center >= 0) base = militia(g, &g->cities[center]);
+    } else if (center >= 0) base = militia(g, &g->cities[center], g->cities[center].owner);
     else return 0;
     return base * bonus;
+}
+
+int combat_town_guess(const Game *g, int city, int player)
+{
+    const City *c = &g->cities[city];
+    return combat_defense_full(g, U_SWORDSMAN, c->center, -1) / militia(g, c, c->owner) * militia(g, c, player);
 }
 
 static int defender_damage(const Game *g, Point at);

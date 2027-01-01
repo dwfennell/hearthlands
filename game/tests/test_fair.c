@@ -4,7 +4,7 @@
 #include "../src/rules/ai_parts.h"
 #include "../src/rules/air.h"
 
-typedef enum { SAME, THEIR_GOLD, THEIR_SCIENCE, THEIR_STUDY, THEIR_ORDERS, THEIR_STORES, THEIR_PLANS, THEIR_SIGHT, HIDDEN_SOLDIERS, HIDDEN_CIVILIANS, HIDDEN_BOATS, HIDDEN_WOUNDS, HIDDEN_DAMAGE, SECRETS } Secret;
+typedef enum { SAME, THEIR_GOLD, THEIR_SCIENCE, THEIR_STUDY, THEIR_ORDERS, THEIR_STORES, THEIR_PLANS, THEIR_SIGHT, THEIR_TECHS, HIDDEN_SOLDIERS, HIDDEN_CIVILIANS, HIDDEN_BOATS, HIDDEN_WOUNDS, HIDDEN_DAMAGE, SECRETS } Secret;
 
 static struct { Point from, to; } moved[MAX_UNITS];
 static int moved_count;
@@ -46,6 +46,12 @@ static void trade_wounds(Game *at, int me, int unit)
     }
 }
 
+static bool sees_city_of(const Game *at, int me, int player)
+{
+    for (int i = 0; i < at->city_count; i++) if (at->cities[i].owner == player && in_sight(at, me, at->cities[i].center)) return true;
+    return false;
+}
+
 static bool change(Game *at, int me, Secret secret)
 {
     int count = 0;
@@ -56,6 +62,11 @@ static bool change(Game *at, int me, Secret secret)
         if (secret == THEIR_GOLD) o->gold = o->gold > 150 ? 10 : o->gold + 400, count++;
         if (secret == THEIR_SCIENCE) o->science = o->science / 2 + 7, count++;
         if (secret == THEIR_STUDY) o->researching = NO_TECH, count++;
+        if (secret == THEIR_TECHS && !sees_city_of(at, me, p)) {        // how well a city defends itself shows, where it is in sight
+            // Not the one that closes borders: that shows at the border.
+            o->techs ^= 1u << K_GUNPOWDER | 1u << K_RIFLING | 1u << K_FLIGHT;
+            count++;
+        }
         if (secret == THEIR_PLANS) o->stance = (o->stance + 2) % 5, o->rally = (Point){5, 5}, count++;
     }
     for (int i = 0; i < at->city_count; i++) {
@@ -145,6 +156,7 @@ static void compare(const Game *now, int me, Game *steps)
             // Those who walk can come upon it on the way, and then do something else.
             if (phase == AI_UNITS && (found_out(&steps[i], now, me) || found_out(&copy, now, me))) break;
             if (made_peace(&steps[i], now, me) && made_peace(&copy, now, me)) break;
+            if (s == THEIR_TECHS && phase == AI_UNITS) break;        // those who walk come to see their cities
             if (s == THEIR_GOLD && player_cities(&steps[i], me) != player_cities(now, me)) break;       // it takes some with a city
             const char *what = unlike(&steps[i], &copy, me);
             if (what) {

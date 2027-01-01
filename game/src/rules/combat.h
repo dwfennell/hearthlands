@@ -17,6 +17,7 @@ int  combat_odds(const Game *g, int unit, Point at);                // percent; 
 int  combat_center_at(const Game *g, Point at);                     // the city whose middle this is, or -1
 int  combat_attack_full(const Game *g, int unit, Point at);         // strength if it were not hurt
 int  combat_defense_full(const Game *g, int attacker_type, Point at, int soldier);      // the same; soldier: -1 for the people of the city
+int combat_town_guess(const Game *g, int city, int player);      // the same for the people of a city, if they knew what this player knows
 int  combat_worn(int full, int damage);                             // strength when hurt, at least 1
 int  combat_rounds(int damage);                                     // to lose before it falls
 int  combat_round_chance(int attack, int defense);                  // in 1000, that the attacker wins one

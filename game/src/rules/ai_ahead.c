@@ -60,7 +60,7 @@ int ai_ahead(const Game *g, int city)
             foe_count = join(foes, foe_count, THEIRS, (Man){i, combat_attack_full(g, i, u->at), combat_defense_full(g, U_SWORDSMAN, at, i), u->type, when, u->damage * 10});
         }
     }
-    int town = combat_defense_full(g, U_SWORDSMAN, at, -1);
+    int town = seen ? combat_defense_full(g, U_SWORDSMAN, at, -1) : combat_town_guess(g, city, ai.player);
     // New ones come sooner to a large town.
     Man fresh = {-1, 0, town * UNSEEN_GUARD, U_SPEARMAN, 0, 0};
     for (int i = 0; i < foe_count; i++) if (UNITS[foes[i].type].range < 2 && foes[i].defense > fresh.defense) fresh.defense = foes[i].defense, fresh.type = foes[i].type;

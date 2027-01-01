@@ -9,7 +9,7 @@ int ai_center_defense(const Game *g, int city)
 {
     Point c = g->cities[city].center;
     if (sees(g, c)) return combat_defense_strength(g, U_SWORDSMAN, c) / 100;
-    int owner = g->cities[city].owner, guess = combat_defense_full(g, U_SWORDSMAN, c, -1) * UNSEEN_GUARD;
+    int owner = g->cities[city].owner, guess = combat_town_guess(g, city, ai.player) * UNSEEN_GUARD;
     int known = owner < MAX_PLAYERS ? ai.best_guard[owner] : NO_UNIT;
     if (known != NO_UNIT && g->units[known].active && g->units[known].owner == owner) {
         int such = combat_defense_full(g, U_SWORDSMAN, c, known);
