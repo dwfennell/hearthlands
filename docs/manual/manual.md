@@ -60,10 +60,10 @@ If nobody has won by turn {LAST_TURN}, the best score wins: 2 points for each pe
 
 | Button | What it does |
 |---|---|
-| **A** | Makes the thing you chose |
-| **R** | Buys it with gold |
+| **A**, **R** | A makes the thing you chose. R buys it with gold |
 | **Z**, **L** | Z lets the city choose for itself. L wakes units that hold there |
 | **C buttons** | Pick where the city grows |
+| **Left**, **right** | Turn to what is **Built** there, and back |
 
 > Not sure what to do? Press R.
 
@@ -78,8 +78,8 @@ A turn asks by itself: what to study, idle cities, units, then *Next turn?* L ha
 3. **What you are learning**, and how long it will take.
 4. **News** from the last turn. Someone about to win sends more than that: a letter.
 5. **A city**, how many people live there, and what it makes in how many turns. A star marks a capital.
-6. **The land under the cursor**: what it is, what it gives and how well it protects.
-7. **What you can do now.** The buttons have the colors of the controller.
+6. **The land under the cursor**: what it is, what it gives and how well it protects. In a city, its size and whose it is.
+7. **What you can do now.** The buttons have the colors of the controller. Point at any unit, yours or not, to see its *attack* (sword), *defense* (shield), *moves* (boot) and *health* (heart).
 
 # Setup and the menu
 
@@ -163,12 +163,11 @@ The city goes on that way until you pick again. A house can go up once two of it
 
 A city has room for {CONTENT_BASE} people, and more with:
 
-- each point of trade: 1 more
 - each city joined to it by road or river: {CONTENT_LINK} more, for up to {LINKS_MAX} cities
 - a temple: {CONTENT_TEMPLE} more
 - walls or a monument: {CONTENT_LANDMARK} more each
 
-Past {DRY_POPULATION} people it also needs an aqueduct.
+Without an aqueduct it stops at {DRY_POPULATION}, whatever else it has. A full city stops growing, and says what would help. Its **Built** page adds it all up.
 
 # What cities make
 
@@ -259,7 +258,7 @@ Planes live in your cities, up to {CITY_PLANES} in each, and on carriers, up to 
 
 {table helpers}
 
-> Helpers cannot fight. An enemy who reaches them takes them.
+> **Capture** enemy helpers: in a war, walk a soldier onto them. Settlers become workers. Yours can be captured, too.
 
 # Fighting
 
