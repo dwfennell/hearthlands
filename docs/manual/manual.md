@@ -113,9 +113,7 @@ Press L to open it. Left and right turn its pages. **Realm** has what you learn,
 
 # The land
 
-**A city's size**, beside its name, is how many people live there. Each works a tile and eats 1 food. They walk up to {FIELD_RANGE} tiles from the nearest house. All they can reach is yours: colored lines show where it ends.
-
-Point at a tile to see which city works it.
+**A city's size**, beside its name, is how many people live there. Each works a tile and eats 1 food. They walk up to {FIELD_RANGE} tiles from the nearest house. All they can reach is yours: colored lines show where it ends. Point at a tile to see who works it.
 
 {table land}
 
