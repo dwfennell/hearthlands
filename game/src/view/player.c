@@ -31,12 +31,14 @@
 
 #include "say.h"
 #include "standings.h"
+#include "tips.h"
 
 #define MOVE_ON_WAIT 0.4f           // to see what the last unit did
 #define LOOK_WAIT 1.0f              // and to look around the map before that
 #define UNASKED_WAIT 0.3f           // so that A, meant for a unit, does not choose what a city makes
 #define ASK_WAIT 0.25f              // so that nobody ends the turn before seeing the question
 #define RANK_NEWS "%s: %s now! +%d%% in fights"
+#define TIP_WAIT 0.3f               // so that a button meant for the game does not close a hint unread
 #define ASIDE_TIME 0.2f
 #define ASIDE_X 3.25f               // in tiles: 76 pixels to the left and 14 up
 #define ASIDE_Y -1.5f
@@ -765,6 +767,7 @@ static void choose(Player *p, Game *g)
         if (value == GAME_NEXT) g->players[g->now].by_hand = !g->players[g->now].by_hand;
         if (value == GAME_MUSIC) settings.no_music = !settings.no_music;
         if (value == GAME_SOUNDS) settings.no_sounds = !settings.no_sounds;
+        if (value == GAME_HINTS) { settings.hints = !settings.hints; settings.told[g->now] = 0; }
         if (value == GAME_WORK) g->players[g->now].hide_work = !g->players[g->now].hide_work;
         if (value == GAME_RESEARCH) open_research(p, g);
         if (value == GAME_GOVERNMENT) open_screen(p, SCREEN_GOVERNMENT);
@@ -1025,12 +1028,32 @@ static void pass_news(Player *p, float dt)
     p->news_time = NEWS_SECONDS;
 }
 
+// A hint holds everything else until they have gone on from it, or turned them all off.
+static bool read_tip(Player *p, Game *g, Input in, float dt)
+{
+    if (!p->tip && (p->tip = tip_due(p, g))) {
+        p->tip_time = 0;
+        tip_told(p, g, p->tip);
+        if (p->screen != SCREEN_MAP) update_menu(p, g);      // it may only have opened just now
+    }
+    if (!p->tip) return false;
+    if ((p->tip_time += dt) < TIP_WAIT) return true;
+    if (in.z) {
+        settings.hints = false;
+        p->news_count = 0;
+        tell(p, "No more hints. L, Realm brings them back.");
+    }
+    if (in.a || in.b || in.r || in.l || in.z || in.start) p->tip = TIP_NONE;
+    return true;
+}
+
 bool player_update(Player *p, Game *g, Input in, float dt)
 {
-    if (p->screen == SCREEN_MAP) pass_news(p, dt);           // nobody can read it under a list
+    if (p->screen == SCREEN_MAP && !p->tip) pass_news(p, dt);           // nobody can read it under a list
     if (p->selected >= 0 && (!g->units[p->selected].active || g->units[p->selected].owner != g->now)) let_go(p);
     greet(p, g);
     raise_matters(p, g);
+    if (read_tip(p, g, in, dt)) return false;
     in = take_pad(p, g, in);
     bool city = p->screen == SCREEN_CITY;           // there the C-buttons move the marker
     focus_update(&p->focus, city ? (Point){0} : in.pan, dt);

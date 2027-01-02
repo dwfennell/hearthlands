@@ -63,6 +63,7 @@ SummerCart64.
 - **Up or out.** Pick where each city grows: over new land, or taller on what it has.
   A marker shows where the next houses go, and you can move it. People work the land around
   them, or make things in town when there is none left. Covered farms move further out.
+- **Hints for a first game**, each when it first matters. One button turns them off.
 - **Twelve peoples with two traits each**, from a list of eight: Fierce soldiers attack harder,
   Scholarly cities learn faster, and so on. The first trait also decides how they play as rivals.
   Each also has one unit and one building of its own, like the Wolf Riders of the Ashfolk, who go
@@ -145,6 +146,7 @@ plays the same three worlds every time and writes its timings to the log:
     ./n64 make -C game AUTOPLAY=1 BENCH=1
     ./play game-auto-bench
 
+`HINTS=1` instead of `BENCH=1` makes one that begins a game with the hints on.
 `SIGHTS=1` instead of `BENCH=1` (with `MENUS=1` for only the menu) makes one that plays itself and stops to photograph a
 village, a camp, a raider, a great person, a caravan, a wonder, the governments and a fort. With
 `ISLANDS=1` as well, it also looks for a galleon and an ironclad. `CONTINENTS=1` plays on continents.

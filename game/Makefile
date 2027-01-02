@@ -1,6 +1,6 @@
 # "./n64 make -C game" builds game.z64. "AUTOPLAY=1" builds game-auto.z64, a
 # self-playing copy for checking in an emulator.
-VARIANT = $(if $(AUTOPLAY),-auto$(if $(ISLANDS),-islands)$(if $(CONTINENTS),-continents)$(if $(LARGE),-large)$(if $(PEOPLE),-people)$(if $(TOUR),-tour)$(if $(MOVES),-moves)$(if $(SIGHTS),-sights)$(if $(MENUS),-menus)$(if $(BENCH),-bench)$(if $(REPORT),-report))
+VARIANT = $(if $(AUTOPLAY),-auto$(if $(ISLANDS),-islands)$(if $(CONTINENTS),-continents)$(if $(LARGE),-large)$(if $(PEOPLE),-people)$(if $(TOUR),-tour)$(if $(MOVES),-moves)$(if $(SIGHTS),-sights)$(if $(MENUS),-menus)$(if $(BENCH),-bench)$(if $(REPORT),-report)$(if $(HINTS),-hints))
 all: game$(VARIANT).z64
 
 ROM = game$(VARIANT)
@@ -15,7 +15,7 @@ include $(N64_INST)/include/n64.mk
 # Text is cut to fit its panel on purpose.
 N64_CFLAGS += -Wno-format-truncation
 
-$(BUILD_DIR)/main.o: CFLAGS += $(if $(AUTOPLAY),-DAUTOPLAY $(if $(ISLANDS),-DAUTO_ISLANDS) $(if $(CONTINENTS),-DAUTO_CONTINENTS) $(if $(PEOPLE),-DAUTO_PEOPLE) $(if $(TOUR),-DAUTO_TOUR) $(if $(MOVES),-DAUTO_MOVES) $(if $(LARGE),-DAUTO_LARGE) $(if $(SIGHTS),-DAUTO_SIGHTS) $(if $(MENUS),-DAUTO_MENUS) $(if $(BENCH),-DAUTO_BENCH) $(if $(REPORT),-DAUTO_REPORT))
+$(BUILD_DIR)/main.o: CFLAGS += $(if $(AUTOPLAY),-DAUTOPLAY $(if $(ISLANDS),-DAUTO_ISLANDS) $(if $(CONTINENTS),-DAUTO_CONTINENTS) $(if $(PEOPLE),-DAUTO_PEOPLE) $(if $(TOUR),-DAUTO_TOUR) $(if $(MOVES),-DAUTO_MOVES) $(if $(LARGE),-DAUTO_LARGE) $(if $(SIGHTS),-DAUTO_SIGHTS) $(if $(MENUS),-DAUTO_MENUS) $(if $(BENCH),-DAUTO_BENCH) $(if $(REPORT),-DAUTO_REPORT) $(if $(HINTS),-DAUTO_HINTS))
 
 # Code that runs for every tile comes first and together. The processor remembers code by its
 # address, so pieces 16 KB apart push each other out: that made the map 40% slower once.

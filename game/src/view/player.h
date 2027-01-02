@@ -72,6 +72,9 @@ typedef struct {
     bool ended;                 // the ending has been shown
     int stood;                  // the turn of the last standings they were shown
     uint8_t screen;
+    uint8_t tip;                // a Tip that lies over everything until they go on, or 0
+    float tip_time;             // how long it has been there
+    int taught;                 // the turn of the last one about the realm
     uint8_t made[MAX_CITIES];   // what each city has finished since its last orders, or ITEM_NONE
     int city, offer;            // the city or the player that a screen is about; offer: -1 if none
     bool demand;                // what they want is gold

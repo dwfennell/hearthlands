@@ -1,3 +1,4 @@
+#include "tips.h"
 #include "hud.h"
 
 #include <libdragon.h>
@@ -929,6 +930,23 @@ static void draw_orders(const Menu *m, const Game *g, int unit)
 static int news_top(int i) { return TOP_END + 2 + i * NEWS_HIGH; }
 static int news_right(const Player *p, int i) { return MARGIN + small_width(p->news[i]) + (i == NEWS_SHOWN - 1 && p->news_count > NEWS_SHOWN ? 18 : 4); }
 
+// A hint leaves free what it is about: the middle of the map, or the lists at the top of the screens.
+#define TIP_LEFT 36
+#define TIP_TOP 27
+#define TIP_LOW 146             // there, from here to the end of the screen
+static void draw_tip(const Player *p, int now)
+{
+    TipCard card;
+    tip_card(&card, p->tip);
+    bool map = p->screen == SCREEN_MAP;
+    int left = map ? TIP_LEFT : 8, right = 320 - left, top = map ? TIP_TOP : TIP_LOW, x = left + PAD + 2, y = top + HEADING + 4;
+    frame(left, top, right, map ? y + card.count * LINE + 20 : 236, ALL_ROUND, PAL_FOG_LT, PAL_FOG);
+    heading(left, top, right, top + HEADING, now, NULL);
+    text(x, top + HEADING - 2, STYLE_GOLD, card.title);
+    for (int i = 0; i < card.count; i++) text(x, y += LINE, STYLE_PLAIN, card.lines[i]);
+    text(x, y + 14, STYLE_GOLD, "A:go on  Z:no more hints");
+}
+
 static void draw_screen(const Game *shown, const Player *p, const Game *now, Camera cam, const char *busy)
 {
     char words[64];
@@ -966,6 +984,7 @@ static void draw_screen(const Game *shown, const Player *p, const Game *now, Cam
     if (menu && p->screen == SCREEN_LETTER && p->speaker >= 0) { draw_talk(menu, now, p->speaker, true); return; }
     if (menu && p->screen == SCREEN_RESEARCH) { draw_tree(menu, now); return; }
     if (menu) { draw_menu(menu); return; }
+    if (p->tip) return;                             // the news waits
     int more = p->news_count - NEWS_SHOWN;
     for (int i = 0; i < p->news_count && i < NEWS_SHOWN; i++) {
         bool last = i == NEWS_SHOWN - 1 && more > 0;
@@ -1160,6 +1179,7 @@ void hud_draw(const Game *shown, const Player *p, const Game *now, Camera cam, c
 {
     face_count = 0, drawing.tech = -1;
     draw_screen(shown, p, now, cam, busy);
+    if (p->tip && !busy) { draw_tip(p, now->now); drawing.tech = -1; }         // its picture would lie on top
     show_items();
     for (int i = 0; i < face_count; i++) {
         if (faces[i].type == FACE_LEADER) portrait_leader(faces[i].team, faces[i].x, faces[i].y);

@@ -88,8 +88,9 @@ Choose **New game**. Left and right change a line, and START begins.
 - **Players** and **Rivals**: up to four in all.
 - **You lead** and **Rival**: press A to see what each people is good at.
 - **Difficulty**: Gentle, Fair or Hard. Rivals earn what you would. They blunder often on Gentle, less on Fair, never on Hard. None attack you before turn {GRACE0} on Gentle, {GRACE1} on Fair and {GRACE2} on Hard.
-- **Map type** and **size**: one land, two continents or islands, standard or large.
-- **Map number**: every number is a different world. Press A for a surprise.
+- **Map type**, **size** and **number**: every number is a different world. Press A on it for a surprise.
+
+**Hints** come up when something is new. Z turns them off, and Realm in the menu brings them back.
 
 ## The menu
 
@@ -148,14 +149,14 @@ Work the tile, or put a soldier in a fort on it, and it is yours.
 
 {sprites huts0:Huts houses0:Houses dense0:Town brick_dense1:Industry modern_dense1:Radio}
 
-Spare food is stored. When there is enough, someone moves in and the city builds.
+Enough spare food brings one more person, and the city builds.
 
-- **Out**: new houses go on new land. You hold more land, and reach more of it.
-- **Up**: houses grow taller on the land you have. Your farms stay where they are. {AGE1}, {AGE2} and {AGE3} bring new looks.
+- **Out**: new houses on new land. More land to work and hold means more trade, and counts toward Dominion. **Best early on.**
+- **Up**: taller houses on the land you have. **Best when** a river, a resource or a good farm is next in line.
 
-On the city screen, **white outlines** show the land its people work, **gold plus signs** where new houses can go, and **gold arrows** houses that can go up. Pick one with C.
+Both cost the same food. People with no land make {CRAFT_PRODUCTION} production and {CRAFT_TRADE} trade in town.
 
-The city goes on that way until you pick again. A house can go up once two of its sides are built up.
+On the city screen, **white outlines** show the land its people work, **gold plus signs** where new houses can go, and **gold arrows** houses that can go up: two of their sides must be built up. Pick one with C, and the city goes on that way.
 
 **Rivers, resources and improved land** are built on last, unless you pick them.
 

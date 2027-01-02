@@ -170,6 +170,22 @@ static const AutoStep AUTO_STEPS[] = {
     {62, "robot", .robot = 1, .mash = true}, {86, "rest", .robot = -1}, {89, "close", .b = true}, {89.4f, "close", .b = true}, {89.8f, "close", .b = true},
     PICTURE(90.5f, "later-close"), TAP(91.4f, "back", .pad = {0, 1}), PICTURE(91.8f, "later"), {92.5f, "next", .r = true}, {93, "close", .b = true}, {93.4f, "next", .r = true}, {94, "orders", .a = true}, PICTURE(94.6f, "orders-later"), {96.6f, "done"},
 };
+#elif defined(AUTO_HINTS)
+// "make AUTOPLAY=1 HINTS=1" begins a game with the hints on, as a new player would see it.
+static const AutoStep AUTO_STEPS[] = {
+    {15.5f, "begin", .start = true},
+    {18, "hint-found", .shot = true}, {19.5f, "go-on", .a = true},
+    {20, "orders", .a = true}, {20.5f, "found", .a = true},
+    {21.5f, "hint-city", .shot = true}, {23, "go-on", .a = true}, {23.8f, "make", .a = true},
+    {25.5f, "hint-move", .shot = true}, {27, "go-on", .a = true},
+    {27.5f, "end", .start = true}, {33, "hint-study", .shot = true}, {34.5f, "go-on", .a = true}, {35, "close", .b = true},
+    {35.5f, "robot", .robot = 1, .mash = true}, {62, "rest", .robot = -1},
+    {65.0f, "close", .b = true}, {65.6f, "close", .b = true}, {66.2f, "close", .b = true}, {66.8f, "close", .b = true}, {67.4f, "close", .b = true}, {68.0f, "close", .b = true}, {68.6f, "close", .b = true}, {69.2f, "close", .b = true}, {69.8f, "close", .b = true}, {70.4f, "close", .b = true}, {71.0f, "close", .b = true}, {71.6f, "close", .b = true},
+    {73, "menu", .l = true}, {73.5f, "down", .dir = {0, 1}}, {73.6f, "stop"}, {73.8f, "down", .dir = {0, 1}}, {73.9f, "stop"}, {74.1f, "down", .dir = {0, 1}}, {74.2f, "stop"}, {74.4f, "down", .dir = {0, 1}}, {74.5f, "stop"}, {74.7f, "down", .dir = {0, 1}}, {74.8f, "stop"}, {75.0f, "down", .dir = {0, 1}}, {75.1f, "stop"}, {75.3f, "down", .dir = {0, 1}}, {75.4f, "stop"},
+    {75.8f, "off", .a = true}, {76.2f, "hint-off", .shot = true}, {77.5f, "on", .a = true}, {77.9f, "hint-menu", .shot = true},         // and so all of them again
+    {79.2f, "right", .dir = {1, 0}}, {79.3f, "stop"}, {79.6f, "right", .dir = {1, 0}}, {79.7f, "stop"}, {80.2f, "city", .a = true},
+    {81, "go-on", .a = true}, {82, "hint-grow", .shot = true}, {83.5f, "go-on", .a = true}, {84.2f, "hint-after", .shot = true}, {85.5f, "done"},
+};
 #elif defined(AUTO_TOUR)
 // "make AUTOPLAY=1 TOUR=1" shows the land, a worker's orders and the tree.
 static const AutoStep AUTO_STEPS[] = {

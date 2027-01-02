@@ -64,10 +64,11 @@ void help_page(HelpPage *p, const Game *g, int topic)
         say(p, "Each city can build one wonder.");
         break;
     case HELP_GROWING:
-        say(p, "Spare food is stored. When there is enough, someone moves in.");
-        say(p, "In a city, C picks where: a plus is new land, an arrow is a taller house.");
-        say(p, "It goes on that way, out or up, until you pick again.");
-        say(p, "A full city waits. Temples, walls, monuments and roads to other cities make room. See Built.");
+        say(p, "Spare food brings people. You pick where, with C.");
+        say(p, "Out, at a plus: more land. Best early on.");
+        say(p, "Up, at an arrow: farms and rivers stay free.");
+        say(p, "It keeps to that by itself.");
+        say(p, "Full? Temples, walls, monuments and roads to other cities make room. See Built.");
         break;
     case HELP_LAND:
         say(p, "People work land near their houses. The card says whose it is.");

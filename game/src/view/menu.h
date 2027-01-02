@@ -36,7 +36,7 @@ typedef enum {
     DO_CARGO = 100                  // and up: 100 + the unit aboard
 } UnitAction;
 typedef enum { TALK_PEACE, TALK_WAR, TALK_GIFT, TALK_ALLY, TALK_LEAVE, TALK_JOIN } TalkAction;          // TALK_JOIN and up: + whom to fight
-typedef enum { GAME_RESEARCH, GAME_FOCUS, GAME_GOVERNMENT, GAME_NEXT, GAME_WORK, GAME_MUSIC, GAME_SOUNDS, GAME_TITLE } GameAction;
+typedef enum { GAME_RESEARCH, GAME_FOCUS, GAME_GOVERNMENT, GAME_NEXT, GAME_WORK, GAME_MUSIC, GAME_SOUNDS, GAME_HINTS, GAME_TITLE } GameAction;
 
 void menu_orders(Menu *m, const Game *g, int unit);
 void menu_city(Menu *m, const Game *g, int city);

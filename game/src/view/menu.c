@@ -583,6 +583,7 @@ void menu_game(Menu *m, const Game *g)
     menu_add(m, GAME_WORK, true, "City work\t%s", p->hide_work ? "Hidden" : "Shown on the map");
     menu_add(m, GAME_MUSIC, true, "Music\t%s", settings.no_music ? "Off" : "On");
     menu_add(m, GAME_SOUNDS, true, "Other sounds\t%s", settings.no_sounds ? "Off" : "On");
+    menu_add(m, GAME_HINTS, true, "Hints\t%s", settings.hints ? "On" : "Off");
     menu_add(m, GAME_TITLE, true, "Save and leave");
     menu_move(m, 0);
     switch (m->lines[m->at].value) {
@@ -592,9 +593,10 @@ void menu_game(Menu *m, const Game *g)
     case GAME_NEXT: SAY(m->note, "The next idle city, or unit without orders."); break;
     case GAME_WORK: SAY(m->note, "What your cities make, and the turns left."); break;
     case GAME_MUSIC: case GAME_SOUNDS: SAY(m->note, "Stays that way in every game."); break;
+    case GAME_HINTS: SAY(m->note, settings.hints ? "They come when something is new." : "On: all of them once more."); break;
     case GAME_TITLE: SAY(m->note, "Back to the title. You can go on later."); break;
     }
-    SAY(m->foot, "%s", m->lines[m->at].value == GAME_FOCUS || (m->lines[m->at].value >= GAME_NEXT && m->lines[m->at].value <= GAME_SOUNDS) ? "A:change  B:close" : m->lines[m->at].value == GAME_TITLE ? "A:leave  B:close" : "A:open  B:close");
+    SAY(m->foot, "%s", m->lines[m->at].value == GAME_FOCUS || (m->lines[m->at].value >= GAME_NEXT && m->lines[m->at].value <= GAME_HINTS) ? "A:change  B:close" : m->lines[m->at].value == GAME_TITLE ? "A:leave  B:close" : "A:open  B:close");
 }
 
 void menu_help(Menu *m)

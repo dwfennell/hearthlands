@@ -5,7 +5,11 @@
 
 #include "slots.h"
 
-typedef struct { uint8_t no_music, no_sounds; } Settings;
+typedef struct {
+    uint8_t no_music, no_sounds;
+    bool hints;                     // on, until someone has had enough of them: see tips.h
+    uint16_t told[MAX_PLAYERS];     // those each player has had in this game, as bits
+} Settings;
 extern Settings settings;
 
 void settings_load(SaveMemory memory);          // all as usual, if nothing was kept

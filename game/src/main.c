@@ -11,6 +11,7 @@
 #include "view/playback.h"
 #include "view/seats.h"
 #include "view/settings.h"
+#include "view/tips.h"
 #include "view/title.h"
 
 #ifdef AUTOPLAY
@@ -192,7 +193,7 @@ static void title_screen(void)
         title.map = AUTO_MAP, title.difficulty = 0, title.world = AUTO_WORLD, title.size = AUTO_SIZE;
         if (choice == TITLE_NEW) title.people[0] = ANYONE;
 #endif
-        if (choice == TITLE_NEW) { GameSetup setup = title_game(&title); game_setup_with(&game, &setup); return; }
+        if (choice == TITLE_NEW) { GameSetup setup = title_game(&title); game_setup_with(&game, &setup); tips_start(); return; }
 
         if (thinking) thinking = think(cam, false);
         else if ((rest += dt) > TITLE_TURN) {
@@ -385,6 +386,9 @@ int main(void)
     map_view_init();
     slots_open(&slots, save_memory(), &before);
     settings_load(slots.memory);
+#if defined(AUTOPLAY) && !defined(AUTO_HINTS)
+    settings.hints = false;                     // they would wait for an answer
+#endif
     sound_init();
     sound_set(!settings.no_music, !settings.no_sounds);
 #ifdef AUTO_BENCH

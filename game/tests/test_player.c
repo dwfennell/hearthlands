@@ -662,6 +662,7 @@ static void mashing_is_safe(void)
         }
         CHECK_MSG(g.turn > 20, "only turn %d", g.turn);
     }
+    settings = (Settings){0};
 }
 
 // --- Found in review ---
