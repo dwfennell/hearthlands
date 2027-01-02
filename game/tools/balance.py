@@ -5,7 +5,7 @@ import sys
 from collections import Counter, defaultdict
 
 name, files = sys.argv[1], sys.argv[2:]
-WORLDS = {"0": "one land", "1": "islands", "4": "continents"}
+WORLDS = {"0": "one land", "1": "islands", "2": "large land", "3": "large isles", "4": "continents", "5": "large conts"}
 ways, by_world = Counter(), defaultdict(Counter)
 peoples, turns, each = defaultdict(list), [], defaultdict(list)
 for path in files:
@@ -23,8 +23,8 @@ for path in files:
 mean = lambda values: sum(values) / len(values)
 share = lambda count: "  ".join(f"{way} {100 * n / sum(count.values()):.0f}%" for way, n in count.items())
 print(f"=== {name}: {sum(ways.values())} games, which mostly end around turn {min(turns)} to {max(turns)}")
-print("won by     ", share(ways))
+print("won by      ", share(ways))
 for world, count in sorted(by_world.items()):
-    print(f"  {WORLDS[world]:<11}{share(count)}")
+    print(f"  {WORLDS[world]:<12}{share(count)}")
 print("peoples win", "  ".join(f"{p} {mean(v):.0f}%" for p, v in peoples.items()))
 print("each game  ", "  ".join(f"{mean(v):.1f} {what}" for what, v in each.items()))

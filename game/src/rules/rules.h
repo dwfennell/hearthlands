@@ -319,7 +319,7 @@ extern const GovernmentInfo GOVERNMENT[GOVERNMENTS];
 // Percent of the land that wins, by world: the usual size, and large. It is harder to hold
 // much of a land that is wide, or that lies across the sea.
 #ifndef DOMINION_TABLE
-#define DOMINION_TABLE {[WORLD_LAND] = {62, 50}, [WORLD_ISLANDS] = {59, 47}, [WORLD_CONTINENTS] = {61, 47}}
+#define DOMINION_TABLE {[WORLD_LAND] = {66, 50}, [WORLD_ISLANDS] = {61, 47}, [WORLD_CONTINENTS] = {65, 47}}
 #endif
 #ifndef DOMINION_TURNS
 #define DOMINION_TURNS 5            // to hold it, in all
