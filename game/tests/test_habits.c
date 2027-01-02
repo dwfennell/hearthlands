@@ -54,8 +54,34 @@ static void the_steadfast_build_forts_first(void)
     }
 }
 
+// Those who are fierce by their second trait too. All but what they make is the same for the three.
+static void fierce_peoples_come_on_horses(void)
+{
+    static const int WHO[] = {FARSTEPPE, DUSKMARCH, SUNFIELDERS};
+    for (int i = 0; i < 3; i++) {
+        world();
+        g.turn = 40;
+        Player_State *p = &g.players[1];
+        p->nature = WHO[i], p->gold = 400;
+        p->techs = 1u << K_BRONZE | 1u << K_RIDING | 1u << K_IRON;
+        int city = settle_at(1, 20, 18);
+        settle_at(0, 20, 30);
+        crowd(city, 2);                          // too few for settlers
+        unit_reveal(&g, 1, (Point){20, 24}, 16);
+        for (int n = 0; n < 2; n++) put(U_SPEARMAN, 1, 20, 18);
+        for (int n = 0; n < 3; n++) put(U_WORKER, 1, 20, 18);
+        for (int n = 0; n < 4; n++) put(U_ARCHER, 1, 21, 18 + n % 2);
+        for (int b = 0; b < B_LAUNCH; b++) city_add(&g.cities[city], b);
+        for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) if (!g.tiles[y][x].density) g.tiles[y][x].improved = 1;
+        int item = ITEM_NONE;
+        for (ai_start(&g, 1); ai_step(&g);) if (g.cities[city].item != ITEM_NONE) item = g.cities[city].item;
+        CHECK_MSG((item == ITEM_UNIT(U_HORSEMAN)) == (i < 2), "people %d: %s", i, item_name(&g, 1, item));
+    }
+}
+
 int main(void)
 {
+    RUN(fierce_peoples_come_on_horses);
     RUN(the_steadfast_build_forts_first);
     RUN(each_people_uses_its_land_in_its_own_way);
     return FINISH();

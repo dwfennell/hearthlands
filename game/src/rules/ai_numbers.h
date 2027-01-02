@@ -32,7 +32,7 @@
 #define WIDE_ENOUGH 17              // tiles before a rival's city is told to build up
 #define WIDE_BUILDERS 11            // sooner for the builders
 #define RAID_ARMY 11                // wish for soldiers in peace, until RAID_UNTIL
-#define RIDERS 14                   // more for quick soldiers, to raiders
+#define RIDERS 14                   // more for quick soldiers, to the fierce
 #define GROW_WORTH 15               // more for all that makes room for people
 #define WAIT_ARMY 6                 // how much more it wants soldiers in peace
 #define SETTLERS 4                  // under way at once, at the least, where there is land for them

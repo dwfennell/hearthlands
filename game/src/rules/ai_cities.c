@@ -85,7 +85,7 @@ static int best_soldier(const Game *g, int city, bool attack, bool siege)
         int holds = t->defense, takes = t->attack;
         holds = holds * (100 + ai.held_more[u]) / 100, takes = takes * 100 / (100 + ai.met_more[u]);
         int power = attack ? takes * 3 + holds + (t->moves > 2 ? 3 + ai.catch_worth : 0) : holds * 3 + takes;
-        if (habit(g, g->cities[city].owner, FIERCE) && attack && t->moves > 2) power += RIDERS;
+        if (attack && has_way(g, g->cities[city].owner, FIERCE) && t->moves > 2) power += RIDERS;
         // One takes a turn at the least, so a cheap one costs a large city all that it could make in that turn.
         int cost = city_item_cost(g, city, ITEM_UNIT(u));
         int score = power * 100 / ((cost > made ? cost : made) + 20);
