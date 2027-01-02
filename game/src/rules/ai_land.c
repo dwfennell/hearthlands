@@ -132,20 +132,21 @@ bool ai_own_fort(const Game *g, Point p)
     return false;
 }
 
-// One for each city that has a neighbor, on good ground on the way there.
+// One for each city that has a neighbor, on good ground on the way there. To the steadfast, everyone on the same land is one.
 void ai_plan_forts(const Game *g)
 {
     ai.fort_count = 0;
     if (!tech_known(g, ai.player, FORT_TECH)) return;
+    int reach = has_way(g, ai.player, STEADFAST) ? map_size : FORT_REACH;
     for (int i = 0; i < g->city_count; i++) {
         if (!mine(g, i)) continue;
         Point c = g->cities[i].center, foe = c, best = c;
-        int nearest = FORT_REACH + 1, best_score = -1000;
+        int nearest = reach + 1, best_score = -1000;
         for (int j = 0; j < g->city_count; j++) {
             Point o = g->cities[j].center;
             if (!mine(g, j) && knows(g, ai.player, o) && region_at(o) == region_at(c) && far(o, c) < nearest) nearest = far(o, c), foe = o;
         }
-        if (nearest > FORT_REACH) continue;
+        if (nearest > reach) continue;
         for (int y = c.y - FORT_LAND; y <= c.y + FORT_LAND; y++)
             for (int x = c.x - FORT_LAND; x <= c.x + FORT_LAND; x++) {
                 Point at = {x, y};
@@ -385,7 +386,10 @@ bool ai_work(Game *g, int unit)
     if (ai_forgets(g, u->owner, SLIP_WORK, unit)) return false;
     claims_for(g, u->owner);
     enum { ROADS, LAND, FORTS };
-    for (int job = ROADS; job <= FORTS; job++) {            // joining cities comes first, for one team
+    static const uint8_t JOBS[][3] = {{ROADS, LAND, FORTS}, {ROADS, FORTS, LAND}};      // joining cities comes first, for one team
+    const uint8_t *jobs = JOBS[has_way(g, u->owner, STEADFAST)];
+    for (int j = 0; j < 3; j++) {
+        int job = jobs[j];
         if (job == ROADS && claims.roads >= 0 && claims.roads != unit) continue;
         if (job == LAND) {
             if (go_improve(g, unit)) return true;

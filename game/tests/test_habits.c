@@ -34,8 +34,29 @@ static void each_people_uses_its_land_in_its_own_way(void)
     CHECK_MSG(farms[0] == farms[1] && posts[0] == posts[1], "the workers of people have no such habits: %d and %d", farms[0], farms[1]);
 }
 
+// Strangers far off are enough for them, and the fields can wait.
+static void the_steadfast_build_forts_first(void)
+{
+    for (int kind = 0; kind < 2; kind++) {
+        world();
+        g.turn = 40;
+        g.players[1].nature = kind ? BRASSHAVEN : DUSKMARCH;        // steadfast by their second trait
+        g.players[1].techs = 1u << FORT_TECH;
+        g.players[0].relation[1] = g.players[1].relation[0] = PEACE;
+        settle_at(0, 20, 38);
+        int city = settle_at(1, 20, 18), forts = 0;
+        put(U_WORKER, 1, 20, 18);
+        crowd(city, 6);
+        unit_reveal(&g, 1, (Point){20, 28}, 20);
+        for (int i = 0; i < 30; i++) game_end_turn(&g);
+        for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) forts += g.tiles[y][x].fort;
+        CHECK_MSG(kind ? forts : !forts, "people %d: %d forts", kind, forts);
+    }
+}
+
 int main(void)
 {
+    RUN(the_steadfast_build_forts_first);
     RUN(each_people_uses_its_land_in_its_own_way);
     return FINISH();
 }
