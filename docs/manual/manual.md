@@ -175,6 +175,7 @@ Without an aqueduct it stops at {DRY_POPULATION}, whatever else it has. A full c
 A city makes one thing at a time. Open it, choose, and it tells you how many turns that takes.
 
 - **In a hurry?** Buy it: {BUY_FEE} gold, and {BUY_GOLD} more for each production still missing. For wonders it is {BUY_WONDER}.
+- **Work left over** goes into the next thing, up to a turn of it.
 - **Nothing to make?** Choose *Wealth*. Half of what the city makes becomes gold.
 - **No land left to work?** People make things in town instead: {CRAFT_PRODUCTION} production and {CRAFT_TRADE} trade each.
 - **Making settlers?** They wait until {SETTLER_CITY_MIN} people live there.
