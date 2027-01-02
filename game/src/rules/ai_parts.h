@@ -17,6 +17,9 @@ static inline bool aims(const Game *g, int player, WinWay a) { return g->players
 // The trait a rival leads with decides how it plays.
 static inline Trait lead_trait(const Game *g, int player) { return PEOPLE[g->players[player].nature % PEOPLES].traits[0]; }
 static inline bool habit(const Game *g, int player, Trait t) { return lead_trait(g, player) == t; }
+// But both of its traits show on the map, in its land and its army, and no two peoples have the same two. Only for
+// rivals: the workers of people do what is best for anyone.
+static inline bool has_way(const Game *g, int player, Trait t) { return !g->players[player].human && (habit(g, player, t) || PEOPLE[g->players[player].nature % PEOPLES].traits[1] == t); }
 // On Gentle, rivals make war without the last of their cunning.
 static inline bool gentle(const Game *g) { return !g->difficulty; }
 static inline bool raids_early(const Game *g, int player) { return habit(g, player, FIERCE) && g->turn < RAID_UNTIL; }

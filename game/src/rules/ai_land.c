@@ -190,17 +190,28 @@ static int food_worth(const Game *g, const City *c)
     return c->food <= 0 && worth < WORTH_FOOD_HUNGRY ? WORTH_FOOD_HUNGRY : worth;
 }
 
-static int yield_worth(Yield y, int food) { return y.food * food + y.production * WORTH_MAKE + y.trade * WORTH_TRADE; }
+// What one more of each is worth to a city. Traders still see what woods and hills are for: a city has to make something.
+typedef struct { int food, make, trade; } Worth;
+static Worth worth_to(const Game *g, const City *c)
+{
+    Worth w = {food_worth(g, c), WORTH_MAKE, WORTH_TRADE};
+    if (has_way(g, c->owner, FERTILE)) w.food += WORTH_TASTE;
+    if (has_way(g, c->owner, INDUSTRIOUS)) w.make += WORTH_TASTE;
+    if (has_way(g, c->owner, MERCHANT)) w.trade += WORTH_TASTE, w.make += WORTH_TASTE / 2;
+    return w;
+}
+
+static int yield_worth(Yield y, Worth w) { return y.food * w.food + y.production * w.make + y.trade * w.trade; }
 static int yield_total(Yield y) { return y.food + y.production + y.trade; }
 
 // What the better of the two adds here: a trading post, or else a farm or a mine.
-static Yield best_use(const Game *g, int player, const Tile *t, int food, bool *post)
+static Yield best_use(const Game *g, int player, const Tile *t, Worth to, bool *post)
 {
     Yield use = improve_yield(g, player, t, false);
     *post = false;
     if (!land_takes_post(t->terrain)) return use;
     Yield trade = improve_yield(g, player, t, true);
-    *post = yield_worth(trade, food) > yield_worth(use, food);
+    *post = yield_worth(trade, to) > yield_worth(use, to);
     return *post ? trade : use;
 }
 
@@ -221,7 +232,8 @@ static bool wants_work(const Game *g, int x, int y)
 static void list_around(const Game *g, int city)
 {
     const City *c = &g->cities[city];
-    int food = food_worth(g, c), least = 0, least_worth = 0;
+    Worth to = worth_to(g, c);
+    int least = 0, least_worth = 0;
     int x0 = c->low.x - FIELD_RANGE, x1 = c->high.x + FIELD_RANGE, y0 = c->low.y - FIELD_RANGE, y1 = c->high.y + FIELD_RANGE;
     if (x0 < 0) x0 = 0;
     if (y0 < 0) y0 = 0;
@@ -233,19 +245,19 @@ static void list_around(const Game *g, int city)
             const Tile *t = &g->tiles[y][x];
             if (!t->worked || t->density || t->city != city) continue;
             Yield y_ = tile_yield(g, c->owner, t);
-            if (!least || yield_total(y_) < least) least = yield_total(y_), least_worth = yield_worth(y_, food);
+            if (!least || yield_total(y_) < least) least = yield_total(y_), least_worth = yield_worth(y_, to);
         }
     for (int y = y0; y <= y1; y++)
         for (int x = x0; x <= x1; x++) {
             const Tile *t = &g->tiles[y][x];
             bool post;
             if (t->density || t->improved || t->fort || t->hut || t->camp || t->terrain == T_MOUNTAIN || (t->worked && t->city != city) || !map_buildable(g, x, y) || city_middle(c, x, y)) continue;
-            Yield more = best_use(g, c->owner, t, food, &post);
-            int gain = yield_worth(more, food);
+            Yield more = best_use(g, c->owner, t, to, &post);
+            int gain = yield_worth(more, to);
             if (!t->worked) {
                 Yield now = tile_yield(g, c->owner, t);
                 if (!least || yield_total(now) + yield_total(more) <= least) continue;
-                gain += yield_worth(now, food) - least_worth;
+                gain += yield_worth(now, to) - least_worth;
                 if (gain <= 0 || city_reaching(g, x, y) != city) continue;
             }
             gain_at[y][x] = gain > 100 ? 100 : gain;
@@ -360,7 +372,7 @@ bool ai_work(Game *g, int unit)
     int city = wants_work(g, u->at.x, u->at.y) && unit_can_improve(g, unit) ? city_reaching(g, u->at.x, u->at.y) : NO_CITY;
     if (city != NO_CITY && g->cities[city].owner == u->owner) {
         bool post;
-        best_use(g, u->owner, &g->tiles[u->at.y][u->at.x], food_worth(g, &g->cities[city]), &post);
+        best_use(g, u->owner, &g->tiles[u->at.y][u->at.x], worth_to(g, &g->cities[city]), &post);
         unit_order(g, unit, post ? ORDER_POST : ORDER_IMPROVE);
         return false;
     }

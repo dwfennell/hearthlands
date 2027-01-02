@@ -152,6 +152,7 @@
 #define FORT_LAND 4                 // and it stands no further away than this
 #define WORTH_MAKE 5
 #define WORTH_TRADE 4
+#define WORTH_TASTE 2               // more for what a people is known for: farms, mines or trading posts
 #define WORTH_GROWTH 180            // for food, shared over what the city needs to grow: a small one grows soonest
 #define WORTH_FOOD_HUNGRY 8         // at the least
 #define WORTH_FOOD_FULL 1           // unless it is as big as it may be
