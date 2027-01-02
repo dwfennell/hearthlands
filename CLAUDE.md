@@ -18,3 +18,7 @@ When a change touches a rule, a unit, a building, a technology, a wonder, a butt
 `python3 docs/manual/make_manual.py --check` says whether the PDF is out of date. It notices new numbers and words, but not new behavior: only reading does.
 
 The pictures of the screen come from `docs/demo/shots`. Take new ones when the screen changes. Do not use the painted box art in the manual.
+
+## The shared N64 tools
+
+`n64-tools/` is a copy. Change those tools in `~/src/n64-tools`, run `tests/run.sh` there, then `~/src/n64-tools/give .` from here. `give --check .` says whether the copy is up to date.

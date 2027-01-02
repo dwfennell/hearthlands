@@ -1,0 +1,110 @@
+#!/bin/bash
+# Puts a game or its cover on a SummerCart64 that is plugged in.
+#   cart put [--new] <rom.z64> <name on the card> <its md5, so that it is the file you meant>
+#   cart cover <folder of pictures> <title in the ROM's header>
+# It first copies what it will replace, and every save, to a new folder in N64_KEPT (else ./cart-backups). Then it reads
+# what it wrote back to compare. It writes nothing else on the card, and never touches the cart's firmware.
+# --new is for a game that is not on the card yet: without it, a name that is not there is taken for a slip.
+# The pictures are those that menu_art.py makes. docs/menu.md says how the menu finds them.
+# It needs sc64deployer, from https://github.com/Polprzewodnikowy/SummerCart64: SC64_DEPLOYER, else bin/sc64deployer
+# beside this file or in ~/src/n64-tools, else the one on your PATH.
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+stop() { echo "STOP: $*"; exit 1; }
+usage() { sed -n '2,4p' "${BASH_SOURCE[0]}" | cut -c3-; exit 2; }
+pictures="boxart_front boxart_back boxart_top boxart_bottom boxart_left boxart_right gamepak_front gamepak_back"
+
+find_deployer() {
+    local d
+    for d in "$SC64_DEPLOYER" "$here/bin/sc64deployer" "$HOME/src/n64-tools/bin/sc64deployer" "$(command -v sc64deployer)"; do
+        [ -n "$d" ] && [ -x "$d" ] && { deployer="$d"; return; }
+    done
+    stop "no sc64deployer: set SC64_DEPLOYER to where it is"
+}
+ready() {
+    find_deployer
+    pgrep -x sc64deployer > /dev/null && stop "someone else is using the cart"
+    "$deployer" list | grep -q SC64 || stop "no cart"
+    kept="${N64_KEPT:-cart-backups}/backup-$(date +%Y-%m-%d-%H%M%S)"
+    mkdir -p "$(dirname "$kept")" && mkdir "$kept" || stop "could not make $kept"
+}
+# there <path>: looks in the list of its folder, so that a bad connection is not taken for "not there"
+there() {
+    local list line name
+    list=$("$deployer" sd ls "$(dirname "$1")" < /dev/null) || stop "could not list $(dirname "$1")"
+    while IFS= read -r line; do
+        name=${line#*| }; [ "${name#/}" = "$(basename "$1")" ] && return 0
+    done <<< "$list"
+    return 1
+}
+# fetch <file on the card> <copy>
+fetch() { "$deployer" sd download "$1" "$2" > /dev/null < /dev/null; }
+# place <file> <where on the card>: writes it, then reads it back to compare
+place() {
+    "$deployer" sd upload "$1" "$2" < /dev/null || stop "the copy of $2 failed; what was there is in $kept"
+    fetch "$2" "$kept/check" || stop "could not read $2 back"
+    cmp "$1" "$kept/check" || stop "$2 differs from $1; what was there is in $kept"
+    rm "$kept/check"
+}
+keep_saves() {
+    local list line f
+    n=0
+    mkdir "$kept/saves" || stop "could not make $kept/saves"
+    there /saves || return 0
+    list=$("$deployer" sd ls /saves) || stop "could not list the saves"
+    while IFS= read -r line; do
+        case "$line" in f*) ;; *) continue ;; esac
+        f=${line#*| }; f=${f#/}; case "$f" in ._*) continue ;; esac
+        fetch "/saves/$f" "$kept/saves/$f" || stop "could not back up $f"
+        n=$((n + 1))
+    done <<< "$list"
+}
+
+put() {
+    local new=0 rom name sum save
+    [ "$1" = --new ] && { new=1; shift; }
+    [ $# = 3 ] || usage
+    rom="$1" name="${2%.z64}.z64" sum="$3" save="${2%.z64}.sav"
+    case "$name" in */* | .z64 | -*) stop "the name is for the top folder of the card: $2" ;; esac
+    [ -f "$rom" ] || stop "no $rom"
+    [ "$(md5 -q "$rom")" = "$sum" ] || stop "$rom is not the expected file"
+    [ "$(head -c 4 "$rom" | xxd -p)" = 80371240 ] || stop "$rom is not a .z64 ROM"
+    ready
+    if there "/$name"; then
+        [ $new = 0 ] || stop "$name is already on this card: leave out --new to replace it"
+        fetch "/$name" "$kept/$name" || stop "could not back up the old game"
+    else
+        [ $new = 1 ] || stop "no $name on this card: --new puts it there"
+    fi
+    keep_saves
+    [ $new = 1 ] && echo "backed up $n saves in $kept" || echo "backed up the old game ($(md5 -q "$kept/$name")) and $n saves in $kept"
+    place "$rom" "/$name"
+    if [ -f "$kept/saves/$save" ]; then
+        fetch "/saves/$save" "$kept/check" && cmp "$kept/check" "$kept/saves/$save" || stop "the save changed; the old one is in $kept"
+        rm "$kept/check"
+    fi
+    echo "ON THE CART AND IDENTICAL: $sum"
+}
+
+cover() {
+    local folder title at f p found=()
+    [ $# = 2 ] || usage
+    folder="$1" title="$2" at="/menu/metadata/homebrew/$2"
+    [ -n "$title" ] && [ ${#title} -le 20 ] || stop "a ROM's title has 1 to 20 letters"
+    case "$title" in */* | .*) stop "not a title: $title" ;; esac
+    for p in $pictures; do [ -f "$folder/$p.png" ] && found+=("$p.png"); done
+    [ ${#found[@]} -gt 0 ] || stop "no pictures such as boxart_front.png in $folder"
+    ready
+    there /menu/metadata || stop "no menu on this card"
+    there /menu/metadata/homebrew || "$deployer" sd mkdir /menu/metadata/homebrew > /dev/null || stop "could not make the homebrew folder"
+    there "$at" || "$deployer" sd mkdir "$at" > /dev/null || stop "could not make $at"
+    mkdir "$kept/pictures"
+    for f in "${found[@]}"; do
+        there "$at/$f" || continue
+        fetch "$at/$f" "$kept/pictures/$f" || stop "could not back up $f"
+    done
+    for f in "${found[@]}"; do place "$folder/$f" "$at/$f"; done
+    echo "ON THE CART AND IDENTICAL: ${#found[@]} pictures of $title. What they replaced is in $kept"
+}
+
+what="$1"; [ $# -gt 0 ] && shift
+case "$what" in put) put "$@" ;; cover) cover "$@" ;; *) usage ;; esac

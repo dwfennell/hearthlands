@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Runs a ROM in Ares with keyboard controls.
+#   play <rom.z64> [keys file]
+# The keys are in keys/one-player.txt unless you name another file. It uses its own copy of the Ares settings, in the
+# build folder beside the ROM, so your own stay as they are.
+# ARES_MUTE=true: no sound. ARES_DEFOCUS=Allow: keeps running behind other windows. Tests should set both, and stop only
+# the process they started.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+[ $# -ge 1 ] || { echo "usage: play <rom.z64> [keys file]"; exit 2; }
+rom="$1" keys="${2:-$here/keys/one-player.txt}"
+ares="${ARES:-/Applications/ares.app/Contents/MacOS/ares}"
+[ -f "$rom" ] || { echo "No ROM at $rom"; exit 1; }
+[ -x "$ares" ] || { echo "Ares is not installed: brew install --cask ares-emulator"; exit 1; }
+rom="$(cd "$(dirname "$rom")" && pwd)/$(basename "$rom")"
+settings="$(dirname "$rom")/build/ares-settings.bml"
+mkdir -p "$(dirname "$settings")"
+/usr/bin/python3 "$here/ares_keys.py" "$HOME/Library/Application Support/ares/settings.bml" "$keys" "$settings"
+exec "$ares" --settings-file "$settings" --setting "Input/Defocus=${ARES_DEFOCUS:-Pause}" \
+     --setting "Audio/Mute=${ARES_MUTE:-false}" \
+     --system "Nintendo 64" --no-file-prompt "$rom"

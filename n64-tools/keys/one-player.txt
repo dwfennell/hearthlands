@@ -1,0 +1,21 @@
+# The stick
+1 Up Up
+1 Down Down
+1 Left Left
+1 Right Right
+# The C-buttons: W A S D
+1 C-Up W
+1 C-Left A
+1 C-Down S
+1 C-Right D
+# The D-pad: I J K L
+1 D-Up I
+1 D-Left J
+1 D-Down K
+1 D-Right L
+1 A Space
+1 B X
+1 R R
+1 Start Return
+1 L Q
+1 Z Z

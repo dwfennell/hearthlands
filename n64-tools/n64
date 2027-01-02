@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Runs a command in the N64 toolchain container, with the game's folder at /src.
+#   n64 make -C game
+# The folder is N64_ROOT, else the git repository you are in. The image is n64-dev: docker/Dockerfile makes it.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+root="${N64_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+[ $# -gt 0 ] || { echo "usage: n64 <command>, such as: n64 make"; exit 2; }
+docker image inspect n64-dev > /dev/null 2>&1 || { echo "No n64-dev image (or Docker is not running). To make it, which takes several minutes, once:"; echo "    docker build -t n64-dev \"$here/docker\""; exit 1; }
+exec docker run --rm --platform linux/amd64 -v "$root:/src" -w /src n64-dev "$@"

@@ -123,7 +123,7 @@ the shore and press A to land. Soldiers who win fights become veterans.
 
 You need Docker. The first command takes several minutes, but only once.
 
-    docker build -t n64-dev docker
+    docker build -t n64-dev n64-tools/docker
     ./n64 make -C game              # makes game/game.z64
 
 The rules make no N64 calls, so they can be tested without an emulator:
@@ -161,6 +161,7 @@ village, a camp, a raider, a great person, a caravan, a wonder, the governments 
 | `game/src/n64/`, `game/src/main.c` | The parts that talk to the console |
 | `game/tests/` | Tests for all of it |
 | `game/tools/` | Tests, balance, new rivals against old, checks on the N64 side and the way to the cartridge: see "Build it" above |
+| `n64-tools/` | The toolchain, and what runs the game in Ares and puts it on a cartridge. It is a copy of tools that several games share, so changes belong there and not here |
 | `game/art/`, `game/sound/` | Scripts that make every picture and sound (Pillow, NumPy) |
 | `docs/manual/` | The manual: `manual.md` has the words, `make_manual.py` makes the PDF |
 | `docs/superpowers/specs/` | How the game was designed, and what balancing found |

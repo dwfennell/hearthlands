@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Plays the game in Ares with keyboard controls:
+# Plays the game in Ares with keyboard controls: ./play [another ROM in game/, without .z64]
 #   arrows      move the cursor (two together for a diagonal)
 #   W A S D     look around (the C-buttons)
 #   I J K L     the D-pad: I closer, K further, J and L your cities
@@ -12,30 +12,6 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 rom="$root/game/${1:-game}.z64"
-settings="$root/game/build/ares-settings.bml"
-ares=/Applications/ares.app/Contents/MacOS/ares
-[ -x "$ares" ] || { echo "Ares is not installed: brew install --cask ares-emulator"; exit 1; }
 [ -f "$rom" ] || { echo "No ROM yet. Build it first: ./n64 make -C game"; exit 1; }
 [ -z "$(find "$root/game/src" "$root/game/assets" -type f -newer "$rom" 2>/dev/null | head -1)" ] || echo "This ROM is older than the source. For the latest: ./n64 make -C game"
-
-mkdir -p "$(dirname "$settings")"
-/usr/bin/python3 - "$HOME/Library/Application Support/ares/settings.bml" "$settings" <<'PY'
-import pathlib, re, sys
-source, target = map(pathlib.Path, sys.argv[1:])
-# Key numbers are positions in Ares' own keyboard list (ruby/input/keyboard/quartz.cpp).
-keys = {"L-Up": 92, "L-Down": 93, "L-Left": 94, "L-Right": 95,   # arrow keys
-        "R-Up": 62, "R-Left": 40, "R-Down": 58, "R-Right": 43,   # W, A, S, D
-        "Pad.Up": 48, "Pad.Left": 49, "Pad.Down": 50, "Pad.Right": 51,           # I, J, K, L
-        "A..South": 98, "X..West": 63,                           # Space is A, X is B
-        "R-Bumper": 57, "Start": 97,                             # R, Return
-        "L-Bumper": 56, "R-Trigger": 65}                         # Q is L, Z is Z
-text = source.read_text() if source.exists() else ""
-text = re.sub(r"^VirtualPad1\n(?:[ \t].*\n?)*", "", text, flags=re.M)
-if text and not text.endswith("\n"):
-    text += "\n"
-pad = "".join(f"  {name}: 0x1/0/{key};;\n" for name, key in keys.items())
-target.write_text(text + "VirtualPad1\n" + pad)
-PY
-exec "$ares" --settings-file "$settings" --setting "Input/Defocus=${ARES_DEFOCUS:-Pause}" \
-     --setting "Audio/Mute=${ARES_MUTE:-false}" \
-     --system "Nintendo 64" --no-file-prompt "$rom"
+exec "$root/n64-tools/play" "$rom"
