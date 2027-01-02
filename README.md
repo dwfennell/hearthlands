@@ -132,6 +132,7 @@ The rules make no N64 calls, so they can be tested without an emulator:
     ./n64 make -C game -j4 memcheck # the same, looking for memory mistakes
     game/tools/tests.sh             # all the tests at once, in half a minute
     game/tools/balance.sh           # who wins, and how, when rivals play each other
+    game/tools/peoples.sh           # how differently the twelve peoples play
     game/tools/match.sh             # do they play better than in the last commit?
     game/tools/n64check.sh          # builds and tries everything on the N64 side, in 10 minutes
     game/tools/read_save.sh <save>  # how the games in a save from a cartridge are going

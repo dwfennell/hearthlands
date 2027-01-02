@@ -306,7 +306,7 @@ Everyone has {HEALTH} health. The two sides trade blows until one is gone. A hur
 
 # Peoples
 
-Every people has two traits. The first is what they are best known for, and it decides how they play as rivals.
+Every people has two traits. The first is what they are best known for, and it decides how they treat others as rivals. But both show in a rival's land and army: farms, trading posts, forts or riders.
 
 {table peoples}
 
@@ -400,7 +400,7 @@ You are at peace with everyone you meet. For {TRUCE_TURNS} turns after that, or 
 
 **Rivals** in the menu tells who is stronger, how they feel and, from turn {AIM_SHOWS}, how each hopes to win. Press A to talk to one:
 
-- **Give a gift.** They like you more for a while, up to a point.
+- **Give a gift.** They like you more for a while, up to a point. Tidewardens may send you one.
 - **Alliance.** Someone friendly may agree. They fight whoever attacks you, until you are about to win. One ally each, and never one you left. Leaving starts a treaty.
 - **Make peace.** Those tired of the war ask nothing. Others name a price, which falls as the war goes on.
 - **Ask to join a war.** They may, if you are strong together.
@@ -408,7 +408,7 @@ You are at peace with everyone you meet. For {TRUCE_TURNS} turns after that, or 
 
 **Feelings** run from hostile to friendly, and differ in every game. Gifts and a shared enemy help. Attacks, refusals, an army near their cities, or a new city less than {CROWD_TILES} tiles from theirs all hurt, and so does being close to winning. *Someone friendly never attacks you.*
 
-**A demand for gold** often comes before a war. Pay for a new treaty, or refuse and risk it. They may not dare if you look strong. Ashfolk never ask.
+**A demand for gold** often comes before war. Pay for a new treaty, or risk it. They may not dare if you look strong. Ashfolk never ask.
 
 ![Talking to a friendly rival](talk-close.png)
 
