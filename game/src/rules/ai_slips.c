@@ -18,6 +18,7 @@ static const Slip FORGETS[SLIPS] = {
     [SLIP_WORK] = {60, 40},         // to find a worker something to do, this turn
     [SLIP_BATTLE] = {90, 50},       // to attack together, this turn
     [SLIP_SETTLE] = {90, 90},       // that there is land left, when a city chooses
+    [SLIP_ROAM] = {87, 87},         // the same for pioneers, who have it on their minds
     [SLIP_ORDERS] = {60, 40},       // that a city has nothing to make, this turn
     [SLIP_PLAN] = {100, 60},        // to look for a way to win
 };

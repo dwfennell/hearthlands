@@ -412,7 +412,7 @@ int ai_pick_item(const Game *g, int city, bool soldiers)
         }
         bool room = ai.sites || (ai.far_sites && galleys);
         int fit = ai.rooms + (ai.far_sites && galleys ? SETTLERS : 0), most = SETTLERS + (ai.sites && g->world != WORLD_ISLANDS ? cities / 3 : 0);
-        if (room && settlers < (fit < most ? fit : most) && c->population >= SETTLER_CITY_MIN - 1 && !danger && !ai.worry[city] && !ai_forgets(g, c->owner, SLIP_SETTLE, city))
+        if (room && settlers < (fit < most ? fit : most) && c->population >= SETTLER_CITY_MIN - 1 && !danger && !ai.worry[city] && !ai_forgets(g, c->owner, has_way(g, c->owner, PIONEERING) ? SLIP_ROAM : SLIP_SETTLE, city))
             OFFER(ITEM_UNIT(U_SETTLER), WANT_SETTLER + n->expand * 2 + (p->aim == WAY_LAND ? 8 : 0) + (cities < 3 ? 15 : 0));
         if (strangers_left(g) && !have.of[U_SCOUT]) OFFER(ITEM_UNIT(U_SCOUT), WANT_SCOUT);
         if (!ai.guards[city]) OFFER(best_soldier(g, city, false, false), danger ? WANT_GUARD_NOW : can_afford(g, c->owner) ? WANT_GUARD : WANT_GUARD_POOR);

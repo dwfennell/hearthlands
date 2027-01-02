@@ -109,7 +109,7 @@ const OwnUnit *ai_own_soldier(const Game *g, int player);
 bool ai_in_its_prime(const Game *g, int player);           // and that one is made for attacking
 
 // ai_slips.c: what makes rivals easier below Hard
-typedef enum { SLIP_ITEM, SLIP_TECH, SLIP_GOLD, SLIP_WORK, SLIP_BATTLE, SLIP_SETTLE, SLIP_ORDERS, SLIP_PLAN, SLIPS } SlipKind;
+typedef enum { SLIP_ITEM, SLIP_TECH, SLIP_GOLD, SLIP_WORK, SLIP_BATTLE, SLIP_SETTLE, SLIP_ROAM, SLIP_ORDERS, SLIP_PLAN, SLIPS } SlipKind;
 int ai_misjudges(const Game *g, int player, SlipKind kind, int about);     // how far off it rates a choice; 0 on Hard and for people
 bool ai_forgets(const Game *g, int player, SlipKind kind, int about);      // to think of it this turn
 

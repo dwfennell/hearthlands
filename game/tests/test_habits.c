@@ -1,5 +1,6 @@
 // What tells one people from another when rivals play them: their land, their armies and how they treat others.
 #include "world.h"
+#include "../src/rules/ai_parts.h"
 #include "../src/view/player.h"
 
 // What the workers of these people have made of a meadow with a city in it.
@@ -110,8 +111,32 @@ static void merchants_send_presents(void)
     }
 }
 
+static void pioneers_think_of_new_cities_more_often(void)
+{
+    static const int WHO[] = {SUNFIELDERS, TIDEWARDENS, HIGHTERRACE};
+    int sent[3] = {0};
+    for (int i = 0; i < 3; i++) {
+        world();
+        g.difficulty = 1;
+        g.players[1].nature = WHO[i];
+        int city = settle_at(1, 20, 20);
+        crowd(city, 5);
+        unit_reveal(&g, 1, (Point){20, 20}, 16);
+        put(U_SPEARMAN, 1, 20, 20), put(U_WORKER, 1, 21, 20), put(U_WORKER, 1, 21, 21);
+        for (g.turn = 1; g.turn < 1000; g.turn++) {
+            g.cities[city].item = ITEM_NONE;
+            ai_start(&g, 1);
+            ai_look(&g), ai_look_at_lands(&g), ai_assign_guards(&g);
+            for (int y = 0; y < map_size; y += SITE_ROWS) ai_weigh_sites(&g, y);
+            sent[i] += ai_pick_item(&g, city, true) == ITEM_UNIT(U_SETTLER);
+        }
+    }
+    CHECK_MSG(sent[0] * 3 > sent[2] * 4 && sent[1] * 3 > sent[2] * 4, "%d and %d, others %d", sent[0], sent[1], sent[2]);
+}
+
 int main(void)
 {
+    RUN(pioneers_think_of_new_cities_more_often);
     RUN(merchants_send_presents);
     RUN(fierce_peoples_come_on_horses);
     RUN(the_steadfast_build_forts_first);
