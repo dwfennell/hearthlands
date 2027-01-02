@@ -26,6 +26,26 @@ static void settlers_take_people_along(void)
     CHECK(unit_civilian_at(&g, (Point){20, 20}) >= 0 && g.cities[c].population == 4);
 }
 
+// What is left over goes into the next thing, but a city cannot pile up work for a wonder while it makes warriors.
+static void work_left_over_is_kept_for_a_turn(void)
+{
+    world();
+    int c = settle_at(0, 20, 20), cost = city_item_cost(&g, c, ITEM_UNIT(U_WARRIOR));
+    g.cities[c].production = cost * 3;
+    int made = city_production(&g, &g.cities[c]);
+    for (int i = 0; i < 9; i++) {
+        g.cities[c].item = ITEM_UNIT(U_WARRIOR);
+        city_produce(&g, c);
+        CHECK_MSG(g.cities[c].item == ITEM_NONE && g.cities[c].build_store == (i ? made : made - cost), "%d kept of %d", g.cities[c].build_store, made);
+    }
+    for (int u = 0; u < g.unit_count; u++) g.units[u].active = false;       // room for one more
+    g.cities[c].production = 1;                     // what a caravan brought is not lost in a small city
+    g.cities[c].item = ITEM_UNIT(U_WARRIOR);
+    g.cities[c].build_store = cost * 2;
+    city_produce(&g, c);
+    CHECK_MSG(g.cities[c].item == ITEM_NONE && g.cities[c].build_store == cost / 2, "%d kept", g.cities[c].build_store);
+}
+
 static void needs_the_technology(void)
 {
     world();
@@ -489,7 +509,7 @@ static void a_search_in_pieces_finds_the_same_ways(void)
 
 int main(void)
 {
-    RUN(holding_every_capital_wins);
+    RUN(work_left_over_is_kept_for_a_turn); RUN(holding_every_capital_wins);
     RUN(peace_sends_soldiers_home);
     RUN(big_armies_all_get_their_turn); RUN(the_unit_limit_is_the_same_for_everyone_always); RUN(no_player_can_use_up_all_the_units); RUN(debts_sell_buildings_when_no_soldiers_are_left);
     RUN(walks_survive_a_costly_step); RUN(only_what_cities_do_is_left_to_show);

@@ -129,7 +129,7 @@ static void settlers_do_not_share_a_site(void)
 static void rivals_choose_what_to_build(void)
 {
     int posts = 0, on_rivers = 0, others = 0;
-    for (int seed = 1; seed <= 4; seed++) {
+    for (int seed = 1; seed <= 20; seed++) {            // on four maps, one time in five it is less than a third by chance
         game_setup(&g, seed, 4, 1);
         for (int i = 0; i < 70 && !g.win_kind; i++) game_end_turn(&g);
         for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) {

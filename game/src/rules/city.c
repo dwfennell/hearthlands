@@ -744,7 +744,10 @@ void city_produce(Game *g, int city)
     else if (!ITEM_IS_PART(made)) city_add(c, BUILDING_OF(made));
     if (made == ITEM_BUILDING(B_LAUNCH)) space_built(g, c->owner, city);
     c->build_store -= cost;
-    if (c->build_store > cost / 2) c->build_store = cost / 2;
+    // What is left over goes into the next thing: a turn's work, or half of what this one cost. Without an end to it,
+    // a city could pile up work for a wonder while it makes warriors.
+    int made_a_turn = city_production(g, c), most = made_a_turn > cost / 2 ? made_a_turn : cost / 2;
+    if (c->build_store > most) c->build_store = most;
     event_add(g, (Event){.kind = EVENT_BUILT, .who = c->owner, .other = city, .what = made, .at = c->center});
     if (ITEM_IS_PART(made)) space_add(g, c->owner, made - ITEM_PART(0));
     c->item = ITEM_NONE;
