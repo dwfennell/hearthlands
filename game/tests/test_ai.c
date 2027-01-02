@@ -165,6 +165,88 @@ static void automatic_workers_keep_going(void)
     CHECK_MSG(improved >= 5, "%d improved", improved);
 }
 
+// --- Out of harm's way ---
+
+// A rival's city, a worker in the middle of a job four tiles from its center, and an enemy close to them.
+static int worker_in_danger(void)
+{
+    world();
+    int c = settle_at(1, 20, 20);
+    crowd(c, 4);
+    int w = put(U_WORKER, 1, 20, 24);
+    g.tiles[24][20].terrain = T_GRASS;
+    g.units[w].order = ORDER_IMPROVE;
+    put(U_WARRIOR, 0, 20, 26);
+    units_see(&g);
+    return w;
+}
+
+static void rival_turn(void)
+{
+    ai_start(&g, 1);
+    while (ai_step(&g)) {}
+}
+
+static void busy_workers_leave_when_enemies_come(void)
+{
+    int w = worker_in_danger();
+    rival_turn();
+    CHECK_MSG(g.units[w].at.y < 24 && g.units[w].order != ORDER_IMPROVE, "at %d,%d", g.units[w].at.x, g.units[w].at.y);
+}
+
+static void an_enemy_out_of_sight_scares_nobody(void)
+{
+    int w = worker_in_danger();
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) if (y > 25) g.tiles[y][x].visible &= ~2, g.tiles[y][x].seen &= ~2;
+    ai_list_foes(&g, 1);
+    ai_work(&g, w);
+    CHECK(g.units[w].at.y == 24 && g.units[w].order == ORDER_IMPROVE);
+}
+
+static void workers_in_a_city_stay_inside(void)
+{
+    int w = worker_in_danger();
+    unit_place(&g, w, (Point){20, 20});
+    g.units[w].order = ORDER_NONE;
+    put(U_WARRIOR, 0, 20, 22);
+    units_see(&g);
+    rival_turn();
+    CHECK(g.units[w].at.x == 20 && g.units[w].at.y == 20);
+}
+
+// Only one of them fits at the center of the city.
+static void those_in_danger_do_not_all_hide_in_one_place(void)
+{
+    int w = worker_in_danger();
+    put(U_WORKER, 1, 20, 20);
+    settle_at(1, 27, 24);
+    ai_list_foes(&g, 1);
+    for (int i = 0; i < UNIT_STEPS && ai_work(&g, w); i++) {}
+    CHECK_MSG(g.units[w].at.x > 20, "at %d,%d", g.units[w].at.x, g.units[w].at.y);
+}
+
+static void automatic_workers_stay_automatic(void)
+{
+    int w = worker_in_danger();
+    g.units[w].automatic = 1;
+    ai_worker(&g, w);
+    CHECK(g.units[w].at.y < 24 && g.units[w].automatic && g.units[w].order == ORDER_AUTO);
+}
+
+static void settlers_turn_back_from_an_enemy(void)
+{
+    world();
+    crowd(settle_at(1, 20, 20), 4);
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) if (y < 27) g.tiles[y][x].terrain = T_MOUNTAIN;
+    for (int y = 20; y < 27; y++) g.tiles[y][20].terrain = T_GRASS;
+    int s = put(U_SETTLER, 1, 20, 23);
+    put(U_WARRIOR, 0, 20, 25);
+    for (int y = 0; y < MAP_SIZE; y++) for (int x = 0; x < MAP_SIZE; x++) g.tiles[y][x].seen = 3;
+    units_see(&g);
+    rival_turn();
+    CHECK_MSG(!g.units[s].active || g.units[s].at.y < 23, "at %d,%d", g.units[s].at.x, g.units[s].at.y);
+}
+
 static void same_seed_same_game(void)
 {
     static Game first;
@@ -862,6 +944,7 @@ int main(void)
     RUN(only_a_few_go_looking_for_an_enemy);
     RUN(people_get_a_grace_period);
     RUN(rivals_play_sound_games); RUN(island_games_are_sound_too); RUN(so_are_continents_and_large_worlds); RUN(rivals_defend_and_take_open_cities); RUN(automatic_workers_keep_going);
+    RUN(busy_workers_leave_when_enemies_come); RUN(an_enemy_out_of_sight_scares_nobody); RUN(workers_in_a_city_stay_inside); RUN(those_in_danger_do_not_all_hide_in_one_place); RUN(automatic_workers_stay_automatic); RUN(settlers_turn_back_from_an_enemy);
     RUN(workers_do_not_all_go_to_the_same_place); RUN(settlers_do_not_share_a_site); RUN(rivals_choose_what_to_build); RUN(guards_stay_when_more_enemies_are_near); RUN(same_seed_same_game); RUN(the_road_list_is_the_road); RUN(the_edge_of_the_known_world);
     return FINISH();
 }

@@ -141,7 +141,7 @@ Work the tile, or put a soldier in a fort on it, and it is yours.
 - **Lay railroads** with Steam. {RAIL_TURNS} turns on a road, {RAIL_BARE_TURNS} elsewhere. You go {RAIL_TIMES} times as far on unbroken track. Others find only a road, until they take its city.
 - **Build forts** with Masonry, castles with Feudalism. {FORT_TURNS} turns.
 - **Help in town**: {HELP_PRODUCTION} production, from one team in each city.
-- **Work by themselves**: they find their own jobs.
+- **Work by themselves**: they find jobs, and run from enemies.
 
 ![The orders for workers](orders.png)
 

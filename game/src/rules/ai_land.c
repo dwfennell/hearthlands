@@ -81,6 +81,27 @@ bool ai_go_home(Game *g, int unit)
     return ai_walk(g, unit, field);
 }
 
+// The center of a city, where nobody is taken before the city is. Beside a soldier is no safer than
+// elsewhere: those march off, or stand where the fighting is.
+bool ai_guarded(const Game *g, int player, Point at)
+{
+    const Tile *t = &g->tiles[at.y][at.x];
+    return t->density && g->cities[t->city].owner == player && g->cities[t->city].center.x == at.x && g->cities[t->city].center.y == at.y;
+}
+
+// To the nearest one that still has room for somebody who cannot fight.
+bool ai_hide(Game *g, int unit)
+{
+    static PathField field;
+    static Point goals[MAX_CITIES];
+    int count = 0, player = g->units[unit].owner;
+    for (int i = 0; i < g->city_count; i++)
+        if (g->cities[i].owner == player && unit_civilian_at(g, g->cities[i].center) < 0) goals[count++] = g->cities[i].center;
+    if (!count) return ai_go_home(g, unit);
+    path_for(g, unit, goals, count, 60, field);
+    return ai_walk(g, unit, field);
+}
+
 // Nothing to build: lend a hand in town, each team in a city of its own.
 static bool help_out(Game *g, int unit)
 {
@@ -328,8 +349,10 @@ bool ai_work(Game *g, int unit)
 {
     static Point goals[MAP_MAX * MAP_MAX];
     Unit *u = &g->units[unit];
-    if (u->order == ORDER_IMPROVE || u->order == ORDER_POST || u->order == ORDER_ROAD || u->order == ORDER_RAIL || u->order == ORDER_FORT || !u->moves) return false;
-    if (ai_enemy_near(g, u->owner, u->at, 3)) return ai_go_home(g, unit);
+    if (!u->moves) return false;
+    bool danger = ai_enemy_near(g, u->owner, u->at, DANGER_NEAR);
+    if (danger && !ai_guarded(g, u->owner, u->at)) return ai_hide(g, unit);
+    if (unit_is_digging(u->order)) return false;
     if (road_wanted(u->at.x, u->at.y) && (roads_want_rail() ? unit_can_rail(g, unit) : unit_can_road(g, unit))) {
         unit_order(g, unit, roads_want_rail() ? ORDER_RAIL : ORDER_ROAD);
         return false;
@@ -345,6 +368,7 @@ bool ai_work(Game *g, int unit)
         unit_order(g, unit, ORDER_FORT);
         return false;
     }
+    if (danger) return false;                       // better stay inside
     if (ai_go_on(g, unit)) return true;
     if (ai_forgets(g, u->owner, SLIP_WORK, unit)) return false;
     claims_for(g, u->owner);
@@ -368,10 +392,18 @@ bool ai_work(Game *g, int unit)
 
 void ai_worker(Game *g, int unit)
 {
+    ai_list_foes(g, g->units[unit].owner);
+    if (unit_is_digging(g->units[unit].order)) {    // it stays at that, unless it has to run
+        units_index(g);
+        bool automatic = g->units[unit].automatic;
+        for (int i = 0; i < UNIT_STEPS && ai_work(g, unit); i++) {}
+        if (automatic && !unit_is_digging(g->units[unit].order)) unit_order(g, unit, ORDER_AUTO);
+        units_index_end();
+        return;
+    }
     roads_plan(g, g->units[unit].owner);
     ai.fort_count = 0;                              // people choose their own places for those
     ai_list_idle_land(g, g->units[unit].owner);
-    ai_list_foes(g, g->units[unit].owner);
     units_index(g);
     ai_trail.unit = -1;
     for (int i = 0; i < UNIT_STEPS && ai_work(g, unit); i++) {}

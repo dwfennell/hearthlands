@@ -55,6 +55,7 @@ bool unit_can_rail(const Game *g, int unit);
 int  unit_improve_turns(const Game *g, int player);         // to build a farm, a mine, a trading post and so on
 int  unit_rail_turns(const Tile *t);                         // to lay a railroad there
 int  unit_full_moves(const Game *g, int type, int player);   // at the start of a turn
+bool unit_is_digging(int order);     // building something on its tile
 void unit_order(Game *g, int unit, Order order);
 void unit_go(Game *g, int unit, Point goal);                // now, and on later turns until it arrives
 void unit_route(Game *g, int unit);                         // ORDER_ROUTE: lay road on the way to the goal

@@ -40,7 +40,7 @@ static bool run_caravan(Game *g, int unit)
 {
     const Unit *u = &g->units[unit];
     Trip trip;
-    if (ai_enemy_near(g, ai.player, u->at, 3)) return ai_go_home(g, unit);
+    if (ai_enemy_near(g, ai.player, u->at, DANGER_NEAR)) return !ai_guarded(g, ai.player, u->at) && ai_hide(g, unit);
     if (u->order == ORDER_TRADE || u->order == ORDER_SUPPLY) caravan_go(g, unit);
     else if (caravan_trips(g, unit, &trip, 1)) caravan_send(g, unit, trip.city, trip.help);
     return false;

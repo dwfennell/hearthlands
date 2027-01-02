@@ -507,7 +507,7 @@ bool unit_can_rail(const Game *g, int unit)
 }
 
 // Work that keeps a team on its tile until it is done.
-static bool is_digging(int order) { return order == ORDER_IMPROVE || order == ORDER_POST || order == ORDER_ROAD || order == ORDER_RAIL || order == ORDER_FORT; }
+bool unit_is_digging(int order) { return order == ORDER_IMPROVE || order == ORDER_POST || order == ORDER_ROAD || order == ORDER_RAIL || order == ORDER_FORT; }
 
 void unit_order(Game *g, int unit, Order order)
 {
@@ -521,7 +521,7 @@ void unit_order(Game *g, int unit, Order order)
     if (order == ORDER_AUTO) u->automatic = 1;
     if (order == ORDER_NONE) u->automatic = 0;
     u->order = order;
-    if (is_digging(order)) u->moves = 0;
+    if (unit_is_digging(order)) u->moves = 0;
 }
 
 // One stretch of a long road: on to the next bare tile, which is dug when the turn ends.
@@ -582,7 +582,7 @@ void units_refresh(Game *g)
     for (int i = 0; i < g->unit_count; i++) {
         Unit *u = &g->units[i];
         if (!u->active) continue;
-        if (is_digging(u->order) || u->order == ORDER_ROUTE) dig(g, u);
+        if (unit_is_digging(u->order) || u->order == ORDER_ROUTE) dig(g, u);
         if (!u->acted) {
             int heal = at_home(g, u) || g->tiles[u->at.y][u->at.x].fort ? HEAL_CITY : HEAL_FIELD;
             if (wonder_holder(g, W_HOSPITAL) == u->owner) heal *= HOSPITAL_TIMES;

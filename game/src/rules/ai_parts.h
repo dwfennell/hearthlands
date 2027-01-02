@@ -161,6 +161,9 @@ void ai_walk_around(Game *g, int unit, PathField field);
 void ai_list_foes(const Game *g, int player);
 bool ai_enemy_near(const Game *g, int player, Point at, int range);
 bool ai_go_home(Game *g, int unit);
+#define DANGER_NEAR 3               // an enemy this close may be here next turn
+bool ai_guarded(const Game *g, int player, Point at);
+bool ai_hide(Game *g, int unit);
 bool ai_own_fort(const Game *g, Point p);
 void ai_plan_forts(const Game *g);
 bool ai_man_fort(Game *g, int unit);

@@ -62,6 +62,10 @@ bool ai_settle(Game *g, int unit)
 {
     static Point best;
     const Unit *u = &g->units[unit];
+    if (player_cities(g, ai.player) && ai_enemy_near(g, ai.player, u->at, DANGER_NEAR)) {
+        if (ai.site[u->at.y][u->at.x] > 0 && unit_can_found(g, unit)) { unit_found(g, unit); return false; }       // there may be no second chance
+        return !ai_guarded(g, ai.player, u->at) && ai_hide(g, unit);
+    }
     bool moved = ai_go_on(g, unit);
     if (!moved) {
         if (ai_wants_ride(g, unit) && ai.boats) return ai_ride(g, unit);
