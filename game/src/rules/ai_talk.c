@@ -311,6 +311,22 @@ static void seek_help(Game *g)
     }
 }
 
+// Merchants would rather be liked than feared. Gold that is left over goes to whoever could hurt them most,
+// unless those like them already, hate them, or are about to win.
+static void send_present(Game *g)
+{
+    int me = ai.player, to = -1;
+    if (!habit(g, me, MERCHANT) || ai_forgets(g, me, SLIP_GOLD, 2)) return;
+    for (int o = 0; o < g->player_count; o++) {
+        if (o == me || !g->players[o].alive || g->players[me].relation[o] != PEACE || ai_race_alarm(g, o)) continue;
+        if (ties_feeling(g, me, o) < HOSTILE_BELOW || ties_feeling(g, o, me) >= FRIENDLY_FROM || ties_content(g, o, me)) continue;
+        if (to < 0 || player_strength(g, o) > player_strength(g, to)) to = o;
+    }
+    if (to < 0) return;
+    int price = ties_gift_price(g, me, to);
+    if (g->players[me].gold >= RICH_FROM + price && ties_give(g, me, to)) event_add(g, (Event){.kind = EVENT_PRESENT, .who = me, .other = to, .extra = price / 10});
+}
+
 void ai_talk(Game *g)
 {
     int me = ai.player;
@@ -335,6 +351,7 @@ void ai_talk(Game *g)
             }
         }
     }
+    send_present(g);
     if (wars) { join_the_race(g); seek_help(g); return; }
     int target = -1, most = 0, army = 0;
     WarCause why = CAUSE_NONE, cause;

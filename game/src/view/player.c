@@ -1203,6 +1203,7 @@ void player_news(Player *p, const Game *g)
                 if (e->kind == EVENT_PEACE && (mine || on_me)) tell(p, "You are at peace with the %s.", player_name(g, mine ? e->other : e->who));
                 if (e->kind == EVENT_MET && (mine || on_me)) tell(p, "You meet the %s.", player_name(g, mine ? e->other : e->who));
                 if (e->kind == EVENT_FIGHT && on_me) tell(p, e->extra ? "%s beat your %s." : "%s fail against your %s.", who, e->foe == NOBODY ? "townsfolk" : unit_info(g, e->other, e->foe)->name);
+                if (e->kind == EVENT_PRESENT && on_me) tell(p, "The %s send you %d gold.", who, e->extra * 10);
                 if (e->kind == EVENT_SHUT_OUT && on_me) tell(p, "%s land shuts: %s sent out.", who, unit_info(g, e->other, e->what)->name);
                 if (e->kind == EVENT_SEIZED && on_me) tell(p, "The %s seize your %s.", who, unit_info(g, e->other, e->what)->name);
                 if (e->kind == EVENT_SHOT && on_me && e->extra) tell(p, "%s destroy your %s.", who, e->foe == NOBODY ? "townsfolk" : unit_info(g, e->other, e->foe)->name);

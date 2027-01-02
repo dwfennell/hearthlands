@@ -1,5 +1,6 @@
 // What tells one people from another when rivals play them: their land, their armies and how they treat others.
 #include "world.h"
+#include "../src/view/player.h"
 
 // What the workers of these people have made of a meadow with a city in it.
 static void till(int people, bool human, int *farms, int *posts)
@@ -79,8 +80,39 @@ static void fierce_peoples_come_on_horses(void)
     }
 }
 
+// Gold that they have no use for goes to a neighbor, and a person hears of it. But never to an enemy.
+static void merchants_send_presents(void)
+{
+    enum { MERCHANTS, OTHERS, POOR, AT_WAR, HATED, KINDS };
+    for (int kind = MERCHANTS; kind < KINDS; kind++) {
+        world();
+        g.turn = 60;
+        settle_at(0, 20, 38);
+        settle_at(1, 20, 10);
+        g.players[1].nature = kind == OTHERS ? FROSTMERE : TIDEWARDENS;
+        g.players[1].gold = kind == POOR ? 100 : 1000;
+        g.players[0].gold = 50;
+        if (kind != AT_WAR) g.players[0].relation[1] = g.players[1].relation[0] = PEACE, g.players[0].since[1] = g.players[1].since[0] = 30;
+        for (int i = 0; i < 16; i++) ties_warm(&g, 1, 0, ties_feeling(&g, 1, 0) < (kind == HATED ? -6 : 0) ? 1 : -1);
+        for (int i = 0; i < 16 && ties_feeling(&g, 0, 1) > 0; i++) ties_warm(&g, 0, 1, -1);
+        int felt = ties_feeling(&g, 0, 1);
+        static Player p;
+        player_start(&p, &g);
+        g.event_count = 0;
+        known_forget(); ai_workers_start();
+        for (ai_start(&g, 1); ai_step(&g);) {}
+        int got = g.players[0].gold - 50;
+        CHECK_MSG((got > 0) == (kind == MERCHANTS), "case %d: %d gold", kind, got);
+        if (kind != MERCHANTS) continue;
+        bool told = false;
+        for (int i = 0; i < g.event_count; i++) told |= g.events[i].kind == EVENT_PRESENT && g.events[i].who == 1 && g.events[i].other == 0 && g.events[i].extra * 10 == got;
+        CHECK(told && ties_feeling(&g, 0, 1) > felt);
+    }
+}
+
 int main(void)
 {
+    RUN(merchants_send_presents);
     RUN(fierce_peoples_come_on_horses);
     RUN(the_steadfast_build_forts_first);
     RUN(each_people_uses_its_land_in_its_own_way);

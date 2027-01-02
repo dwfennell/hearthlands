@@ -196,7 +196,8 @@ typedef enum {
     EVENT_SHIP_LOST,                // someone's launch site was taken: extra = 1 if the ship was on its way
     EVENT_OFFICE,                   // someone's trade office opens: other = whose city, what = the city
     EVENT_LEAGUE,                   // someone leads the Trade League for the first time
-    EVENT_SHUT_OUT                  // a unit had to leave closed land: who = whose land, other = its owner, what = its type
+    EVENT_SHUT_OUT,                 // a unit had to leave closed land: who = whose land, other = its owner, what = its type
+    EVENT_PRESENT                   // a rival gives someone gold: other = to whom, extra = how much, in tens
 } EventKind;
 // War: extra = 1 if it only stands by its ally, what = a WarCause.
 // Fights: who = attacker, other = defender, what = attacking unit type, extra = 1 if it won,

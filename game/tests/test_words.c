@@ -48,7 +48,7 @@ static void hear(Event e)
 static void news_fits(void)
 {
     for (int rival = 0; rival < PEOPLES; rival++)
-        for (int kind = 0; kind <= EVENT_SHUT_OUT; kind++)
+        for (int kind = 0; kind <= EVENT_PRESENT; kind++)
             for (int side = 0; side < 3; side++) {
                 int who = side == 0 ? 0 : 1, other = side == 0 ? 1 : side == 1 ? 0 : 2;
                 bool unit = kind == EVENT_FIGHT || kind == EVENT_SHOT || kind == EVENT_SEIZED || kind == EVENT_RANK || kind == EVENT_SHOT_DOWN || kind == EVENT_SHUT_OUT || kind == EVENT_BROKE;
@@ -60,7 +60,7 @@ static void news_fits(void)
                         long_names(rival);
                         Event e = {.kind = kind, .who = who, .other = other, .what = what, .extra = extra, .foe = kind == EVENT_BROKE || kind == EVENT_BEATEN ? 0 : kind == EVENT_COVERED ? T_GRASS : unit ? what : NOBODY, .at = {10, 20}};
                         if (kind == EVENT_RANK) e.extra = extra ? RANK_ELITE : RANK_VETERAN;
-                        else if (extra && (kind == EVENT_CARAVAN || kind == EVENT_BEATEN || kind == EVENT_SACKED || kind == EVENT_VILLAGE)) e.extra = 255;
+                        else if (extra && (kind == EVENT_CARAVAN || kind == EVENT_BEATEN || kind == EVENT_SACKED || kind == EVENT_VILLAGE || kind == EVENT_PRESENT)) e.extra = 255;
                         hear(e);
                     }
             }
