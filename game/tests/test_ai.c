@@ -735,6 +735,30 @@ static void cities_make_what_pays_back(void)
     CHECK_MSG(ai_pick_item(&g, city, false) == ITEM_BUILDING(B_BANK), "%s for one that does not", item_name(&g, 0, ai_pick_item(&g, city, false)));
 }
 
+// A city finishes one thing a turn at most, so where tanks take no longer than riflemen, it makes tanks.
+static int guard_from(int production)
+{
+    world();
+    int city = settle_at(1, 20, 20);
+    ai.player = 1; ai.threatened = -1; ai.wary = -1;
+    memset(ai.danger, 0, sizeof ai.danger); memset(ai.worry, 0, sizeof ai.worry); memset(ai.guards, 0, sizeof ai.guards);
+    memset(ai.held_more, 0, sizeof ai.held_more); memset(ai.met_more, 0, sizeof ai.met_more);
+    ai.danger[20][20] = 50, ai.outarmed = false;
+    g.players[1].nature = OAKHOLDERS;
+    g.players[1].techs = ~0u & ~(1u << K_SAILING);
+    g.cities[city].production = production;
+    int item = ai_pick_item(&g, city, true);
+    ai.danger[20][20] = 0;
+    return item;
+}
+
+static void large_cities_make_better_soldiers(void)
+{
+    int small = guard_from(20), large = guard_from(UNITS[U_TANK].cost);
+    CHECK_MSG(small == ITEM_UNIT(U_RIFLEMAN), "%s from a small city", item_name(&g, 1, small));
+    CHECK_MSG(large == ITEM_UNIT(U_TANK), "%s from a large one", item_name(&g, 1, large));
+}
+
 // The first city in the list does not get all the gold: it goes where it saves the most.
 static void gold_goes_where_it_saves_most(void)
 {
@@ -931,7 +955,7 @@ static void soldiers_on_the_shore_get_boats(void)
 int main(void)
 {
     RUN(a_tired_rival_buys_peace); RUN(a_rich_rival_finds_help_in_its_war); RUN(a_people_knows_its_best_years); RUN(soldiers_on_the_shore_get_boats);
-    RUN(fears_are_not_passed_on); RUN(gold_for_arms_is_kept); RUN(cities_make_what_pays_back); RUN(gold_goes_where_it_saves_most); RUN(workers_give_a_city_what_it_lacks); RUN(one_team_builds_the_road); RUN(rivals_spread_early); RUN(rivals_leave_cities_for_people_to_found); RUN(settlers_like_hills_among_the_grass); RUN(rivals_answer_what_they_see); RUN(guards_in_danger_get_better_arms); RUN(arms_go_where_they_matter);
+    RUN(fears_are_not_passed_on); RUN(gold_for_arms_is_kept); RUN(cities_make_what_pays_back); RUN(gold_goes_where_it_saves_most); RUN(large_cities_make_better_soldiers); RUN(workers_give_a_city_what_it_lacks); RUN(one_team_builds_the_road); RUN(rivals_spread_early); RUN(rivals_leave_cities_for_people_to_found); RUN(settlers_like_hills_among_the_grass); RUN(rivals_answer_what_they_see); RUN(guards_in_danger_get_better_arms); RUN(arms_go_where_they_matter);
     RUN(engines_go_where_the_walls_are); RUN(a_fleet_is_answered_with_warships);
     RUN(riders_raid_a_city_that_is_too_strong); RUN(a_few_in_front_of_many_go_back);
     RUN(an_army_does_not_get_stuck_behind_itself);

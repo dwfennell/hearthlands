@@ -76,7 +76,7 @@ bool ai_in_its_prime(const Game *g, int player)
 // The best soldier this player can make: for holding, or for taking.
 static int best_soldier(const Game *g, int city, bool attack, bool siege)
 {
-    int best = ITEM_NONE, best_score = 0;
+    int best = ITEM_NONE, best_score = 0, made = city_production(g, &g->cities[city]);
     for (int u = U_WARRIOR; u < UNIT_TYPES; u++) {
         if (!unit_is_soldier(u) || !city_can_make(g, city, ITEM_UNIT(u))) continue;
         const UnitInfo *t = unit_info(g, g->cities[city].owner, u);
@@ -86,7 +86,9 @@ static int best_soldier(const Game *g, int city, bool attack, bool siege)
         holds = holds * (100 + ai.held_more[u]) / 100, takes = takes * 100 / (100 + ai.met_more[u]);
         int power = attack ? takes * 3 + holds + (t->moves > 2 ? 3 + ai.catch_worth : 0) : holds * 3 + takes;
         if (habit(g, g->cities[city].owner, FIERCE) && attack && t->moves > 2) power += RIDERS;
-        int score = power * 100 / (city_item_cost(g, city, ITEM_UNIT(u)) + 20);
+        // One takes a turn at the least, so a cheap one costs a large city all that it could make in that turn.
+        int cost = city_item_cost(g, city, ITEM_UNIT(u));
+        int score = power * 100 / ((cost > made ? cost : made) + 20);
         score = score * (40 + power) / 40;          // strong beats many
         if (score > best_score) { best_score = score; best = ITEM_UNIT(u); }
     }
